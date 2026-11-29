@@ -163,6 +163,23 @@ class SystemTray with WindowListener {
     await windowManager.focus();
   }
 
+  /// Computers: toggles showing and hiding the main window (used by the Show/Hide global hotkey).
+  static Future<void> toggleWindowVisibility() async {
+    if (_running case final tray?) {
+      return tray._windowShown ? tray._hideWindow() : tray._showWindow();
+    }
+    if (Host.isWeb || !(Host.isLinux || Host.isWindows || Host.isMacOS)) return;
+    final visible = await windowManager.isVisible();
+    final minimized = await windowManager.isMinimized();
+    if (visible && !minimized) {
+      await windowManager.minimize();
+    } else {
+      if (minimized) await windowManager.restore();
+      await windowManager.show();
+      await windowManager.focus();
+    }
+  }
+
   Future<void>? _applying;
 
   /// Puts the icon up or takes it down to match the setting, one change at a time.

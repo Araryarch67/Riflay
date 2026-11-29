@@ -17,10 +17,11 @@ import '../../services/ui_beat.dart';
 import '../player_scope.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
+import '../widgets/menus.dart' show OptionPicker;
 import '../widgets/page_scaffold.dart';
 import 'connect_share_page.dart';
 import 'listen_qr.dart';
-import 'sound_settings.dart' show SettingsCard;
+import 'sound_settings.dart' show SettingTile, SettingsCard;
 
 /// Riflay Connect: on a computer, allow other devices to control it and pair them; on any device, control a
 /// paired computer. [host] and [controller] are only for tests.
@@ -574,6 +575,56 @@ class _RemotePanelState extends State<_RemotePanel> {
               ),
             ],
           ),
+          if (s != null && (s.outputDevices.isNotEmpty || s.eqEnabled != null || s.hasBitPerfect)) ...[
+            const SizedBox(height: 12),
+            SettingsCard(
+              children: [
+                if (s.outputDevices.isNotEmpty)
+                  SettingTile(
+                    icon: Icons.speaker_rounded,
+                    title: Text(tr.outputDevice),
+                    control: OptionPicker<String>(
+                      maxWidth: 180,
+                      value: s.outputDevices.any((d) => d.id == s.outputDevice)
+                          ? s.outputDevice!
+                          : s.outputDevices.first.id,
+                      onChanged: connected ? _c.setOutputDevice : (_) {},
+                      options: [for (final d in s.outputDevices) (d.id, d.label)],
+                    ),
+                  ),
+                if (s.eqEnabled != null)
+                  SettingTile(
+                    icon: Icons.equalizer_rounded,
+                    title: Text(tr.equalizer),
+                    subtitle: s.eqPreset == null ? null : Text(s.eqPreset!, style: _muted(context)),
+                    control: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (s.eqPresets.isNotEmpty)
+                          OptionPicker<String>(
+                            maxWidth: 120,
+                            value: s.eqPresets.contains(s.eqPreset) ? s.eqPreset! : s.eqPresets.first,
+                            onChanged: connected ? (p) => _c.setEq(preset: p) : (_) {},
+                            options: [for (final p in s.eqPresets) (p, p)],
+                          ),
+                        const SizedBox(width: 4),
+                        Switch(
+                          value: s.eqEnabled!,
+                          onChanged: connected ? (v) => _c.setEq(enabled: v) : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                if (s.hasBitPerfect && s.bitPerfect != null)
+                  SwitchListTile(
+                    secondary: const Icon(Icons.verified_outlined),
+                    title: Text(tr.bitPerfectMode),
+                    value: s.bitPerfect!,
+                    onChanged: connected ? _c.setBitPerfect : null,
+                  ),
+              ],
+            ),
+          ],
           if (s != null && s.queue.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(tr.queue, style: text.titleMedium),
@@ -583,8 +634,33 @@ class _RemotePanelState extends State<_RemotePanel> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 selected: i == s.queueIndex,
+                onTap: connected ? () => _c.jumpTo(i) : null,
                 title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: connected && s.queueIndex != null && i > s.queueIndex!
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (i > s.queueIndex! + 1)
+                            IconButton(
+                              icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 18),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _c.moveQueue(i, i - 1),
+                            ),
+                          if (i + 1 < s.queue.length)
+                            IconButton(
+                              icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _c.moveQueue(i, i + 1),
+                            ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _c.removeFromQueue(i),
+                          ),
+                        ],
+                      )
+                    : null,
               ),
           ],
           if (shareable != null) ...[

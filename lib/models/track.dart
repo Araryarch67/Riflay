@@ -136,6 +136,35 @@ class Track {
   /// [id]'s prefix for a Spotify track; the rest is Spotify's track id.
   static const spotifyPrefix = 'sp:';
 
+  /// A track hosted on a self-hosted OpenSubsonic / Navidrome media server.
+  factory Track.subsonic({
+    required String songId,
+    required Uri streamUri,
+    required String title,
+    required String artist,
+    String? album,
+    Duration? duration,
+    int? trackNumber,
+    int? discNumber,
+    String? artworkUrl,
+    String? audioQuality,
+  }) => Track(
+    id: '$subsonicPrefix$songId',
+    uri: streamUri,
+    title: title,
+    artist: artist,
+    album: album,
+    duration: duration,
+    trackNumber: trackNumber,
+    discNumber: discNumber,
+    tagged: true,
+    artworkUrl: artworkUrl,
+    audioQuality: audioQuality,
+  );
+
+  /// [id]'s prefix for an OpenSubsonic / Navidrome track.
+  static const subsonicPrefix = 'sub:';
+
   /// Builds a track from a file URI, guessing title/artist from the
   /// "Artist - Title.ext" filename convention until real tags are read.
   factory Track.fromUri(Uri uri, {String? displayName}) {

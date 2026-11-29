@@ -8053,4 +8053,195 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get appIconFailed => 'アプリアイコンを変更できませんでした。';
+
+  @override
+  String get scShowWindow => 'Riflay を表示または非表示';
+
+  @override
+  String get scInAppSection => 'アプリ内ショートカット';
+
+  @override
+  String get scGlobalSection => 'グローバルホットキー';
+
+  @override
+  String get scGlobalSummary => 'トレイに最小化されていても再生を操作できます';
+
+  @override
+  String get scGlobalUnsupported => 'このデスクトップセッションではグローバルホットキーを利用できません。';
+
+  @override
+  String get scPressKeys => 'キーを押してください…';
+
+  @override
+  String get scClickToBind => '未設定';
+
+  @override
+  String get scGlobalNeedModifier => 'Ctrl・Alt・Shift・Win のいずれかを含めるか、Fキー・メディアキーを使ってください。';
+
+  @override
+  String get scGlobalConflict => '他のアプリで使用中';
+
+  @override
+  String get scResetDefaults => '初期設定に戻す';
+
+  @override
+  String get scClearShortcut => '解除';
+
+  @override
+  String get scEditHint => '変更したいショートカットをクリックしてください。Escでキャンセル。';
+
+  @override
+  String get abLoopTitle => 'A-Bループ・練習モード';
+
+  @override
+  String abLoopCount(int count) {
+    return '$count回ループしました';
+  }
+
+  @override
+  String get abLoopClear => '解除';
+
+  @override
+  String get abLoopPointA => 'A地点';
+
+  @override
+  String get abLoopPointB => 'B地点';
+
+  @override
+  String get abLoopSetNow => '現在位置';
+
+  @override
+  String get abLoopJumpToA => 'Aへ戻る';
+
+  @override
+  String get abLoopPracticeSpeed => '練習スピード';
+
+  @override
+  String get deviceProfilesTitle => 'デバイス別オーディオプロファイル';
+
+  @override
+  String get deviceProfilesSubtitle => '出力デバイスに応じてEQ・クロスフィード・ビットパーフェクトを自動切替';
+
+  @override
+  String deviceProfileSaved(String name) {
+    return '$name のプロファイルを保存しました';
+  }
+
+  @override
+  String deviceProfileSaveCurrent(String name) {
+    return '$name に現在の設定を保存';
+  }
+
+  @override
+  String get deviceProfilesEmpty => '保存されたプロファイルはありません。設定を調整して上のボタンから保存してください。';
+
+  @override
+  String get replayGainScannerTitle => 'ReplayGain / LUFS スキャナー';
+
+  @override
+  String get replayGainScannerSummary => 'ローカル音源を解析し、再エンコードなしでReplayGainタグを書き込みます';
+
+  @override
+  String get replayGainWriteTags => 'ファイルにタグを書き込む';
+
+  @override
+  String get replayGainWriteTagsSubtitle => 'REPLAYGAIN_TRACK_GAINとピーク情報をロスレスで更新します';
+
+  @override
+  String get replayGainAlbumGain => 'アルバムゲインを計算';
+
+  @override
+  String get replayGainAlbumGainSubtitle => 'アルバム単位で測定し、曲間の音量差を保ちます';
+
+  @override
+  String replayGainScanLibrary(int count) {
+    return 'ローカル $count 曲をスキャン';
+  }
+
+  @override
+  String replayGainDone(int succeeded, int failed) {
+    return '完了: $succeeded件成功、$failed件失敗';
+  }
+
+  @override
+  String get carModeTitle => 'カーモード';
+
+  @override
+  String get carModeExit => '終了';
+
+  @override
+  String get carModeGestureHint => '左右スワイプで曲送り · ダブルタップで再生/一時停止';
+
+  @override
+  String get subsonicTitle => 'OpenSubsonic / Navidrome';
+
+  @override
+  String get subsonicSubtitle => 'セルフホストのメディアサーバーからロスレスFLACやプレイリストを再生';
+
+  @override
+  String get subsonicServerUrl => 'サーバーURL';
+
+  @override
+  String get subsonicUsername => 'ユーザー名';
+
+  @override
+  String get subsonicPassword => 'パスワード';
+
+  @override
+  String get subsonicLosslessRaw => 'オリジナルロスレスで再生 (raw)';
+
+  @override
+  String get subsonicLosslessRawSubtitle => '変換なしでFLAC / ALAC / DSDをそのまま取得します';
+
+  @override
+  String get subsonicConnect => '接続';
+
+  @override
+  String get subsonicFillAllFields => 'サーバーURL、ユーザー名、パスワードを入力してください。';
+
+  @override
+  String subsonicConnectedTo(String server) {
+    return '$server に接続しました';
+  }
+
+  @override
+  String get subsonicSearchHint => 'サーバーのライブラリを検索…';
+
+  @override
+  String get autoSyncTitle => 'クロスデバイス自動同期';
+
+  @override
+  String get autoSyncSubtitle => '同期フォルダやWebDAVでプレイリスト・統計・EQ・ショートカットを同期';
+
+  @override
+  String get autoSyncFolder => '同期フォルダ';
+
+  @override
+  String get autoSyncPickFolderHint => 'SyncthingやNextcloudなどの同期フォルダを選択';
+
+  @override
+  String get autoSyncWebdavUrl => 'WebDAV フォルダURL';
+
+  @override
+  String get autoSyncOnLaunch => '起動時に自動同期';
+
+  @override
+  String get autoSyncNow => '今すぐ同期';
+
+  @override
+  String get autoSyncNever => '未同期';
+
+  @override
+  String autoSyncLast(String when) {
+    return '最終同期: $when';
+  }
+
+  @override
+  String get autoSyncPushed => 'ローカルの変更をリモートへ送信しました';
+
+  @override
+  String get autoSyncPulled => 'リモートから最新のスナップショットを復元しました';
+
+  @override
+  String get choose => '選択';
 }

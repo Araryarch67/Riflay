@@ -5,9 +5,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../platform/host.dart';
+import '../../services/auto_sync.dart';
 import '../../services/backup.dart';
 import '../../services/language.dart';
 import 'sound_settings.dart' show SettingTile, SettingsCard, settingsMuted;
+import '../widgets/menus.dart' show OptionPicker;
 import '../widgets/app_dialog.dart';
 import '../widgets/how_to_steps.dart';
 
@@ -124,27 +126,212 @@ class _BackupSettingsState extends State<BackupSettings> {
   @override
   Widget build(BuildContext context) {
     final muted = settingsMuted(context);
-    return SettingsCard(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SettingTile(
-          icon: Icons.save_alt_rounded,
-          title: Text(tr.saveABackup),
-          subtitle: Text(tr.saveABackupSubtitle, style: muted),
-          control: FilledButton.tonal(onPressed: _busy ? null : _save, child: Text(tr.save)),
+        SettingsCard(
+          children: [
+            SettingTile(
+              icon: Icons.save_alt_rounded,
+              title: Text(tr.saveABackup),
+              subtitle: Text(tr.saveABackupSubtitle, style: muted),
+              control: FilledButton.tonal(onPressed: _busy ? null : _save, child: Text(tr.save)),
+            ),
+            SettingTile(
+              icon: Icons.settings_backup_restore_rounded,
+              title: Text(tr.restoreABackup),
+              subtitle: Text(tr.restoreABackupSubtitle, style: muted),
+              control: TextButton(onPressed: _busy ? null : _restore, child: Text(tr.restore)),
+            ),
+            if (_working case final working?)
+              ListTile(
+                leading: const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                title: Text(working),
+              ),
+            HowToSteps(steps: [tr.howBackup1, tr.howBackup2, tr.howBackup3]),
+          ],
         ),
-        SettingTile(
-          icon: Icons.settings_backup_restore_rounded,
-          title: Text(tr.restoreABackup),
-          subtitle: Text(tr.restoreABackupSubtitle, style: muted),
-          control: TextButton(onPressed: _busy ? null : _restore, child: Text(tr.restore)),
-        ),
-        if (_working case final working?)
-          ListTile(
-            leading: const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-            title: Text(working),
-          ),
-        HowToSteps(steps: [tr.howBackup1, tr.howBackup2, tr.howBackup3]),
+        const SizedBox(height: 16),
+        const _AutoSyncCard(),
       ],
+    );
+  }
+}
+
+class _AutoSyncCard extends StatefulWidget {
+  const _AutoSyncCard();
+
+  @override
+  State<_AutoSyncCard> createState() => _AutoSyncCardState();
+}
+
+class _AutoSyncCardState extends State<_AutoSyncCard> {
+  final _sync = AutoSync.instance;
+  final _urlCtrl = TextEditingController();
+  final _userCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
+  bool _initialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync.load().then((_) {
+      if (!mounted || _initialized) return;
+      _initialized = true;
+      _urlCtrl.text = _sync.config.webdavUrl;
+      _userCtrl.text = _sync.config.webdavUser;
+      _passCtrl.text = _sync.config.webdavPass;
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _urlCtrl.dispose();
+    _userCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
+  void _say(String m) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _pickFolder() async {
+    final dir = await FilePicker.getDirectoryPath(dialogTitle: tr.autoSyncFolder);
+    if (dir == null) return;
+    await _sync.saveConfig(_sync.config.copyWith(backend: SyncBackend.folder, folderPath: dir));
+  }
+
+  Future<void> _saveWebdav() async {
+    await _sync.saveConfig(
+      _sync.config.copyWith(
+        backend: SyncBackend.webdav,
+        webdavUrl: _urlCtrl.text.trim(),
+        webdavUser: _userCtrl.text.trim(),
+        webdavPass: _passCtrl.text,
+      ),
+    );
+  }
+
+  Future<void> _runSync() async {
+    if (_sync.config.backend == SyncBackend.webdav) await _saveWebdav();
+    try {
+      final out = await _sync.syncNow();
+      if (!mounted) return;
+      _say(out == SyncOutcome.pulled ? tr.autoSyncPulled : tr.autoSyncPushed);
+    } catch (e) {
+      if (mounted) _say('$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = settingsMuted(context);
+    final cs = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: _sync,
+      builder: (context, _) {
+        final cfg = _sync.config;
+        return SettingsCard(
+          children: [
+            SettingTile(
+              icon: Icons.sync_rounded,
+              title: Text(tr.autoSyncTitle),
+              subtitle: Text(tr.autoSyncSubtitle, style: muted),
+              control: OptionPicker<SyncBackend>(
+                maxWidth: 180,
+                value: cfg.backend,
+                onChanged: (v) => _sync.saveConfig(cfg.copyWith(backend: v)),
+                options: [
+                  (SyncBackend.off, tr.off),
+                  (SyncBackend.folder, tr.autoSyncFolder),
+                  (SyncBackend.webdav, 'WebDAV'),
+                ],
+              ),
+            ),
+            if (cfg.backend == SyncBackend.folder)
+              SettingTile(
+                icon: Icons.folder_outlined,
+                title: Text(tr.autoSyncFolder),
+                subtitle: Text(cfg.folderPath.isEmpty ? tr.autoSyncPickFolderHint : cfg.folderPath, style: muted),
+                control: FilledButton.tonal(onPressed: _sync.busy ? null : _pickFolder, child: Text(tr.choose)),
+              ),
+            if (cfg.backend == SyncBackend.webdav)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _urlCtrl,
+                      decoration: InputDecoration(
+                        labelText: tr.autoSyncWebdavUrl,
+                        hintText: 'https://cloud.example.com/remote.php/dav/files/user/Riflay',
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (_) => _saveWebdav(),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _userCtrl,
+                            decoration: InputDecoration(
+                              labelText: tr.subsonicUsername,
+                              border: const OutlineInputBorder(),
+                            ),
+                            onChanged: (_) => _saveWebdav(),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _passCtrl,
+                            obscureText: true,
+                            decoration: InputDecoration(
+                              labelText: tr.subsonicPassword,
+                              border: const OutlineInputBorder(),
+                            ),
+                            onChanged: (_) => _saveWebdav(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            if (cfg.backend != SyncBackend.off) ...[
+              SwitchListTile(
+                secondary: const Icon(Icons.bolt_rounded),
+                title: Text(tr.autoSyncOnLaunch),
+                value: cfg.autoOnLaunch,
+                onChanged: (v) => _sync.saveConfig(cfg.copyWith(autoOnLaunch: v)),
+              ),
+              SettingTile(
+                icon: Icons.cloud_sync_outlined,
+                title: Text(tr.autoSyncNow),
+                subtitle: Text(
+                  cfg.lastSyncAt == null
+                      ? tr.autoSyncNever
+                      : tr.autoSyncLast('${cfg.lastSyncAt!.toLocal()}'.split('.').first),
+                  style: muted,
+                ),
+                control: FilledButton.tonal(
+                  onPressed: _sync.busy || !cfg.configured ? null : _runSync,
+                  child: _sync.busy
+                      ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Text(tr.autoSyncNow),
+                ),
+              ),
+              if (_sync.lastError != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Text(_sync.lastError!, style: muted?.copyWith(color: cs.error)),
+                ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

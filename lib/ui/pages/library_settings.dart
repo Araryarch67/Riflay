@@ -8,6 +8,7 @@ import '../widgets/menus.dart';
 import '../navigation.dart';
 import '../shell_scope.dart';
 import 'duplicates_page.dart';
+import 'replaygain_scanner_page.dart';
 import 'sound_settings.dart';
 import 'spotify_page.dart';
 import 'youtube_music_page.dart';
@@ -158,6 +159,17 @@ class LibrarySettings extends StatelessWidget {
                       location: Locations.settingsTopic('library/library/duplicates'),
                     ),
                   ),
+                  if (Features.downloadedTools)
+                    ListTile(
+                      leading: const Icon(Icons.graphic_eq_rounded),
+                      title: Text(tr.replayGainScannerTitle),
+                      subtitle: Text(tr.replayGainScannerSummary, style: muted),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => shell.open(
+                        const ReplayGainScannerPage(),
+                        location: Locations.settingsTopic('library/library/replaygain'),
+                      ),
+                    ),
                 ],
               ),
             ),

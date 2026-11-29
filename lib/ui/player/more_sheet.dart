@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../services/language.dart';
+import '../widgets/ab_loop_sheet.dart';
 import '../widgets/tempo_pitch.dart';
 import '../widgets/audio_source_picker.dart';
 import '../../models/track.dart';
@@ -11,6 +12,7 @@ import '../../services/player_controller.dart';
 import '../../services/video_mode.dart';
 import '../../services/youtube_importer.dart';
 import '../cast_picker.dart';
+import '../pages/car_mode_page.dart';
 import '../pages/equalizer_page.dart';
 import '../pages/listen_together_page.dart';
 import '../shell_scope.dart';
@@ -275,6 +277,11 @@ class PlayerMoreSheet extends StatelessWidget {
                   tr.listenTogether,
                   then((host) => openListenTogether(host, closePlayer: closePlayer)),
                 ),
+              tile(
+                Icons.directions_car_rounded,
+                tr.carModeTitle,
+                then(openCarMode),
+              ),
             ]),
             if (AudioEngine.supported)
               group(tr.sectionSound, [
@@ -293,6 +300,16 @@ class PlayerMoreSheet extends StatelessWidget {
                       subtitle: changed ? tempoPitchLabel(a) : null,
                     );
                   },
+                ),
+                ListenableBuilder(
+                  listenable: c.abLoop,
+                  builder: (context, _) => tile(
+                    Icons.repeat_rounded,
+                    tr.abLoopTitle,
+                    then(showAbLoopSheet),
+                    on: c.abLoop.active || c.abLoop.hasA,
+                    subtitle: abLoopLabel(c.abLoop),
+                  ),
                 ),
                 ListenableBuilder(
                   listenable: SpokenWord.instance,

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart' show LoopMode;
 
+import '../audio_engine.dart';
 import '../listen_together/internet.dart';
 import '../player_controller.dart';
 import 'connect_channel.dart';
@@ -13,10 +14,19 @@ import 'connect_rtc_webrtc.dart';
 import 'connect_share.dart';
 import 'connect_store.dart';
 
+AudioEngine? _audioOf(PlayerController p) {
+  try {
+    return p.audio;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// What the desktop reports about its player. Titles and artists are tags and a hash tells rows apart, so no
 /// file path, folder or account is in it ([ConnectTrack.of]).
-ConnectState connectSnapshot(PlayerController p, {int? nowMs}) {
+ConnectState connectSnapshot(PlayerController p, {int? nowMs, int? ack}) {
   final queue = p.queue;
+  final audio = _audioOf(p);
   return ConnectState(
     playing: p.showsPlaying,
     track: p.currentTrack == null ? null : ConnectTrack.of(p.currentTrack!),
@@ -33,6 +43,19 @@ ConnectState connectSnapshot(PlayerController p, {int? nowMs}) {
     queue: [for (final t in queue.take(connectQueueLimit)) ConnectTrack.of(t)],
     queueIndex: p.queueIndex,
     atMs: nowMs ?? DateTime.now().millisecondsSinceEpoch,
+    outputDevice: audio != null && AudioEngine.hasOutputChoice ? audio.device : null,
+    outputDevices: audio != null && AudioEngine.hasOutputChoice
+        ? [
+            for (final d in audio.devices.take(connectDeviceLimit))
+              ConnectOutputDevice(id: d.name, label: d.direct ? '${d.description} (direct)' : d.description),
+          ]
+        : const [],
+    bitPerfect: audio != null && AudioEngine.supported ? audio.bitPerfectWanted : null,
+    hasBitPerfect: audio?.hasBitPerfect ?? false,
+    eqEnabled: audio != null && AudioEngine.supported ? audio.eqEnabled : null,
+    eqPreset: audio != null && AudioEngine.supported ? (audio.eqProfile ?? audio.eqPreset) : null,
+    eqPresets: audio != null && AudioEngine.supported ? eqPresets.keys.toList() : const [],
+    ack: ack,
   );
 }
 
@@ -67,6 +90,29 @@ Future<void> applyConnectCommand(PlayerController p, ConnectCommand command) asy
         }
       case ConnectAdd(:final track):
         await p.addToQueue([track.toTrack()]);
+      case ConnectJumpQueue(:final index):
+        if (index >= 0 && index < p.queue.length) {
+          await p.player.seek(Duration.zero, index: index);
+          if (!p.isPlaying) await p.play();
+        }
+      case ConnectMoveQueue(:final from, :final to):
+        final at = p.queueIndex;
+        if (at != null && from > at && to > at) {
+          await p.moveInQueue(from - at - 1, to - at - 1);
+        }
+      case ConnectRemoveQueue(:final index):
+        if (index >= 0 && index < p.queue.length) {
+          await p.removeQueueIndex(index);
+        }
+      case ConnectSetDevice(:final deviceId):
+        if (AudioEngine.hasOutputChoice) await p.audio.setDevice(deviceId);
+      case ConnectSetEq(:final enabled, :final preset):
+        if (preset != null && eqPresets.containsKey(preset)) {
+          await p.audio.applyPreset(preset);
+        }
+        if (enabled != null) await p.audio.setEqEnabled(enabled);
+      case ConnectSetBitPerfect(:final on):
+        if (p.audio.hasBitPerfect) await p.audio.setBitPerfect(on);
     }
   } catch (e) {
     debugPrint('Riflay Connect: command ${command.runtimeType}: $e');
@@ -219,11 +265,13 @@ class ConnectHost extends ChangeNotifier {
     if (remember) await _store!.setHostEnabled(on);
     if (on) {
       player.addListener(_playerChanged);
+      _audioOf(player)?.addListener(_playerChanged);
       for (final r in _rooms.values) {
         _ensureBroker(r.peer.broker);
       }
     } else {
       player.removeListener(_playerChanged);
+      _audioOf(player)?.removeListener(_playerChanged);
       _push?.cancel();
       _closePairing();
       for (final b in _brokers.values.toList()) {
@@ -461,7 +509,8 @@ class ConnectHost extends ChangeNotifier {
     });
   }
 
-  void _send(_Room room) => room.channel?.send(connectSnapshot(player, nowMs: _clock()).toJson());
+  void _send(_Room room) =>
+      room.channel?.send(connectSnapshot(player, nowMs: _clock(), ack: room.lastN > 0 ? room.lastN : null).toJson());
 
   @override
   void dispose() {

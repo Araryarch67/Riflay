@@ -129,6 +129,9 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     if (initial != null && initial.available) _tab = initial;
     GateHooks.attach(_gate);
     LayoutPrefs.instance.addListener(_syncWidths);
+    ShortcutsService.instance.addListener(_onShortcutsChanged);
+    ShortcutsService.instance.onGlobalAction = _handleGlobalAction;
+    unawaited(ShortcutsService.instance.load());
     _history.addListener(_followLocation);
     // Tapping a download notification brings up the Downloads page.
     DownloadNotifications.registerOpenDownloads(() {
@@ -228,6 +231,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     _playerBarShown.dispose();
     _playerBarHeight.dispose();
     LayoutPrefs.instance.removeListener(_syncWidths);
+    ShortcutsService.instance.removeListener(_onShortcutsChanged);
+    if (ShortcutsService.instance.onGlobalAction == _handleGlobalAction) {
+      ShortcutsService.instance.onGlobalAction = null;
+    }
     _sidebarWidth.dispose();
     _sidePanelWidth.dispose();
     _player?.removeListener(_followTrack);
@@ -1406,10 +1413,45 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     );
   }
 
+  void _onShortcutsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _handleGlobalAction(AppAction action) {
+    final c = _player;
+    if (c == null) return;
+    switch (action) {
+      case AppAction.playPause:
+        _mediaKey(const MediaCommand.toggle(source: MediaCommandSource.keyboard), c.togglePlay);
+      case AppAction.next:
+        _mediaKey(const MediaCommand.next(source: MediaCommandSource.keyboard), c.next);
+      case AppAction.previous:
+        _mediaKey(const MediaCommand.previous(source: MediaCommandSource.keyboard), c.previous);
+      case AppAction.seekBackward:
+        c.seekByStep(forward: false);
+      case AppAction.seekForward:
+        c.seekByStep(forward: true);
+      case AppAction.volumeUp:
+        c.nudgeVolume(0.05);
+      case AppAction.volumeDown:
+        c.nudgeVolume(-0.05);
+      case AppAction.showWindow:
+        unawaited(SystemTray.toggleWindowVisibility());
+      case AppAction.search:
+      case AppAction.back:
+      case AppAction.forward:
+      case AppAction.pasteLink:
+      case AppAction.fullScreen:
+      case AppAction.help:
+        break;
+    }
+  }
+
   /// App-wide shortcuts, except while typing: Space, Ctrl+V etc. must reach text fields.
   /// (A CallbackShortcuts here would sit between a TextField and the app's
   /// default text-editing shortcuts and swallow them.)
   KeyEventResult _handleShortcut(KeyEvent event, Map<ShortcutActivator, VoidCallback> shortcuts) {
+    if (ShortcutsService.instance.recording) return KeyEventResult.ignored;
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
     final focused = FocusManager.instance.primaryFocus?.context;
     final typing =

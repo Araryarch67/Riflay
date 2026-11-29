@@ -84,7 +84,7 @@ class AudioServiceAdapter implements MediaSessionAdapter {
   }
 }
 
-class _ControllerLibrary implements BrowseLibrary {
+class _ControllerLibrary extends BrowseLibrary {
   _ControllerLibrary(this._c);
 
   final PlayerController _c;
@@ -94,6 +94,29 @@ class _ControllerLibrary implements BrowseLibrary {
 
   @override
   List<Track> get recent => _c.recentlyPlayed;
+
+  @override
+  List<Track> get library => _c.library;
+
+  @override
+  List<Collection> get albums => _groupBy((t) => (t.album ?? '').trim(), 'album', CollectionKind.album);
+
+  @override
+  List<Collection> get artists => _groupBy((t) => t.artist.trim(), 'artist', CollectionKind.artist);
+
+  List<Collection> _groupBy(String Function(Track) keyOf, String prefix, CollectionKind kind) {
+    final map = <String, List<Track>>{};
+    for (final t in _c.library) {
+      final k = keyOf(t);
+      if (k.isEmpty) continue;
+      map.putIfAbsent(k, () => []).add(t);
+    }
+    final keys = map.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return [
+      for (final k in keys)
+        Collection(id: '$prefix:$k', kind: kind, title: k, subtitle: '${map[k]!.length}', tracks: map[k]!),
+    ];
+  }
 
   @override
   Future<List<Track>> liked() async {
@@ -492,6 +515,19 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
   Future<void> playFromMediaId(String mediaId, [Map<String, dynamic>? extras]) async {
     final pick = await _tree.resolve(mediaId);
     if (pick != null) await _c.playList(pick.tracks, pick.index, from: pick.from);
+  }
+
+  @override
+  Future<List<MediaItem>> search(String query, [Map<String, dynamic>? extras]) => _tree.search(query);
+
+  @override
+  Future<void> playFromSearch(String query, [Map<String, dynamic>? extras]) async {
+    final pick = await _tree.resolveSearch(query);
+    if (pick != null) {
+      await _c.playList(pick.tracks, pick.index, from: pick.from);
+    } else if (_c.currentTrack != null) {
+      await _c.play();
+    }
   }
 
   @override

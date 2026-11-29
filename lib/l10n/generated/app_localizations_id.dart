@@ -8246,4 +8246,195 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get appIconFailed => 'Ikon aplikasi gagal diganti.';
+
+  @override
+  String get scShowWindow => 'Tampilkan atau sembunyikan Riflay';
+
+  @override
+  String get scInAppSection => 'Pintasan di dalam aplikasi';
+
+  @override
+  String get scGlobalSection => 'Hotkey global';
+
+  @override
+  String get scGlobalSummary => 'Kendalikan pemutaran meski Riflay diminimalkan ke tray';
+
+  @override
+  String get scGlobalUnsupported => 'Hotkey global tidak tersedia di sesi desktop ini.';
+
+  @override
+  String get scPressKeys => 'Tekan tombol…';
+
+  @override
+  String get scClickToBind => 'Belum diatur';
+
+  @override
+  String get scGlobalNeedModifier => 'Sertakan Ctrl, Alt, Shift, atau Win (atau gunakan tombol F / media).';
+
+  @override
+  String get scGlobalConflict => 'Sudah dipakai aplikasi lain';
+
+  @override
+  String get scResetDefaults => 'Atur ulang ke bawaan';
+
+  @override
+  String get scClearShortcut => 'Hapus';
+
+  @override
+  String get scEditHint => 'Klik pintasan mana saja untuk mengubahnya. Tekan Esc untuk batal.';
+
+  @override
+  String get abLoopTitle => 'A-B loop & latihan';
+
+  @override
+  String abLoopCount(int count) {
+    return 'Diulang $count kali';
+  }
+
+  @override
+  String get abLoopClear => 'Hapus';
+
+  @override
+  String get abLoopPointA => 'Titik A';
+
+  @override
+  String get abLoopPointB => 'Titik B';
+
+  @override
+  String get abLoopSetNow => 'Tandai';
+
+  @override
+  String get abLoopJumpToA => 'Lompat ke A';
+
+  @override
+  String get abLoopPracticeSpeed => 'Kecepatan latihan';
+
+  @override
+  String get deviceProfilesTitle => 'Profil audio per perangkat';
+
+  @override
+  String get deviceProfilesSubtitle => 'Otomatis ganti EQ, crossfeed, dan mode bit-perfect sesuai perangkat output';
+
+  @override
+  String deviceProfileSaved(String name) {
+    return 'Profil audio disimpan untuk $name';
+  }
+
+  @override
+  String deviceProfileSaveCurrent(String name) {
+    return 'Simpan setelan saat ini untuk $name';
+  }
+
+  @override
+  String get deviceProfilesEmpty => 'Belum ada profil perangkat. Atur suara sesuai selera, lalu ketuk Simpan di atas.';
+
+  @override
+  String get replayGainScannerTitle => 'Pemindai ReplayGain / LUFS';
+
+  @override
+  String get replayGainScannerSummary => 'Pindai file audio lokal dan tulis tag ReplayGain tanpa re-encode';
+
+  @override
+  String get replayGainWriteTags => 'Tulis tag ke file';
+
+  @override
+  String get replayGainWriteTagsSubtitle => 'Memperbarui metadata REPLAYGAIN_TRACK_GAIN dan peak secara lossless';
+
+  @override
+  String get replayGainAlbumGain => 'Hitung album gain';
+
+  @override
+  String get replayGainAlbumGainSubtitle => 'Mengukur satu album bersama agar dinamika antar lagu tetap terjaga';
+
+  @override
+  String replayGainScanLibrary(int count) {
+    return 'Pindai $count lagu lokal';
+  }
+
+  @override
+  String replayGainDone(int succeeded, int failed) {
+    return 'Selesai: $succeeded berhasil, $failed gagal';
+  }
+
+  @override
+  String get carModeTitle => 'Mode mobil';
+
+  @override
+  String get carModeExit => 'Keluar';
+
+  @override
+  String get carModeGestureHint => 'Geser kiri/kanan untuk ganti lagu · Ketuk dua kali untuk putar/jeda';
+
+  @override
+  String get subsonicTitle => 'OpenSubsonic / Navidrome';
+
+  @override
+  String get subsonicSubtitle => 'Streaming FLAC lossless dan playlist dari server media self-hosted milikmu';
+
+  @override
+  String get subsonicServerUrl => 'URL Server';
+
+  @override
+  String get subsonicUsername => 'Nama pengguna';
+
+  @override
+  String get subsonicPassword => 'Kata sandi';
+
+  @override
+  String get subsonicLosslessRaw => 'Streaming lossless asli (raw)';
+
+  @override
+  String get subsonicLosslessRawSubtitle => 'Meminta FLAC / ALAC / DSD asli tanpa transcode dari server';
+
+  @override
+  String get subsonicConnect => 'Hubungkan';
+
+  @override
+  String get subsonicFillAllFields => 'Isi URL server, nama pengguna, dan kata sandi.';
+
+  @override
+  String subsonicConnectedTo(String server) {
+    return 'Terhubung ke $server';
+  }
+
+  @override
+  String get subsonicSearchHint => 'Cari di koleksi server…';
+
+  @override
+  String get autoSyncTitle => 'Sinkronisasi otomatis lintas perangkat';
+
+  @override
+  String get autoSyncSubtitle => 'Sinkronkan playlist, statistik, EQ, dan pintasan lewat folder sinkron atau WebDAV';
+
+  @override
+  String get autoSyncFolder => 'Folder sinkron';
+
+  @override
+  String get autoSyncPickFolderHint => 'Pilih folder Syncthing, Nextcloud, atau cloud lokal';
+
+  @override
+  String get autoSyncWebdavUrl => 'URL folder WebDAV';
+
+  @override
+  String get autoSyncOnLaunch => 'Sinkronkan otomatis saat dibuka';
+
+  @override
+  String get autoSyncNow => 'Sinkronkan sekarang';
+
+  @override
+  String get autoSyncNever => 'Belum pernah disinkronkan';
+
+  @override
+  String autoSyncLast(String when) {
+    return 'Terakhir sinkron: $when';
+  }
+
+  @override
+  String get autoSyncPushed => 'Perubahan lokal dikirim ke remote';
+
+  @override
+  String get autoSyncPulled => 'Snapshot terbaru dipulihkan dari remote';
+
+  @override
+  String get choose => 'Pilih';
 }

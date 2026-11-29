@@ -21,6 +21,7 @@ import '../../services/sources/music_sources.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/menus.dart';
+import '../widgets/device_profiles_sheet.dart';
 import '../widgets/signal_path.dart';
 import 'equalizer_page.dart';
 import 'lossless_check_page.dart';
@@ -512,6 +513,17 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
                     for (final d in audio.devices) (d.name, d.direct ? '${d.description} (direct)' : d.description),
                   ],
                 ),
+              ),
+            if (AudioEngine.hasOutputChoice)
+              ListTile(
+                leading: const Icon(Icons.tune_rounded),
+                title: Text(tr.deviceProfilesTitle),
+                subtitle: Text(tr.deviceProfilesSubtitle, style: muted),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  final match = audio.devices.where((d) => d.name == audio.device).firstOrNull;
+                  showDeviceProfilesSheet(context, currentDeviceName: match?.description);
+                },
               ),
             // Android routes media to a plugged-in USB DAC by itself: say which one, no picker.
             if (android && audio.usb.supported)

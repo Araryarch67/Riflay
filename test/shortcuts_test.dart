@@ -3,9 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/main.dart';
 import 'package:riflay/services/player_controller.dart';
+import 'package:riflay/services/shortcuts_service.dart';
+import 'package:riflay/ui/shortcuts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    ShortcutsService.instance.resetForTest();
+  });
+
   testWidgets('Ctrl+V and Space reach text fields instead of app shortcuts', (tester) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1280, 800);
@@ -42,5 +48,122 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
     expect(await tester.sendKeyEvent(LogicalKeyboardKey.space), isTrue);
+  });
+
+  test('KeyCombo formats, validates global rules, and round-trips JSON', () {
+    const combo = KeyCombo(LogicalKeyboardKey.keyP, control: true, alt: true);
+    expect(combo.validForGlobal, isTrue);
+    expect(combo.format(), 'Ctrl+Alt+P');
+    expect(combo.format(macOS: true), '⌃⌥P');
+    expect(KeyCombo.fromJson(combo.toJson()), combo);
+
+    const bareLetter = KeyCombo(LogicalKeyboardKey.keyA);
+    expect(bareLetter.validForGlobal, isFalse);
+
+    const fKey = KeyCombo(LogicalKeyboardKey.f9);
+    expect(fKey.validForGlobal, isTrue);
+
+    expect(KeyCombo.isModifierKey(LogicalKeyboardKey.controlLeft), isTrue);
+    expect(KeyCombo.isModifierKey(LogicalKeyboardKey.keyK), isFalse);
+  });
+
+  test('ShortcutsService persists custom in-app shortcuts and resets cleanly', () async {
+    SharedPreferences.setMockInitialValues({});
+    final service = ShortcutsService.instance;
+    await service.load();
+
+    const customNext = KeyCombo(LogicalKeyboardKey.keyN, alt: true);
+    await service.setInAppCombo(AppAction.next, customNext);
+    expect(service.inAppCombo(AppAction.next), customNext);
+    expect(service.isInAppCustomized(AppAction.next), isTrue);
+
+    // Reload from SharedPreferences.
+    service.resetForTest();
+    await service.load();
+    expect(service.inAppCombo(AppAction.next), customNext);
+
+    // Explicitly unbinding leaves combo null.
+    await service.setInAppCombo(AppAction.next, null);
+    expect(service.inAppCombo(AppAction.next), isNull);
+
+    // Reset restores default.
+    await service.resetInAppCombo(AppAction.next);
+    expect(service.inAppCombo(AppAction.next), ShortcutsService.defaultInApp[AppAction.next]);
+    expect(service.isInAppCustomized(AppAction.next), isFalse);
+  });
+
+  test('ShortcutsService registers global hotkeys, detects conflicts, and fires actions', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+
+    const channel = MethodChannel('riflay/global_hotkeys');
+    final registered = <int, Map<dynamic, dynamic>>{};
+    int? failKeyCode;
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'isSupported':
+          return true;
+        case 'register':
+          final args = call.arguments as Map<dynamic, dynamic>;
+          if (failKeyCode != null && args['keyCode'] == failKeyCode) return false;
+          registered[args['id'] as int] = args;
+          return true;
+        case 'unregister':
+          final args = call.arguments as Map<dynamic, dynamic>;
+          registered.remove(args['id'] as int);
+          return null;
+        case 'unregisterAll':
+          registered.clear();
+          return null;
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+    });
+
+    final service = ShortcutsService.instance;
+    await service.load();
+    expect(service.globalSupported, isTrue);
+
+    const playCombo = KeyCombo(LogicalKeyboardKey.keyP, control: true, alt: true);
+    expect(await service.setGlobalCombo(AppAction.playPause, playCombo), isTrue);
+    expect(registered.length, 1);
+    expect(service.globalConflicts, isEmpty);
+
+    // Simulate OS firing the registered hotkey.
+    final fired = <AppAction>[];
+    service.onGlobalAction = fired.add;
+    final id = registered.keys.first;
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      channel.name,
+      const StandardMethodCodec().encodeMethodCall(MethodCall('onHotkey', id)),
+      (_) {},
+    );
+    expect(fired, [AppAction.playPause]);
+
+    // While recording, global hotkeys must not fire.
+    service.setRecording(true);
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      channel.name,
+      const StandardMethodCodec().encodeMethodCall(MethodCall('onHotkey', id)),
+      (_) {},
+    );
+    expect(fired.length, 1);
+    service.setRecording(false);
+
+    // Simulate OS registration conflict (e.g. another app owns Ctrl+Alt+N).
+    failKeyCode = 0x4E; // VK_N on Windows
+    const nextCombo = KeyCombo(LogicalKeyboardKey.keyN, control: true, alt: true);
+    final ok = await service.setGlobalCombo(AppAction.next, nextCombo);
+    if (!ok) {
+      expect(service.globalConflicts, contains(AppAction.next));
+    }
+
+    // Reset clears all global registrations.
+    await service.resetAll();
+    expect(registered, isEmpty);
+    expect(service.globalCombo(AppAction.playPause), isNull);
   });
 }

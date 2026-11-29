@@ -14876,6 +14876,360 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t change the app icon.'**
   String get appIconFailed;
+
+  /// No description provided for @scShowWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show or hide Riflay'**
+  String get scShowWindow;
+
+  /// No description provided for @scInAppSection.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app shortcuts'**
+  String get scInAppSection;
+
+  /// No description provided for @scGlobalSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Global hotkeys'**
+  String get scGlobalSection;
+
+  /// No description provided for @scGlobalSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Control playback even when Riflay is minimized to the tray'**
+  String get scGlobalSummary;
+
+  /// No description provided for @scGlobalUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Global hotkeys aren\'t available in this desktop session.'**
+  String get scGlobalUnsupported;
+
+  /// No description provided for @scPressKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Press keys…'**
+  String get scPressKeys;
+
+  /// No description provided for @scClickToBind.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get scClickToBind;
+
+  /// No description provided for @scGlobalNeedModifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Ctrl, Alt, Shift, or Win (or use an F-key / media key).'**
+  String get scGlobalNeedModifier;
+
+  /// No description provided for @scGlobalConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Already used by another app'**
+  String get scGlobalConflict;
+
+  /// No description provided for @scResetDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to defaults'**
+  String get scResetDefaults;
+
+  /// No description provided for @scClearShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get scClearShortcut;
+
+  /// No description provided for @scEditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click any shortcut to change it. Press Esc to cancel.'**
+  String get scEditHint;
+
+  /// No description provided for @abLoopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A-B loop & practice'**
+  String get abLoopTitle;
+
+  /// No description provided for @abLoopCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Looped 1 time} other{Looped {count} times}}'**
+  String abLoopCount(int count);
+
+  /// No description provided for @abLoopClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get abLoopClear;
+
+  /// No description provided for @abLoopPointA.
+  ///
+  /// In en, this message translates to:
+  /// **'Point A'**
+  String get abLoopPointA;
+
+  /// No description provided for @abLoopPointB.
+  ///
+  /// In en, this message translates to:
+  /// **'Point B'**
+  String get abLoopPointB;
+
+  /// No description provided for @abLoopSetNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Set now'**
+  String get abLoopSetNow;
+
+  /// No description provided for @abLoopJumpToA.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to A'**
+  String get abLoopJumpToA;
+
+  /// No description provided for @abLoopPracticeSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice speed'**
+  String get abLoopPracticeSpeed;
+
+  /// No description provided for @deviceProfilesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-device audio profiles'**
+  String get deviceProfilesTitle;
+
+  /// No description provided for @deviceProfilesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically switch EQ, crossfeed and bit-perfect mode per output device'**
+  String get deviceProfilesSubtitle;
+
+  /// No description provided for @deviceProfileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved audio profile for {name}'**
+  String deviceProfileSaved(String name);
+
+  /// No description provided for @deviceProfileSaveCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Save current settings for {name}'**
+  String deviceProfileSaveCurrent(String name);
+
+  /// No description provided for @deviceProfilesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved device profiles yet. Tune your sound, then tap Save above.'**
+  String get deviceProfilesEmpty;
+
+  /// No description provided for @replayGainScannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'ReplayGain / LUFS scanner'**
+  String get replayGainScannerTitle;
+
+  /// No description provided for @replayGainScannerSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan local audio files and write ReplayGain tags without re-encoding'**
+  String get replayGainScannerSummary;
+
+  /// No description provided for @replayGainWriteTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Write tags to files'**
+  String get replayGainWriteTags;
+
+  /// No description provided for @replayGainWriteTagsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Losslessly updates REPLAYGAIN_TRACK_GAIN and peak metadata'**
+  String get replayGainWriteTagsSubtitle;
+
+  /// No description provided for @replayGainAlbumGain.
+  ///
+  /// In en, this message translates to:
+  /// **'Compute album gain'**
+  String get replayGainAlbumGain;
+
+  /// No description provided for @replayGainAlbumGainSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Measures albums together so relative track loudness is preserved'**
+  String get replayGainAlbumGainSubtitle;
+
+  /// No description provided for @replayGainScanLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan {count} local tracks'**
+  String replayGainScanLibrary(int count);
+
+  /// No description provided for @replayGainDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished: {succeeded} tagged, {failed} failed'**
+  String replayGainDone(int succeeded, int failed);
+
+  /// No description provided for @carModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Car mode'**
+  String get carModeTitle;
+
+  /// No description provided for @carModeExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit'**
+  String get carModeExit;
+
+  /// No description provided for @carModeGestureHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left/right to skip · Double-tap to play or pause'**
+  String get carModeGestureHint;
+
+  /// No description provided for @subsonicTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenSubsonic / Navidrome'**
+  String get subsonicTitle;
+
+  /// No description provided for @subsonicSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream lossless FLAC and library playlists from your self-hosted media server'**
+  String get subsonicSubtitle;
+
+  /// No description provided for @subsonicServerUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get subsonicServerUrl;
+
+  /// No description provided for @subsonicUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get subsonicUsername;
+
+  /// No description provided for @subsonicPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get subsonicPassword;
+
+  /// No description provided for @subsonicLosslessRaw.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream original lossless (raw)'**
+  String get subsonicLosslessRaw;
+
+  /// No description provided for @subsonicLosslessRawSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests untouched FLAC / ALAC / DSD from the server'**
+  String get subsonicLosslessRawSubtitle;
+
+  /// No description provided for @subsonicConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get subsonicConnect;
+
+  /// No description provided for @subsonicFillAllFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Please fill in server URL, username and password.'**
+  String get subsonicFillAllFields;
+
+  /// No description provided for @subsonicConnectedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {server}'**
+  String subsonicConnectedTo(String server);
+
+  /// No description provided for @subsonicSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search your server library…'**
+  String get subsonicSearchHint;
+
+  /// No description provided for @autoSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-device auto-sync'**
+  String get autoSyncTitle;
+
+  /// No description provided for @autoSyncSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync playlists, stats, EQ presets and shortcuts via a synced folder or WebDAV'**
+  String get autoSyncSubtitle;
+
+  /// No description provided for @autoSyncFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync folder'**
+  String get autoSyncFolder;
+
+  /// No description provided for @autoSyncPickFolderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a Syncthing, Nextcloud or cloud-synced folder'**
+  String get autoSyncPickFolderHint;
+
+  /// No description provided for @autoSyncWebdavUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV folder URL'**
+  String get autoSyncWebdavUrl;
+
+  /// No description provided for @autoSyncOnLaunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync automatically on launch'**
+  String get autoSyncOnLaunch;
+
+  /// No description provided for @autoSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get autoSyncNow;
+
+  /// No description provided for @autoSyncNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never synced yet'**
+  String get autoSyncNever;
+
+  /// No description provided for @autoSyncLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced: {when}'**
+  String autoSyncLast(String when);
+
+  /// No description provided for @autoSyncPushed.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced local changes to remote'**
+  String get autoSyncPushed;
+
+  /// No description provided for @autoSyncPulled.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored newer snapshot from remote'**
+  String get autoSyncPulled;
+
+  /// No description provided for @choose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get choose;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

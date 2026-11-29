@@ -14,7 +14,27 @@ const connectProtocolVersion = 1;
 /// Queue entries in a [ConnectState]: a long queue is cut so the message stays small for a public broker.
 const connectQueueLimit = 50;
 
+/// Maximum output devices listed in a [ConnectState] to keep the MQTT payload compact.
+const connectDeviceLimit = 16;
+
 enum ConnectRepeat { off, all, one }
+
+/// An audio output device available on the desktop (e.g. USB DAC, speakers, headphones).
+class ConnectOutputDevice {
+  const ConnectOutputDevice({required this.id, required this.label});
+
+  final String id;
+  final String label;
+
+  Map<String, dynamic> toJson() => {'id': _clip(id, 120), 'label': _clip(label, 120)};
+
+  static ConnectOutputDevice? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final id = json['id'], label = json['label'];
+    if (id is! String || id.isEmpty || label is! String) return null;
+    return ConnectOutputDevice(id: id, label: label);
+  }
+}
 
 /// A song as a controller sees it. [ref] is only a label to tell queue rows apart: a hash, never the local path
 /// or id the desktop uses.
@@ -84,6 +104,14 @@ class ConnectState {
     this.track,
     this.durationMs,
     this.canSetVolume = true,
+    this.outputDevice,
+    this.outputDevices = const [],
+    this.bitPerfect,
+    this.hasBitPerfect = false,
+    this.eqEnabled,
+    this.eqPreset,
+    this.eqPresets = const [],
+    this.ack,
   });
 
   final bool playing;
@@ -97,6 +125,63 @@ class ConnectState {
   final List<ConnectTrack> queue;
   final int? queueIndex;
   final int atMs;
+
+  /// Active desktop output device ID and available devices (optional; omitted by older hosts).
+  final String? outputDevice;
+  final List<ConnectOutputDevice> outputDevices;
+
+  /// Desktop DSP & Hi-Fi state (optional; omitted by older hosts).
+  final bool? bitPerfect;
+  final bool hasBitPerfect;
+  final bool? eqEnabled;
+  final String? eqPreset;
+  final List<String> eqPresets;
+
+  /// Highest command sequence number (`n`) applied by the desktop before emitting this state,
+  /// allowing controllers to ignore stale in-flight states during optimistic UI updates.
+  final int? ack;
+
+  ConnectState copyWith({
+    bool? playing,
+    ConnectTrack? track,
+    int? positionMs,
+    int? durationMs,
+    double? volume,
+    bool? canSetVolume,
+    bool? shuffle,
+    ConnectRepeat? repeat,
+    List<ConnectTrack>? queue,
+    int? queueIndex,
+    int? atMs,
+    String? outputDevice,
+    List<ConnectOutputDevice>? outputDevices,
+    bool? bitPerfect,
+    bool? hasBitPerfect,
+    bool? eqEnabled,
+    String? eqPreset,
+    List<String>? eqPresets,
+    int? ack,
+  }) => ConnectState(
+    playing: playing ?? this.playing,
+    track: track ?? this.track,
+    positionMs: positionMs ?? this.positionMs,
+    durationMs: durationMs ?? this.durationMs,
+    volume: volume ?? this.volume,
+    canSetVolume: canSetVolume ?? this.canSetVolume,
+    shuffle: shuffle ?? this.shuffle,
+    repeat: repeat ?? this.repeat,
+    queue: queue ?? this.queue,
+    queueIndex: queueIndex ?? this.queueIndex,
+    atMs: atMs ?? this.atMs,
+    outputDevice: outputDevice ?? this.outputDevice,
+    outputDevices: outputDevices ?? this.outputDevices,
+    bitPerfect: bitPerfect ?? this.bitPerfect,
+    hasBitPerfect: hasBitPerfect ?? this.hasBitPerfect,
+    eqEnabled: eqEnabled ?? this.eqEnabled,
+    eqPreset: eqPreset ?? this.eqPreset,
+    eqPresets: eqPresets ?? this.eqPresets,
+    ack: ack ?? this.ack,
+  );
 
   /// Where the song is at [nowMs] on the receiver's clock, given the state arrived at [receivedAtMs]: counted on
   /// from the report while it plays, so the position moves between messages.
@@ -119,12 +204,22 @@ class ConnectState {
     'queue': [for (final t in queue.take(connectQueueLimit)) t.toJson()],
     'idx': queueIndex,
     'at': atMs,
+    if (outputDevice != null) 'dev': outputDevice,
+    if (outputDevices.isNotEmpty) 'devs': [for (final d in outputDevices.take(connectDeviceLimit)) d.toJson()],
+    if (bitPerfect != null) 'bp': bitPerfect,
+    if (hasBitPerfect) 'canBp': true,
+    if (eqEnabled != null) 'eq': eqEnabled,
+    if (eqPreset != null) 'eqPreset': eqPreset,
+    if (eqPresets.isNotEmpty) 'eqPresets': eqPresets,
+    if (ack != null) 'ack': ack,
   };
 
   static ConnectState? fromJson(Map<String, dynamic> j) {
     final playing = j['playing'], pos = j['pos'], vol = j['vol'], shuffle = j['shuffle'], at = j['at'];
     if (playing is! bool || pos is! int || vol is! num || shuffle is! bool || at is! int) return null;
     final queue = j['queue'];
+    final devs = j['devs'];
+    final presets = j['eqPresets'];
     return ConnectState(
       playing: playing,
       track: ConnectTrack.fromJson(j['track']),
@@ -137,6 +232,21 @@ class ConnectState {
       queue: queue is List ? [for (final t in queue.take(connectQueueLimit)) ?ConnectTrack.fromJson(t)] : const [],
       queueIndex: j['idx'] is int ? j['idx'] as int : null,
       atMs: at,
+      outputDevice: j['dev'] is String ? j['dev'] as String : null,
+      outputDevices: devs is List
+          ? [for (final d in devs.take(connectDeviceLimit)) ?ConnectOutputDevice.fromJson(d)]
+          : const [],
+      bitPerfect: j['bp'] is bool ? j['bp'] as bool : null,
+      hasBitPerfect: j['canBp'] == true,
+      eqEnabled: j['eq'] is bool ? j['eq'] as bool : null,
+      eqPreset: j['eqPreset'] is String ? j['eqPreset'] as String : null,
+      eqPresets: presets is List
+          ? [
+              for (final p in presets)
+                if (p is String) p,
+            ]
+          : const [],
+      ack: j['ack'] is int ? j['ack'] as int : null,
     );
   }
 }
@@ -176,6 +286,26 @@ sealed class ConnectCommand {
         final track = SharedTrack.fromJson(j['track']);
         // A YouTube id is 11 characters; anything else is not something to put in a queue.
         return track != null && RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(track.videoId) ? ConnectAdd(track) : null;
+      case 'jump':
+        final idx = j['idx'];
+        return idx is int && idx >= 0 ? ConnectJumpQueue(idx) : null;
+      case 'move':
+        final from = j['from'], to = j['to'];
+        return from is int && to is int && from >= 0 && to >= 0 && from != to ? ConnectMoveQueue(from, to) : null;
+      case 'rm':
+        final idx = j['idx'];
+        return idx is int && idx >= 0 ? ConnectRemoveQueue(idx) : null;
+      case 'dev':
+        final id = j['id'];
+        return id is String && id.isNotEmpty ? ConnectSetDevice(id) : null;
+      case 'eq':
+        final on = j['on'];
+        final preset = j['preset'];
+        if (on is! bool && preset is! String) return null;
+        return ConnectSetEq(enabled: on is bool ? on : null, preset: preset is String ? preset : null);
+      case 'bp':
+        final on = j['on'];
+        return on is bool ? ConnectSetBitPerfect(on) : null;
       default:
         return null;
     }
@@ -250,4 +380,58 @@ class ConnectAdd extends ConnectCommand {
   final SharedTrack track;
   @override
   Map<String, dynamic> toJson() => {'t': 'add', 'track': track.toJson()};
+}
+
+/// Jumps directly to song [index] in the desktop's queue.
+class ConnectJumpQueue extends ConnectCommand {
+  const ConnectJumpQueue(this.index);
+  final int index;
+  @override
+  Map<String, dynamic> toJson() => {'t': 'jump', 'idx': index};
+}
+
+/// Reorders upcoming songs in the desktop's queue (absolute queue indices [from] -> [to]).
+class ConnectMoveQueue extends ConnectCommand {
+  const ConnectMoveQueue(this.from, this.to);
+  final int from;
+  final int to;
+  @override
+  Map<String, dynamic> toJson() => {'t': 'move', 'from': from, 'to': to};
+}
+
+/// Removes song [index] from the desktop's queue.
+class ConnectRemoveQueue extends ConnectCommand {
+  const ConnectRemoveQueue(this.index);
+  final int index;
+  @override
+  Map<String, dynamic> toJson() => {'t': 'rm', 'idx': index};
+}
+
+/// Switches the desktop's active audio output device (e.g. DAC, speakers, headphones).
+class ConnectSetDevice extends ConnectCommand {
+  const ConnectSetDevice(this.deviceId);
+  final String deviceId;
+  @override
+  Map<String, dynamic> toJson() => {'t': 'dev', 'id': deviceId};
+}
+
+/// Toggles the desktop equalizer and/or applies an EQ preset.
+class ConnectSetEq extends ConnectCommand {
+  const ConnectSetEq({this.enabled, this.preset});
+  final bool? enabled;
+  final String? preset;
+  @override
+  Map<String, dynamic> toJson() => {
+    't': 'eq',
+    if (enabled != null) 'on': enabled,
+    if (preset != null) 'preset': preset,
+  };
+}
+
+/// Toggles bit-perfect output mode on the desktop.
+class ConnectSetBitPerfect extends ConnectCommand {
+  const ConnectSetBitPerfect(this.on);
+  final bool on;
+  @override
+  Map<String, dynamic> toJson() => {'t': 'bp', 'on': on};
 }

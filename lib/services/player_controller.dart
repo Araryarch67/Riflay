@@ -17,6 +17,7 @@ import '../models/track.dart';
 import '../platform/background.dart';
 import '../platform/host.dart';
 import '../platform/network.dart';
+import 'ab_loop.dart';
 import 'audio_engine.dart';
 import 'listen_together/listen_together.dart';
 import 'cast.dart';
@@ -191,6 +192,14 @@ class PlayerController extends ChangeNotifier {
     _subs.add(ytMusic.reportPlaysOf(player, secondTicks(), () => currentTrack));
     _subs.add(secondTicks().listen(_endPreview));
     _subs.add(secondTicks().listen(_saveBookPosition));
+    _subs.add(
+      player.positionStream.listen((pos) {
+        if (!abLoop.active) return;
+        final target = abLoop.checkPosition(pos);
+        if (target != null) unawaited(seek(target));
+      }),
+    );
+    _subs.add(player.currentIndexStream.listen((_) => abLoop.onTrackChanged(currentTrack?.id)));
     // Lets a song's music-video formats be looked up ahead with its audio ones.
     YoutubeStream.musicVideoIdLookup = (id) async => (await ytMusic.musicVideo(id))?.videoId;
     YtDlp.accountCookies = () => ytMusic.downloadCookies;
@@ -673,6 +682,9 @@ class PlayerController extends ChangeNotifier {
 
   /// "Stop the music in 30 minutes": fades the volume down and pauses.
   final SleepTimer sleep = SleepTimer();
+
+  /// A-B Loop & Practice Mode: repeats a chosen section [A, B] of the current song.
+  final AbLoop abLoop = AbLoop();
 
   /// Karaoke: the playing song's vocals turned down or off, from stems made on this device.
   late final Karaoke karaoke = Karaoke(
@@ -3717,6 +3729,7 @@ class PlayerController extends ChangeNotifier {
     _mergeWatch?.cancel();
     _crossfader.dispose();
     sleep.dispose();
+    abLoop.dispose();
     karaoke.dispose();
     for (final s in _subs) {
       s.cancel();

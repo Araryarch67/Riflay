@@ -244,8 +244,8 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                         const SizedBox(height: 16),
                         body,
                         if (session.role != ListenRole.none) ...[
-                          const SizedBox(height: 24),
-                          _RoomChatPanel(key: ValueKey(session.code), session: session),
+                          const SizedBox(height: 20),
+                          _RoomChatEntry(session: session),
                         ],
                         if (problem != null) ...[
                           const SizedBox(height: 16),
@@ -627,15 +627,72 @@ class _FirewallNoticeState extends State<FirewallNotice> {
   }
 }
 
-class _RoomChatPanel extends StatefulWidget {
-  const _RoomChatPanel({super.key, required this.session});
+/// Entry card on [ListenTogetherPage] that opens the dedicated [ListenTogetherChatPage].
+class _RoomChatEntry extends StatelessWidget {
+  const _RoomChatEntry({required this.session});
+
   final ListenTogether session;
+
   @override
-  State<_RoomChatPanel> createState() => _RoomChatPanelState();
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final messages = session.chat;
+    final latest = messages.isEmpty ? null : messages.last;
+    final preview = latest == null ? tr.roomChatEmpty : '${latest.name}: ${latest.text}';
+
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: const Icon(Icons.chat_bubble_outline_rounded),
+        title: Text(tr.roomChat, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (messages.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(999)),
+                child: Text(
+                  '${messages.length}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onPrimaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+        onTap: () {
+          final shell = ShellScope.of(context);
+          unawaited(
+            Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => shell.wrap(ListenTogetherChatPage(session: session)))),
+          );
+        },
+      ),
+    );
+  }
 }
 
-class _RoomChatPanelState extends State<_RoomChatPanel> {
+/// Dedicated full-screen chat page for an active Listen Together room.
+class ListenTogetherChatPage extends StatefulWidget {
+  const ListenTogetherChatPage({super.key, required this.session});
+
+  final ListenTogether session;
+
+  @override
+  State<ListenTogetherChatPage> createState() => _ListenTogetherChatPageState();
+}
+
+class _ListenTogetherChatPageState extends State<ListenTogetherChatPage> {
   final _draft = TextEditingController();
+
   void _send() {
     if (_draft.text.trim().isEmpty) return;
     widget.session.sendChat(_draft.text);
@@ -650,91 +707,105 @@ class _RoomChatPanelState extends State<_RoomChatPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final messages = widget.session.chat;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(tr.roomChat, style: theme.textTheme.titleLarge),
-        const SizedBox(height: 12),
-        Material(
-          color: colors.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          child: SizedBox(
-            height: (MediaQuery.sizeOf(context).height * .38).clamp(190.0, 420.0),
-            child: messages.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.chat_bubble_outline_rounded, color: colors.onSurfaceVariant),
-                          const SizedBox(height: 8),
-                          Text(tr.roomChatEmpty, textAlign: TextAlign.center),
-                        ],
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    key: const PageStorageKey('room-chat-messages'),
-                    primary: false,
-                    reverse: true,
-                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-                    itemCount: messages.length,
-                    itemBuilder: (context, index) {
-                      final position = messages.length - index - 1;
-                      final message = messages[position];
-                      final previous = position == 0 ? null : messages[position - 1];
-                      final sameGroup =
-                          previous != null &&
-                          message.sender != null &&
-                          message.sender == previous.sender &&
-                          message.at - previous.at < const Duration(minutes: 3).inMilliseconds;
-                      return _RoomChatBubble(
-                        message: message,
-                        own: widget.session.isOwnChat(message),
-                        startsGroup: !sameGroup,
-                      );
-                    },
-                  ),
+    return ListenableBuilder(
+      listenable: widget.session,
+      builder: (context, _) {
+        final messages = widget.session.chat;
+        final active = widget.session.role != ListenRole.none;
+        return Scaffold(
+          appBar: AppBar(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr.roomChat),
+                if (widget.session.code case final code?)
+                  Text(code, style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textSecondary)),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _draft,
-                maxLength: 1000,
-                minLines: 1,
-                maxLines: 4,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                decoration: InputDecoration(
-                  hintText: tr.roomChatHint,
-                  filled: true,
-                  fillColor: colors.surfaceContainerHigh,
-                  counterText: '',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+          body: Column(
+            children: [
+              Expanded(
+                child: messages.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.chat_bubble_outline_rounded, size: 36, color: colors.onSurfaceVariant),
+                              const SizedBox(height: 10),
+                              Text(tr.roomChatEmpty, textAlign: TextAlign.center),
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        key: const PageStorageKey('room-chat-messages'),
+                        reverse: true,
+                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                        itemCount: messages.length,
+                        itemBuilder: (context, index) {
+                          final position = messages.length - index - 1;
+                          final message = messages[position];
+                          final previous = position == 0 ? null : messages[position - 1];
+                          final sameGroup =
+                              previous != null &&
+                              message.sender != null &&
+                              message.sender == previous.sender &&
+                              message.at - previous.at < const Duration(minutes: 3).inMilliseconds;
+                          return _RoomChatBubble(
+                            message: message,
+                            own: widget.session.isOwnChat(message),
+                            startsGroup: !sameGroup,
+                          );
+                        },
+                      ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _draft,
+                          enabled: active,
+                          maxLength: 1000,
+                          minLines: 1,
+                          maxLines: 4,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _send(),
+                          decoration: InputDecoration(
+                            hintText: tr.roomChatHint,
+                            filled: true,
+                            fillColor: colors.surfaceContainerHigh,
+                            counterText: '',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ValueListenableBuilder(
+                        valueListenable: _draft,
+                        builder: (context, value, _) => IconButton.filled(
+                          onPressed: !active || value.text.trim().isEmpty ? null : _send,
+                          tooltip: tr.roomChatSend,
+                          icon: const Icon(Icons.send_rounded),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            ValueListenableBuilder(
-              valueListenable: _draft,
-              builder: (context, value, _) => IconButton.filled(
-                onPressed: value.text.trim().isEmpty ? null : _send,
-                tooltip: tr.roomChatSend,
-                icon: const Icon(Icons.send_rounded),
-              ),
-            ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        );
+      },
     );
   }
 }

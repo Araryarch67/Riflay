@@ -8306,4 +8306,201 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appIconFailed => 'Couldn\'t change the app icon.';
+
+  @override
+  String get scShowWindow => 'Show or hide Riflay';
+
+  @override
+  String get scInAppSection => 'In-app shortcuts';
+
+  @override
+  String get scGlobalSection => 'Global hotkeys';
+
+  @override
+  String get scGlobalSummary => 'Control playback even when Riflay is minimized to the tray';
+
+  @override
+  String get scGlobalUnsupported => 'Global hotkeys aren\'t available in this desktop session.';
+
+  @override
+  String get scPressKeys => 'Press keys…';
+
+  @override
+  String get scClickToBind => 'Not set';
+
+  @override
+  String get scGlobalNeedModifier => 'Include Ctrl, Alt, Shift, or Win (or use an F-key / media key).';
+
+  @override
+  String get scGlobalConflict => 'Already used by another app';
+
+  @override
+  String get scResetDefaults => 'Reset to defaults';
+
+  @override
+  String get scClearShortcut => 'Clear';
+
+  @override
+  String get scEditHint => 'Click any shortcut to change it. Press Esc to cancel.';
+
+  @override
+  String get abLoopTitle => 'A-B loop & practice';
+
+  @override
+  String abLoopCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Looped $count times',
+      one: 'Looped 1 time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get abLoopClear => 'Clear';
+
+  @override
+  String get abLoopPointA => 'Point A';
+
+  @override
+  String get abLoopPointB => 'Point B';
+
+  @override
+  String get abLoopSetNow => 'Set now';
+
+  @override
+  String get abLoopJumpToA => 'Jump to A';
+
+  @override
+  String get abLoopPracticeSpeed => 'Practice speed';
+
+  @override
+  String get deviceProfilesTitle => 'Per-device audio profiles';
+
+  @override
+  String get deviceProfilesSubtitle => 'Automatically switch EQ, crossfeed and bit-perfect mode per output device';
+
+  @override
+  String deviceProfileSaved(String name) {
+    return 'Saved audio profile for $name';
+  }
+
+  @override
+  String deviceProfileSaveCurrent(String name) {
+    return 'Save current settings for $name';
+  }
+
+  @override
+  String get deviceProfilesEmpty => 'No saved device profiles yet. Tune your sound, then tap Save above.';
+
+  @override
+  String get replayGainScannerTitle => 'ReplayGain / LUFS scanner';
+
+  @override
+  String get replayGainScannerSummary => 'Scan local audio files and write ReplayGain tags without re-encoding';
+
+  @override
+  String get replayGainWriteTags => 'Write tags to files';
+
+  @override
+  String get replayGainWriteTagsSubtitle => 'Losslessly updates REPLAYGAIN_TRACK_GAIN and peak metadata';
+
+  @override
+  String get replayGainAlbumGain => 'Compute album gain';
+
+  @override
+  String get replayGainAlbumGainSubtitle => 'Measures albums together so relative track loudness is preserved';
+
+  @override
+  String replayGainScanLibrary(int count) {
+    return 'Scan $count local tracks';
+  }
+
+  @override
+  String replayGainDone(int succeeded, int failed) {
+    return 'Finished: $succeeded tagged, $failed failed';
+  }
+
+  @override
+  String get carModeTitle => 'Car mode';
+
+  @override
+  String get carModeExit => 'Exit';
+
+  @override
+  String get carModeGestureHint => 'Swipe left/right to skip · Double-tap to play or pause';
+
+  @override
+  String get subsonicTitle => 'OpenSubsonic / Navidrome';
+
+  @override
+  String get subsonicSubtitle => 'Stream lossless FLAC and library playlists from your self-hosted media server';
+
+  @override
+  String get subsonicServerUrl => 'Server URL';
+
+  @override
+  String get subsonicUsername => 'Username';
+
+  @override
+  String get subsonicPassword => 'Password';
+
+  @override
+  String get subsonicLosslessRaw => 'Stream original lossless (raw)';
+
+  @override
+  String get subsonicLosslessRawSubtitle => 'Requests untouched FLAC / ALAC / DSD from the server';
+
+  @override
+  String get subsonicConnect => 'Connect';
+
+  @override
+  String get subsonicFillAllFields => 'Please fill in server URL, username and password.';
+
+  @override
+  String subsonicConnectedTo(String server) {
+    return 'Connected to $server';
+  }
+
+  @override
+  String get subsonicSearchHint => 'Search your server library…';
+
+  @override
+  String get autoSyncTitle => 'Cross-device auto-sync';
+
+  @override
+  String get autoSyncSubtitle => 'Sync playlists, stats, EQ presets and shortcuts via a synced folder or WebDAV';
+
+  @override
+  String get autoSyncFolder => 'Sync folder';
+
+  @override
+  String get autoSyncPickFolderHint => 'Choose a Syncthing, Nextcloud or cloud-synced folder';
+
+  @override
+  String get autoSyncWebdavUrl => 'WebDAV folder URL';
+
+  @override
+  String get autoSyncOnLaunch => 'Sync automatically on launch';
+
+  @override
+  String get autoSyncNow => 'Sync now';
+
+  @override
+  String get autoSyncNever => 'Never synced yet';
+
+  @override
+  String autoSyncLast(String when) {
+    return 'Last synced: $when';
+  }
+
+  @override
+  String get autoSyncPushed => 'Synced local changes to remote';
+
+  @override
+  String get autoSyncPulled => 'Restored newer snapshot from remote';
+
+  @override
+  String get choose => 'Choose';
 }

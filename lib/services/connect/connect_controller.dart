@@ -80,6 +80,12 @@ class ConnectController extends ChangeNotifier {
   StreamSubscription<Map<String, dynamic>>? _sub;
   Timer? _retry, _keepAlive, _silence;
 
+  /// Tracks optimistic overrides sent to the desktop: `{fieldKey: (seqN, expiresAtMs)}` so in-flight stale
+  /// states from before the desktop processed our command never snap the UI backwards.
+  final Map<String, ({int n, int untilMs})> _pending = {};
+
+  static const _optimisticHoldMs = 2000;
+
   bool get loaded => _loaded;
 
   /// Desktops this device is paired with.
@@ -272,8 +278,9 @@ class ConnectController extends ChangeNotifier {
       case 'state':
         final s = ConnectState.fromJson(m);
         if (s == null) return;
-        _remote = s;
-        _remoteAt = _clock();
+        final now = _clock();
+        _remote = _mergeIncoming(s, now);
+        _remoteAt = now;
         _attempts = 0;
         _armSilence(session);
         if (_state != ConnectLinkState.connected) _state = ConnectLinkState.connected;
@@ -304,14 +311,144 @@ class ConnectController extends ChangeNotifier {
   /// False when not connected: a command sent into the void would only look like it worked.
   bool send(ConnectCommand command) {
     if (_state != ConnectLinkState.connected) return false;
-    _send(command);
+    final seq = _send(command);
+    _applyOptimistic(command, seq);
     return true;
   }
 
-  void _send(ConnectCommand command) {
+  int _send(ConnectCommand command) {
     // Increasing, and in step with the clock, so a recorded command can't be replayed after a newer one.
     _n = max(_n + 1, _clock());
     _channel?.send({...command.toJson(), 'n': _n});
+    return _n;
+  }
+
+  bool _keepOptimistic(String key, ConnectState incoming, int now, bool converged) {
+    final p = _pending[key];
+    if (p == null) return false;
+    if (incoming.ack != null) {
+      if (incoming.ack! >= p.n) {
+        _pending.remove(key);
+        return false;
+      }
+      return now < p.untilMs;
+    }
+    if (converged || now >= p.untilMs) {
+      _pending.remove(key);
+      return false;
+    }
+    return true;
+  }
+
+  ConnectState _mergeIncoming(ConnectState incoming, int now) {
+    final cur = _remote;
+    if (cur == null || _pending.isEmpty) return incoming;
+    final curPos = cur.positionAt(now, _remoteAt).inMilliseconds;
+    final keepPlay = _keepOptimistic('play', incoming, now, incoming.playing == cur.playing);
+    final keepSeek = _keepOptimistic('seek', incoming, now, (incoming.positionMs - curPos).abs() <= 2000);
+    final keepVol = _keepOptimistic('vol', incoming, now, (incoming.volume - cur.volume).abs() <= 0.02);
+    final keepShuffle = _keepOptimistic('shuffle', incoming, now, incoming.shuffle == cur.shuffle);
+    final keepRepeat = _keepOptimistic('repeat', incoming, now, incoming.repeat == cur.repeat);
+    final keepDev = _keepOptimistic('dev', incoming, now, incoming.outputDevice == cur.outputDevice);
+    final keepEq = _keepOptimistic(
+      'eq',
+      incoming,
+      now,
+      incoming.eqEnabled == cur.eqEnabled && incoming.eqPreset == cur.eqPreset,
+    );
+    final keepBp = _keepOptimistic('bp', incoming, now, incoming.bitPerfect == cur.bitPerfect);
+    final keepQueue = _keepOptimistic(
+      'queue',
+      incoming,
+      now,
+      incoming.queueIndex == cur.queueIndex && incoming.queue.length == cur.queue.length,
+    );
+
+    return incoming.copyWith(
+      playing: keepPlay ? cur.playing : null,
+      positionMs: keepSeek ? curPos : null,
+      volume: keepVol ? cur.volume : null,
+      shuffle: keepShuffle ? cur.shuffle : null,
+      repeat: keepRepeat ? cur.repeat : null,
+      outputDevice: keepDev ? cur.outputDevice : null,
+      eqEnabled: keepEq ? cur.eqEnabled : null,
+      eqPreset: keepEq ? cur.eqPreset : null,
+      bitPerfect: keepBp ? cur.bitPerfect : null,
+      queue: keepQueue ? cur.queue : null,
+      queueIndex: keepQueue ? cur.queueIndex : null,
+      track: keepQueue ? cur.track : null,
+    );
+  }
+
+  void _applyOptimistic(ConnectCommand command, int seq) {
+    final cur = _remote;
+    if (cur == null) return;
+    final now = _clock();
+    final curPos = cur.positionAt(now, _remoteAt).inMilliseconds;
+    void mark(String key) => _pending[key] = (n: seq, untilMs: now + _optimisticHoldMs);
+
+    ConnectState? next;
+    switch (command) {
+      case ConnectPlay():
+        mark('play');
+        next = cur.copyWith(playing: true, positionMs: curPos);
+        _remoteAt = now;
+      case ConnectPause():
+        mark('play');
+        next = cur.copyWith(playing: false, positionMs: curPos);
+        _remoteAt = now;
+      case ConnectSeek(:final ms):
+        mark('seek');
+        final end = cur.durationMs;
+        next = cur.copyWith(positionMs: end == null ? ms : ms.clamp(0, end));
+        _remoteAt = now;
+      case ConnectVolume(:final level):
+        mark('vol');
+        next = cur.copyWith(volume: level.clamp(0.0, 1.0));
+      case ConnectShuffle(:final on):
+        mark('shuffle');
+        next = cur.copyWith(shuffle: on);
+      case ConnectSetRepeat(:final mode):
+        mark('repeat');
+        next = cur.copyWith(repeat: mode);
+      case ConnectSetDevice(:final deviceId):
+        mark('dev');
+        next = cur.copyWith(outputDevice: deviceId);
+      case ConnectSetEq(:final enabled, :final preset):
+        mark('eq');
+        next = cur.copyWith(eqEnabled: enabled ?? (preset != null ? true : null), eqPreset: preset);
+      case ConnectSetBitPerfect(:final on):
+        mark('bp');
+        next = cur.copyWith(bitPerfect: on);
+      case ConnectJumpQueue(:final index):
+        if (index >= 0 && index < cur.queue.length) {
+          mark('queue');
+          mark('seek');
+          mark('play');
+          next = cur.copyWith(queueIndex: index, track: cur.queue[index], positionMs: 0, playing: true);
+          _remoteAt = now;
+        }
+      case ConnectMoveQueue(:final from, :final to):
+        if (from >= 0 && from < cur.queue.length && to >= 0 && to < cur.queue.length && from != to) {
+          mark('queue');
+          final list = List<ConnectTrack>.from(cur.queue);
+          final moved = list.removeAt(from);
+          list.insert(to, moved);
+          next = cur.copyWith(queue: list);
+        }
+      case ConnectRemoveQueue(:final index):
+        if (index >= 0 && index < cur.queue.length) {
+          mark('queue');
+          final list = List<ConnectTrack>.from(cur.queue)..removeAt(index);
+          next = cur.copyWith(queue: list);
+        }
+      case ConnectSync() || ConnectNext() || ConnectPrevious() || ConnectAdd():
+        break;
+    }
+    if (next != null) {
+      _remote = next;
+      notifyListeners();
+    }
   }
 
   bool play() => send(const ConnectPlay());
@@ -323,6 +460,12 @@ class ConnectController extends ChangeNotifier {
   bool setShuffle(bool on) => send(ConnectShuffle(on));
   bool setRepeat(ConnectRepeat mode) => send(ConnectSetRepeat(mode));
   bool addToQueue(SharedTrack track) => send(ConnectAdd(track));
+  bool jumpTo(int index) => send(ConnectJumpQueue(index));
+  bool moveQueue(int from, int to) => send(ConnectMoveQueue(from, to));
+  bool removeFromQueue(int index) => send(ConnectRemoveQueue(index));
+  bool setOutputDevice(String deviceId) => send(ConnectSetDevice(deviceId));
+  bool setEq({bool? enabled, String? preset}) => send(ConnectSetEq(enabled: enabled, preset: preset));
+  bool setBitPerfect(bool on) => send(ConnectSetBitPerfect(on));
 
   @override
   void dispose() {

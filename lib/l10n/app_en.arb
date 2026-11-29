@@ -4195,5 +4195,100 @@
   "appIconAmber": "Amber",
   "appIconPlumPop": "Plum Pop",
   "appIconCreamMix": "Cream Mix",
-  "appIconFailed": "Couldn't change the app icon."
+  "appIconFailed": "Couldn't change the app icon.",
+  "scShowWindow": "Show or hide Riflay",
+  "scInAppSection": "In-app shortcuts",
+  "scGlobalSection": "Global hotkeys",
+  "scGlobalSummary": "Control playback even when Riflay is minimized to the tray",
+  "scGlobalUnsupported": "Global hotkeys aren't available in this desktop session.",
+  "scPressKeys": "Press keys…",
+  "scClickToBind": "Not set",
+  "scGlobalNeedModifier": "Include Ctrl, Alt, Shift, or Win (or use an F-key / media key).",
+  "scGlobalConflict": "Already used by another app",
+  "scResetDefaults": "Reset to defaults",
+  "scClearShortcut": "Clear",
+  "scEditHint": "Click any shortcut to change it. Press Esc to cancel.",
+  "abLoopTitle": "A-B loop & practice",
+  "abLoopCount": "{count, plural, =1{Looped 1 time} other{Looped {count} times}}",
+  "@abLoopCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "abLoopClear": "Clear",
+  "abLoopPointA": "Point A",
+  "abLoopPointB": "Point B",
+  "abLoopSetNow": "Set now",
+  "abLoopJumpToA": "Jump to A",
+  "abLoopPracticeSpeed": "Practice speed",
+  "deviceProfilesTitle": "Per-device audio profiles",
+  "deviceProfilesSubtitle": "Automatically switch EQ, crossfeed and bit-perfect mode per output device",
+  "deviceProfileSaved": "Saved audio profile for {name}",
+  "@deviceProfileSaved": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "deviceProfileSaveCurrent": "Save current settings for {name}",
+  "@deviceProfileSaveCurrent": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "deviceProfilesEmpty": "No saved device profiles yet. Tune your sound, then tap Save above.",
+  "replayGainScannerTitle": "ReplayGain / LUFS scanner",
+  "replayGainScannerSummary": "Scan local audio files and write ReplayGain tags without re-encoding",
+  "replayGainWriteTags": "Write tags to files",
+  "replayGainWriteTagsSubtitle": "Losslessly updates REPLAYGAIN_TRACK_GAIN and peak metadata",
+  "replayGainAlbumGain": "Compute album gain",
+  "replayGainAlbumGainSubtitle": "Measures albums together so relative track loudness is preserved",
+  "replayGainScanLibrary": "Scan {count} local tracks",
+  "@replayGainScanLibrary": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "replayGainDone": "Finished: {succeeded} tagged, {failed} failed",
+  "@replayGainDone": {
+    "placeholders": {
+      "succeeded": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "carModeTitle": "Car mode",
+  "carModeExit": "Exit",
+  "carModeGestureHint": "Swipe left/right to skip · Double-tap to play or pause",
+  "subsonicTitle": "OpenSubsonic / Navidrome",
+  "subsonicSubtitle": "Stream lossless FLAC and library playlists from your self-hosted media server",
+  "subsonicServerUrl": "Server URL",
+  "subsonicUsername": "Username",
+  "subsonicPassword": "Password",
+  "subsonicLosslessRaw": "Stream original lossless (raw)",
+  "subsonicLosslessRawSubtitle": "Requests untouched FLAC / ALAC / DSD from the server",
+  "subsonicConnect": "Connect",
+  "subsonicFillAllFields": "Please fill in server URL, username and password.",
+  "subsonicConnectedTo": "Connected to {server}",
+  "@subsonicConnectedTo": {
+    "placeholders": {
+      "server": { "type": "String" }
+    }
+  },
+  "subsonicSearchHint": "Search your server library…",
+  "autoSyncTitle": "Cross-device auto-sync",
+  "autoSyncSubtitle": "Sync playlists, stats, EQ presets and shortcuts via a synced folder or WebDAV",
+  "autoSyncFolder": "Sync folder",
+  "autoSyncPickFolderHint": "Choose a Syncthing, Nextcloud or cloud-synced folder",
+  "autoSyncWebdavUrl": "WebDAV folder URL",
+  "autoSyncOnLaunch": "Sync automatically on launch",
+  "autoSyncNow": "Sync now",
+  "autoSyncNever": "Never synced yet",
+  "autoSyncLast": "Last synced: {when}",
+  "@autoSyncLast": {
+    "placeholders": {
+      "when": { "type": "String" }
+    }
+  },
+  "autoSyncPushed": "Synced local changes to remote",
+  "autoSyncPulled": "Restored newer snapshot from remote",
+  "choose": "Choose"
 }

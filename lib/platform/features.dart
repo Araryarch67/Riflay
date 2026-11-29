@@ -121,4 +121,7 @@ abstract final class Features {
 
   /// Backup & restore (reads and writes the app's own files, then restarts it).
   static bool get backup => !Host.isWeb;
+
+  /// System-wide global hotkeys (working even when minimized to tray) on desktop platforms.
+  static bool get globalHotkeys => Host.isWindows || Host.isLinux || Host.isMacOS;
 }

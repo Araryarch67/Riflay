@@ -7,6 +7,7 @@ import '../../platform/features.dart';
 import '../../services/spotiflac.dart';
 import '../shell_scope.dart';
 import 'spotiflac_page.dart';
+import 'subsonic_page.dart';
 import '../widgets/monochrome_mark.dart';
 import '../widgets/network_proxy_settings.dart';
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
@@ -93,6 +94,13 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => ShellScope.of(context).open(const SpotiflacPage()),
                 ),
+              ListTile(
+                leading: const Icon(Icons.dns_outlined),
+                title: Text(tr.subsonicTitle),
+                subtitle: Text(tr.subsonicSubtitle, style: muted),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => ShellScope.of(context).open(const SubsonicPage()),
+              ),
             ],
           ),
         ],

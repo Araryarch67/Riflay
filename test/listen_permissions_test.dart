@@ -139,6 +139,9 @@ void main() {
       ),
     );
     await tester.pump();
+    // Open the dedicated Room Chat page from ListenTogetherPage.
+    await tester.tap(find.text(tr.roomChat));
+    await tester.pumpAndSettle();
     expect(
       tester.getCenter(find.text('Incoming bubble')).dx,
       lessThan(tester.getCenter(find.text('Outgoing bubble')).dx),

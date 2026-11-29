@@ -9,6 +9,7 @@
 #include <memory>
 #include <vector>
 
+#include "global_hotkeys.h"
 #include "media_controls.h"
 #include "win32_window.h"
 
@@ -48,6 +49,9 @@ class FlutterWindow : public Win32Window {
 
   // "riflay/media_session": Windows' media flyout, media keys and headsets (see media_controls.h).
   std::unique_ptr<MediaControls> media_controls_;
+
+  // "riflay/global_hotkeys": system-wide hotkeys that keep working while minimized to tray.
+  std::unique_ptr<GlobalHotkeys> global_hotkeys_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

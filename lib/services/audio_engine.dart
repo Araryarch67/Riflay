@@ -23,6 +23,7 @@ import 'layout_prefs.dart';
 import 'carla_locator.dart';
 import 'crossfade.dart';
 import 'beta_features.dart';
+import 'device_audio_profiles.dart';
 import 'direct_usb.dart';
 import 'eq_level_match.dart';
 import 'karaoke.dart';
@@ -1318,7 +1319,27 @@ class AudioEngine extends ChangeNotifier {
   Future<void> setVirtualSpeakerGain(double v) => _set(() => virtualSpeakerGain = v.clamp(-12, 6));
   Future<void> setConvolutionGain(double v) => _set(() => convolutionGain = v.clamp(-24, 0));
   Future<void> setMono(MonoAudio v) => _set(() => mono = v);
-  Future<void> setDevice(String v) => _set(() => device = v);
+  Future<void> setDevice(String v) async {
+    await _set(() => device = v);
+    await DeviceAudioProfiles.instance.applyIfMatched(this, v);
+  }
+
+  /// Applies a saved per-device audio profile atomically (reopening the device only if bit-perfect or exclusive
+  /// mode changed).
+  Future<void> applyDeviceProfile(DeviceAudioProfile profile) {
+    final reopen = bitPerfectWanted != profile.bitPerfect || exclusive != profile.exclusive;
+    return _set(() {
+      _endAb();
+      eqEnabled = profile.eqEnabled;
+      eqPreset = profile.eqPreset;
+      eqProfile = profile.eqProfile;
+      if (profile.bands.isNotEmpty) bands = List<EqBand>.from(profile.bands);
+      crossfeed = profile.crossfeed.clamp(0, 1);
+      virtualSpeakers = profile.virtualSpeakers;
+      bitPerfectWanted = profile.bitPerfect;
+      exclusive = profile.exclusive;
+    }, reopen: reopen);
+  }
 
   Future<void> setVirtualSpeakers(bool v) async {
     if (v) await _installHrir();

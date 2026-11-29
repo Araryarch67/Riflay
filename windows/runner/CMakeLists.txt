@@ -6,6 +6,7 @@ project(runner LANGUAGES CXX)
 # work.
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
+  "global_hotkeys.cpp"
   "main.cpp"
   "media_controls.cpp"
   "utils.cpp"
