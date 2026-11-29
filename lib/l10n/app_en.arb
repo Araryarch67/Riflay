@@ -4439,5 +4439,36 @@
     "placeholders": {
       "device": {"type": "String"}
     }
-  }
+  },
+  "musicGacha": "Music Gacha",
+  "gachaIntro": "Can't pick a song? Roll the dice and let the board choose.",
+  "gachaRoll": "Roll the dice",
+  "gachaEmpty": "Add songs to your library, then come back and roll.",
+  "gachaRolled": "You rolled {total}",
+  "@gachaRolled": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "gachaRollAgain": "Bonus! Roll again.",
+  "gachaFallback": "None of that kind in your library, so here's a random song.",
+  "gachaAddedToQueue": "Added to queue",
+  "gachaSpaceStart": "Start",
+  "gachaSpaceRandom": "Random song",
+  "gachaSpaceArtist": "Random artist",
+  "gachaSpaceAlbum": "Random album",
+  "gachaSpaceForgotten": "Long forgotten",
+  "gachaSpaceFavorite": "Favorites",
+  "gachaSpaceChance": "Chance card",
+  "gachaSpaceShort": "Quick hits",
+  "gachaSpaceLong": "Long journey",
+  "gachaSpaceLossless": "Hi-Fi",
+  "gachaSpaceRecent": "Just added",
+  "gachaChanceThreeRandom": "Three random songs",
+  "gachaChanceRecent": "Three fresh additions",
+  "gachaChanceAlbum": "A whole album",
+  "gachaChanceArtistTrio": "Three from one artist",
+  "gachaChanceRollAgain": "Lucky break: roll again"
 }

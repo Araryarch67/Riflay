@@ -1,0 +1,562 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../services/language.dart';
+import '../../services/layout_prefs.dart';
+import '../../services/music_gacha.dart';
+import '../../services/play_history.dart';
+import '../../services/player_controller.dart';
+import '../theme.dart';
+import '../widgets/controls.dart';
+import '../widgets/page_scaffold.dart';
+
+/// Music Gacha: roll two dice, hop round the board and play what the space lands on.
+class MusicGachaPage extends StatefulWidget {
+  const MusicGachaPage({super.key, this.random});
+
+  /// For tests: fixed rolls.
+  final math.Random? random;
+
+  static const positionKey = 'gacha.position';
+
+  @override
+  State<MusicGachaPage> createState() => _MusicGachaPageState();
+}
+
+class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStateMixin {
+  late final _random = widget.random ?? math.Random();
+  late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
+  late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  var _position = 0;
+  var _hopFrom = 0;
+  var _dice = (1, 1);
+  var _busy = false;
+  GachaOutcome? _outcome;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((prefs) {
+      final saved = prefs.getInt(MusicGachaPage.positionKey) ?? 0;
+      if (mounted && !_busy) setState(() => _position = saved % MusicGacha.board.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _hop.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  Future<void> _roll(PlayerController c) async {
+    if (_busy || c.library.isEmpty) return;
+    final dice = MusicGacha.roll(_random);
+    final path = MusicGacha.path(_position, dice.$1 + dice.$2);
+    setState(() {
+      _busy = true;
+      _outcome = null;
+    });
+    if (LayoutPrefs.effectiveMotion == Motion.full) {
+      unawaited(HapticFeedback.mediumImpact());
+      unawaited(_spin.forward(from: 0));
+      while (_spin.isAnimating) {
+        await Future<void>.delayed(const Duration(milliseconds: 70));
+        if (!mounted) return;
+        setState(() => _dice = (_random.nextInt(6) + 1, _random.nextInt(6) + 1));
+      }
+      setState(() => _dice = dice);
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      for (final next in path) {
+        if (!mounted) return;
+        _hopFrom = _position;
+        _position = next;
+        await _hop.forward(from: 0);
+        unawaited(HapticFeedback.selectionClick());
+      }
+      if (!mounted) return;
+      unawaited(SystemSound.play(SystemSoundType.click));
+      unawaited(HapticFeedback.heavyImpact());
+    } else {
+      _dice = dice;
+      _position = path.last;
+    }
+    unawaited(SharedPreferences.getInstance().then((p) => p.setInt(MusicGachaPage.positionKey, _position)));
+    final history = PlayHistory.instance;
+    final outcome = MusicGacha.draw(
+      MusicGacha.board[_position].kind,
+      c.library,
+      _random,
+      playsOf: history.playsOf,
+      lastPlayedSec: history.lastPlayedSec,
+    );
+    setState(() {
+      _busy = false;
+      _outcome = outcome;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PlayerScope.identity(context);
+    return ListenableBuilder(
+      listenable: c.libraryRevision,
+      builder: (context, _) {
+        final empty = c.library.isEmpty;
+        return PageScaffold(
+          title: tr.musicGacha,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(empty ? tr.gachaEmpty : tr.gachaIntro, style: TextStyle(color: AppColors.textSecondary)),
+                        const SizedBox(height: 16),
+                        AspectRatio(aspectRatio: 1, child: _board(c, empty)),
+                        const SizedBox(height: 16),
+                        AnimatedSwitcher(
+                          duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
+                          transitionBuilder: (child, animation) => AnimatedBuilder(
+                            animation: animation,
+                            child: child,
+                            // The card turns over, like one drawn from a pile.
+                            builder: (context, child) => Transform(
+                              alignment: Alignment.center,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.0015)
+                                ..rotateY((1 - animation.value) * math.pi / 2),
+                              child: Opacity(opacity: animation.value.clamp(0, 1), child: child),
+                            ),
+                          ),
+                          child: _outcome == null
+                              ? const SizedBox.shrink()
+                              : _ResultCard(
+                                  key: ObjectKey(_outcome),
+                                  outcome: _outcome!,
+                                  total: _dice.$1 + _dice.$2,
+                                  onRollAgain: () => _roll(c),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _board(PlayerController c, bool empty) => LayoutBuilder(
+    builder: (context, box) {
+      final cell = box.maxWidth / 6;
+      Offset centre(int i) {
+        final (col, row) = MusicGacha.cellOf(i);
+        return Offset((col + 0.5) * cell, (row + 0.5) * cell);
+      }
+
+      final pawn = cell * 0.42;
+      return Stack(
+        children: [
+          for (final (i, space) in MusicGacha.board.indexed)
+            Positioned(
+              left: MusicGacha.cellOf(i).$1 * cell,
+              top: MusicGacha.cellOf(i).$2 * cell,
+              width: cell,
+              height: cell,
+              child: _Space(index: i, space: space, landed: _outcome != null && i == _position, showLabel: cell >= 64),
+            ),
+          Positioned(
+            left: cell * 1.1,
+            top: cell * 1.1,
+            width: cell * 3.8,
+            height: cell * 3.8,
+            child: _centre(c, empty, cell),
+          ),
+          AnimatedBuilder(
+            animation: _hop,
+            builder: (context, _) {
+              final t = _hop.isAnimating ? Curves.easeInOut.transform(_hop.value) : 1.0;
+              final from = _hop.isAnimating ? centre(_hopFrom) : centre(_position);
+              final at = Offset.lerp(from, centre(_position), t)! - Offset(0, math.sin(math.pi * t) * cell * 0.55);
+              return Positioned(
+                left: at.dx - pawn / 2,
+                top: at.dy - pawn / 2 - cell * 0.12,
+                width: pawn,
+                height: pawn,
+                child: _Pawn(squash: _hop.isAnimating ? math.sin(math.pi * t) : 0),
+              );
+            },
+          ),
+        ],
+      );
+    },
+  );
+
+  Widget _centre(PlayerController c, bool empty, double cell) {
+    final text = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(cell * 0.4),
+        gradient: RadialGradient(
+          colors: [AppColors.accent.withValues(alpha: 0.18), AppColors.accent.withValues(alpha: 0.04)],
+        ),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Riflay',
+                style: text.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -1,
+                  color: AppColors.accent,
+                ),
+              ),
+              Text(tr.musicGacha, style: text.titleSmall?.copyWith(color: AppColors.textSecondary)),
+              const SizedBox(height: 16),
+              AnimatedBuilder(
+                animation: _spin,
+                builder: (context, _) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _Die(value: _dice.$1, turn: _spin.value),
+                    const SizedBox(width: 12),
+                    _Die(value: _dice.$2, turn: -_spin.value),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: empty || _busy ? null : () => _roll(c),
+                icon: const Icon(Icons.casino_rounded),
+                label: Text(tr.gachaRoll),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A colour for each set of spaces, turned round the colour wheel from the accent.
+Color _groupColor(int group) {
+  final hsl = HSLColor.fromColor(AppColors.accent);
+  return hsl
+      .withHue((hsl.hue + 90 * group) % 360)
+      .withSaturation(math.max(hsl.saturation, 0.55))
+      .withLightness(AppColors.light ? 0.5 : 0.62)
+      .toColor();
+}
+
+IconData _iconOf(GachaSpaceKind kind) => switch (kind) {
+  GachaSpaceKind.start => Icons.flag_rounded,
+  GachaSpaceKind.randomSong => Icons.shuffle_rounded,
+  GachaSpaceKind.artist => Icons.person_rounded,
+  GachaSpaceKind.album => Icons.album_rounded,
+  GachaSpaceKind.forgotten => Icons.history_rounded,
+  GachaSpaceKind.favorite => Icons.favorite_rounded,
+  GachaSpaceKind.chance => Icons.style_rounded,
+  GachaSpaceKind.shortSongs => Icons.bolt_rounded,
+  GachaSpaceKind.longSongs => Icons.route_rounded,
+  GachaSpaceKind.lossless => Icons.high_quality_rounded,
+  GachaSpaceKind.recentlyAdded => Icons.fiber_new_rounded,
+};
+
+String _nameOf(GachaSpaceKind kind) => switch (kind) {
+  GachaSpaceKind.start => tr.gachaSpaceStart,
+  GachaSpaceKind.randomSong => tr.gachaSpaceRandom,
+  GachaSpaceKind.artist => tr.gachaSpaceArtist,
+  GachaSpaceKind.album => tr.gachaSpaceAlbum,
+  GachaSpaceKind.forgotten => tr.gachaSpaceForgotten,
+  GachaSpaceKind.favorite => tr.gachaSpaceFavorite,
+  GachaSpaceKind.chance => tr.gachaSpaceChance,
+  GachaSpaceKind.shortSongs => tr.gachaSpaceShort,
+  GachaSpaceKind.longSongs => tr.gachaSpaceLong,
+  GachaSpaceKind.lossless => tr.gachaSpaceLossless,
+  GachaSpaceKind.recentlyAdded => tr.gachaSpaceRecent,
+};
+
+String _chanceName(GachaChance card) => switch (card) {
+  GachaChance.threeRandom => tr.gachaChanceThreeRandom,
+  GachaChance.recentlyAdded => tr.gachaChanceRecent,
+  GachaChance.wholeAlbum => tr.gachaChanceAlbum,
+  GachaChance.artistTrio => tr.gachaChanceArtistTrio,
+  GachaChance.rollAgain => tr.gachaChanceRollAgain,
+};
+
+class _Space extends StatelessWidget {
+  const _Space({required this.index, required this.space, required this.landed, required this.showLabel});
+
+  final int index;
+  final GachaSpace space;
+  final bool landed;
+  final bool showLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final (col, row) = MusicGacha.cellOf(index);
+    final group = space.group;
+    final corner = (col == 0 || col == 5) && (row == 0 || row == 5);
+    // The colour band faces the middle of the board.
+    final band = row == 0
+        ? Alignment.bottomCenter
+        : row == 5
+        ? Alignment.topCenter
+        : col == 0
+        ? Alignment.centerRight
+        : Alignment.centerLeft;
+    final horizontal = row == 0 || row == 5;
+    final bandFirst = band == Alignment.topCenter || band == Alignment.centerLeft;
+    final name = _nameOf(space.kind);
+    return Semantics(
+      label: name,
+      child: Tooltip(
+        message: name,
+        child: AnimatedContainer(
+          duration: LayoutPrefs.dur(const Duration(milliseconds: 250)),
+          margin: const EdgeInsets.all(2),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: corner ? AppColors.accent.withValues(alpha: 0.16) : AppColors.tile,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: landed ? AppColors.accent : AppColors.border, width: landed ? 2.5 : 1),
+          ),
+          // The colour band takes a fifth of the side facing the middle; the icon and name the rest.
+          child: Flex(
+            direction: horizontal ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (group != null && bandFirst) Expanded(child: ColoredBox(color: _groupColor(group))),
+              Expanded(
+                flex: 4,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: FittedBox(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(_iconOf(space.kind), color: corner ? AppColors.accent : AppColors.textPrimary),
+                        if (showLabel)
+                          SizedBox(
+                            width: 64,
+                            child: Text(
+                              name,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              style: TextStyle(fontSize: 9, height: 1.1, color: AppColors.textSecondary),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (group != null && !bandFirst) Expanded(child: ColoredBox(color: _groupColor(group))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Pawn extends StatelessWidget {
+  const _Pawn({required this.squash});
+
+  /// 0 standing, 1 mid-air: stretched a little while it jumps.
+  final double squash;
+
+  @override
+  Widget build(BuildContext context) => Transform.scale(
+    scaleX: 1 - squash * 0.12,
+    scaleY: 1 + squash * 0.12,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          center: const Alignment(-0.35, -0.4),
+          colors: [Color.lerp(AppColors.accent, Colors.white, 0.45)!, AppColors.accent],
+        ),
+        border: Border.all(color: AppColors.onAccent, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.3),
+            blurRadius: 6 + squash * 8,
+            offset: Offset(0, 3 + squash * 6),
+          ),
+        ],
+      ),
+      child: FittedBox(
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(Icons.music_note_rounded, color: AppColors.onAccent),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Die extends StatelessWidget {
+  const _Die({required this.value, required this.turn});
+
+  final int value;
+
+  /// How far through its spin it is, 0–1 (negative turns the other way).
+  final double turn;
+
+  // Which of the 3 × 3 spots each face shows.
+  static const _pips = {
+    1: [4],
+    2: [0, 8],
+    3: [0, 4, 8],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8],
+  };
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$value',
+    child: Transform.rotate(
+      angle: Curves.easeOutCubic.transform(turn.abs()) * math.pi * 4 * turn.sign,
+      child: Container(
+        width: 44,
+        height: 44,
+        padding: const EdgeInsets.all(7),
+        decoration: BoxDecoration(
+          color: AppColors.inverse,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 3))],
+        ),
+        child: GridView.count(
+          crossAxisCount: 3,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          children: [
+            for (var i = 0; i < 9; i++)
+              Center(
+                child: _pips[value]!.contains(i)
+                    ? Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(color: AppColors.onInverse, shape: BoxShape.circle),
+                      )
+                    : null,
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({super.key, required this.outcome, required this.total, required this.onRollAgain});
+
+  final GachaOutcome outcome;
+  final int total;
+  final VoidCallback onRollAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PlayerScope.identity(context);
+    final text = Theme.of(context).textTheme;
+    final title = outcome.chance != null ? _chanceName(outcome.chance!) : _nameOf(outcome.space);
+    final tracks = outcome.tracks;
+    final group = MusicGacha.board.firstWhere((s) => s.kind == outcome.space).group;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: group == null ? AppColors.accent : _groupColor(group),
+                  foregroundColor: AppColors.onAccent,
+                  child: Icon(_iconOf(outcome.space)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr.gachaRolled(total), style: text.labelMedium?.copyWith(color: AppColors.textMuted)),
+                      Text(title, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                      if (outcome.label case final label?) Text(label, style: text.bodyMedium),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (outcome.fallback) ...[
+              const SizedBox(height: 8),
+              Text(tr.gachaFallback, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
+            ],
+            if (outcome.rollAgain) ...[
+              const SizedBox(height: 12),
+              Text(tr.gachaRollAgain, style: text.bodyLarge),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: onRollAgain,
+                icon: const Icon(Icons.casino_rounded),
+                label: Text(tr.gachaRoll),
+              ),
+            ],
+            if (tracks.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final t in tracks.take(5))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Artwork(track: t, size: 44),
+                  title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              if (tracks.length > 5)
+                Text('+${tracks.length - 5}', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => c.playList(tracks, 0, from: tr.musicGacha),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(tr.play),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      c.addToQueue(tracks);
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr.gachaAddedToQueue)));
+                    },
+                    icon: const Icon(Icons.queue_music_rounded),
+                    label: Text(tr.addToQueue),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

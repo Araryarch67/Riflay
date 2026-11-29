@@ -8618,4 +8618,78 @@ class AppLocalizationsJa extends AppLocalizations {
   String connectSpeakerHint(String device) {
     return 'ここで再生した曲(検索、ライブラリ、キュー)は $device で再生されます。YouTube の曲はそのまま再生され、自分のファイルは「共有する音楽」で自分のものとしてマークした場合のみ再生されます。';
   }
+
+  @override
+  String get musicGacha => 'ミュージックガチャ';
+
+  @override
+  String get gachaIntro => '何を聴くか迷ったら、サイコロを振ってボードに選ばせよう。';
+
+  @override
+  String get gachaRoll => 'サイコロを振る';
+
+  @override
+  String get gachaEmpty => 'ライブラリに曲を追加してから、もう一度振ってください。';
+
+  @override
+  String gachaRolled(int total) {
+    return '出た目は $total';
+  }
+
+  @override
+  String get gachaRollAgain => 'ボーナス!もう一度振れます。';
+
+  @override
+  String get gachaFallback => 'その種類の曲がライブラリにないため、ランダムな曲です。';
+
+  @override
+  String get gachaAddedToQueue => 'キューに追加しました';
+
+  @override
+  String get gachaSpaceStart => 'スタート';
+
+  @override
+  String get gachaSpaceRandom => 'ランダムな曲';
+
+  @override
+  String get gachaSpaceArtist => 'ランダムなアーティスト';
+
+  @override
+  String get gachaSpaceAlbum => 'ランダムなアルバム';
+
+  @override
+  String get gachaSpaceForgotten => 'しばらく聴いていない曲';
+
+  @override
+  String get gachaSpaceFavorite => 'お気に入り';
+
+  @override
+  String get gachaSpaceChance => 'チャンスカード';
+
+  @override
+  String get gachaSpaceShort => '短い曲';
+
+  @override
+  String get gachaSpaceLong => '長い旅';
+
+  @override
+  String get gachaSpaceLossless => 'ハイファイ';
+
+  @override
+  String get gachaSpaceRecent => '最近追加';
+
+  @override
+  String get gachaChanceThreeRandom => 'ランダムに3曲';
+
+  @override
+  String get gachaChanceRecent => '最近追加した3曲';
+
+  @override
+  String get gachaChanceAlbum => 'アルバムをまるごと';
+
+  @override
+  String get gachaChanceArtistTrio => '1組のアーティストから3曲';
+
+  @override
+  String get gachaChanceRollAgain => 'ラッキー:もう一度振る';
 }

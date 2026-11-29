@@ -15950,6 +15950,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Songs you play here, from search, your library or the queue, play on {device}. YouTube songs play there directly; your own files only once marked as yours in Shared music.'**
   String connectSpeakerHint(String device);
+
+  /// No description provided for @musicGacha.
+  ///
+  /// In en, this message translates to:
+  /// **'Music Gacha'**
+  String get musicGacha;
+
+  /// No description provided for @gachaIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t pick a song? Roll the dice and let the board choose.'**
+  String get gachaIntro;
+
+  /// No description provided for @gachaRoll.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll the dice'**
+  String get gachaRoll;
+
+  /// No description provided for @gachaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add songs to your library, then come back and roll.'**
+  String get gachaEmpty;
+
+  /// No description provided for @gachaRolled.
+  ///
+  /// In en, this message translates to:
+  /// **'You rolled {total}'**
+  String gachaRolled(int total);
+
+  /// No description provided for @gachaRollAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus! Roll again.'**
+  String get gachaRollAgain;
+
+  /// No description provided for @gachaFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'None of that kind in your library, so here\'s a random song.'**
+  String get gachaFallback;
+
+  /// No description provided for @gachaAddedToQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to queue'**
+  String get gachaAddedToQueue;
+
+  /// No description provided for @gachaSpaceStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get gachaSpaceStart;
+
+  /// No description provided for @gachaSpaceRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random song'**
+  String get gachaSpaceRandom;
+
+  /// No description provided for @gachaSpaceArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Random artist'**
+  String get gachaSpaceArtist;
+
+  /// No description provided for @gachaSpaceAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Random album'**
+  String get gachaSpaceAlbum;
+
+  /// No description provided for @gachaSpaceForgotten.
+  ///
+  /// In en, this message translates to:
+  /// **'Long forgotten'**
+  String get gachaSpaceForgotten;
+
+  /// No description provided for @gachaSpaceFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get gachaSpaceFavorite;
+
+  /// No description provided for @gachaSpaceChance.
+  ///
+  /// In en, this message translates to:
+  /// **'Chance card'**
+  String get gachaSpaceChance;
+
+  /// No description provided for @gachaSpaceShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick hits'**
+  String get gachaSpaceShort;
+
+  /// No description provided for @gachaSpaceLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Long journey'**
+  String get gachaSpaceLong;
+
+  /// No description provided for @gachaSpaceLossless.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi-Fi'**
+  String get gachaSpaceLossless;
+
+  /// No description provided for @gachaSpaceRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Just added'**
+  String get gachaSpaceRecent;
+
+  /// No description provided for @gachaChanceThreeRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Three random songs'**
+  String get gachaChanceThreeRandom;
+
+  /// No description provided for @gachaChanceRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Three fresh additions'**
+  String get gachaChanceRecent;
+
+  /// No description provided for @gachaChanceAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'A whole album'**
+  String get gachaChanceAlbum;
+
+  /// No description provided for @gachaChanceArtistTrio.
+  ///
+  /// In en, this message translates to:
+  /// **'Three from one artist'**
+  String get gachaChanceArtistTrio;
+
+  /// No description provided for @gachaChanceRollAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Lucky break: roll again'**
+  String get gachaChanceRollAgain;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

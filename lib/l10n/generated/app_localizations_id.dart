@@ -8814,4 +8814,78 @@ class AppLocalizationsId extends AppLocalizations {
   String connectSpeakerHint(String device) {
     return 'Lagu yang kamu putar di sini, dari pencarian, library, atau antrean, diputar di $device. Lagu YouTube diputar langsung di sana; file milikmu hanya jika sudah ditandai sebagai milikmu di Musik yang dibagikan.';
   }
+
+  @override
+  String get musicGacha => 'Gacha Musik';
+
+  @override
+  String get gachaIntro => 'Bingung mau putar apa? Lempar dadu, biar papan yang memilih.';
+
+  @override
+  String get gachaRoll => 'Lempar dadu';
+
+  @override
+  String get gachaEmpty => 'Tambahkan lagu ke koleksimu dulu, lalu kembali dan lempar dadunya.';
+
+  @override
+  String gachaRolled(int total) {
+    return 'Kamu dapat $total';
+  }
+
+  @override
+  String get gachaRollAgain => 'Bonus! Lempar lagi.';
+
+  @override
+  String get gachaFallback => 'Tidak ada lagu jenis itu di koleksimu, jadi ini lagu acak.';
+
+  @override
+  String get gachaAddedToQueue => 'Ditambahkan ke antrean';
+
+  @override
+  String get gachaSpaceStart => 'Start';
+
+  @override
+  String get gachaSpaceRandom => 'Lagu acak';
+
+  @override
+  String get gachaSpaceArtist => 'Artis acak';
+
+  @override
+  String get gachaSpaceAlbum => 'Album acak';
+
+  @override
+  String get gachaSpaceForgotten => 'Lama terlupa';
+
+  @override
+  String get gachaSpaceFavorite => 'Favorit';
+
+  @override
+  String get gachaSpaceChance => 'Kartu Kesempatan';
+
+  @override
+  String get gachaSpaceShort => 'Lagu kilat';
+
+  @override
+  String get gachaSpaceLong => 'Perjalanan panjang';
+
+  @override
+  String get gachaSpaceLossless => 'Hi-Fi';
+
+  @override
+  String get gachaSpaceRecent => 'Baru ditambahkan';
+
+  @override
+  String get gachaChanceThreeRandom => 'Tiga lagu acak';
+
+  @override
+  String get gachaChanceRecent => 'Tiga lagu terbaru';
+
+  @override
+  String get gachaChanceAlbum => 'Satu album penuh';
+
+  @override
+  String get gachaChanceArtistTrio => 'Tiga lagu satu artis';
+
+  @override
+  String get gachaChanceRollAgain => 'Untung: lempar lagi';
 }

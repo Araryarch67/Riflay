@@ -25,6 +25,8 @@ import '../widgets/streak_badge.dart';
 import '../widgets/track_row.dart' show openArtist;
 import 'downloads_page.dart';
 import 'layout_settings.dart';
+import 'music_gacha_page.dart';
+import '../navigation.dart' show Locations;
 import 'youtube_music_page.dart';
 import '../widgets/menus.dart';
 import '../widgets/skeleton.dart';
@@ -356,6 +358,12 @@ class HomePage extends StatelessWidget {
                         _greeting(),
                         style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.8),
                       ),
+              ),
+              // Music Gacha beside the greeting: the toolbar can be hidden, this row can't.
+              IconButton(
+                tooltip: tr.musicGacha,
+                icon: const Icon(Icons.casino_rounded),
+                onPressed: () => shell.open(const MusicGachaPage(), location: Locations.gacha),
               ),
               const StreakBadge(),
             ],
