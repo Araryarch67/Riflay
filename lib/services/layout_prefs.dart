@@ -1019,6 +1019,15 @@ class LayoutPrefs extends ChangeNotifier {
         if (!optedIn) j['visualizer'] = false;
       }
       restore(j);
+      // Phones no longer offer the desktop layouts: Rail, picked on one while they did, goes back to Classic. Only
+      // once the screen's size is known, so a tablet (which keeps them) is never taken for a phone.
+      final view = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
+      if (desktopLayout == DesktopLayout.rail &&
+          view != null &&
+          !view.physicalSize.isEmpty &&
+          !Features.desktopLayout) {
+        await applyDesktopLayout(DesktopLayout.classic);
+      }
     } catch (e) {
       debugPrint('Layout settings unreadable, using defaults: $e');
     }

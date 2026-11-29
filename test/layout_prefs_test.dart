@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/ui/player/player_glass.dart';
@@ -347,6 +348,26 @@ void main() {
     SharedPreferences.setMockInitialValues({'layout.v1': '{"visualizer":true,"visualizerStable":true}'});
     await p.load();
     expect(p.visualizer, isTrue, reason: 'a save made since is taken as it is');
+    await p.reset();
+  });
+
+  testWidgets('Rail picked on a phone goes back to Classic; a tablet and a computer keep it', (tester) async {
+    addTearDown(tester.view.reset);
+    Future<DesktopLayout> loadOn(TargetPlatform platform, Size screen) async {
+      debugDefaultTargetPlatformOverride = platform;
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = screen;
+      SharedPreferences.setMockInitialValues({'layout.v1': '{"desktopLayout":"rail","centeredSearch":true}'});
+      await p.load();
+      debugDefaultTargetPlatformOverride = null;
+      return p.desktopLayout;
+    }
+
+    expect(await loadOn(TargetPlatform.android, const Size(400, 860)), DesktopLayout.classic);
+    expect(p.centeredSearch, isFalse, reason: "Classic's parts come back with it");
+    expect(await loadOn(TargetPlatform.android, const Size(1280, 800)), DesktopLayout.rail, reason: 'a tablet');
+    expect(await loadOn(TargetPlatform.windows, const Size(400, 860)), DesktopLayout.rail);
     await p.reset();
   });
 

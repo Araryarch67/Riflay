@@ -746,7 +746,13 @@ abstract final class SettingsOptions {
       available: () => Features.phoneLayout,
       parent: 'tabBar',
     ),
-    SettingsOption('desktopLayout', .layout, (t) => t.desktopLayout, subtitle: (t) => t.desktopLayoutHint),
+    SettingsOption(
+      'desktopLayout',
+      .layout,
+      (t) => t.desktopLayout,
+      subtitle: (t) => t.desktopLayoutHint,
+      available: () => Features.desktopLayout,
+    ),
     SettingsOption(
       'fullHeightRail',
       .layout,
