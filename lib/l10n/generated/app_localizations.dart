@@ -7401,6 +7401,96 @@ abstract class AppLocalizations {
   /// **'{artist}\nPlayed {count} times on {day}.'**
   String wrapPlayedTimesOn(String artist, int count, String day);
 
+  /// No description provided for @wrapTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get wrapTheme;
+
+  /// No description provided for @wrapThemeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrap theme'**
+  String get wrapThemeTitle;
+
+  /// No description provided for @wrapThemeCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover glow'**
+  String get wrapThemeCover;
+
+  /// No description provided for @wrapThemeCoverColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover colours'**
+  String get wrapThemeCoverColors;
+
+  /// No description provided for @wrapThemeNeon.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon'**
+  String get wrapThemeNeon;
+
+  /// No description provided for @wrapThemeVaporwave.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaporwave'**
+  String get wrapThemeVaporwave;
+
+  /// No description provided for @wrapThemeEditorial.
+  ///
+  /// In en, this message translates to:
+  /// **'Editorial'**
+  String get wrapThemeEditorial;
+
+  /// No description provided for @wrapThemeCassette.
+  ///
+  /// In en, this message translates to:
+  /// **'Cassette'**
+  String get wrapThemeCassette;
+
+  /// No description provided for @wrapThemeVinyl.
+  ///
+  /// In en, this message translates to:
+  /// **'Vinyl'**
+  String get wrapThemeVinyl;
+
+  /// No description provided for @wrapThemePoster.
+  ///
+  /// In en, this message translates to:
+  /// **'80s poster'**
+  String get wrapThemePoster;
+
+  /// No description provided for @wrapThemeMono.
+  ///
+  /// In en, this message translates to:
+  /// **'Monochrome'**
+  String get wrapThemeMono;
+
+  /// No description provided for @wrapThemePastel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pastel'**
+  String get wrapThemePastel;
+
+  /// No description provided for @wrapThemeGalaxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Galaxy'**
+  String get wrapThemeGalaxy;
+
+  /// No description provided for @wrapThemeRiso.
+  ///
+  /// In en, this message translates to:
+  /// **'Risograph'**
+  String get wrapThemeRiso;
+
+  /// No description provided for @wrapThemeTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal'**
+  String get wrapThemeTerminal;
+
   /// No description provided for @wrapNewThisMonth.
   ///
   /// In en, this message translates to:
