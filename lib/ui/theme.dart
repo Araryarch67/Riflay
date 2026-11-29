@@ -776,10 +776,18 @@ ThemeData buildAppTheme({String? fontFamily}) {
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.accent,
-        side: BorderSide(color: AppColors.border),
-      ),
+      style: OutlinedButton.styleFrom(foregroundColor: AppColors.accent, side: BorderSide(color: cs.outline)),
+    ),
+    // Material 3 FAB: primary container, 16 dp corners, a low shadow (a black one at 6 read as a border on dark).
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: cs.primaryContainer,
+      foregroundColor: cs.onPrimaryContainer,
+      elevation: 3,
+      focusElevation: 3,
+      hoverElevation: 4,
+      highlightElevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(16)),
+      extendedTextStyle: text.labelLarge,
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: AppColors.accent)),
     navigationBarTheme: NavigationBarThemeData(
