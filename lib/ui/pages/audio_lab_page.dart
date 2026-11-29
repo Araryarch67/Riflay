@@ -17,6 +17,7 @@ import '../../services/player_controller.dart';
 import '../theme.dart';
 import '../widgets/frosted.dart';
 import '../widgets/menus.dart';
+import 'sound_settings.dart' show SettingsCard, SettingsSection, settingsMuted;
 
 /// Opens the audio lab over whatever is showing (Settings or the expanded player's side panel).
 Future<void> openAudioLab(BuildContext context) {
@@ -265,49 +266,10 @@ class _AudioLabPageState extends State<AudioLabPage> {
     return ListenableBuilder(listenable: audio, builder: (context, _) => _page(context, audio));
   }
 
-  /// A section of the lab: a rounded tonal card, its icon in a tonal circle beside its title, [trailing] at the end.
-  Widget _card({required IconData icon, required String title, Widget? trailing, required List<Widget> children}) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(28),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: scheme.secondaryContainer,
-                  foregroundColor: scheme.onSecondaryContainer,
-                  child: Icon(icon, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                ?trailing,
-              ],
-            ),
-            const SizedBox(height: 14),
-            ...children,
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _page(BuildContext context, AudioEngine audio) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final muted = text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
-    final small = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final muted = settingsMuted(context);
     final bands = _draft ?? audio.bands;
     _picked = _picked.clamp(0, bands.length - 1);
     // The bands' curve is drawn either way (faint while the equalizer is off); what the headphone becomes counts it
@@ -326,241 +288,295 @@ class _AudioLabPageState extends State<AudioLabPage> {
     final locked = audio.bitPerfect;
     final band = bands[_picked];
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    const inset = EdgeInsets.fromLTRB(16, 12, 16, 12);
 
-    final graph = _card(
-      icon: Icons.show_chart_rounded,
+    final graph = SettingsSection(
       title: _name ?? tr.labResponse,
-      trailing: IconButton.filledTonal(
-        tooltip: tr.labExport,
-        onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: AudioLab.parametricText(bands)));
-          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.labCopied)));
-        },
-        icon: const Icon(Icons.content_copy_rounded),
+      trailing: Tooltip(
+        message: tr.labExport,
+        child: TextButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: AudioLab.parametricText(bands)));
+            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.labCopied)));
+          },
+          icon: const Icon(Icons.content_copy_rounded, size: 18),
+          label: Text(tr.copy),
+        ),
       ),
-      children: [
-        AspectRatio(
-          aspectRatio: wide ? 2 : 1.45,
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 14, 14, 6),
-              child: _Graph(
-                headphone: hp,
-                target: tg,
-                eq: eq,
-                curve: curve,
-                applied: applied,
-                bands: bands,
-                picked: _picked,
-                colours: colours,
-                grid: scheme.outlineVariant,
-                label: text.labelSmall!.copyWith(color: scheme.onSurfaceVariant),
-                enabled: !locked,
-                onPick: (i) => setState(() => _picked = i),
-                onMove: _edit,
-                onEnd: () => unawaited(_settle()),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 16,
-          runSpacing: 6,
-          children: [
-            if (hp != null) _Legend(colour: colours.headphone, label: _name ?? tr.labHeadphone),
-            if (tg != null) _Legend(colour: colours.target, label: _target!.name),
-            if (hp != null) _Legend(colour: colours.after, label: tr.labWithEq),
-            _Legend(colour: colours.eq, label: tr.equalizer),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(hp != null && tg != null ? tr.labGap(worst.toStringAsFixed(1)) : tr.labDragHint, style: small),
-        if (_error case final error?) ...[
-          const SizedBox(height: 8),
-          Text(error, style: muted?.copyWith(color: scheme.error)),
-        ],
-      ],
-    );
-
-    final equalizer = _card(
-      icon: Icons.equalizer_rounded,
-      title: tr.equalizer,
-      trailing: Switch(value: audio.eqEnabled, onChanged: locked ? null : (v) => audio.setEqEnabled(v)),
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (var i = 0; i < bands.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(_hz(bands[i].frequency)),
-                    selected: i == _picked,
-                    showCheckmark: false,
-                    onSelected: (_) => setState(() => _picked = i),
+      child: SettingsCard(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 16, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AspectRatio(
+                  aspectRatio: wide ? 2.4 : 1.45,
+                  child: _Graph(
+                    headphone: hp,
+                    target: tg,
+                    eq: eq,
+                    curve: curve,
+                    applied: applied,
+                    bands: bands,
+                    picked: _picked,
+                    colours: colours,
+                    grid: AppColors.border,
+                    label: text.labelSmall!.copyWith(color: AppColors.textSecondary),
+                    enabled: !locked,
+                    onPick: (i) => setState(() => _picked = i),
+                    onMove: _edit,
+                    onEnd: () => unawaited(_settle()),
                   ),
                 ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        _Knob(
-          label: tr.labFrequency,
-          value: math.log(band.frequency / 20) / math.log(1000),
-          shown: '${_hz(band.frequency)}Hz',
-          enabled: !locked,
-          onChanged: (t) => _edit(_picked, band.copyWith(frequency: (20 * math.pow(1000, t)).roundToDouble())),
-          onEnd: () => unawaited(_settle()),
-        ),
-        _Knob(
-          label: tr.labGain,
-          value: (band.gain + 12) / 24,
-          shown: '${band.gain > 0 ? '+' : ''}${band.gain.toStringAsFixed(1)} dB',
-          enabled: !locked,
-          onChanged: (t) => _edit(_picked, band.copyWith(gain: ((t * 24 - 12) * 10).roundToDouble() / 10)),
-          onEnd: () => unawaited(_settle()),
-        ),
-        _Knob(
-          label: 'Q',
-          value: math.log(band.q / 0.3) / math.log(8 / 0.3),
-          shown: band.q.toStringAsFixed(2),
-          enabled: !locked,
-          onChanged: (t) => _edit(_picked, band.copyWith(q: (0.3 * math.pow(8 / 0.3, t) * 100).roundToDouble() / 100)),
-          onEnd: () => unawaited(_settle()),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: hp == null || tg == null || _busy || locked ? null : _fitToTarget,
-                icon: const Icon(Icons.auto_fix_high_rounded),
-                label: Text(tr.labFitTarget),
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 0, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 6,
+                        children: [
+                          if (hp != null) _Legend(colour: colours.headphone, label: _name ?? tr.labHeadphone),
+                          if (tg != null) _Legend(colour: colours.target, label: _target!.name),
+                          if (hp != null) _Legend(colour: colours.after, label: tr.labWithEq),
+                          _Legend(colour: colours.eq, label: tr.equalizer),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        hp != null && tg != null ? tr.labGap(worst.toStringAsFixed(1)) : tr.labDragHint,
+                        style: muted,
+                      ),
+                      if (_error case final error?) ...[
+                        const SizedBox(height: 8),
+                        Text(error, style: muted?.copyWith(color: scheme.error)),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            FilledButton.tonal(onPressed: locked ? null : () => audio.applyPreset('Flat'), child: Text(tr.reset)),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
 
-    final headphone = _card(
-      icon: Icons.headphones_rounded,
-      title: tr.labHeadphone,
-      children: [
-        SegmentedButton<_Source>(
-          segments: [
-            const ButtonSegment(value: _Source.autoEq, label: Text('AutoEQ')),
-            const ButtonSegment(value: _Source.squig, label: Text('squig.link')),
-            ButtonSegment(value: _Source.file, label: Text(tr.labSourceFile)),
-          ],
-          selected: {_source},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() => _source = s.first),
-        ),
-        const SizedBox(height: 12),
-        if (_source == _Source.squig) ...[
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final site in AudioLab.squigSites)
-                ChoiceChip(
-                  label: Text(site.name),
-                  selected: _site.text.trim() == site.url,
-                  onSelected: _busy
-                      ? null
-                      : (_) {
-                          setState(() => _site.text = site.url);
-                          unawaited(_pickHeadphone());
-                        },
+    final equalizer = SettingsSection(
+      title: tr.eqBands,
+      trailing: TextButton.icon(
+        onPressed: locked ? null : () => audio.applyPreset('Flat'),
+        icon: const Icon(Icons.restart_alt_rounded, size: 18),
+        label: Text(tr.reset),
+      ),
+      child: SettingsCard(
+        children: [
+          SwitchListTile(
+            secondary: const Icon(Icons.equalizer_rounded),
+            title: Text(tr.equalizer),
+            value: audio.eqEnabled,
+            onChanged: locked ? null : (v) => audio.setEqEnabled(v),
+          ),
+          Padding(
+            padding: inset,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                OptionPicker<int>(
+                  value: _picked,
+                  options: [
+                    for (var i = 0; i < bands.length; i++)
+                      (i, '${tr.bandNumber('${i + 1}')} · ${hzLabel(bands[i].frequency)} Hz'),
+                  ],
+                  onChanged: (i) => setState(() => _picked = i),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _site,
-            decoration: InputDecoration(
-              labelText: tr.labSite,
-              hintText: 'name.squig.link',
-              filled: true,
-              isDense: true,
-              prefixIcon: const Icon(Icons.public_rounded),
+                const SizedBox(height: 8),
+                SliderRow(
+                  label: tr.labFrequency,
+                  value: band.frequency,
+                  min: 20,
+                  max: 20000,
+                  log: true,
+                  digits: 0,
+                  unit: 'Hz',
+                  onChanged: locked ? null : (v) => _edit(_picked, band.copyWith(frequency: v.roundToDouble())),
+                  onEnd: () => unawaited(_settle()),
+                ),
+                SliderRow(
+                  label: tr.labGain,
+                  value: band.gain,
+                  min: -12,
+                  max: 12,
+                  signed: true,
+                  unit: 'dB',
+                  onChanged: locked ? null : (v) => _edit(_picked, band.copyWith(gain: (v * 10).roundToDouble() / 10)),
+                  onEnd: () => unawaited(_settle()),
+                ),
+                SliderRow(
+                  label: 'Q',
+                  value: band.q,
+                  min: 0.3,
+                  max: 8,
+                  log: true,
+                  digits: 2,
+                  onChanged: locked ? null : (v) => _edit(_picked, band.copyWith(q: (v * 100).roundToDouble() / 100)),
+                  onEnd: () => unawaited(_settle()),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: hp == null || tg == null || _busy || locked ? null : _fitToTarget,
+                    icon: const Icon(Icons.auto_fix_high_rounded),
+                    label: Text(tr.labFitTarget),
+                  ),
+                ),
+              ],
             ),
-            keyboardType: TextInputType.url,
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => unawaited(_pickHeadphone()),
           ),
-          const SizedBox(height: 12),
         ],
-        Material(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(20),
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
+      ),
+    );
+
+    final headphone = SettingsSection(
+      title: tr.labHeadphone,
+      child: SettingsCard(
+        children: [
+          Padding(
+            padding: inset,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SegmentedButton<_Source>(
+                  segments: [
+                    const ButtonSegment(value: _Source.autoEq, label: Text('AutoEQ')),
+                    const ButtonSegment(value: _Source.squig, label: Text('squig.link')),
+                    ButtonSegment(value: _Source.file, label: Text(tr.labSourceFile)),
+                  ],
+                  selected: {_source},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) => setState(() => _source = s.first),
+                ),
+                if (_source == _Source.squig) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final site in AudioLab.squigSites)
+                        ChoiceChip(
+                          label: Text(site.name),
+                          selected: _site.text.trim() == site.url,
+                          onSelected: _busy
+                              ? null
+                              : (_) {
+                                  setState(() => _site.text = site.url);
+                                  unawaited(_pickHeadphone());
+                                },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _site,
+                    decoration: InputDecoration(
+                      labelText: tr.labSite,
+                      hintText: 'name.squig.link',
+                      filled: true,
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.public_rounded),
+                    ),
+                    keyboardType: TextInputType.url,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => unawaited(_pickHeadphone()),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          ListTile(
             leading: Icon(_source == _Source.file ? Icons.upload_file_rounded : Icons.search_rounded),
             title: Text(_name ?? (_source == _Source.file ? tr.labChooseFile : tr.labPick)),
-            subtitle: _from == null ? null : Text(_from!, style: small),
+            subtitle: _from == null ? null : Text(_from!, style: muted),
             trailing: _busy
                 ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.chevron_right_rounded),
             onTap: _busy ? null : () => unawaited(_source == _Source.file ? _pickFile() : _pickHeadphone()),
           ),
-        ),
-      ],
+        ],
+      ),
     );
 
-    final target = _card(
-      icon: Icons.adjust_rounded,
+    final target = SettingsSection(
       title: tr.labTarget,
-      children: [
-        LayoutBuilder(
-          // As wide as the card lets it be: the pill's own padding and arrow take about fifty points.
-          builder: (context, box) => Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OptionPicker<LabCurve?>(
-              value: _target,
-              maxWidth: math.max(80, box.maxWidth - 56),
-              options: [(null, tr.labNone), for (final t in _targets) (t, '${t.name} · ${t.source}')],
-              onChanged: _busy ? null : (t) => unawaited(_run(() => _loadTarget(t))),
+      trailing: TextButton.icon(
+        onPressed: _bass == 0 && _tilt == 0
+            ? null
+            : () => setState(() {
+                _bass = 0;
+                _tilt = 0;
+              }),
+        icon: const Icon(Icons.restart_alt_rounded, size: 18),
+        label: Text(tr.reset),
+      ),
+      child: SettingsCard(
+        children: [
+          Padding(
+            padding: inset,
+            child: LayoutBuilder(
+              // As wide as the card lets it be: the pill's own padding and arrow take about fifty points.
+              builder: (context, box) => Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OptionPicker<LabCurve?>(
+                  value: _target,
+                  maxWidth: math.max(80, box.maxWidth - 56),
+                  options: [(null, tr.labNone), for (final t in _targets) (t, '${t.name} · ${t.source}')],
+                  onChanged: _busy ? null : (t) => unawaited(_run(() => _loadTarget(t))),
+                ),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FilledButton.tonalIcon(
-            onPressed: _busy || _source == _Source.file ? null : () => unawaited(_pickTargetHeadphone()),
-            icon: const Icon(Icons.compare_arrows_rounded),
-            label: Text(tr.labTargetHeadphone),
+          ListTile(
+            leading: const Icon(Icons.compare_arrows_rounded),
+            title: Text(tr.labTargetHeadphone),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            enabled: !_busy && _source != _Source.file,
+            onTap: () => unawaited(_pickTargetHeadphone()),
           ),
-        ),
-        if (_inEar != null && _target?.inEar != null && _target!.inEar != _inEar) ...[
-          const SizedBox(height: 8),
-          Text(tr.labKindMismatch, style: small),
+          if (_inEar != null && _target?.inEar != null && _target!.inEar != _inEar)
+            Padding(
+              padding: inset,
+              child: Text(tr.labKindMismatch, style: muted),
+            ),
+          if (_target != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), // with SliderRow's own 4: the card's 12
+              child: Column(
+                children: [
+                  SliderRow(
+                    label: tr.labBass,
+                    value: _bass,
+                    min: -6,
+                    max: 12,
+                    signed: true,
+                    unit: 'dB',
+                    onChanged: (v) => setState(() => _bass = (v * 2).roundToDouble() / 2),
+                  ),
+                  SliderRow(
+                    label: tr.labTilt,
+                    value: _tilt,
+                    min: -1.5,
+                    max: 1.5,
+                    signed: true,
+                    unit: 'dB/oct',
+                    onChanged: (v) => setState(() => _tilt = (v * 10).roundToDouble() / 10),
+                  ),
+                ],
+              ),
+            ),
         ],
-        if (_target != null) ...[
-          const SizedBox(height: 8),
-          _Knob(
-            label: tr.labBass,
-            value: (_bass + 6) / 18,
-            shown: '${_bass > 0 ? '+' : ''}${_bass.toStringAsFixed(1)} dB',
-            enabled: true,
-            onChanged: (t) => setState(() => _bass = ((t * 18 - 6) * 2).roundToDouble() / 2),
-          ),
-          _Knob(
-            label: tr.labTilt,
-            value: (_tilt + 1.5) / 3,
-            shown: '${_tilt > 0 ? '+' : ''}${_tilt.toStringAsFixed(1)} dB/oct',
-            enabled: true,
-            onChanged: (t) => setState(() => _tilt = ((t * 3 - 1.5) * 10).roundToDouble() / 10),
-          ),
-        ],
-      ],
+      ),
     );
 
     return Scaffold(
@@ -578,35 +594,29 @@ class _AudioLabPageState extends State<AudioLabPage> {
             ),
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                 child: Text(tr.audioLabSubtitle, style: muted),
               ),
               graph,
-              const SizedBox(height: 12),
               if (wide)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: equalizer),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 16),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [headphone, const SizedBox(height: 12), target],
-                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [headphone, target]),
                     ),
                   ],
                 )
               else ...[
                 equalizer,
-                const SizedBox(height: 12),
                 headphone,
-                const SizedBox(height: 12),
                 target,
               ],
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 20, 4, 0),
-                child: Text(tr.labCredits, style: small),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(tr.labCredits, style: muted),
               ),
             ],
           ),
@@ -616,46 +626,140 @@ class _AudioLabPageState extends State<AudioLabPage> {
   }
 }
 
-String _hz(double f) => f >= 1000 ? '${(f / 1000).toStringAsFixed(f >= 10000 ? 0 : 1)}k' : f.round().toString();
+/// A frequency as the equalizer labels it: 31, 250, 1k, 1.5k, 16k.
+String hzLabel(double f) =>
+    f >= 1000 ? '${(f / 1000).toStringAsFixed(f % 1000 == 0 || f >= 10000 ? 0 : 1)}k' : f.round().toString();
 
-/// A setting on one line: its name, a slider over 0–1, and its value as shown.
-class _Knob extends StatelessWidget {
-  const _Knob({
+/// A setting on one line: its name, a slider, and its value in a box to type into (Enter or leaving the box sets
+/// it). [log] spaces the slider by octaves. Null [onChanged] disables it; [onEnd] follows a drag or a typed value.
+class SliderRow extends StatefulWidget {
+  const SliderRow({
+    super.key,
     required this.label,
     required this.value,
-    required this.shown,
-    required this.enabled,
+    required this.min,
+    required this.max,
     required this.onChanged,
+    this.unit = '',
+    this.digits = 1,
+    this.signed = false,
+    this.log = false,
     this.onEnd,
   });
 
-  final String label, shown;
-  final double value;
-  final bool enabled;
-  final ValueChanged<double> onChanged;
+  final String label, unit;
+  final double value, min, max;
+  final int digits;
+  final bool signed, log;
+  final ValueChanged<double>? onChanged;
   final VoidCallback? onEnd;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      SizedBox(width: 92, child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
-      Expanded(
-        child: Slider(
-          value: value.clamp(0, 1),
-          onChanged: enabled ? onChanged : null,
-          onChangeEnd: onEnd == null ? null : (_) => onEnd!(),
+  State<SliderRow> createState() => _SliderRowState();
+}
+
+class _SliderRowState extends State<SliderRow> {
+  final _field = TextEditingController();
+  final _focus = FocusNode();
+
+  String get _shown => '${widget.signed && widget.value > 0 ? '+' : ''}${widget.value.toStringAsFixed(widget.digits)}';
+
+  @override
+  void initState() {
+    super.initState();
+    _field.text = _shown;
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _submit(_field.text);
+    });
+  }
+
+  @override
+  void didUpdateWidget(SliderRow old) {
+    super.didUpdateWidget(old);
+    if (!_focus.hasFocus && _field.text != _shown) _field.text = _shown;
+  }
+
+  @override
+  void dispose() {
+    _field.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  double _t(double v) => widget.log
+      ? math.log(v / widget.min) / math.log(widget.max / widget.min)
+      : (v - widget.min) / (widget.max - widget.min);
+
+  double _v(double t) =>
+      widget.log ? widget.min * math.pow(widget.max / widget.min, t) : widget.min + t * (widget.max - widget.min);
+
+  void _submit(String s) {
+    // Untouched: leaving the box must not turn an automatic value (the headroom's) into a fixed one.
+    if (s.trim() == _shown) return;
+    final v = double.tryParse(s.replaceAll(',', '.').replaceAll('+', '').trim());
+    if (v != null && widget.onChanged != null) {
+      widget.onChanged!(v.clamp(widget.min, widget.max).toDouble());
+      widget.onEnd?.call();
+    }
+    _field.text = _shown;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final enabled = widget.onChanged != null;
+    final slider = Slider(
+      value: _t(widget.value).clamp(0.0, 1.0),
+      onChanged: enabled ? (t) => widget.onChanged!(_v(t)) : null,
+      onChangeEnd: widget.onEnd == null ? null : (_) => widget.onEnd!(),
+    );
+    final field = SizedBox(
+      width: 104,
+      child: TextField(
+        controller: _field,
+        focusNode: _focus,
+        enabled: enabled,
+        textAlign: TextAlign.end,
+        keyboardType: TextInputType.numberWithOptions(signed: widget.min < 0, decimal: widget.digits > 0),
+        style: text.bodyMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        decoration: InputDecoration(
+          isDense: true,
+          suffixText: widget.unit.isEmpty ? null : ' ${widget.unit}',
+          suffixStyle: settingsMuted(context),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         ),
+        onSubmitted: _submit,
       ),
-      SizedBox(
-        width: 92,
-        child: Text(
-          shown,
-          textAlign: TextAlign.end,
-          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
-        ),
+    );
+    final label = Text(widget.label, style: text.bodyMedium);
+    // A narrow card puts the name over the slider, so the slider keeps its length.
+    // 4 above and below: 8 between two rows' boxes.
+    return LayoutBuilder(
+      builder: (context, box) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: box.maxWidth < 360
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  label,
+                  Row(
+                    children: [
+                      Expanded(child: slider),
+                      field,
+                    ],
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  SizedBox(width: 140, child: label),
+                  Expanded(child: slider),
+                  field,
+                ],
+              ),
       ),
-    ],
-  );
+    );
+  }
 }
 
 class _Legend extends StatelessWidget {
@@ -943,7 +1047,7 @@ class _PickSheetState extends State<_PickSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary);
+    final muted = settingsMuted(context);
     final words = _query.text.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     final found = words.isEmpty
         ? widget.items.take(200).toList()
