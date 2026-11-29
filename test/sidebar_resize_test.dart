@@ -120,7 +120,7 @@ void main() {
 
     expect(sidebar, findsNothing);
     expect(find.byType(NowPlayingSidePanel), findsOneWidget);
-    expect(find.byType(SliverGrid), findsOneWidget);
+    expect(find.byType(SliverGrid), findsWidgets, reason: 'All has a grid per section');
     expect(find.text('Morning mix'), findsOneWidget);
     expect(find.text('Evening mix'), findsOneWidget);
     expect(tester.getSize(search).height, 40);

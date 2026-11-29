@@ -132,6 +132,8 @@ void main() {
     const MethodChannel('plugins.flutter.io/path_provider'),
     (_) async => Directory.systemTemp.path,
   );
+  // The library remembers the last type picked; every test starts on All.
+  setUp(() => LayoutPrefs.instance.libraryChip = '');
 
   testWidgets('Library search finds songs inside local and online playlists', (tester) async {
     final player = await _controller(
@@ -188,9 +190,7 @@ void main() {
     expect(find.text('Related track'), findsOneWidget);
   });
 
-  testWidgets('expanded Library shows artists, online playlists, local music and smart collections in order', (
-    tester,
-  ) async {
+  testWidgets('expanded Library shows its playlists, artists and local music in sections, in order', (tester) async {
     final c = await _controller(
       tester,
       online: const YoutubeMusicLibrary(
@@ -206,14 +206,15 @@ void main() {
     final opened = <Widget>[];
     await tester.pumpWidget(_app(c, const LibraryList(full: true), open: (page, {location}) => opened.add(page)));
     await tester.pumpAndSettle();
+    // One section per type: playlists (smart ones last), the artists' carousel, then the music on this device.
     final items = [
-      'Followed artist',
-      'Someone',
       'Online mix',
       'Local mix',
+      tr.qualityLossless,
+      'Followed artist',
+      'Someone',
       'Rock',
       tr.musicFolders,
-      tr.qualityLossless,
     ];
     final sorted = items.toList()
       ..sort((a, b) {
@@ -226,6 +227,8 @@ void main() {
       expect(find.ancestor(of: find.text(artist), matching: find.byType(Card)), findsNothing);
     }
     expect(find.ancestor(of: find.text('Online mix'), matching: find.byType(Card)), findsOneWidget);
+    await tester.ensureVisible(find.text(tr.musicFolders));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(tr.musicFolders));
     expect((opened.single as SettingsTopicPage).section, SettingsTopic.library);
 
@@ -290,6 +293,9 @@ void main() {
       await c.load();
     });
     await tester.pumpWidget(_app(c, const LibraryList()));
+    // The phone opens on the grid; the order reads down the list.
+    await tester.tap(find.byTooltip('List view'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sort playlists'));
@@ -358,6 +364,53 @@ void main() {
       final folders = LibraryViews(_library, 0).foldersOf(const ['/a/Music', '/b/Music']);
       expect(Locations.collection(folders[0]), isNot(Locations.collection(folders[1])));
     });
+  });
+
+  testWidgets('Library switches between its types and remembers the last one', (tester) async {
+    final c = await _controller(tester);
+    Future<void> show(Widget library) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_app(c, library));
+      await tester.pumpAndSettle();
+    }
+
+    bool selected(String label) => tester.widget<FilterChip>(find.widgetWithText(FilterChip, label)).selected;
+    Future<void> pick(String label) async {
+      await tester.tap(find.widgetWithText(FilterChip, label));
+      await tester.pumpAndSettle();
+    }
+
+    await show(const LibraryList());
+    expect(selected(tr.all), isTrue);
+    expect(find.text(tr.allSongs), findsOneWidget, reason: 'All opens on its shortcut tiles');
+
+    await pick(tr.artists);
+    expect(selected(tr.artists), isTrue);
+    expect(find.text(tr.yourArtists), findsOneWidget);
+    expect(find.text('Someone'), findsOneWidget);
+    expect(find.text(tr.allSongs), findsNothing);
+    expect(LayoutPrefs.instance.libraryChip, 'artists');
+
+    await pick(tr.albums);
+    expect(find.text(tr.yourAlbums), findsOneWidget);
+    expect(find.text('Someone'), findsNothing);
+
+    await pick(tr.local);
+    expect(find.text(tr.onThisDevice), findsOneWidget);
+    expect(find.text('Rock'), findsOneWidget);
+    expect(find.byTooltip(tr.gridView), findsNothing, reason: 'Local is always a list');
+
+    // A new library (the phone tab again, or the desktop page) opens where the person left it.
+    await show(const LibraryList());
+    expect(selected(tr.local), isTrue);
+    await show(const LibraryList(full: true));
+    expect(selected(tr.local), isTrue);
+    expect(find.text(tr.onThisDevice), findsOneWidget);
+
+    await pick(tr.all);
+    expect(find.text(tr.onThisDevice), findsNothing);
+    expect(find.text(tr.allSongs), findsOneWidget);
+    expect(LayoutPrefs.instance.libraryChip, '');
   });
 
   testWidgets('Library › Local lists the music folders and Downloaded, and a folder opens its songs', (tester) async {

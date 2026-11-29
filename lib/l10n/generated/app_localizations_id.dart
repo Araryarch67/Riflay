@@ -8622,4 +8622,26 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get androidAutoVoiceSubtitle => 'Mendukung pencarian suara Google Assistant di seluruh koleksimu.';
+
+  @override
+  String get onThisDevice => 'Di perangkat ini';
+
+  @override
+  String get yourDownloads => 'Unduhanmu';
+
+  @override
+  String artistsCount(int count) {
+    return '$count artis';
+  }
+
+  @override
+  String albumsCount(int count) {
+    return '$count album';
+  }
+
+  @override
+  String get listView => 'Tampilan daftar';
+
+  @override
+  String get gridView => 'Tampilan grid';
 }

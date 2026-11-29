@@ -2592,5 +2592,11 @@
   "androidAutoBrowseTitle": "車載ライブラリフォルダ",
   "androidAutoBrowseSubtitle": "プレイリスト・アルバム・アーティスト・高評価・最近再生した曲・すべての曲を表示します。",
   "androidAutoVoiceTitle": "音声コマンド",
-  "androidAutoVoiceSubtitle": "Google アシスタントによるライブラリ内の音声検索に対応しています。"
+  "androidAutoVoiceSubtitle": "Google アシスタントによるライブラリ内の音声検索に対応しています。",
+  "onThisDevice": "このデバイス",
+  "yourDownloads": "ダウンロード済み",
+  "artistsCount": "{count}人のアーティスト",
+  "albumsCount": "{count}枚のアルバム",
+  "listView": "リスト表示",
+  "gridView": "グリッド表示"
 }

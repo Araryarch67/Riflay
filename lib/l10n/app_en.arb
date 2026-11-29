@@ -4370,5 +4370,13 @@
   "androidAutoBrowseTitle": "Car library folders",
   "androidAutoBrowseSubtitle": "Exposes Playlists, Albums, Artists, Liked music, Recently played and Songs.",
   "androidAutoVoiceTitle": "Voice commands",
-  "androidAutoVoiceSubtitle": "Supports Google Assistant play-by-name voice search across your library."
+  "androidAutoVoiceSubtitle": "Supports Google Assistant play-by-name voice search across your library.",
+  "onThisDevice": "On this device",
+  "yourDownloads": "Your downloads",
+  "artistsCount": "{count, plural, =1{1 artist} other{{count} artists}}",
+  "@artistsCount": { "placeholders": { "count": { "type": "int" } } },
+  "albumsCount": "{count, plural, =1{1 album} other{{count} albums}}",
+  "@albumsCount": { "placeholders": { "count": { "type": "int" } } },
+  "listView": "List view",
+  "gridView": "Grid view"
 }

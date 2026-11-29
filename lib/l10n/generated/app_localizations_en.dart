@@ -8686,4 +8686,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get androidAutoVoiceSubtitle => 'Supports Google Assistant play-by-name voice search across your library.';
+
+  @override
+  String get onThisDevice => 'On this device';
+
+  @override
+  String get yourDownloads => 'Your downloads';
+
+  @override
+  String artistsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count artists', one: '1 artist');
+    return '$_temp0';
+  }
+
+  @override
+  String albumsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count albums', one: '1 album');
+    return '$_temp0';
+  }
+
+  @override
+  String get listView => 'List view';
+
+  @override
+  String get gridView => 'Grid view';
 }

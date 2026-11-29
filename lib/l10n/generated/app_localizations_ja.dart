@@ -8426,4 +8426,26 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get androidAutoVoiceSubtitle => 'Google アシスタントによるライブラリ内の音声検索に対応しています。';
+
+  @override
+  String get onThisDevice => 'このデバイス';
+
+  @override
+  String get yourDownloads => 'ダウンロード済み';
+
+  @override
+  String artistsCount(int count) {
+    return '$count人のアーティスト';
+  }
+
+  @override
+  String albumsCount(int count) {
+    return '$count枚のアルバム';
+  }
+
+  @override
+  String get listView => 'リスト表示';
+
+  @override
+  String get gridView => 'グリッド表示';
 }
