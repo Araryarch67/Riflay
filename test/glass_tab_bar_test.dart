@@ -293,7 +293,7 @@ void main() {
     expect(selectedTab('Settings'), findsOneWidget);
     expect(indicator, findsNothing);
   });
-  for (final (tab, label) in const [(PhoneTab.home, 'Home'), (PhoneTab.downloads, 'Downloads')]) {
+  for (final (tab, label) in const [(PhoneTab.home, 'Home'), (PhoneTab.library, 'Library')]) {
     testWidgets("the open tab's icon and small name sit inside its pill: $label", (tester) async {
       await show(tester, const Size(360, 640), tab: tab);
       final icon = tester.getRect(find.descendant(of: find.byTooltip(label), matching: find.byType(Icon)).first);

@@ -24,7 +24,6 @@ import 'pages/collection_page.dart';
 import 'pages/equalizer_page.dart';
 import 'pages/audio_lab_page.dart' show openAudioLab;
 import 'widgets/karaoke_sheet.dart' show showKaraoke;
-import 'pages/downloads_page.dart';
 import 'pages/home_page.dart';
 import 'pages/library_page.dart';
 import 'pages/lyrics_page.dart';
@@ -135,7 +134,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     _history.addListener(_followLocation);
     // Tapping a download notification brings up the Downloads page.
     DownloadNotifications.registerOpenDownloads(() {
-      if (mounted) _open(const DownloadsPage());
+      if (mounted) _openDownloads();
     });
     DownloadNotifications.registerInAppDownloadToast((note) {
       if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return false;
@@ -146,7 +145,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           note.title,
           label: tr.navDownloads,
           open: () {
-            if (mounted) _open(const DownloadsPage());
+            if (mounted) _openDownloads();
           },
         ),
       );
@@ -252,12 +251,18 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     super.dispose();
   }
 
+  /// Downloads live in Library › Downloaded: picking that type is remembered, so the open Library follows it.
+  void _openDownloads() {
+    unawaited(LayoutPrefs.instance.setLibraryChip(LibraryFilter.downloaded.name));
+    _open(const LibraryPage(initialFilter: LibraryFilter.downloaded), location: Locations.library);
+  }
+
   /// Desktop: a new step in the one history. Phone: a page on the current tab.
   void _open(Widget page, {String? location}) {
-    // Downloads and Settings are tabs of their own on a phone.
+    // Library and Settings are tabs of their own on a phone.
     final tab = !_compact
         ? null
-        : (page is DownloadsPage ? PhoneTab.downloads : (page is SettingsPage ? PhoneTab.settings : null));
+        : (page is LibraryPage ? PhoneTab.library : (page is SettingsPage ? PhoneTab.settings : null));
     if (tab != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _selectTab(tab);
@@ -281,7 +286,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     QueuePage() => Locations.queue,
     SearchPage() => Locations.search,
     SettingsPage() => Locations.settings,
-    DownloadsPage() => Locations.downloads,
     ListenTogetherPage() => Locations.listen,
     LibraryPage() => Locations.library,
     CollectionPage(:final collection) => Locations.collection(collection),
@@ -370,7 +374,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           case 'equalizer':
             _open(const EqualizerPage());
           case 'downloads':
-            _open(const DownloadsPage());
+            _openDownloads();
           case 'listen':
             _open(const ListenTogetherPage(), location: Locations.listen);
           case 'karaoke':
@@ -472,7 +476,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         // The rail holds Downloads, Listen together and Settings.
         if (!_fullHeightRail) ...[
           TitleBarMenu(
-            onDownloads: () => _open(const DownloadsPage()),
+            onDownloads: () => _openDownloads(),
             onListen: () => _open(const ListenTogetherPage(), location: Locations.listen),
             onSettings: _openSettings,
           ),
@@ -703,7 +707,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       },
       openDownloads: () {
         _closeSearchPopup();
-        _open(const DownloadsPage());
+        _openDownloads();
       },
       importFromYoutube: _importFromYoutube,
       addFiles: () => _add(c.pickFiles),
@@ -719,7 +723,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     messenger.showSnackBar(
       SnackBar(
         content: Text(tr.downloadingAudio),
-        action: SnackBarAction(label: tr.view, onPressed: () => _open(const DownloadsPage())),
+        action: SnackBarAction(label: tr.view, onPressed: () => _openDownloads()),
       ),
     );
   }
@@ -1021,7 +1025,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       PhoneTab.home => const HomePage(),
       PhoneTab.search => SearchPage(focusNode: _searchFocus, input: _bar.search, boxInBar: _bar.searchInBar),
       PhoneTab.library => const LibraryPage(),
-      PhoneTab.downloads => const DownloadsPage(),
       PhoneTab.settings => const SettingsPage(),
     }),
   );

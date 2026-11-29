@@ -18,63 +18,37 @@ import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/controls.dart';
-import '../widgets/page_scaffold.dart';
 import '../widgets/track_row.dart';
 import '../ytmusic_edit.dart';
 
-/// Progress and history of YouTube imports.
-class DownloadsPage extends StatelessWidget {
-  const DownloadsPage({super.key});
+/// What the Downloads page held, now inside Library › Downloaded: the downloads running or done (while there are
+/// any), then the downloaded files and the songs whose file went missing. Slivers, for the Library's scroll view.
+class DownloadsSection extends StatelessWidget {
+  const DownloadsSection({super.key, this.pad = 16});
+
+  final double pad;
 
   @override
   Widget build(BuildContext context) {
     // Only the downloads matter here, not every change of what's playing.
     final c = PlayerScope.read(context);
-    final shell = ShellScope.of(context);
     final text = Theme.of(context).textTheme;
-    final pad = shell.compact ? 16.0 : 24.0;
     return ListenableBuilder(
       listenable: c.youtube,
       builder: (context, _) {
         final jobs = c.youtube.jobs;
         final hasFinished = jobs.any((j) => !j.isActive);
         final cs = Theme.of(context).colorScheme;
-        return PageScaffold(
-          title: tr.navDownloads,
-          onRefresh: () async {
-            await Future<void>.delayed(const Duration(milliseconds: 250));
-          },
+        return SliverMainAxisGroup(
           slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    Text(tr.navDownloads, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(width: 4),
-                    FilledButton.icon(
-                      onPressed: shell.importFromYoutube,
-                      icon: const Icon(Icons.add_link_rounded),
-                      label: Text(tr.importFromYouTube),
-                    ),
-                    if (hasFinished)
-                      FilledButton.tonal(onPressed: c.youtube.clearFinished, child: Text(tr.clearFinished)),
-                  ],
-                ),
-              ),
-            ),
-            const _DownloadedFiles(),
             if (jobs.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(pad, 8, pad, 16),
+                  padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
                   child: Card.filled(
                     margin: EdgeInsets.zero,
                     color: cs.surfaceContainerLow,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(20)),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
                       child: Row(
@@ -98,15 +72,31 @@ class DownloadsPage extends StatelessWidget {
                   ),
                 ),
               )
-            else
+            else ...[
+              if (hasFinished)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton.icon(
+                        onPressed: c.youtube.clearFinished,
+                        icon: const Icon(Icons.clear_all_rounded),
+                        label: Text(tr.clearFinished),
+                      ),
+                    ),
+                  ),
+                ),
               SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: pad),
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
                 sliver: SliverList.separated(
                   itemCount: jobs.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, i) => _JobRow(job: jobs[i]),
                 ),
               ),
+            ],
+            const _DownloadedFiles(),
           ],
         );
       },
@@ -205,7 +195,7 @@ class _DownloadedFilesState extends State<_DownloadedFiles> {
     if (scan == null) return const SliverToBoxAdapter(child: SizedBox.shrink());
     final shell = ShellScope.of(context);
     final text = Theme.of(context).textTheme;
-    final pad = shell.compact ? 16.0 : 24.0;
+    const pad = 16.0; // the Library's own margin
     final missing = scan.missing;
     final found = downloadedFrom(_c!.library).where((t) => !missing.contains(t));
     final preferences = LayoutPrefs.instance;

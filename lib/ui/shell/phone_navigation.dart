@@ -19,17 +19,16 @@ import '../player/mini_player.dart';
 import '../player/player_glass.dart';
 import '../theme.dart';
 
-/// The phone's tabs. Settings is one of them, so no page needs a gear of its own;
-/// Downloads keeps a tab because its ring shows songs being saved.
+/// The phone's tabs. Settings is one of them, so no page needs a gear of its own. Downloads live in
+/// Library › Downloaded, so Library wears the ring while songs are being saved.
 enum PhoneTab {
   home,
   search,
   library,
-  downloads,
   settings;
 
   /// Whether this build shows the tab.
-  bool get available => this != downloads || Features.downloads;
+  bool get available => true;
 }
 
 typedef _TabInfo = ({PhoneTab tab, IconData icon, IconData selected, String label});
@@ -43,11 +42,10 @@ List<_TabInfo> get _tabItems => <_TabInfo>[
     label: tr.navLibrary,
   ),
   (tab: PhoneTab.search, icon: Icons.search_rounded, selected: Icons.manage_search_rounded, label: tr.navSearch),
-  (tab: PhoneTab.downloads, icon: Icons.download_outlined, selected: Icons.download_rounded, label: tr.navDownloads),
   (tab: PhoneTab.settings, icon: Icons.settings_outlined, selected: Icons.settings_rounded, label: tr.navSettings),
 ];
 
-/// A tab's icon. Downloads wears a progress ring while songs are being saved.
+/// A tab's icon. Library wears a progress ring while songs are being saved.
 class _TabIcon extends StatelessWidget {
   const _TabIcon({required this.info, required this.selected, this.color, this.size = 24});
 
@@ -67,7 +65,7 @@ class _TabIcon extends StatelessWidget {
       transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
       child: icon,
     );
-    if (info.tab != PhoneTab.downloads) return swapped;
+    if (info.tab != PhoneTab.library || !Features.downloads) return swapped;
     final youtube = PlayerScope.read(context).youtube;
     return ListenableBuilder(
       listenable: youtube,

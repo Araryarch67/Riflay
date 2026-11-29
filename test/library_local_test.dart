@@ -414,6 +414,28 @@ void main() {
     expect(LayoutPrefs.instance.libraryChip, '');
   });
 
+  testWidgets('a swipe sideways moves to the next or previous Library type', (tester) async {
+    final c = await _controller(tester);
+    await tester.pumpWidget(_app(c, const LibraryList()));
+    await tester.pumpAndSettle();
+    bool selected(String label) => tester.widget<FilterChip>(find.widgetWithText(FilterChip, label)).selected;
+    Future<void> swipe(double dx) async {
+      await tester.fling(find.byType(CustomScrollView).first, Offset(dx, 0), 1200);
+      await tester.pumpAndSettle();
+    }
+
+    expect(selected(tr.all), isTrue);
+    await swipe(-300);
+    expect(selected(tr.playlists), isTrue);
+    await swipe(-300);
+    expect(selected(tr.artists), isTrue);
+    await swipe(300);
+    expect(selected(tr.playlists), isTrue);
+    await swipe(300);
+    await swipe(300);
+    expect(selected(tr.all), isTrue, reason: 'nothing before All');
+  });
+
   testWidgets('Library › Local lists the music folders and Downloaded, and a folder opens its songs', (tester) async {
     final c = await _controller(tester);
     final opened = <Collection>[];
