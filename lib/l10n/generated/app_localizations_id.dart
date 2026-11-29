@@ -209,7 +209,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get artistMusicVideos => 'Video musik';
 
   @override
-  String get artistSoloSongs => 'Lagu solo';
+  String get artistSoloSongs => 'Single';
 
   @override
   String get artistCollaborations => 'Kolaborasi';

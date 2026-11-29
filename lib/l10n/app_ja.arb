@@ -63,7 +63,7 @@
   "discoveryMix": "ディスカバリーミックス",
   "discoveryMixDescription": "最近聴いていないアーティスト",
   "artistMusicVideos": "ミュージックビデオ",
-  "artistSoloSongs": "ソロ曲",
+  "artistSoloSongs": "シングル",
   "artistCollaborations": "コラボ曲",
   "audioSource": "音声ソース",
   "audioSourceHint": "この曲の音声を選択します。カバー、歌詞、動画はYouTube Musicのままです。選択は保存されます。",

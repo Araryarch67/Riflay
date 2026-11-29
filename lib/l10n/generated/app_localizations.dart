@@ -480,7 +480,7 @@ abstract class AppLocalizations {
   /// No description provided for @artistSoloSongs.
   ///
   /// In en, this message translates to:
-  /// **'Solo songs'**
+  /// **'Singles'**
   String get artistSoloSongs;
 
   /// No description provided for @artistCollaborations.

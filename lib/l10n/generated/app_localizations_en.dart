@@ -208,7 +208,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get artistMusicVideos => 'Music videos';
 
   @override
-  String get artistSoloSongs => 'Solo songs';
+  String get artistSoloSongs => 'Singles';
 
   @override
   String get artistCollaborations => 'Collaborations';
