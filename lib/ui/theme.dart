@@ -655,14 +655,16 @@ ThemeData buildAppTheme({String? fontFamily}) {
       overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
       trackShape: const RoundedRectSliderTrackShape(),
     ),
+    // Material 3 chips: a tonal surface, the secondary container once picked.
     chipTheme: ChipThemeData(
-      backgroundColor: AppColors.hover,
-      selectedColor: AppColors.accent,
-      // Material 3 ignores secondaryLabelStyle: the selected (inverse) chip needs
-      // its label from a state colour, or the text vanishes.
+      backgroundColor: cs.surfaceContainerHigh,
+      selectedColor: cs.secondaryContainer,
+      checkmarkColor: cs.onSecondaryContainer,
+      iconTheme: IconThemeData(size: 18, color: cs.onSurfaceVariant),
+      // Material 3 ignores secondaryLabelStyle: the selected chip needs its label from a state colour.
       labelStyle: text.labelLarge?.copyWith(
         color: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? AppColors.onAccent : AppColors.textPrimary,
+          (states) => states.contains(WidgetState.selected) ? cs.onSecondaryContainer : cs.onSurface,
         ),
       ),
       side: BorderSide.none,
@@ -754,16 +756,19 @@ ThemeData buildAppTheme({String? fontFamily}) {
             ? AppColors.textMuted
             : states.contains(WidgetState.selected)
             ? AppColors.onAccent
-            : AppColors.textSecondary,
+            : cs.outline,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.disabled)
             ? AppColors.tile
             : states.contains(WidgetState.selected)
             ? AppColors.accent
-            : AppColors.hover,
+            : cs.surfaceContainerHighest,
       ),
-      trackOutlineColor: WidgetStatePropertyAll(AppColors.border),
+      // Material 3: an outlined track while off, none once on.
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? Colors.transparent : cs.outline,
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(backgroundColor: AppColors.accent, foregroundColor: AppColors.onAccent),
@@ -824,7 +829,12 @@ ThemeData buildAppTheme({String? fontFamily}) {
       selectionColor: AppColors.accent.withValues(alpha: 0.35),
       selectionHandleColor: AppColors.accent,
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: AppColors.accent),
+    // The 2024 Material 3 indicators: a rounded track beside the active part, a gap between them.
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: AppColors.accent,
+      // ignore: deprecated_member_use
+      year2023: false,
+    ),
   );
 }
 
