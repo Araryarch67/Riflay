@@ -2727,6 +2727,174 @@ abstract class AppLocalizations {
   /// **'Pick up to {count} lines for the card'**
   String lyricCardPick(int count);
 
+  /// No description provided for @lyricCardStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get lyricCardStyle;
+
+  /// No description provided for @lyricCardSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get lyricCardSize;
+
+  /// No description provided for @lyricCardFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Typeface'**
+  String get lyricCardFont;
+
+  /// No description provided for @lyricSizeStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Story 9:16'**
+  String get lyricSizeStory;
+
+  /// No description provided for @lyricSizeSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square 1:1'**
+  String get lyricSizeSquare;
+
+  /// No description provided for @lyricSizePortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'Portrait 4:5'**
+  String get lyricSizePortrait;
+
+  /// No description provided for @lyricSizeLandscape.
+  ///
+  /// In en, this message translates to:
+  /// **'Landscape 16:9'**
+  String get lyricSizeLandscape;
+
+  /// No description provided for @lyricStyleWrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrap'**
+  String get lyricStyleWrap;
+
+  /// No description provided for @lyricStyleBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Blurred cover'**
+  String get lyricStyleBlur;
+
+  /// No description provided for @lyricStyleGradient.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradient'**
+  String get lyricStyleGradient;
+
+  /// No description provided for @lyricStyleMinimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal'**
+  String get lyricStyleMinimal;
+
+  /// No description provided for @lyricStyleBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour block'**
+  String get lyricStyleBlock;
+
+  /// No description provided for @lyricStylePolaroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Polaroid'**
+  String get lyricStylePolaroid;
+
+  /// No description provided for @lyricStyleCassette.
+  ///
+  /// In en, this message translates to:
+  /// **'Cassette'**
+  String get lyricStyleCassette;
+
+  /// No description provided for @lyricStylePoster.
+  ///
+  /// In en, this message translates to:
+  /// **'Big type'**
+  String get lyricStylePoster;
+
+  /// No description provided for @lyricFontApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App font'**
+  String get lyricFontApp;
+
+  /// No description provided for @lyricFontSerif.
+  ///
+  /// In en, this message translates to:
+  /// **'Serif'**
+  String get lyricFontSerif;
+
+  /// No description provided for @lyricFontMono.
+  ///
+  /// In en, this message translates to:
+  /// **'Typewriter'**
+  String get lyricFontMono;
+
+  /// No description provided for @alignStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Align left'**
+  String get alignStart;
+
+  /// No description provided for @alignCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'Centre'**
+  String get alignCenter;
+
+  /// No description provided for @alignEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Align right'**
+  String get alignEnd;
+
+  /// No description provided for @lyricShowCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get lyricShowCover;
+
+  /// No description provided for @lyricShowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get lyricShowTitle;
+
+  /// No description provided for @lyricShowArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get lyricShowArtist;
+
+  /// No description provided for @saveVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Save video'**
+  String get saveVideo;
+
+  /// No description provided for @lyricVideoMaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Making video…'**
+  String get lyricVideoMaking;
+
+  /// No description provided for @lyricVideoNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'This song\'s audio isn\'t on this device. Download it first to make a video.'**
+  String get lyricVideoNoAudio;
+
+  /// No description provided for @lyricVideoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make the video'**
+  String get lyricVideoFailed;
+
   /// No description provided for @lyricCardCaption.
   ///
   /// In en, this message translates to:

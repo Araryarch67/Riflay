@@ -1421,6 +1421,90 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get lyricCardStyle => 'Gaya';
+
+  @override
+  String get lyricCardSize => 'Ukuran';
+
+  @override
+  String get lyricCardFont => 'Huruf';
+
+  @override
+  String get lyricSizeStory => 'Story 9:16';
+
+  @override
+  String get lyricSizeSquare => 'Persegi 1:1';
+
+  @override
+  String get lyricSizePortrait => 'Potret 4:5';
+
+  @override
+  String get lyricSizeLandscape => 'Lanskap 16:9';
+
+  @override
+  String get lyricStyleWrap => 'Wrap';
+
+  @override
+  String get lyricStyleBlur => 'Cover blur';
+
+  @override
+  String get lyricStyleGradient => 'Gradien';
+
+  @override
+  String get lyricStyleMinimal => 'Minimalis';
+
+  @override
+  String get lyricStyleBlock => 'Blok warna';
+
+  @override
+  String get lyricStylePolaroid => 'Polaroid';
+
+  @override
+  String get lyricStyleCassette => 'Kaset';
+
+  @override
+  String get lyricStylePoster => 'Tipografi besar';
+
+  @override
+  String get lyricFontApp => 'Huruf aplikasi';
+
+  @override
+  String get lyricFontSerif => 'Serif';
+
+  @override
+  String get lyricFontMono => 'Mesin tik';
+
+  @override
+  String get alignStart => 'Rata kiri';
+
+  @override
+  String get alignCenter => 'Rata tengah';
+
+  @override
+  String get alignEnd => 'Rata kanan';
+
+  @override
+  String get lyricShowCover => 'Cover';
+
+  @override
+  String get lyricShowTitle => 'Judul';
+
+  @override
+  String get lyricShowArtist => 'Artis';
+
+  @override
+  String get saveVideo => 'Simpan video';
+
+  @override
+  String get lyricVideoMaking => 'Membuat video…';
+
+  @override
+  String get lyricVideoNoAudio => 'Audio lagu ini tidak ada di perangkat. Unduh dulu untuk membuat video.';
+
+  @override
+  String get lyricVideoFailed => 'Tidak bisa membuat video';
+
+  @override
   String lyricCardCaption(String lines, String title, String artist) {
     return '“$lines” — $title oleh $artist, di Riflay';
   }

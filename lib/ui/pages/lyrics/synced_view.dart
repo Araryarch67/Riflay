@@ -77,7 +77,14 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
     onHold: (i) async {
       final lines = [for (final line in widget.lyrics.lines) line.text];
       if (!ExtraFeature.copyLyrics.enabled) {
-        await showLyricCard(context, track: widget.track, lines: lines, initial: i);
+        await showLyricCard(
+          context,
+          track: widget.track,
+          lines: lines,
+          initial: i,
+          timed: widget.lyrics.lines,
+          shift: _shift.value,
+        );
         return;
       }
       final messenger = ScaffoldMessenger.of(context);

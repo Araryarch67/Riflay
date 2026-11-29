@@ -1428,6 +1428,90 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lyricCardStyle => 'Style';
+
+  @override
+  String get lyricCardSize => 'Size';
+
+  @override
+  String get lyricCardFont => 'Typeface';
+
+  @override
+  String get lyricSizeStory => 'Story 9:16';
+
+  @override
+  String get lyricSizeSquare => 'Square 1:1';
+
+  @override
+  String get lyricSizePortrait => 'Portrait 4:5';
+
+  @override
+  String get lyricSizeLandscape => 'Landscape 16:9';
+
+  @override
+  String get lyricStyleWrap => 'Wrap';
+
+  @override
+  String get lyricStyleBlur => 'Blurred cover';
+
+  @override
+  String get lyricStyleGradient => 'Gradient';
+
+  @override
+  String get lyricStyleMinimal => 'Minimal';
+
+  @override
+  String get lyricStyleBlock => 'Colour block';
+
+  @override
+  String get lyricStylePolaroid => 'Polaroid';
+
+  @override
+  String get lyricStyleCassette => 'Cassette';
+
+  @override
+  String get lyricStylePoster => 'Big type';
+
+  @override
+  String get lyricFontApp => 'App font';
+
+  @override
+  String get lyricFontSerif => 'Serif';
+
+  @override
+  String get lyricFontMono => 'Typewriter';
+
+  @override
+  String get alignStart => 'Align left';
+
+  @override
+  String get alignCenter => 'Centre';
+
+  @override
+  String get alignEnd => 'Align right';
+
+  @override
+  String get lyricShowCover => 'Cover';
+
+  @override
+  String get lyricShowTitle => 'Title';
+
+  @override
+  String get lyricShowArtist => 'Artist';
+
+  @override
+  String get saveVideo => 'Save video';
+
+  @override
+  String get lyricVideoMaking => 'Making video…';
+
+  @override
+  String get lyricVideoNoAudio => 'This song\'s audio isn\'t on this device. Download it first to make a video.';
+
+  @override
+  String get lyricVideoFailed => 'Couldn\'t make the video';
+
+  @override
   String lyricCardCaption(String lines, String title, String artist) {
     return '“$lines” — $title by $artist, on Riflay';
   }
