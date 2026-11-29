@@ -72,6 +72,7 @@ class _InternetRadioPageState extends State<InternetRadioPage> {
 
     return PageScaffold(
       title: tr.internetRadioTitle,
+      onRefresh: _fetch,
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
@@ -91,7 +92,12 @@ class _InternetRadioPageState extends State<InternetRadioPage> {
                           decoration: InputDecoration(
                             prefixIcon: const Icon(Icons.search_rounded),
                             hintText: tr.internetRadioSearchHint,
-                            border: const OutlineInputBorder(),
+                            filled: true,
+                            fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(28),
+                              borderSide: BorderSide.none,
+                            ),
                           ),
                           textInputAction: TextInputAction.search,
                           onSubmitted: (_) => _fetch(),

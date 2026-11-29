@@ -718,18 +718,19 @@ class SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final outer = Radius.circular(LayoutPrefs.radius(20));
-    final inner = Radius.circular(LayoutPrefs.radius(4));
+    final outer = Radius.circular(LayoutPrefs.radius(24));
+    final inner = Radius.circular(LayoutPrefs.radius(6));
     final last = children.length - 1;
+    final cs = Theme.of(context).colorScheme;
     return ListTileTheme(
-      iconColor: AppColors.textSecondary,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      iconColor: cs.onSurfaceVariant,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         children: [
           for (final (i, row) in children.indexed) ...[
-            if (i > 0) const SizedBox(height: 2),
+            if (i > 0) const SizedBox(height: 3),
             Material(
-              color: AppColors.elevated,
+              color: cs.surfaceContainerLow,
               borderRadius: BorderRadius.vertical(top: i == 0 ? outer : inner, bottom: i == last ? outer : inner),
               clipBehavior: Clip.antiAlias,
               // Full width whatever the row; a row narrower than the group stays centred.

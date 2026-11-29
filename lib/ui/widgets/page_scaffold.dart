@@ -27,12 +27,16 @@ class PageScaffold extends StatefulWidget {
     this.overHero = false,
     this.pinned,
     this.pinnedHeight = 0,
+    this.onRefresh,
   });
 
   /// Stays under the top bar, [pinnedHeight] tall, while the page scrolls beneath it: Settings' preview on a phone,
   /// in view as the options under it change.
   final Widget? pinned;
   final double pinnedHeight;
+
+  /// Optional Material 3 pull-to-refresh callback.
+  final Future<void> Function()? onRefresh;
 
   final List<Widget> slivers;
   final Color? gradientColor;
@@ -138,30 +142,49 @@ class _PageScaffoldState extends State<PageScaffold> {
                 ),
               ),
             ),
-          CustomScrollView(
-            controller: _scroll,
-            slivers: [
-              if (widget.pinned case final pinned?)
-                // The room under the bar and the pinned part as one header, so it holds under the bar, not behind it.
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _PinnedHeader(
-                    gap: topInset + (showBar ? barHeight : 8),
-                    height: widget.pinnedHeight,
-                    color: AppColors.panel,
-                    child: pinned,
-                  ),
-                )
-              else
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: widget.overHero || widget.transparent ? 0 : topInset + (showBar ? barHeight : 8),
-                  ),
-                ),
-              ...widget.slivers,
-              // Clears the phone's floating player and tab bar.
-              SliverToBoxAdapter(child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom)),
-            ],
+          Builder(
+            builder: (context) {
+              final cs = Theme.of(context).colorScheme;
+              final scrollView = CustomScrollView(
+                controller: _scroll,
+                physics: widget.onRefresh != null ? const AlwaysScrollableScrollPhysics() : null,
+                slivers: [
+                  if (widget.pinned case final pinned?)
+                    // The room under the bar and the pinned part as one header, so it holds under the bar, not behind it.
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _PinnedHeader(
+                        gap: topInset + (showBar ? barHeight : 8),
+                        height: widget.pinnedHeight,
+                        color: AppColors.panel,
+                        child: pinned,
+                      ),
+                    )
+                  else
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: widget.overHero || widget.transparent ? 0 : topInset + (showBar ? barHeight : 8),
+                      ),
+                    ),
+                  ...widget.slivers,
+                  // Clears the phone's floating player and tab bar.
+                  SliverToBoxAdapter(child: SizedBox(height: 32 + MediaQuery.paddingOf(context).bottom)),
+                ],
+              );
+              if (widget.onRefresh case final onRefresh?) {
+                return RefreshIndicator(
+                  onRefresh: onRefresh,
+                  edgeOffset: topInset + (showBar ? barHeight : 8),
+                  displacement: 32,
+                  strokeWidth: 2.8,
+                  color: cs.primary,
+                  backgroundColor: cs.surfaceContainerHigh,
+                  elevation: 3,
+                  child: scrollView,
+                );
+              }
+              return scrollView;
+            },
           ),
           if (!widget.hideToolbar)
             Positioned(

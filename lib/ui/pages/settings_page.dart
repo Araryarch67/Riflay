@@ -25,6 +25,7 @@ import 'backup_settings.dart';
 import 'storage_settings.dart';
 import 'search/search_input.dart';
 import 'about_settings.dart';
+import 'android_auto_settings_page.dart';
 import 'connect_page.dart';
 import 'listen_together_page.dart';
 import 'layout_settings.dart';
@@ -304,14 +305,21 @@ class _SettingsRow extends StatelessWidget {
   final Widget? leading;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    // Material 3: the destination's icon on a tonal circle.
-    leading: leading ?? SettingsIcon(icon),
-    title: Text(title),
-    subtitle: Text(summary, style: settingsMuted(context)),
-    trailing: const Icon(Icons.chevron_right_rounded),
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      // Material 3: the destination's icon on a tonal circle.
+      leading: leading ?? SettingsIcon(icon),
+      title: Text(title, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(summary, style: settingsMuted(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+      ),
+      trailing: Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      onTap: onTap,
+    );
+  }
 }
 
 /// The first page of settings: a search over every option, then a handful of groups, Listen together and About.
@@ -429,7 +437,12 @@ class _SearchResults extends StatelessWidget {
           _SettingsRow(
             icon:
                 o.place.topic?.icon ??
-                (o.place == SettingsPlace.power ? Icons.battery_saver_outlined : Icons.info_outline_rounded),
+                switch (o.place) {
+                  SettingsPlace.power => Icons.battery_saver_outlined,
+                  SettingsPlace.connect => Icons.devices_rounded,
+                  SettingsPlace.androidAuto => Icons.directions_car_rounded,
+                  _ => Icons.info_outline_rounded,
+                },
             title: o.title(tr),
             summary: o.place.trail,
             onTap: () => openSettingsOption(shell, o),
@@ -439,55 +452,84 @@ class _SearchResults extends StatelessWidget {
   }
 }
 
-/// The groups, Performance & power, Listen together, Keyboard shortcuts and About.
+/// Material 3 grouped settings home: General, Devices & controls, and System cards.
 class _SettingsGroups extends StatelessWidget {
   const _SettingsGroups();
 
   @override
   Widget build(BuildContext context) {
     final shell = ShellScope.of(context);
-    return SettingsCard(
+    final labelStyle = Theme.of(context).textTheme.labelLarge
+        ?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700);
+
+    Widget section(String heading, List<Widget> rows) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final g in SettingsGroup.values)
-          if (g.sections.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Text(heading, style: labelStyle),
+        ),
+        SettingsCard(children: rows),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        section(tr.settingsGroupGeneral, [
+          for (final g in SettingsGroup.values)
+            if (g.sections.isNotEmpty)
+              _SettingsRow(
+                icon: g.icon,
+                title: g.label,
+                summary: g.summary,
+                onTap: () => shell.open(SettingsGroupPage(group: g), location: g.location),
+              ),
+        ]),
+        const SizedBox(height: 20),
+        section(tr.settingsGroupDevices, [
+          _SettingsRow(
+            icon: Icons.group_outlined,
+            title: tr.listenTogether,
+            summary: tr.listenTogetherSummary,
+            onTap: () => shell.open(const ListenTogetherPage(), location: Locations.listen),
+          ),
+          _SettingsRow(
+            icon: Icons.settings_remote_rounded,
+            title: tr.connectTitle,
+            summary: tr.connectSummary,
+            onTap: () => shell.open(const ConnectPage(), location: Locations.settingsTopic('connect')),
+          ),
+          _SettingsRow(
+            icon: Icons.directions_car_rounded,
+            title: tr.androidAutoTitle,
+            summary: tr.androidAutoSummary,
+            onTap: () => shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
+          ),
+          if (hasKeyboardShortcuts)
             _SettingsRow(
-              icon: g.icon,
-              title: g.label,
-              summary: g.summary,
-              onTap: () => shell.open(SettingsGroupPage(group: g), location: g.location),
+              icon: Icons.keyboard_outlined,
+              title: tr.keyboardShortcuts,
+              summary: tr.keyboardShortcutsSummary,
+              onTap: () => showShortcutsDialog(context),
             ),
-        if (!Host.isWeb)
+        ]),
+        const SizedBox(height: 20),
+        section(tr.settingsGroupSystem, [
+          if (!Host.isWeb)
+            _SettingsRow(
+              icon: Icons.battery_saver_outlined,
+              title: tr.settingsPower,
+              summary: SystemTray.offered ? tr.settingsPowerSummaryTray : tr.settingsPowerSummary,
+              onTap: () => shell.open(const SettingsPowerPage(), location: Locations.settingsTopic('power')),
+            ),
           _SettingsRow(
-            icon: Icons.battery_saver_outlined,
-            title: tr.settingsPower,
-            summary: SystemTray.offered ? tr.settingsPowerSummaryTray : tr.settingsPowerSummary,
-            onTap: () => shell.open(const SettingsPowerPage(), location: Locations.settingsTopic('power')),
+            icon: Icons.info_outline_rounded,
+            title: tr.about,
+            summary: tr.aboutSummary,
+            onTap: () => shell.open(const SettingsAboutPage(), location: Locations.settingsTopic('about')),
           ),
-        _SettingsRow(
-          icon: Icons.group_outlined,
-          title: tr.listenTogether,
-          summary: tr.listenTogetherSummary,
-          onTap: () => shell.open(const ListenTogetherPage(), location: Locations.listen),
-        ),
-        _SettingsRow(
-          icon: Icons.settings_remote_rounded,
-          title: tr.connectTitle,
-          summary: tr.connectSummary,
-          onTap: () => shell.open(const ConnectPage(), location: Locations.settingsTopic('connect')),
-        ),
-        if (hasKeyboardShortcuts)
-          _SettingsRow(
-            icon: Icons.keyboard_outlined,
-            title: tr.keyboardShortcuts,
-            summary: tr.keyboardShortcutsSummary,
-            onTap: () => showShortcutsDialog(context),
-          ),
-        _SettingsRow(
-          icon: Icons.info_outline_rounded,
-          title: tr.about,
-          summary: tr.aboutSummary,
-          onTap: () => shell.open(const SettingsAboutPage(), location: Locations.settingsTopic('about')),
-        ),
+        ]),
       ],
     );
   }

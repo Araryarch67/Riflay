@@ -331,18 +331,21 @@ class _SearchBoxState extends State<SearchBox> {
                       ? InputBorder.none
                       : OutlineInputBorder(
                           borderRadius: BorderRadius.circular(AppColors.glass ? 10 : 500),
-                          borderSide: BorderSide.none,
+                          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55), width: 1.2),
                         ),
-                  // A pill when idle too: the theme's enabled border (a small radius) would otherwise win.
+                  // A pill when idle too: crisp M3 subtle border so the field stands out cleanly over glass backgrounds.
                   enabledBorder: widget.flat
                       ? InputBorder.none
-                      : OutlineInputBorder(borderRadius: BorderRadius.circular(500), borderSide: BorderSide.none),
-                  // Focused in the bar: a light ring, like the streaming apps.
+                      : OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(500),
+                          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55), width: 1.2),
+                        ),
+                  // Focused: crisp M3 primary ring (or light ring on the desktop bar).
                   focusedBorder: widget.flat
                       ? InputBorder.none
                       : OutlineInputBorder(
                           borderRadius: BorderRadius.circular(500),
-                          borderSide: onBar ? BorderSide(color: AppColors.textPrimary, width: 2) : BorderSide.none,
+                          borderSide: BorderSide(color: onBar ? AppColors.textPrimary : scheme.primary, width: 1.8),
                         ),
                 ),
               ),
@@ -435,27 +438,37 @@ List<Widget> suggestionRows(
     required VoidCallback onTap,
   }) {
     final index = i++;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        color: index == highlight ? (compact ? AppColors.hover : scheme.onSurface.withValues(alpha: 0.08)) : null,
-        constraints: BoxConstraints(minHeight: compact ? 44 : 56),
-        padding: compact
-            ? EdgeInsets.only(left: 14, right: trailing == null ? 14 : 6, top: 4, bottom: 4)
-            : EdgeInsets.only(left: 16, right: trailing == null ? 16 : 8, top: 6, bottom: 6),
-        child: Row(
-          children: [
-            leading,
-            SizedBox(width: compact ? 12 : 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [title, ?subtitle],
-              ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Material(
+        color: index == highlight
+            ? (compact ? AppColors.hover : scheme.onSurface.withValues(alpha: 0.08))
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            constraints: BoxConstraints(minHeight: compact ? 44 : 52),
+            padding: compact
+                ? EdgeInsets.only(left: 10, right: trailing == null ? 10 : 4, top: 4, bottom: 4)
+                : EdgeInsets.only(left: 12, right: trailing == null ? 12 : 6, top: 6, bottom: 6),
+            child: Row(
+              children: [
+                leading,
+                SizedBox(width: compact ? 12 : 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [title, ?subtitle],
+                  ),
+                ),
+                ?trailing,
+              ],
             ),
-            ?trailing,
-          ],
+          ),
         ),
       ),
     );
@@ -708,27 +721,30 @@ class _SearchSuggestionsState extends State<SearchSuggestions> {
         ? _recent.length
         : _queries.length + _hits.length;
     if (!_input.focus.hasFocus || _dismissed || count == 0) return const SizedBox.shrink();
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      borderRadius: searchSurfaceCorners(),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: suggestionRows(
-            context,
-            typed: _typed,
-            recent: _recent,
-            queries: _queries,
-            hits: _hits,
-            onQuery: _pickQuery,
-            onHit: _pickHit,
-            onSource: _pickSource,
-            onRemoveRecent: (q) async {
-              await RecentSearches.remove(q);
-              await _loadRecent();
-            },
+    return TapRegion(
+      groupId: _input,
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        borderRadius: searchSurfaceCorners(),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: suggestionRows(
+              context,
+              typed: _typed,
+              recent: _recent,
+              queries: _queries,
+              hits: _hits,
+              onQuery: _pickQuery,
+              onHit: _pickHit,
+              onSource: _pickSource,
+              onRemoveRecent: (q) async {
+                await RecentSearches.remove(q);
+                await _loadRecent();
+              },
+            ),
           ),
         ),
       ),

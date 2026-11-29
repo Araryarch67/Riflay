@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_version.dart';
 import '../platform/host.dart';
@@ -115,13 +116,31 @@ class AppUpdates {
   /// Off with `RIFLAY_NO_UPDATE_CHECK`: no check at start, only the one in Settings › About. Nightly builds
   /// skip it too: the stable release is a different app, not an update.
   static const _checksAtStart = !bool.fromEnvironment('RIFLAY_NO_UPDATE_CHECK') && !isNightly;
+  static const _remindKey = 'updates.remindOnStartup.v1';
   static bool _checkedAtStart = false;
+
+  /// Whether Riflay checks for updates automatically on startup and reminds the user.
+  static final remindOnStartup = ValueNotifier<bool>(true);
+  static Future<void>? _remindLoading;
+
+  static Future<void> loadReminderPref() => _remindLoading ??= () async {
+    final prefs = await SharedPreferences.getInstance();
+    remindOnStartup.value = prefs.getBool(_remindKey) ?? true;
+  }();
+
+  static Future<void> setRemindOnStartup(bool value) async {
+    remindOnStartup.value = value;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_remindKey, value);
+  }
 
   /// Once a start, a while after the window is up and quietly: one request for the latest release. [found] gets a
   /// newer one, with the checker that found it (for its download); the latest version, no connection or an error
   /// show nothing. A second call in the same run does nothing.
   static Future<void> checkAtStart(void Function(AppUpdates updates, AppRelease release) found) async {
     if (!_checksAtStart || _checkedAtStart || Host.isWeb || Host.environment.containsKey('FLUTTER_TEST')) return;
+    await loadReminderPref();
+    if (!remindOnStartup.value) return;
     _checkedAtStart = true;
     await Future<void>.delayed(const Duration(seconds: 10));
     final updates = AppUpdates();

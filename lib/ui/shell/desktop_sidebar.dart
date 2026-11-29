@@ -1,6 +1,9 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../../platform/features.dart';
+import '../../platform/host.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/player_controller.dart';
@@ -73,11 +76,12 @@ class ShellPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final mobileGlass = colors.glass && (Host.isAndroid || Host.isIOS);
     final panel = Material(
-      color: colors.panel,
+      color: mobileGlass ? colors.panel.withValues(alpha: 0.78) : colors.panel,
       borderRadius: BorderRadius.circular(8),
       clipBehavior: Clip.antiAlias,
-      child: child,
+      child: mobileGlass ? BackdropFilter(filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32), child: child) : child,
     );
     if (!colors.glass) return panel;
     // Glass over the cover: a hairline edge, brighter at the top, and a soft sheen fading down from it.

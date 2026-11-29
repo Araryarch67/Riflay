@@ -648,7 +648,7 @@ abstract class AppLocalizations {
   /// No description provided for @groupLibrarySummary.
   ///
   /// In en, this message translates to:
-  /// **'Music folders, downloads, listening history, backups'**
+  /// **'Music folders, downloads, smart playlists, sync and backups'**
   String get groupLibrarySummary;
 
   /// No description provided for @groupAccounts.
@@ -660,7 +660,7 @@ abstract class AppLocalizations {
   /// No description provided for @groupAccountsSummary.
   ///
   /// In en, this message translates to:
-  /// **'YouTube Music, Spotify, Last.fm, Discord, extensions'**
+  /// **'YouTube Music, Spotify, Navidrome, Jellyfin, radio and Discord'**
   String get groupAccountsSummary;
 
   /// No description provided for @topicPlayback.
@@ -672,7 +672,7 @@ abstract class AppLocalizations {
   /// No description provided for @topicPlaybackSummary.
   ///
   /// In en, this message translates to:
-  /// **'Play similar songs automatically and choose how songs change'**
+  /// **'Autoplay similar songs, gapless playback and transitions'**
   String get topicPlaybackSummary;
 
   /// No description provided for @topicDsp.
@@ -684,7 +684,7 @@ abstract class AppLocalizations {
   /// No description provided for @topicDspSummary.
   ///
   /// In en, this message translates to:
-  /// **'Adjust bass and treble, even out volume, and change how sound fills the room'**
+  /// **'Equalizer, volume leveling, crossfeed and spatial audio'**
   String get topicDspSummary;
 
   /// No description provided for @topicOutput.
@@ -696,7 +696,7 @@ abstract class AppLocalizations {
   /// No description provided for @topicOutputSummary.
   ///
   /// In en, this message translates to:
-  /// **'Choose where sound plays and how Riflay sends it'**
+  /// **'Speaker or DAC, per-device profiles, bit-perfect mode and sample rate'**
   String get topicOutputSummary;
 
   /// No description provided for @topicAppearance.
@@ -732,7 +732,7 @@ abstract class AppLocalizations {
   /// No description provided for @topicLibrarySummary.
   ///
   /// In en, this message translates to:
-  /// **'Keep music folders up to date, find songs you have twice'**
+  /// **'Music folders, duplicates, ReplayGain, smart playlists and export'**
   String get topicLibrarySummary;
 
   /// No description provided for @topicDownloads.
@@ -762,13 +762,13 @@ abstract class AppLocalizations {
   /// No description provided for @topicBackup.
   ///
   /// In en, this message translates to:
-  /// **'Backup & restore'**
+  /// **'Backup & sync'**
   String get topicBackup;
 
   /// No description provided for @topicBackupSummary.
   ///
   /// In en, this message translates to:
-  /// **'Your settings, playlists and history in one file'**
+  /// **'Backup file and cross-device auto-sync (Folder / WebDAV)'**
   String get topicBackupSummary;
 
   /// No description provided for @topicAccount.
@@ -804,7 +804,7 @@ abstract class AppLocalizations {
   /// No description provided for @topicScrobblingSummary.
   ///
   /// In en, this message translates to:
-  /// **'Add the songs you play to your profile there'**
+  /// **'Automatically scrobble what you play to your profile'**
   String get topicScrobblingSummary;
 
   /// No description provided for @topicIntegrations.
@@ -1284,13 +1284,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPowerSummaryTray.
   ///
   /// In en, this message translates to:
-  /// **'Performance mode, screen timeout, sleep, background playback and the tray'**
+  /// **'Performance mode, keep screen awake, background playback and tray icon'**
   String get settingsPowerSummaryTray;
 
   /// No description provided for @settingsPowerSummary.
   ///
   /// In en, this message translates to:
-  /// **'Performance mode, screen timeout, sleep and background playback'**
+  /// **'Performance mode, keep screen awake and background playback'**
   String get settingsPowerSummary;
 
   /// No description provided for @listenTogetherSummary.
@@ -1302,7 +1302,7 @@ abstract class AppLocalizations {
   /// No description provided for @keyboardShortcutsSummary.
   ///
   /// In en, this message translates to:
-  /// **'Play, skip, search and more without the mouse'**
+  /// **'Customize in-app shortcuts and desktop global hotkeys'**
   String get keyboardShortcutsSummary;
 
   /// No description provided for @aboutSummary.
@@ -13614,7 +13614,7 @@ abstract class AppLocalizations {
   /// No description provided for @topicSourcesSummary.
   ///
   /// In en, this message translates to:
-  /// **'SoundCloud, Monochrome and SpotiFLAC extensions: more places to search and play from'**
+  /// **'SoundCloud, Monochrome, OpenSubsonic, Jellyfin, Internet radio and extensions'**
   String get topicSourcesSummary;
 
   /// No description provided for @sourcesAbout.
@@ -15464,6 +15464,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep on top'**
   String get floatingLyricsPin;
+
+  /// No description provided for @settingsGroupGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get settingsGroupGeneral;
+
+  /// No description provided for @settingsGroupDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices & controls'**
+  String get settingsGroupDevices;
+
+  /// No description provided for @settingsGroupSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get settingsGroupSystem;
+
+  /// No description provided for @updateReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind about updates'**
+  String get updateReminderTitle;
+
+  /// No description provided for @updateReminderSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check quietly when Riflay starts and notify when a new version is available'**
+  String get updateReminderSubtitle;
+
+  /// No description provided for @importPlaylistUrlTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Link (URL)'**
+  String get importPlaylistUrlTab;
+
+  /// No description provided for @importPlaylistFileTab.
+  ///
+  /// In en, this message translates to:
+  /// **'File (M3U / CSV)'**
+  String get importPlaylistFileTab;
+
+  /// No description provided for @importPlaylistFromUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Import playlist from link'**
+  String get importPlaylistFromUrl;
+
+  /// No description provided for @importPlaylistFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a local .m3u, .m3u8 or .csv playlist file from your device.'**
+  String get importPlaylistFileHint;
+
+  /// No description provided for @androidAutoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Android Auto & Car mode'**
+  String get androidAutoTitle;
+
+  /// No description provided for @androidAutoSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Car display browsing, voice search and distraction-free driving UI'**
+  String get androidAutoSummary;
+
+  /// No description provided for @androidAutoIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Riflay safely on the road with Android Auto or the built-in high-contrast Car mode.'**
+  String get androidAutoIntro;
+
+  /// No description provided for @androidAutoStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MediaBrowser integration'**
+  String get androidAutoStatusTitle;
+
+  /// No description provided for @androidAutoStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready — connect your phone to an Android Auto head unit to browse and play Riflay.'**
+  String get androidAutoStatusReady;
+
+  /// No description provided for @androidAutoStatusAndroidOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Available on Android phones connected to an Android Auto head unit.'**
+  String get androidAutoStatusAndroidOnly;
+
+  /// No description provided for @androidAutoBrowseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Car library folders'**
+  String get androidAutoBrowseTitle;
+
+  /// No description provided for @androidAutoBrowseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exposes Playlists, Albums, Artists, Liked music, Recently played and Songs.'**
+  String get androidAutoBrowseSubtitle;
+
+  /// No description provided for @androidAutoVoiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice commands'**
+  String get androidAutoVoiceTitle;
+
+  /// No description provided for @androidAutoVoiceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Supports Google Assistant play-by-name voice search across your library.'**
+  String get androidAutoVoiceSubtitle;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

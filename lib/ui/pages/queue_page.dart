@@ -130,11 +130,17 @@ class _QueuePageState extends State<QueuePage> {
     final keys = {
       for (final e in entries) e: ValueKey('${e.track.id}#${seen.update(e.track.id, (n) => n + 1, ifAbsent: () => 0)}'),
     };
+    final cs = Theme.of(context).colorScheme;
     final pad = shell.compact ? 16.0 : 24.0;
     final hPad = EdgeInsets.symmetric(horizontal: shell.compact ? 12 : 16);
 
     return PageScaffold(
       title: tr.queue,
+      onRefresh: !guest && current != null
+          ? () async {
+              if (!c.regenerating) await c.regenerateQueue();
+            }
+          : null,
       actions: [
         if (ExtraFeature.jumpToPlaying.enabled && current != null)
           IconButton(
@@ -150,16 +156,16 @@ class _QueuePageState extends State<QueuePage> {
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
+            padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
             child: Row(
               children: [
                 Expanded(
                   child: Text(tr.queue, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
                 ),
-                if (!guest && current != null)
-                  IconButton(
+                if (!guest && current != null) ...[
+                  IconButton.filledTonal(
                     tooltip: tr.regenerateQueue,
-                    icon: const Icon(Icons.refresh),
+                    icon: const Icon(Icons.refresh_rounded),
                     onPressed: c.regenerating
                         ? null
                         : () async {
@@ -170,8 +176,10 @@ class _QueuePageState extends State<QueuePage> {
                             }
                           },
                   ),
-                if (!guest && upNext.isNotEmpty)
-                  IconButton(
+                  const SizedBox(width: 6),
+                ],
+                if (!guest && upNext.isNotEmpty) ...[
+                  IconButton.filledTonal(
                     tooltip: tr.clearUpcomingQueue,
                     icon: const Icon(Icons.playlist_remove_rounded),
                     onPressed: () async {
@@ -193,16 +201,18 @@ class _QueuePageState extends State<QueuePage> {
                       }
                     },
                   ),
+                  const SizedBox(width: 6),
+                ],
                 if (current != null || upNext.isNotEmpty)
                   // The song playing and everything after it, autoplay included: what the page shows.
                   if (shell.compact)
-                    IconButton(
+                    IconButton.filledTonal(
                       tooltip: tr.saveAsPlaylist,
                       onPressed: () => createPlaylist(context, tracks: [?current, ...upNext]),
                       icon: const Icon(Icons.playlist_add_rounded),
                     )
                   else
-                    TextButton.icon(
+                    FilledButton.tonalIcon(
                       onPressed: () => createPlaylist(context, tracks: [?current, ...upNext]),
                       icon: const Icon(Icons.playlist_add_rounded),
                       label: Text(tr.saveAsPlaylist),
@@ -215,9 +225,30 @@ class _QueuePageState extends State<QueuePage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.all(pad),
-              child: Text(
-                guest ? tr.waitingForHost(session.hostName ?? tr.theHost) : tr.queueEmpty,
-                style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
+              child: Card.filled(
+                margin: EdgeInsets.zero,
+                color: cs.surfaceContainerLow,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: cs.secondaryContainer,
+                        foregroundColor: cs.onSecondaryContainer,
+                        child: const Icon(Icons.queue_music_rounded),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          guest ? tr.waitingForHost(session.hostName ?? tr.theHost) : tr.queueEmpty,
+                          style: text.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           )
@@ -227,15 +258,24 @@ class _QueuePageState extends State<QueuePage> {
             SliverPadding(
               padding: hPad,
               sliver: SliverToBoxAdapter(
-                child: TrackRow(
-                  key: _playingRow,
-                  track: current,
-                  index: 1,
-                  slim: true,
-                  currentOccurrence: true,
-                  onTap: guest ? null : c.togglePlay,
-                  // Titles and artists too long for the row slide by to be read whole (rows are narrow here).
-                  marquee: true,
+                child: Card.filled(
+                  margin: EdgeInsets.zero,
+                  color: cs.primaryContainer.withValues(alpha: 0.24),
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: TrackRow(
+                      key: _playingRow,
+                      track: current,
+                      index: 1,
+                      slim: true,
+                      currentOccurrence: true,
+                      onTap: guest ? null : c.togglePlay,
+                      // Titles and artists too long for the row slide by to be read whole (rows are narrow here).
+                      marquee: true,
+                    ),
+                  ),
                 ),
               ),
             ),

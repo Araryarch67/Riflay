@@ -137,7 +137,7 @@ void main() {
         'Storage & cache',
         'Privacy',
         'Listening history & Wrap',
-        'Backup & restore',
+        'Backup & sync',
       ],
       'Accounts & services': ['YouTube Music account', 'Spotify', 'Last.fm & ListenBrainz', 'Discord', 'Music sources'],
     };

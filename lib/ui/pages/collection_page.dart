@@ -363,15 +363,17 @@ class _CollectionPageState extends State<CollectionPage> {
                       ),
                       ...actions,
                       // An artist (yours, or a YouTube Music one with Follow): all of their songs into a playlist.
-                      if (!addAll && isArtistPage && tracks.isNotEmpty)
-                        IconButton(
+                      if (!addAll && isArtistPage && tracks.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
                           tooltip: tr.addAllToPlaylist,
                           onPressed: () => addToPlaylist(context, tracks),
                           icon: const Icon(Icons.library_add_rounded),
                         ),
+                      ],
                       if (isAll) ...[
                         const Spacer(),
-                        IconButton(
+                        IconButton.filledTonal(
                           tooltip: tr.addFiles,
                           onPressed: shell.addFiles,
                           icon: const Icon(Icons.add_circle_outline_rounded),
@@ -386,7 +388,7 @@ class _CollectionPageState extends State<CollectionPage> {
                           !tracks.every((t) => t.spotifyId != null) &&
                           Features.downloads) ...[
                         const Spacer(),
-                        IconButton(
+                        IconButton.filledTonal(
                           tooltip: tr.downloadAllOffline,
                           onPressed: () async {
                             await playlistOffline(context, c, tracks);
@@ -396,7 +398,7 @@ class _CollectionPageState extends State<CollectionPage> {
                       ],
                       if (live.kind == CollectionKind.youtube) ...[
                         const Spacer(),
-                        IconButton(
+                        IconButton.filledTonal(
                           tooltip: tr.importFromYouTube,
                           onPressed: shell.importFromYoutube,
                           icon: const Icon(Icons.add_link_rounded),

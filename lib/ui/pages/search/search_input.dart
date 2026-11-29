@@ -13,8 +13,13 @@ class SearchInput {
 
   /// Enter (or a picked suggestion): search now, with this text.
   final submitted = ValueNotifier<(String, int)>(('', 0));
+
+  /// Bumped when the Liquid glass bottom bar opens Search, so the top search bar rises smoothly from the bottom.
+  final opened = ValueNotifier<int>(0);
   final _sources = StreamController<SearchSource>.broadcast(sync: true);
   Stream<SearchSource> get sourceSelection => _sources.stream;
+
+  void notifyOpened() => opened.value++;
 
   void submit(String query) => submitted.value = (query, submitted.value.$2 + 1);
 
@@ -30,6 +35,7 @@ class SearchInput {
     controller.dispose();
     focus.dispose();
     submitted.dispose();
+    opened.dispose();
     _sources.close();
   }
 }

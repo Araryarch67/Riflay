@@ -1018,9 +1018,9 @@ class _PosterEditorState extends State<PosterEditor> {
               transformationController: _view,
               minScale: 1,
               maxScale: 5,
-              // A drag on an empty spot pans the zoomed poster, unless the photo is being moved.
-              panEnabled: !_movingPhoto,
-              scaleEnabled: !_movingPhoto && !_movable(_selected),
+              // A drag on an empty spot pans the zoomed poster, unless the photo or a card is being moved.
+              panEnabled: !_movingPhoto && !_dragging && _downOn == null,
+              scaleEnabled: !_movingPhoto && !_dragging && !_movable(_selected),
               child: Center(
                 child: AspectRatio(aspectRatio: _shape.ratio, child: _canvas(scheme)),
               ),
@@ -1327,7 +1327,7 @@ class _PosterEditorState extends State<PosterEditor> {
   Offset _dragStartAt = Offset.zero;
 
   void _dragStart(Object layer, Offset from) {
-    _dragFrom = identical(layer, _downOn) ? _downAt ?? from : from;
+    _dragFrom = from;
     _dragStartAt = _dragAt = _poseOf(layer).at;
     _pending = _snapshot();
     _dragging = true;
@@ -1363,6 +1363,7 @@ class _PosterEditorState extends State<PosterEditor> {
   void _dragEnd() => setState(() {
     _dragging = false;
     _dragFrom = null;
+    _downOn = null;
     _pending = null;
     _guideX = _guideY = false;
   });
@@ -1377,15 +1378,10 @@ class _PosterEditorState extends State<PosterEditor> {
   /// the second lands (two on a small decoration had been hard to fit).
   ({Object layer, double span, double angle, Offset middle, double scale, double tilt, Offset at})? _pinch;
 
-  /// Where the pointer came down on [_downOn], on screen: a drag starts from there (the drag itself is only known
-  /// once the pointer has moved a little, and that first bit had been lost).
-  Offset? _downAt;
-
   void _touched(Object layer, Offset at) {
     // Runs before the canvas counts the finger: the first finger's layer.
     if (_fingers.isEmpty) {
       _downOn = layer;
-      _downAt = at;
     }
   }
 
@@ -1432,7 +1428,7 @@ class _PosterEditorState extends State<PosterEditor> {
 
   void _fingerUp(PointerEvent e) {
     _fingers.remove(e.pointer);
-    if (_fingers.isEmpty) _downOn = _downAt = null;
+    if (_fingers.isEmpty) _downOn = null;
     if (_pinch != null && _fingers.length < 2) {
       setState(() {
         _pinch = null;

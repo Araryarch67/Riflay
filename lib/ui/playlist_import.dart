@@ -220,6 +220,7 @@ class PlaylistImportDialog extends StatefulWidget {
 
 class _PlaylistImportDialogState extends State<PlaylistImportDialog> {
   late final link = TextEditingController(text: widget.initial);
+  late bool _fileTab = widget.initialFile != null;
   var step = _Step.link;
   String? error;
   ForeignPlaylist? playlist;
@@ -540,31 +541,82 @@ class _PlaylistImportDialogState extends State<PlaylistImportDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: switch (step) {
           _Step.link => [
-            if (Features.playlistFileImport)
-              OutlinedButton.icon(
-                onPressed: importFile,
-                icon: const Icon(Icons.file_open_outlined),
-                label: Text(tr.importPlaylistFile),
+            if (Features.playlistFileImport) ...[
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  ),
+                  segments: [
+                    ButtonSegment<bool>(
+                      value: false,
+                      icon: const Icon(Icons.link_rounded, size: 17),
+                      label: Text(
+                        tr.importPlaylistUrlTab,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ButtonSegment<bool>(
+                      value: true,
+                      icon: const Icon(Icons.file_open_outlined, size: 17),
+                      label: Text(
+                        tr.importPlaylistFileTab,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                  selected: {_fileTab},
+                  onSelectionChanged: (s) => setState(() {
+                    _fileTab = s.first;
+                    error = null;
+                  }),
+                ),
               ),
-            Text(tr.pastePlaylistLink),
-            const SizedBox(height: 4),
-            Text(signedIn ? tr.becomesYtPlaylist : tr.becomesRiflayPlaylist, style: secondary),
-            const SizedBox(height: 16),
-            TextField(
-              controller: link,
-              autofocus: widget.initial == null,
-              textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() => error = null),
-              onSubmitted: (_) => start(),
-              decoration: InputDecoration(
-                labelText: tr.playlistLink,
-                border: const OutlineInputBorder(),
-                errorMaxLines: 3,
-                errorText: error ?? (link.text.trim().isNotEmpty && !valid ? tr.notAPlaylistLink : null),
+              const SizedBox(height: 16),
+            ],
+            if (_fileTab && Features.playlistFileImport) ...[
+              Text(tr.importPlaylistFileHint, style: secondary),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: importFile,
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: Text(tr.importPlaylistFile),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            HowToSteps(inset: false, steps: [tr.howImport1, tr.howImport2, tr.howImport3]),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
+              ],
+            ] else ...[
+              Text(tr.pastePlaylistLink),
+              const SizedBox(height: 4),
+              Text(signedIn ? tr.becomesYtPlaylist : tr.becomesRiflayPlaylist, style: secondary),
+              const SizedBox(height: 16),
+              TextField(
+                controller: link,
+                autofocus: widget.initial == null,
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => setState(() => error = null),
+                onSubmitted: (_) => start(),
+                decoration: InputDecoration(
+                  labelText: tr.playlistLink,
+                  border: const OutlineInputBorder(),
+                  errorMaxLines: 3,
+                  errorText: error ?? (link.text.trim().isNotEmpty && !valid ? tr.notAPlaylistLink : null),
+                ),
+              ),
+              const SizedBox(height: 8),
+              HowToSteps(inset: false, steps: [tr.howImport1, tr.howImport2, tr.howImport3]),
+            ],
           ],
           _Step.review => [
             Text(
@@ -657,7 +709,7 @@ class _PlaylistImportDialogState extends State<PlaylistImportDialog> {
       actions: switch (step) {
         _Step.link => [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
-          FilledButton(onPressed: valid ? start : null, child: Text(tr.import)),
+          if (!_fileTab) FilledButton(onPressed: valid ? start : null, child: Text(tr.import)),
         ],
         _Step.review => [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),

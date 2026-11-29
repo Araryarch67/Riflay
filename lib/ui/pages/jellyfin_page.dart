@@ -181,6 +181,7 @@ class _JellyfinPageState extends State<JellyfinPage> {
 
     return PageScaffold(
       title: tr.jellyfinTitle,
+      onRefresh: _client.connected ? _loadBrowse : null,
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
@@ -197,7 +198,9 @@ class _JellyfinPageState extends State<JellyfinPage> {
                     decoration: InputDecoration(
                       labelText: tr.subsonicServerUrl,
                       hintText: 'https://jellyfin.example.com',
-                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                     ),
                     keyboardType: TextInputType.url,
                   ),
@@ -209,7 +212,12 @@ class _JellyfinPageState extends State<JellyfinPage> {
                           controller: _userCtrl,
                           decoration: InputDecoration(
                             labelText: tr.subsonicUsername,
-                            border: const OutlineInputBorder(),
+                            filled: true,
+                            fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
                           ),
                         ),
                       ),
@@ -220,7 +228,12 @@ class _JellyfinPageState extends State<JellyfinPage> {
                           obscureText: true,
                           decoration: InputDecoration(
                             labelText: tr.subsonicPassword,
-                            border: const OutlineInputBorder(),
+                            filled: true,
+                            fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
                           ),
                         ),
                       ),
@@ -265,7 +278,12 @@ class _JellyfinPageState extends State<JellyfinPage> {
                       decoration: InputDecoration(
                         prefixIcon: const Icon(Icons.search_rounded),
                         hintText: tr.subsonicSearchHint,
-                        border: const OutlineInputBorder(),
+                        filled: true,
+                        fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                       textInputAction: TextInputAction.search,
                       onSubmitted: _runSearch,

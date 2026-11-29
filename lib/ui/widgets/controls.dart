@@ -485,17 +485,12 @@ class _SeekBarState extends State<SeekBar> {
             // The compact desktop bar's 20 px row takes a slimmer pill; the full bar the phone's track, 4 px shorter
             // handle to fit under its buttons.
             final slim = widget.desktopPlayer && widget.compact;
-            final video = widget.overVideo;
             final progressShape = widget.shape ?? LayoutPrefs.instance.progressShape;
-            final pill = !video && parts && progressShape == ProgressBarShape.pill;
-            final thin = video || parts && progressShape == ProgressBarShape.thin;
+            final pill = parts && progressShape == ProgressBarShape.pill;
+            final thin = parts && progressShape == ProgressBarShape.thin;
             final colors = AppColors.of(context);
-            final wavy =
-                !video &&
-                !pill &&
-                progressShape == ProgressBarShape.wavy &&
-                !LayoutPrefs.lightweight;
-            final waveform = !video && progressShape == ProgressBarShape.waveform;
+            final wavy = !pill && progressShape == ProgressBarShape.wavy && !LayoutPrefs.lightweight;
+            final waveform = progressShape == ProgressBarShape.waveform;
             _wantBars(player.currentTrack, waveform && !LayoutPrefs.lightweight);
             final bars = waveform ? _bars : null;
             Widget sliderWith(MotionClock? clock) => MouseRegion(
@@ -523,6 +518,8 @@ class _SeekBarState extends State<SeekBar> {
                         overlayColor: pill ? null : colors.accent.withValues(alpha: 0.12),
                         thumbShape: pill
                             ? BarThumbShape(height: slim ? 14 : (widget.desktopPlayer ? 32 : 36))
+                            : wavy
+                            ? BarThumbShape(height: slim ? 14 : (active || !widget.inline ? 22 : 16))
                             : RoundSliderThumbShape(
                                 enabledThumbRadius: active || !widget.inline
                                     ? (LayoutPrefs.instance.progressBar == ProgressBarStyle.thick ? 8 : 6)

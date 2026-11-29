@@ -564,6 +564,7 @@ class _LineSlotState extends State<_LineSlot> {
     // Line by line never fills word by word, even where the lyrics have word timings.
     final timed =
         _place == _LinePlace.current && line.words.isNotEmpty && LayoutPrefs.instance.lyricsSync == LyricsSync.word;
+    final extraWords = timed && widget.extra != null ? _syncExtraWords(widget.extra!, line.words) : const <LyricWord>[];
     return _Line(
       text: line.text.isEmpty ? '♪' : line.text,
       alignment: alignment,
@@ -581,17 +582,53 @@ class _LineSlotState extends State<_LineSlot> {
               trusted: widget.trusted,
             )
           : null,
+      extraKaraoke: extraWords.isNotEmpty
+          ? KaraokeLine(
+              words: extraWords,
+              textAlign: alignment,
+              sungColor: _faded(AppColors.textPrimary),
+              position: widget.position,
+              ticks: widget.ticks,
+              playing: widget.playing,
+              trusted: widget.trusted,
+            )
+          : null,
       color: _faded(switch (_place) {
         _LinePlace.current => timed ? widget.unsung : AppColors.textPrimary,
         _LinePlace.sung => AppColors.textPrimary.withValues(alpha: 0.75),
         _LinePlace.upcoming => widget.unsung,
       }),
-      extraColor: timed ? _faded(AppColors.textPrimary) : null,
+      extraColor: timed ? _faded(widget.unsung) : null,
       highlight: _place == _LinePlace.current && widget.fade == 1,
       onTap: widget.onTap,
       onHold: widget.onHold,
     );
   }
+}
+
+/// Maps a romanized / secondary line onto the source line's [LyricWord] timestamps so it glides word-by-word in sync.
+List<LyricWord> _syncExtraWords(String extra, List<LyricWord> sourceWords) {
+  if (extra.trim().isEmpty || sourceWords.isEmpty) return const [];
+  final tokens = RegExp(r'\S+\s*').allMatches(extra).map((m) => m.group(0)!).toList();
+  if (tokens.isEmpty) return const [];
+  if (tokens.length == sourceWords.length) {
+    return [for (var i = 0; i < tokens.length; i++) LyricWord(sourceWords[i].start, sourceWords[i].end, tokens[i])];
+  }
+  final lineStart = sourceWords.first.start.inMicroseconds;
+  final lineEnd = sourceWords.last.end.inMicroseconds;
+  final span = lineEnd - lineStart;
+  if (span <= 0) return const [];
+  final totalChars = tokens.fold<int>(0, (sum, t) => sum + math.max(1, t.trim().length));
+  var cursor = 0;
+  final out = <LyricWord>[];
+  for (final token in tokens) {
+    final len = math.max(1, token.trim().length);
+    final startUs = lineStart + (span * cursor / totalChars).round();
+    cursor += len;
+    final endUs = lineStart + (span * cursor / totalChars).round();
+    out.add(LyricWord(Duration(microseconds: startUs), Duration(microseconds: math.max(startUs + 1, endUs)), token));
+  }
+  return out;
 }
 
 class _Line extends StatefulWidget {
@@ -603,6 +640,7 @@ class _Line extends StatefulWidget {
     required this.color,
     this.extraColor,
     this.karaoke,
+    this.extraKaraoke,
     this.alignment,
     this.highlight = false,
     required this.onTap,
@@ -622,6 +660,9 @@ class _Line extends StatefulWidget {
   final List<PlacedChord> chords;
   final TextStyle? style;
   final Color color;
+
+  /// Word-by-word synced karaoke for [extra] (e.g. romanization).
+  final Widget? extraKaraoke;
 
   /// [extra]'s colour, when it isn't [color]: a word-timed line being sung is dim under its fill, but its
   /// pronunciation has no word timings to fill by, so it lights up whole.
@@ -657,40 +698,62 @@ class _LineState extends State<_Line> {
         onTap: widget.onTap,
         onLongPress: widget.onHold,
         onSecondaryTap: widget.onHold,
-        child: _Glass(
-          on: widget.highlight,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: _centred || widget.alignment == TextAlign.end
-                ? CrossAxisAlignment.stretch
-                : CrossAxisAlignment.start,
-            children: [
-              if (widget.chords.isNotEmpty)
-                _ChordRow(
-                  chords: widget.chords,
-                  text: widget.text,
-                  style: widget.style,
-                  align: widget.alignment ?? _textAlign,
-                ),
-              AnimatedDefaultTextStyle(
-                duration: _lineChange(200),
-                style: (widget.style ?? const TextStyle()).copyWith(
-                  color: _hover && widget.karaoke == null ? AppColors.textPrimary : widget.color,
-                ),
-                child: widget.karaoke ?? Text(widget.text, textAlign: widget.alignment ?? _textAlign),
+        child: AnimatedSlide(
+          offset: widget.highlight ? const Offset(0, -0.04) : Offset.zero,
+          duration: _lineChange(360),
+          curve: Curves.easeOutCubic,
+          child: AnimatedScale(
+            scale: widget.highlight ? 1.04 : 0.96,
+            alignment: _centred
+                ? Alignment.center
+                : (widget.alignment == TextAlign.end ? Alignment.centerRight : Alignment.centerLeft),
+            duration: _lineChange(380),
+            curve: Curves.easeOutBack,
+            child: _Glass(
+              on: widget.highlight,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: _centred || widget.alignment == TextAlign.end
+                    ? CrossAxisAlignment.stretch
+                    : CrossAxisAlignment.start,
+                children: [
+                  if (widget.chords.isNotEmpty)
+                    _ChordRow(
+                      chords: widget.chords,
+                      text: widget.text,
+                      style: widget.style,
+                      align: widget.alignment ?? _textAlign,
+                    ),
+                  AnimatedDefaultTextStyle(
+                    duration: _lineChange(300),
+                    curve: Curves.easeOutCubic,
+                    style: (widget.style ?? const TextStyle()).copyWith(
+                      color: _hover && widget.karaoke == null ? AppColors.textPrimary : widget.color,
+                      shadows: widget.highlight && !LayoutPrefs.lightweight
+                          ? [Shadow(color: widget.color.withValues(alpha: 0.38), blurRadius: 18)]
+                          : const [],
+                    ),
+                    child: widget.karaoke ?? Text(widget.text, textAlign: widget.alignment ?? _textAlign),
+                  ),
+                  if (widget.extra case final extra?)
+                    AnimatedDefaultTextStyle(
+                      duration: _lineChange(280),
+                      curve: Curves.easeOutCubic,
+                      style: (_extraStyle(context) ?? const TextStyle()).copyWith(
+                        color:
+                            (_hover && widget.extraKaraoke == null
+                                    ? AppColors.textPrimary
+                                    : widget.extraColor ?? widget.color)
+                                .withValues(alpha: 0.8),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: widget.extraKaraoke ?? Text(extra, textAlign: widget.alignment ?? _textAlign),
+                      ),
+                    ),
+                ],
               ),
-              if (widget.extra case final extra?)
-                AnimatedDefaultTextStyle(
-                  duration: _lineChange(200),
-                  style: (_extraStyle(context) ?? const TextStyle()).copyWith(
-                    color: (_hover ? AppColors.textPrimary : widget.extraColor ?? widget.color).withValues(alpha: 0.8),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(extra, textAlign: widget.alignment ?? _textAlign),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),

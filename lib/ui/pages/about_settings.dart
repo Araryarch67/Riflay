@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app_version.dart';
 import '../../platform/features.dart';
 import '../../platform/host.dart';
+import '../../services/app_updates.dart';
 import '../theme.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_update_tile.dart';
@@ -57,6 +58,37 @@ String systemVersionLabel(String os, String version) {
   return 'Windows 11 ($version)';
 }
 
+/// Settings › About › Remind about updates: toggles automatic startup update checks.
+class _UpdateReminderTile extends StatefulWidget {
+  const _UpdateReminderTile();
+
+  @override
+  State<_UpdateReminderTile> createState() => _UpdateReminderTileState();
+}
+
+class _UpdateReminderTileState extends State<_UpdateReminderTile> {
+  @override
+  void initState() {
+    super.initState();
+    AppUpdates.loadReminderPref().ignore();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = settingsMuted(context);
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppUpdates.remindOnStartup,
+      builder: (context, enabled, _) => SwitchListTile(
+        secondary: const Icon(Icons.notifications_active_outlined),
+        title: Text(tr.updateReminderTitle),
+        subtitle: Text(tr.updateReminderSubtitle, style: muted),
+        value: enabled,
+        onChanged: AppUpdates.setRemindOnStartup,
+      ),
+    );
+  }
+}
+
 /// Settings › About: the version, where the code and releases are, the licence, and the details for a bug report.
 class AboutSettings extends StatelessWidget {
   const AboutSettings({super.key});
@@ -104,6 +136,7 @@ class AboutSettings extends StatelessWidget {
         SettingsCard(
           children: [
             if (Features.appUpdates) const AppUpdateTile(),
+            if (Features.appUpdates) const _UpdateReminderTile(),
             if (Features.downloadedTools)
               ListTile(
                 leading: const Icon(Icons.delete_outline_rounded),

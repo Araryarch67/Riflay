@@ -104,46 +104,58 @@ class PhoneSideTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return SafeArea(
-      right: false,
-      child: SizedBox(
-        width: width,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            children: [
-              for (final i in _tabItems)
-                if (i.tab.available)
-                  Semantics(
-                    button: true,
-                    selected: tab == i.tab,
-                    child: InkResponse(
-                      onTap: () => onSelect(i.tab),
-                      radius: 36,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: SizedBox(
-                          width: width,
-                          child: Column(
-                            children: [
-                              _TabIcon(info: i, selected: tab == i.tab),
-                              const SizedBox(height: 4),
-                              Text(
-                                i.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.labelSmall?.copyWith(
-                                  color: tab == i.tab ? AppColors.textPrimary : AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
+    final cs = Theme.of(context).colorScheme;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: cs.surface.withValues(alpha: 0.78),
+            border: Border(right: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.35))),
+          ),
+          child: SafeArea(
+            right: false,
+            child: SizedBox(
+              width: width,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  children: [
+                    for (final i in _tabItems)
+                      if (i.tab.available)
+                        Semantics(
+                          button: true,
+                          selected: tab == i.tab,
+                          child: InkResponse(
+                            onTap: () => onSelect(i.tab),
+                            radius: 36,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: SizedBox(
+                                width: width,
+                                child: Column(
+                                  children: [
+                                    _TabIcon(info: i, selected: tab == i.tab),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      i.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.labelSmall?.copyWith(
+                                        color: tab == i.tab ? AppColors.textPrimary : AppColors.textSecondary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-            ],
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -196,13 +208,13 @@ class PhoneBottomBar extends StatelessWidget {
     builder: (context, _) {
       final style = LayoutPrefs.instance.tabBar;
       final mini = MiniPlayer(onOpen: onOpenPlayer);
-      // The search page leaves its box out while the bar carries it; told after this frame, as the page is not
-      // below the bar.
-      final inBar = showTabs && style == TabBarStyle.glass;
-      if (link.searchInBar.value != inBar) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => link.searchInBar.value = inBar);
+      // Keep the search field cleanly at the top of the Search page even with the Liquid glass bottom bar.
+      if (link.searchInBar.value) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => link.searchInBar.value = false);
       }
-      if (inBar) return _GlassBar(tab: tab, onSelect: onSelect, onOpenPlayer: onOpenPlayer, link: link);
+      if (showTabs && style == TabBarStyle.glass) {
+        return _GlassBar(tab: tab, onSelect: onSelect, onOpenPlayer: onOpenPlayer, link: link);
+      }
       if (showTabs && style.docked) {
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -318,7 +330,7 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
       !DebugSwitches.noTabBarCollapse &&
       (_hasSong || DebugSwitches.tabBarCollapseIdle);
 
-  late final _search = _anim(widget.tab == PhoneTab.search);
+  late final _search = _anim(false);
   late final _typing = _anim(false);
 
   /// The tab open before Search (where Close returns), and the one the round button shows when the bar shrinks.
@@ -370,10 +382,9 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
   }
 
   void _follow() {
-    final search = widget.tab == PhoneTab.search;
     _to(_collapse, _collapses);
-    _to(_search, search);
-    _to(_typing, search && _input.focus.hasFocus);
+    _to(_search, false);
+    _to(_typing, false);
   }
 
   /// Animates [a] to on or off; without full motion it switches at once.
@@ -416,14 +427,12 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
     return AnimatedBuilder(
       animation: Listenable.merge([_collapse, _search, _typing]),
       builder: (context, _) {
-        final typing = _typing.value;
-        final mini = track != null && typing < 1;
+        final mini = track != null;
         final height = mini ? _size * 2 + _gap : _size;
         return SafeArea(
           top: false,
           child: Padding(
-            // While typing, the row rides on the keyboard (the scaffold leaves its bar under it).
-            padding: EdgeInsets.fromLTRB(12, 0, 12, 10 + keyboard * typing),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
             // As wide as a phone at most, as the other floating bars.
             child: Center(
               heightFactor: 1,
@@ -473,9 +482,9 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
       // The tabs disappear at the end of the typing animation. Keep Search's subtree in place when its
       // position in this list changes, so its text input connection and keyboard survive the animation.
       Positioned.fromRect(
-        key: const ValueKey('glass-search-pill'),
+        key: const ValueKey('glass-search-pill-bottom'),
         rect: searchRect,
-        child: _searchPill(colors, searchRect.width, field.width, search),
+        child: _searchPill(colors, searchRect.width, field.width, search, allowInput: false),
       ),
       if (search > 0 && typing > 0)
         Positioned.fromRect(
@@ -601,7 +610,7 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
   }
 
   /// Search: a round button that grows into the search field ([search] from 0 to 1), [fieldWidth] wide in the end.
-  Widget _searchPill(AppColorsView colors, double width, double fieldWidth, double search) {
+  Widget _searchPill(AppColorsView colors, double width, double fieldWidth, double search, {bool allowInput = true}) {
     final open = widget.tab == PhoneTab.search;
     const inset = 16.0 + 24 + 10;
     return _glass(
@@ -621,6 +630,7 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
                     message: tr.navSearch,
                     child: InkWell(
                       onTap: () {
+                        _input.notifyOpened();
                         widget.onSelect(PhoneTab.search);
                         // The shell must finish switching focus scopes before the field takes focus.
                         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -636,10 +646,16 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
             left: lerpDouble((_size - 24) / 2, 16, search),
             top: 0,
             bottom: 0,
-            child: IgnorePointer(child: Icon(Icons.search_rounded, size: 24, color: _glassInk(colors))),
+            child: IgnorePointer(
+              child: Icon(
+                Icons.search_rounded,
+                size: 24,
+                color: open ? Theme.of(context).colorScheme.primary : _glassInk(colors),
+              ),
+            ),
           ),
           // Built as soon as Search opens, so "focus the search box" finds it before the field has grown.
-          if (open)
+          if (open && allowInput)
             Positioned(
               key: const ValueKey('glass-search-input'),
               left: inset,
@@ -672,6 +688,7 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
         Expanded(
           child: TextField(
             key: PhoneBottomBar.searchFieldKey,
+            groupId: _input,
             controller: _input.controller,
             focusNode: _input.focus,
             textInputAction: TextInputAction.search,

@@ -8369,4 +8369,61 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get floatingLyricsPin => '常に手前に表示';
+
+  @override
+  String get settingsGroupGeneral => '一般';
+
+  @override
+  String get settingsGroupDevices => 'デバイスと操作';
+
+  @override
+  String get settingsGroupSystem => 'システム';
+
+  @override
+  String get updateReminderTitle => 'アップデートの通知';
+
+  @override
+  String get updateReminderSubtitle => '起動時に新しいバージョンを自動で確認してお知らせします';
+
+  @override
+  String get importPlaylistUrlTab => 'リンク (URL)';
+
+  @override
+  String get importPlaylistFileTab => 'ファイル (M3U / CSV)';
+
+  @override
+  String get importPlaylistFromUrl => 'リンクからプレイリストをインポート';
+
+  @override
+  String get importPlaylistFileHint => '端末内の .m3u・.m3u8・.csv プレイリストファイルを選択します。';
+
+  @override
+  String get androidAutoTitle => 'Android Auto とカーモード';
+
+  @override
+  String get androidAutoSummary => '車載ディスプレイ操作、音声検索、運転向け画面';
+
+  @override
+  String get androidAutoIntro => 'Android Auto や高コントラストのカーモードで運転中も安全に Riflay を操作できます。';
+
+  @override
+  String get androidAutoStatusTitle => 'MediaBrowser 連携';
+
+  @override
+  String get androidAutoStatusReady => '準備完了 — Android Auto 対応車載機に接続してそのまま再生できます。';
+
+  @override
+  String get androidAutoStatusAndroidOnly => 'Android Auto 対応車載機に接続した Android 端末で利用できます。';
+
+  @override
+  String get androidAutoBrowseTitle => '車載ライブラリフォルダ';
+
+  @override
+  String get androidAutoBrowseSubtitle => 'プレイリスト・アルバム・アーティスト・高評価・最近再生した曲・すべての曲を表示します。';
+
+  @override
+  String get androidAutoVoiceTitle => '音声コマンド';
+
+  @override
+  String get androidAutoVoiceSubtitle => 'Google アシスタントによるライブラリ内の音声検索に対応しています。';
 }

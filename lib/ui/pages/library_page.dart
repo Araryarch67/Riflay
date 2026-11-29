@@ -17,6 +17,7 @@ import '../../services/smart_playlists.dart';
 import '../../services/youtube_music_account.dart';
 import '../ytmusic_edit.dart';
 import '../playlist_cover_edit.dart';
+import '../playlist_import.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
@@ -61,11 +62,25 @@ class LibraryList extends StatefulWidget {
 
 class _LibraryListState extends State<LibraryList> {
   bool _editingPlaylists = false;
+  bool _mobileGrid = true;
+  bool _showMobileSearch = false;
   late LibraryFilter? _filter = widget.full
       ? widget.initialFilter
       : LibraryFilter.values.asNameMap()[LayoutPrefs.instance.libraryChip];
   late final _search = TextEditingController(text: widget.initialQuery);
   late String _query = widget.initialQuery.trim().toLowerCase();
+
+  Future<void> _refreshLibrary(PlayerController c) async {
+    final jobs = <Future<void>>[
+      if (Features.localLibrary) FolderWatch.instance.checkNow().then<void>((_) {}, onError: (Object _) {}),
+      if (c.ytMusic.isSignedIn) c.ytMusic.library(refresh: true).then<void>((_) {}, onError: (Object _) {}),
+    ];
+    if (jobs.isNotEmpty) {
+      await Future.wait(jobs);
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+  }
 
   @override
   void dispose() {
@@ -134,6 +149,8 @@ class _LibraryListState extends State<LibraryList> {
     };
 
     final prefs = LayoutPrefs.instance;
+    final isMobile = !widget.dense && !widget.full && !widget.collapsed;
+    final useGrid = widget.full || (isMobile && _mobileGrid);
     final playlistRows = <Widget>[];
     final onlinePlaylistRows = <Widget>[];
     var playlistCount = 0;
@@ -152,7 +169,7 @@ class _LibraryListState extends State<LibraryList> {
                 collection: collection,
                 collapsed: widget.collapsed,
                 folderPlaylist: collection.kind == CollectionKind.folder,
-                grid: widget.full && !editing,
+                grid: useGrid && !editing,
                 action: action,
               ),
             ),
@@ -165,7 +182,7 @@ class _LibraryListState extends State<LibraryList> {
               collapsed: widget.collapsed,
               art: Artwork(
                 track: PlaylistCovers.instance.coverOr(PlaylistCovers.remoteKey(p.id), playlistCover(p)),
-                size: widget.full && !editing ? null : 48,
+                size: useGrid && !editing ? null : 48,
               ),
               title: p.title,
               subtitle: p.count == 0
@@ -175,7 +192,7 @@ class _LibraryListState extends State<LibraryList> {
               location: Locations.remotePlaylist(p.id),
               onTap: () => openRemotePlaylist(context, p),
               action: action,
-              grid: widget.full && !editing,
+              grid: useGrid && !editing,
             ),
           ),
       ];
@@ -307,14 +324,14 @@ class _LibraryListState extends State<LibraryList> {
 
     final folderRows = <Widget>[
       for (final f in folders)
-        if (matches(f.title, f.subtitle)) _LibraryRow(collection: f, collapsed: widget.collapsed, grid: widget.full),
+        if (matches(f.title, f.subtitle)) _LibraryRow(collection: f, collapsed: widget.collapsed, grid: useGrid),
     ];
     final downloadRows = <Widget>[
       if (!hidden.contains('downloaded') &&
           downloads != null &&
           matches(downloads.title, downloads.subtitle) &&
           (show(LibraryFilter.playlists) || _filter == LibraryFilter.downloaded || _filter == LibraryFilter.local))
-        _LibraryRow(collection: downloads, collapsed: widget.collapsed, grid: widget.full),
+        _LibraryRow(collection: downloads, collapsed: widget.collapsed, grid: useGrid),
     ];
     final likedRows = <Widget>[
       if (show(LibraryFilter.playlists) &&
@@ -326,12 +343,12 @@ class _LibraryListState extends State<LibraryList> {
           collection: likedCollection(online.liked),
           collapsed: widget.collapsed,
           online: true,
-          grid: widget.full,
+          grid: useGrid,
         ),
     ];
     final allSongsRows = <Widget>[
       if (show(LibraryFilter.playlists) && c.library.isNotEmpty && matches(c.allSongs.title, c.allSongs.subtitle))
-        _LibraryRow(collection: c.allSongs, collapsed: widget.collapsed, grid: widget.full),
+        _LibraryRow(collection: c.allSongs, collapsed: widget.collapsed, grid: useGrid),
     ];
     final smartRows = <Widget>[
       if (show(LibraryFilter.playlists)) ...[
@@ -340,22 +357,22 @@ class _LibraryListState extends State<LibraryList> {
               matches(entry.value.title, entry.value.subtitle))
             _SimpleRow(
               collapsed: widget.collapsed,
-              art: _IconArt(_smartIcon(entry.key)),
+              art: _IconArt(_smartIcon(entry.key), grid: useGrid),
               title: entry.value.title,
               subtitle: '${tr.smartPlaylist} • ${entry.value.subtitle}',
               location: Locations.collection(entry.value),
               onTap: () => shell.openCollection(entry.value),
-              grid: widget.full,
+              grid: useGrid,
             ),
         if (!PlayHistory.instance.isEmpty && matches(tr.yourListeningStats))
           _SimpleRow(
             collapsed: widget.collapsed,
-            art: const _IconArt(Icons.insights_rounded),
+            art: _IconArt(Icons.insights_rounded, grid: useGrid),
             title: tr.yourListeningStats,
             subtitle: tr.yourListeningStatsSubtitle,
             location: Locations.stats,
             onTap: () => shell.open(const ListeningStatsPage(), location: Locations.stats),
-            grid: widget.full,
+            grid: useGrid,
           ),
       ],
     ];
@@ -365,13 +382,13 @@ class _LibraryListState extends State<LibraryList> {
           if (matches(a.title))
             _SimpleRow(
               collapsed: widget.collapsed,
-              art: Artwork(track: playlistCover(a), size: widget.full ? null : 48, circle: true),
+              art: Artwork(track: playlistCover(a), size: useGrid ? null : 48, circle: true),
               title: a.title,
               subtitle: '${tr.artist} • YouTube Music',
               online: true,
               location: Locations.remotePlaylist(a.id),
               onTap: () => openRemotePlaylist(context, a),
-              grid: widget.full,
+              grid: useGrid,
               artist: true,
             ),
     ];
@@ -406,10 +423,10 @@ class _LibraryListState extends State<LibraryList> {
                 matches(tr.musicFolders))
               _SimpleRow(
                 collapsed: false,
-                art: const _IconArt(Icons.create_new_folder_outlined),
+                art: _IconArt(Icons.create_new_folder_outlined, grid: useGrid),
                 title: tr.musicFolders,
                 subtitle: tr.navSettings,
-                grid: true,
+                grid: useGrid,
                 onTap: () {
                   if (SettingsOptions.byId('keepLibrary') case final option?) {
                     openSettingsOption(shell, option);
@@ -507,6 +524,10 @@ class _LibraryListState extends State<LibraryList> {
           item(Icons.playlist_add_rounded, tr.addAllToPlaylist, () => addToPlaylist(context, c.allSongs.tracks)),
         const Divider(height: 8),
         item(Icons.add_rounded, tr.newPlaylist, () => createPlaylist(context)),
+        if (Features.playlistImport)
+          item(Icons.link_rounded, tr.importPlaylistFromUrl, () => askToImportPlaylist(context, fromFile: false)),
+        if (Features.playlistFileImport)
+          item(Icons.file_open_outlined, tr.importPlaylistFile, () => askToImportPlaylist(context, fromFile: true)),
         if (SettingsPlace.library.available)
           item(Icons.settings_outlined, tr.manageLibrary, () => SettingsPlace.library.open(shell))
         else ...[
@@ -577,138 +598,352 @@ class _LibraryListState extends State<LibraryList> {
                     onPressed: shell.history!.back,
                     icon: const Icon(Icons.close_fullscreen_rounded),
                   ),
+                if (Features.playlistImport)
+                  IconButton(
+                    tooltip: tr.importPlaylist,
+                    iconSize: desktop ? 20 : null,
+                    onPressed: () => askToImportPlaylist(context),
+                    icon: const Icon(Icons.playlist_add_check_rounded),
+                  ),
                 menu,
               ],
             ),
     );
+    final cs = Theme.of(context).colorScheme;
+    final glass = LayoutPrefs.instance.coverGlass;
+    final pillBg = glass ? cs.onSurface.withValues(alpha: 0.12) : cs.surfaceContainerHighest.withValues(alpha: 0.65);
+    final pillFg = cs.onSurface;
+    final pillBorder = glass ? BorderSide(color: cs.onSurface.withValues(alpha: 0.10)) : BorderSide.none;
+    final sortLabel = switch (prefs.playlistOrder) {
+      PlaylistOrder.library => tr.playlistLibraryOrder,
+      PlaylistOrder.nameAscending => '${tr.name} A–Z',
+      PlaylistOrder.nameDescending => '${tr.name} Z–A',
+      PlaylistOrder.custom => tr.playlistCustomOrder,
+    };
+
     // Very short windows: drop the filter chips so the list keeps some room.
     return LayoutBuilder(
-      builder: (context, constraints) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (context, constraints) => Stack(
         children: [
-          header,
-          // Albums and artists are the device's own music (and the signed-in account's); the web build has playlists.
-          if (!widget.collapsed && constraints.maxHeight >= 300 && Features.localLibrary)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final f in LibraryFilter.values)
-                    if (f != LibraryFilter.downloaded || downloads != null || _filter == f)
-                      FilterChip(
-                        visualDensity: widget.dense && constraints.maxWidth < 270 ? VisualDensity.compact : null,
-                        label: Text(switch (f) {
-                          LibraryFilter.playlists => tr.playlists,
-                          LibraryFilter.downloaded => tr.downloaded,
-                          LibraryFilter.albums => tr.albums,
-                          LibraryFilter.artists => tr.artists,
-                          LibraryFilter.local => tr.local,
-                        }),
-                        selected: _filter == f,
-                        onSelected: (on) => setState(() => _filter = on ? f : null),
-                      ),
-                ],
-              ),
-            ),
-          if (widget.dense && !widget.collapsed && constraints.maxHeight >= 300)
-            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: search()),
-          Expanded(
-            child: SmoothScroll(
-              builder: (context, scroll) {
-                final count = leading.length + local.length + afterLocal.length + albums.length + trailing.length;
-                final searchSongs = _query.isNotEmpty && show(LibraryFilter.playlists);
-                // Albums and artists are built only as they scroll into view.
-                Widget rowAt(BuildContext context, int i) {
-                  if (i < leading.length) return leading[i];
-                  i -= leading.length;
-                  if (i < local.length) {
-                    return _LibraryRow(collection: local[i], collapsed: widget.collapsed, grid: widget.full);
-                  }
-                  i -= local.length;
-                  if (i < afterLocal.length) return afterLocal[i];
-                  i -= afterLocal.length;
-                  if (i < albums.length) return _LibraryRow(collection: albums[i], collapsed: false, grid: true);
-                  return trailing[i - albums.length];
-                }
-
-                return CustomScrollView(
-                  controller: scroll,
-                  slivers: [
-                    if (searchSongs)
-                      _LibrarySongSearch(
-                        player: c,
-                        remote: online,
-                        query: _query,
-                        grid: widget.full,
-                        hasCollections: count > 0,
-                      ),
-                    if (!searchSongs &&
-                        count == 0 &&
-                        (_query.isNotEmpty ||
-                            _filter == LibraryFilter.local ||
-                            ((widget.dense || widget.full) && prompts.isEmpty)))
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            _query.isNotEmpty
-                                ? tr.noLibraryMatches
-                                : _filter == LibraryFilter.local
-                                ? tr.localEmpty
-                                : tr.libraryEmpty,
-                            style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
-                          ),
-                        ),
-                      ),
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        8,
-                        0,
-                        8,
-                        prompts.isEmpty ? (widget.dense ? 8 : 16) + MediaQuery.paddingOf(context).bottom : 0,
-                      ),
-                      // Every row is 48 px of art in padding, so the list is laid out from one measured row.
-                      sliver: count == 0
-                          ? null
-                          : widget.full
-                          ? SliverGrid.builder(
-                              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 208 * prefs.coverSize.scale,
-                                mainAxisSpacing: 12,
-                                crossAxisSpacing: 12,
-                                childAspectRatio: .79,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              header,
+              // Albums and artists are the device's own music (and the signed-in account's); the web build has playlists.
+              if (!widget.collapsed && constraints.maxHeight >= 300 && Features.localLibrary)
+                if (isMobile)
+                  SizedBox(
+                    height: 46,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      children: [
+                        for (final f in LibraryFilter.values)
+                          if (f != LibraryFilter.downloaded || downloads != null || _filter == f)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: FilterChip(
+                                showCheckmark: false,
+                                shape: const StadiumBorder(),
+                                side: _filter == f ? BorderSide.none : pillBorder,
+                                backgroundColor: pillBg,
+                                selectedColor: cs.primary,
+                                labelStyle: text.labelLarge?.copyWith(
+                                  color: _filter == f ? cs.onPrimary : pillFg,
+                                  fontWeight: _filter == f ? FontWeight.w700 : FontWeight.w500,
+                                ),
+                                label: Text(switch (f) {
+                                  LibraryFilter.playlists => tr.playlists,
+                                  LibraryFilter.downloaded => tr.downloaded,
+                                  LibraryFilter.albums => tr.albums,
+                                  LibraryFilter.artists => tr.artists,
+                                  LibraryFilter.local => tr.local,
+                                }),
+                                selected: _filter == f,
+                                onSelected: (on) => setState(() => _filter = on ? f : null),
                               ),
-                              itemCount: count,
-                              itemBuilder: rowAt,
-                            )
-                          : SliverPrototypeExtentList.builder(
-                              itemCount: count,
-                              prototypeItem: _SimpleRow(
-                                collapsed: widget.collapsed,
-                                art: const _IconArt(Icons.add_rounded),
-                                title: tr.newPlaylist,
-                                subtitle: tr.newPlaylistSubtitle,
-                                onTap: () {},
-                              ),
-                              itemBuilder: rowAt,
                             ),
+                      ],
                     ),
-                    if (prompts.isNotEmpty)
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          8,
-                          0,
-                          8,
-                          (widget.dense ? 8 : 16) + MediaQuery.paddingOf(context).bottom,
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final f in LibraryFilter.values)
+                          if (f != LibraryFilter.downloaded || downloads != null || _filter == f)
+                            FilterChip(
+                              visualDensity: widget.dense && constraints.maxWidth < 270 ? VisualDensity.compact : null,
+                              label: Text(switch (f) {
+                                LibraryFilter.playlists => tr.playlists,
+                                LibraryFilter.downloaded => tr.downloaded,
+                                LibraryFilter.albums => tr.albums,
+                                LibraryFilter.artists => tr.artists,
+                                LibraryFilter.local => tr.local,
+                              }),
+                              selected: _filter == f,
+                              onSelected: (on) => setState(() => _filter = on ? f : null),
+                            ),
+                      ],
+                    ),
+                  ),
+              if (isMobile && constraints.maxHeight >= 300) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: MenuAnchor(
+                                style: MenuStyle(
+                                  backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
+                                  surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+                                  elevation: const WidgetStatePropertyAll(8),
+                                  padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+                                  shape: WidgetStatePropertyAll(
+                                    RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(18),
+                                      side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.35)),
+                                    ),
+                                  ),
+                                ),
+                                menuChildren: [
+                                  for (final (value, label) in [
+                                    (PlaylistOrder.library, tr.playlistLibraryOrder),
+                                    (PlaylistOrder.nameAscending, '${tr.name} A–Z'),
+                                    (PlaylistOrder.nameDescending, '${tr.name} Z–A'),
+                                    (PlaylistOrder.custom, tr.playlistCustomOrder),
+                                  ])
+                                    MenuItemButton(
+                                      style: MenuItemButton.styleFrom(
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        backgroundColor: prefs.playlistOrder == value
+                                            ? cs.primaryContainer.withValues(alpha: 0.55)
+                                            : null,
+                                        foregroundColor: prefs.playlistOrder == value
+                                            ? cs.onPrimaryContainer
+                                            : cs.onSurface,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                      ),
+                                      leadingIcon: SizedBox(
+                                        width: 20,
+                                        child: prefs.playlistOrder == value
+                                            ? Icon(Icons.check_rounded, size: 18, color: cs.primary)
+                                            : null,
+                                      ),
+                                      onPressed: () => prefs.setPlaylistOrder(value),
+                                      child: Text(
+                                        label,
+                                        style: text.labelLarge?.copyWith(
+                                          fontWeight: prefs.playlistOrder == value ? FontWeight.w700 : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                                builder: (context, controller, _) => Material(
+                                  color: pillBg,
+                                  shape: StadiumBorder(side: pillBorder),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () => controller.isOpen ? controller.close() : controller.open(),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              sortLabel,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: text.labelLarge?.copyWith(color: pillFg),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: pillFg),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton.filledTonal(
+                              tooltip: tr.searchYourLibrary,
+                              iconSize: 20,
+                              visualDensity: VisualDensity.compact,
+                              style: IconButton.styleFrom(
+                                backgroundColor: _showMobileSearch ? cs.primary : pillBg,
+                                foregroundColor: _showMobileSearch ? cs.onPrimary : pillFg,
+                                side: _showMobileSearch ? BorderSide.none : pillBorder,
+                              ),
+                              onPressed: () => setState(() {
+                                _showMobileSearch = !_showMobileSearch;
+                                if (!_showMobileSearch && _query.isNotEmpty) {
+                                  _search.clear();
+                                  _query = '';
+                                }
+                              }),
+                              icon: Icon(_showMobileSearch ? Icons.close_rounded : Icons.search_rounded),
+                            ),
+                          ],
                         ),
-                        sliver: SliverList.list(children: prompts),
                       ),
-                  ],
-                );
-              },
-            ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: ShapeDecoration(
+                          color: pillBg,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: pillBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _ViewModeChip(
+                              icon: Icons.view_list_rounded,
+                              selected: !_mobileGrid,
+                              onTap: () => setState(() => _mobileGrid = false),
+                            ),
+                            _ViewModeChip(
+                              icon: Icons.grid_view_rounded,
+                              selected: _mobileGrid,
+                              onTap: () => setState(() => _mobileGrid = true),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_showMobileSearch) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: search()),
+              ],
+              if (widget.dense && !widget.collapsed && constraints.maxHeight >= 300)
+                Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: search()),
+              Expanded(
+                child: SmoothScroll(
+                  builder: (context, scroll) {
+                    final count = leading.length + local.length + afterLocal.length + albums.length + trailing.length;
+                    final searchSongs = _query.isNotEmpty && show(LibraryFilter.playlists);
+                    // Albums and artists are built only as they scroll into view.
+                    Widget rowAt(BuildContext context, int i) {
+                      if (i < leading.length) return leading[i];
+                      i -= leading.length;
+                      if (i < local.length) {
+                        return _LibraryRow(collection: local[i], collapsed: widget.collapsed, grid: useGrid);
+                      }
+                      i -= local.length;
+                      if (i < afterLocal.length) return afterLocal[i];
+                      i -= afterLocal.length;
+                      if (i < albums.length) return _LibraryRow(collection: albums[i], collapsed: false, grid: true);
+                      return trailing[i - albums.length];
+                    }
+
+                    final bottomPad =
+                        (prompts.isEmpty ? (widget.dense ? 8.0 : 16.0) : 0.0) +
+                        (prompts.isEmpty ? MediaQuery.paddingOf(context).bottom : 0.0);
+
+                    final scrollView = CustomScrollView(
+                      controller: scroll,
+                      physics: !widget.dense ? const AlwaysScrollableScrollPhysics() : null,
+                      slivers: [
+                        if (searchSongs)
+                          _LibrarySongSearch(
+                            player: c,
+                            remote: online,
+                            query: _query,
+                            grid: useGrid,
+                            hasCollections: count > 0,
+                          ),
+                        if (!searchSongs &&
+                            count == 0 &&
+                            (_query.isNotEmpty ||
+                                _filter == LibraryFilter.local ||
+                                ((widget.dense || widget.full) && prompts.isEmpty)))
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                _query.isNotEmpty
+                                    ? tr.noLibraryMatches
+                                    : _filter == LibraryFilter.local
+                                    ? tr.localEmpty
+                                    : tr.libraryEmpty,
+                                style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                              ),
+                            ),
+                          ),
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            isMobile ? 16 : 8,
+                            isMobile ? 4 : 0,
+                            isMobile ? 16 : 8,
+                            bottomPad,
+                          ),
+                          // Every row is 48 px of art in padding, so the list is laid out from one measured row.
+                          sliver: count == 0
+                              ? null
+                              : useGrid
+                              ? SliverGrid.builder(
+                                  gridDelegate: isMobile
+                                      ? const SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: 3,
+                                          mainAxisSpacing: 14,
+                                          crossAxisSpacing: 12,
+                                          childAspectRatio: 0.72,
+                                        )
+                                      : SliverGridDelegateWithMaxCrossAxisExtent(
+                                          maxCrossAxisExtent: 208 * prefs.coverSize.scale,
+                                          mainAxisSpacing: 12,
+                                          crossAxisSpacing: 12,
+                                          childAspectRatio: .79,
+                                        ),
+                                  itemCount: count,
+                                  itemBuilder: rowAt,
+                                )
+                              : SliverPrototypeExtentList.builder(
+                                  itemCount: count,
+                                  prototypeItem: _SimpleRow(
+                                    collapsed: widget.collapsed,
+                                    art: const _IconArt(Icons.add_rounded),
+                                    title: tr.newPlaylist,
+                                    subtitle: tr.newPlaylistSubtitle,
+                                    onTap: () {},
+                                  ),
+                                  itemBuilder: rowAt,
+                                ),
+                        ),
+                        if (prompts.isNotEmpty)
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              8,
+                              0,
+                              8,
+                              (widget.dense ? 8 : 16) + MediaQuery.paddingOf(context).bottom,
+                            ),
+                            sliver: SliverList.list(children: prompts),
+                          ),
+                      ],
+                    );
+                    if (widget.dense) return scrollView;
+                    return RefreshIndicator(
+                      onRefresh: () => _refreshLibrary(c),
+                      displacement: 28,
+                      strokeWidth: 2.8,
+                      color: cs.primary,
+                      backgroundColor: cs.surfaceContainerHigh,
+                      elevation: 3,
+                      child: scrollView,
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -871,24 +1106,67 @@ IconData _smartIcon(SmartList l) => switch (l) {
   SmartList.lossless => Icons.graphic_eq_rounded,
 };
 
+class _ViewModeChip extends StatelessWidget {
+  const _ViewModeChip({required this.icon, required this.selected, required this.onTap});
+
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: selected ? cs.primary : Colors.transparent,
+      borderRadius: BorderRadius.circular(11),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Icon(icon, size: 18, color: selected ? cs.onPrimary : cs.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+}
+
 class _IconArt extends StatelessWidget {
-  const _IconArt(this.icon, {this.flat = false});
+  const _IconArt(this.icon, {this.flat = false, this.grid = false});
 
   final IconData icon;
 
   /// Just the icon, no tile behind it: in the narrow rail a column of grey tiles reads as clutter.
   final bool flat;
+  final bool grid;
 
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 48,
-    child: flat
-        ? Icon(icon, color: AppColors.textSecondary)
-        : DecoratedBox(
-            decoration: BoxDecoration(color: AppColors.hover, borderRadius: BorderRadius.circular(4)),
-            child: Icon(icon, color: AppColors.textPrimary),
-          ),
-  );
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final glass = LayoutPrefs.instance.coverGlass;
+    if (grid) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: glass ? cs.onSurface.withValues(alpha: 0.14) : cs.secondaryContainer.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(18),
+          border: glass ? Border.all(color: cs.onSurface.withValues(alpha: 0.10)) : null,
+        ),
+        child: Center(child: Icon(icon, size: 36, color: glass ? cs.onSurface : cs.onSecondaryContainer)),
+      );
+    }
+    return SizedBox.square(
+      dimension: 48,
+      child: flat
+          ? Icon(icon, color: AppColors.textSecondary)
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                color: glass ? cs.onSurface.withValues(alpha: 0.12) : cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: glass ? cs.onSurface : cs.onSurfaceVariant),
+            ),
+    );
+  }
 }
 
 /// A library entry that isn't a [Collection] (YouTube Music playlists, "New playlist").
@@ -1030,13 +1308,15 @@ class _LibraryGridCardState extends State<_LibraryGridCard> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final compact = ShellScope.of(context).compact;
     final moves = LayoutPrefs.moves && !MediaQuery.disableAnimationsOf(context);
     final artwork = IconTheme.merge(data: const IconThemeData(size: 36), child: widget.art);
     final tile = InkWell(
       statesController: _states,
+      borderRadius: BorderRadius.circular(compact ? 18 : 12),
       onTap: widget.onTap,
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.all(compact ? 2 : 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1044,7 +1324,7 @@ class _LibraryGridCardState extends State<_LibraryGridCard> {
               child: widget.artist
                   ? Center(child: AspectRatio(aspectRatio: 1, child: artwork))
                   : ClipRRect(
-                      borderRadius: LayoutPrefs.corner(12),
+                      borderRadius: compact ? BorderRadius.circular(18) : LayoutPrefs.corner(12),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -1054,7 +1334,7 @@ class _LibraryGridCardState extends State<_LibraryGridCard> {
                               builder: (context, states, child) {
                                 final pressed = states.contains(WidgetState.pressed);
                                 return AnimatedScale(
-                                  scale: pressed ? .97 : (states.contains(WidgetState.hovered) ? 1.04 : 1),
+                                  scale: pressed ? .96 : (states.contains(WidgetState.hovered) ? 1.04 : 1),
                                   duration: Duration(milliseconds: pressed ? 100 : 180),
                                   curve: Curves.easeOutCubic,
                                   child: child,
@@ -1078,13 +1358,13 @@ class _LibraryGridCardState extends State<_LibraryGridCard> {
                       ),
                     ),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: compact ? 8 : 10),
             widget.labels,
           ],
         ),
       ),
     );
-    return widget.artist
+    return (widget.artist || compact)
         ? Material(type: MaterialType.transparency, child: tile)
         : Card.filled(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias, child: tile);
   }

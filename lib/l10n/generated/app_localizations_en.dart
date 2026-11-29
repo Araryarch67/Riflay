@@ -294,31 +294,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get groupLibrary => 'Library & downloads';
 
   @override
-  String get groupLibrarySummary => 'Music folders, downloads, listening history, backups';
+  String get groupLibrarySummary => 'Music folders, downloads, smart playlists, sync and backups';
 
   @override
   String get groupAccounts => 'Accounts & services';
 
   @override
-  String get groupAccountsSummary => 'YouTube Music, Spotify, Last.fm, Discord, extensions';
+  String get groupAccountsSummary => 'YouTube Music, Spotify, Navidrome, Jellyfin, radio and Discord';
 
   @override
   String get topicPlayback => 'Playback';
 
   @override
-  String get topicPlaybackSummary => 'Play similar songs automatically and choose how songs change';
+  String get topicPlaybackSummary => 'Autoplay similar songs, gapless playback and transitions';
 
   @override
   String get topicDsp => 'Sound effects';
 
   @override
-  String get topicDspSummary => 'Adjust bass and treble, even out volume, and change how sound fills the room';
+  String get topicDspSummary => 'Equalizer, volume leveling, crossfeed and spatial audio';
 
   @override
   String get topicOutput => 'Output & quality';
 
   @override
-  String get topicOutputSummary => 'Choose where sound plays and how Riflay sends it';
+  String get topicOutputSummary => 'Speaker or DAC, per-device profiles, bit-perfect mode and sample rate';
 
   @override
   String get topicAppearance => 'Theme & colours';
@@ -336,7 +336,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get topicLibrary => 'Library';
 
   @override
-  String get topicLibrarySummary => 'Keep music folders up to date, find songs you have twice';
+  String get topicLibrarySummary => 'Music folders, duplicates, ReplayGain, smart playlists and export';
 
   @override
   String get topicDownloads => 'Downloads';
@@ -351,10 +351,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get topicHistorySummary => 'The history behind your stats, kept on this device';
 
   @override
-  String get topicBackup => 'Backup & restore';
+  String get topicBackup => 'Backup & sync';
 
   @override
-  String get topicBackupSummary => 'Your settings, playlists and history in one file';
+  String get topicBackupSummary => 'Backup file and cross-device auto-sync (Folder / WebDAV)';
 
   @override
   String get topicAccount => 'YouTube Music account';
@@ -372,7 +372,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get topicScrobbling => 'Last.fm & ListenBrainz';
 
   @override
-  String get topicScrobblingSummary => 'Add the songs you play to your profile there';
+  String get topicScrobblingSummary => 'Automatically scrobble what you play to your profile';
 
   @override
   String get topicIntegrations => 'Discord';
@@ -628,16 +628,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsPowerSummaryTray => 'Performance mode, screen timeout, sleep, background playback and the tray';
+  String get settingsPowerSummaryTray => 'Performance mode, keep screen awake, background playback and tray icon';
 
   @override
-  String get settingsPowerSummary => 'Performance mode, screen timeout, sleep and background playback';
+  String get settingsPowerSummary => 'Performance mode, keep screen awake and background playback';
 
   @override
   String get listenTogetherSummary => 'Host a session or join friends and manage sharing permissions';
 
   @override
-  String get keyboardShortcutsSummary => 'Play, skip, search and more without the mouse';
+  String get keyboardShortcutsSummary => 'Customize in-app shortcuts and desktop global hotkeys';
 
   @override
   String get aboutSummary => 'Version, what\'s new, reporting a problem, licences';
@@ -7614,8 +7614,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get topicSources => 'Music sources';
 
   @override
-  String get topicSourcesSummary =>
-      'SoundCloud, Monochrome and SpotiFLAC extensions: more places to search and play from';
+  String get topicSourcesSummary => 'SoundCloud, Monochrome, OpenSubsonic, Jellyfin, Internet radio and extensions';
 
   @override
   String get sourcesAbout => 'Additional music services. Each one is off until you turn it on.';
@@ -8628,4 +8627,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get floatingLyricsPin => 'Keep on top';
+
+  @override
+  String get settingsGroupGeneral => 'General';
+
+  @override
+  String get settingsGroupDevices => 'Devices & controls';
+
+  @override
+  String get settingsGroupSystem => 'System';
+
+  @override
+  String get updateReminderTitle => 'Remind about updates';
+
+  @override
+  String get updateReminderSubtitle => 'Check quietly when Riflay starts and notify when a new version is available';
+
+  @override
+  String get importPlaylistUrlTab => 'Link (URL)';
+
+  @override
+  String get importPlaylistFileTab => 'File (M3U / CSV)';
+
+  @override
+  String get importPlaylistFromUrl => 'Import playlist from link';
+
+  @override
+  String get importPlaylistFileHint => 'Choose a local .m3u, .m3u8 or .csv playlist file from your device.';
+
+  @override
+  String get androidAutoTitle => 'Android Auto & Car mode';
+
+  @override
+  String get androidAutoSummary => 'Car display browsing, voice search and distraction-free driving UI';
+
+  @override
+  String get androidAutoIntro =>
+      'Use Riflay safely on the road with Android Auto or the built-in high-contrast Car mode.';
+
+  @override
+  String get androidAutoStatusTitle => 'MediaBrowser integration';
+
+  @override
+  String get androidAutoStatusReady =>
+      'Ready — connect your phone to an Android Auto head unit to browse and play Riflay.';
+
+  @override
+  String get androidAutoStatusAndroidOnly => 'Available on Android phones connected to an Android Auto head unit.';
+
+  @override
+  String get androidAutoBrowseTitle => 'Car library folders';
+
+  @override
+  String get androidAutoBrowseSubtitle => 'Exposes Playlists, Albums, Artists, Liked music, Recently played and Songs.';
+
+  @override
+  String get androidAutoVoiceTitle => 'Voice commands';
+
+  @override
+  String get androidAutoVoiceSubtitle => 'Supports Google Assistant play-by-name voice search across your library.';
 }

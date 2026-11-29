@@ -295,31 +295,31 @@ class AppLocalizationsId extends AppLocalizations {
   String get groupLibrary => 'Koleksi & unduhan';
 
   @override
-  String get groupLibrarySummary => 'Folder musik, unduhan, riwayat dengar, cadangan';
+  String get groupLibrarySummary => 'Folder musik, unduhan, smart playlist, sinkronisasi, dan cadangan';
 
   @override
   String get groupAccounts => 'Akun & layanan';
 
   @override
-  String get groupAccountsSummary => 'YouTube Music, Spotify, Last.fm, Discord, ekstensi';
+  String get groupAccountsSummary => 'YouTube Music, Spotify, Navidrome, Jellyfin, radio, dan Discord';
 
   @override
   String get topicPlayback => 'Pemutaran';
 
   @override
-  String get topicPlaybackSummary => 'Putar lagu serupa secara otomatis dan atur perpindahan lagu';
+  String get topicPlaybackSummary => 'Putar lagu serupa otomatis, gapless playback, dan transisi lagu';
 
   @override
   String get topicDsp => 'Efek suara';
 
   @override
-  String get topicDspSummary => 'Atur bass dan treble, ratakan volume, dan sesuaikan efek ruang';
+  String get topicDspSummary => 'Equalizer, perataan volume, crossfeed, dan efek ruang';
 
   @override
   String get topicOutput => 'Output & kualitas';
 
   @override
-  String get topicOutputSummary => 'Pilih perangkat pemutaran dan cara Riflay mengirim suara';
+  String get topicOutputSummary => 'Speaker/DAC, profil per perangkat, mode Bit-perfect, dan sample rate';
 
   @override
   String get topicAppearance => 'Tema & warna';
@@ -337,7 +337,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get topicLibrary => 'Koleksi';
 
   @override
-  String get topicLibrarySummary => 'Jaga folder musik tetap terbaru, temukan lagu ganda';
+  String get topicLibrarySummary => 'Folder musik, duplikat, ReplayGain, smart playlist, dan ekspor';
 
   @override
   String get topicDownloads => 'Unduhan';
@@ -352,10 +352,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get topicHistorySummary => 'Riwayat di balik statistikmu, disimpan di perangkat ini';
 
   @override
-  String get topicBackup => 'Cadangkan & pulihkan';
+  String get topicBackup => 'Cadangan & sinkronisasi';
 
   @override
-  String get topicBackupSummary => 'Pengaturan, playlist, dan riwayatmu dalam satu file';
+  String get topicBackupSummary => 'Cadangan satu file dan sinkronisasi otomatis (Folder / WebDAV)';
 
   @override
   String get topicAccount => 'Akun YouTube Music';
@@ -373,7 +373,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get topicScrobbling => 'Last.fm & ListenBrainz';
 
   @override
-  String get topicScrobblingSummary => 'Catat lagu yang kamu putar ke profilmu di sana';
+  String get topicScrobblingSummary => 'Kirim riwayat lagu yang diputar otomatis ke profilmu';
 
   @override
   String get topicIntegrations => 'Discord';
@@ -629,16 +629,16 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get settingsPowerSummaryTray => 'Mode performa, layar mati, tidur, pemutaran di latar belakang, dan tray';
+  String get settingsPowerSummaryTray => 'Mode performa, cegah layar mati, pemutaran latar belakang, dan ikon tray';
 
   @override
-  String get settingsPowerSummary => 'Mode performa, layar mati, tidur, dan pemutaran di latar belakang';
+  String get settingsPowerSummary => 'Mode performa, cegah layar mati, dan pemutaran di latar belakang';
 
   @override
   String get listenTogetherSummary => 'Buat sesi atau gabung teman, dan atur izin berbagi';
 
   @override
-  String get keyboardShortcutsSummary => 'Putar, lewati, cari, dan lainnya tanpa mouse';
+  String get keyboardShortcutsSummary => 'Atur pintasan aplikasi dan hotkey global desktop';
 
   @override
   String get aboutSummary => 'Versi, yang baru, laporkan masalah, lisensi';
@@ -7549,8 +7549,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get topicSources => 'Sumber musik';
 
   @override
-  String get topicSourcesSummary =>
-      'SoundCloud, Monochrome dan ekstensi SpotiFLAC: tempat lain untuk mencari dan memutar musik';
+  String get topicSourcesSummary => 'SoundCloud, Monochrome, OpenSubsonic, Jellyfin, radio internet, dan ekstensi';
 
   @override
   String get sourcesAbout => 'Layanan musik tambahan. Semuanya mati sampai kamu menyalakannya.';
@@ -8562,4 +8561,65 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get floatingLyricsPin => 'Selalu di atas';
+
+  @override
+  String get settingsGroupGeneral => 'Utama';
+
+  @override
+  String get settingsGroupDevices => 'Perangkat & kontrol';
+
+  @override
+  String get settingsGroupSystem => 'Sistem';
+
+  @override
+  String get updateReminderTitle => 'Ingatkan pembaruan';
+
+  @override
+  String get updateReminderSubtitle =>
+      'Periksa pembaruan otomatis saat Riflay dibuka dan beri tahu jika ada versi baru';
+
+  @override
+  String get importPlaylistUrlTab => 'Tautan (URL)';
+
+  @override
+  String get importPlaylistFileTab => 'File (M3U / CSV)';
+
+  @override
+  String get importPlaylistFromUrl => 'Impor playlist dari tautan';
+
+  @override
+  String get importPlaylistFileHint => 'Pilih file playlist .m3u, .m3u8, atau .csv dari perangkatmu.';
+
+  @override
+  String get androidAutoTitle => 'Android Auto & Mode mobil';
+
+  @override
+  String get androidAutoSummary => 'Navigasi layar mobil, pencarian suara, dan tampilan berkendara';
+
+  @override
+  String get androidAutoIntro =>
+      'Gunakan Riflay dengan aman di perjalanan lewat Android Auto atau Mode mobil berkontras tinggi.';
+
+  @override
+  String get androidAutoStatusTitle => 'Integrasi MediaBrowser';
+
+  @override
+  String get androidAutoStatusReady =>
+      'Siap — hubungkan HP ke head unit Android Auto untuk menjelajah dan memutar Riflay.';
+
+  @override
+  String get androidAutoStatusAndroidOnly => 'Tersedia di HP Android yang terhubung ke head unit Android Auto.';
+
+  @override
+  String get androidAutoBrowseTitle => 'Folder koleksi mobil';
+
+  @override
+  String get androidAutoBrowseSubtitle =>
+      'Menampilkan Playlist, Album, Artis, Lagu yang Disukai, Baru diputar, dan Semua lagu.';
+
+  @override
+  String get androidAutoVoiceTitle => 'Perintah suara';
+
+  @override
+  String get androidAutoVoiceSubtitle => 'Mendukung pencarian suara Google Assistant di seluruh koleksimu.';
 }

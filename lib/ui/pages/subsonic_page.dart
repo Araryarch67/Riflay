@@ -194,6 +194,7 @@ class _SubsonicPageState extends State<SubsonicPage> {
 
     return PageScaffold(
       title: tr.subsonicTitle,
+      onRefresh: _client.connected ? _loadBrowse : null,
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
@@ -210,7 +211,9 @@ class _SubsonicPageState extends State<SubsonicPage> {
                     decoration: InputDecoration(
                       labelText: tr.subsonicServerUrl,
                       hintText: 'https://music.example.com',
-                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                     ),
                     keyboardType: TextInputType.url,
                   ),
@@ -222,7 +225,12 @@ class _SubsonicPageState extends State<SubsonicPage> {
                           controller: _userCtrl,
                           decoration: InputDecoration(
                             labelText: tr.subsonicUsername,
-                            border: const OutlineInputBorder(),
+                            filled: true,
+                            fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
                           ),
                         ),
                       ),
@@ -233,7 +241,12 @@ class _SubsonicPageState extends State<SubsonicPage> {
                           obscureText: true,
                           decoration: InputDecoration(
                             labelText: tr.subsonicPassword,
-                            border: const OutlineInputBorder(),
+                            filled: true,
+                            fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
                           ),
                         ),
                       ),
@@ -278,7 +291,12 @@ class _SubsonicPageState extends State<SubsonicPage> {
                       decoration: InputDecoration(
                         prefixIcon: const Icon(Icons.search_rounded),
                         hintText: tr.subsonicSearchHint,
-                        border: const OutlineInputBorder(),
+                        filled: true,
+                        fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                       textInputAction: TextInputAction.search,
                       onSubmitted: _runSearch,

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/track.dart';
@@ -559,52 +558,185 @@ class _DailyMixShelfState extends State<_DailyMixShelf> {
   );
 }
 
-class _QuickPicksCarousel extends StatelessWidget {
+class _QuickPicksCarousel extends StatefulWidget {
   const _QuickPicksCarousel({required this.tracks});
 
   final List<Track> tracks;
 
   @override
+  State<_QuickPicksCarousel> createState() => _QuickPicksCarouselState();
+}
+
+class _QuickPicksCarouselState extends State<_QuickPicksCarousel> with SingleTickerProviderStateMixin {
+  late final AnimationController _pos = AnimationController.unbounded(vsync: this);
+  PlayerController? _player;
+  String? _lastPlayingId;
+  bool _initialized = false;
+
+  int _playingIndex(PlayerController? player) {
+    final id = player?.currentTrack?.id;
+    if (id == null) return -1;
+    return widget.tracks.indexWhere((t) => t.id == id);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final player = PlayerScope.read(context);
+    if (!identical(player, _player)) {
+      _player?.removeListener(_onPlayerChanged);
+      _player = player..addListener(_onPlayerChanged);
+    }
+    if (!_initialized) {
+      _initialized = true;
+      final idx = _playingIndex(player);
+      _lastPlayingId = player.currentTrack?.id;
+      _pos.value = (idx >= 0 ? idx : 0).toDouble();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _QuickPicksCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final maxIdx = math.max(0, widget.tracks.length - 1).toDouble();
+    if (_pos.value > maxIdx) _pos.value = maxIdx;
+    if (oldWidget.tracks != widget.tracks) {
+      _scrollToPlaying(animate: false);
+    }
+  }
+
+  void _onPlayerChanged() {
+    final id = _player?.currentTrack?.id;
+    if (id == _lastPlayingId) return;
+    _lastPlayingId = id;
+    _scrollToPlaying(animate: true);
+  }
+
+  void _scrollToPlaying({required bool animate}) {
+    final idx = _playingIndex(_player);
+    if (idx < 0) return;
+    _animateTo(idx, animate: animate);
+  }
+
+  void _animateTo(int idx, {bool animate = true}) {
+    final clamped = idx.clamp(0, math.max(0, widget.tracks.length - 1)).toDouble();
+    if (animate && LayoutPrefs.moves) {
+      unawaited(
+        _pos.animateTo(
+          clamped,
+          duration: LayoutPrefs.dur(const Duration(milliseconds: 380)),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    } else {
+      _pos.value = clamped;
+    }
+  }
+
+  @override
+  void dispose() {
+    _player?.removeListener(_onPlayerChanged);
+    _pos.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final shell = ShellScope.of(context);
-    final player = PlayerScope.read(context);
+    final player = _player ?? PlayerScope.read(context);
+    final tracks = widget.tracks;
     final height = (shell.width * .74).clamp(180.0, 300.0);
-    Widget item(int index) {
+    Widget cardFor(int index, {required bool isSmall}) {
       final track = tracks[index];
       Future<void> play() => player.playList(tracks, index, from: tr.quickPicks);
-      return _HomeArtworkCard(
-        artwork: Artwork(track: track, radius: 0),
-        title: track.title,
-        credits: track,
-        onTap: () => shell.playAndOpen(play),
-        playButton: PlayerSelect<bool>(
-          select: (c) => c.currentTrack?.id == track.id && c.showsPlaying,
-          builder: (context, playing, _) =>
-              PlayButton(playing: playing, size: 40, onPressed: playing ? player.togglePlay : play),
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: _HomeArtworkCard(
+          artwork: Artwork(track: track, radius: 0),
+          title: track.title,
+          credits: track,
+          onTap: isSmall ? () => _animateTo(index) : () => shell.playAndOpen(play),
+          playButton: isSmall
+              ? null
+              : PlayerSelect<bool>(
+                  select: (c) => c.currentTrack?.id == track.id && c.showsPlaying,
+                  builder: (context, playing, _) =>
+                      PlayButton(playing: playing, size: 40, onPressed: playing ? player.togglePlay : play),
+                ),
         ),
       );
     }
 
-    final scrollBehavior = ScrollConfiguration.of(context);
+    if (tracks.length == 1) {
+      return SizedBox(
+        height: height,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SizedBox(width: height, height: height, child: cardFor(0, isSmall: false)),
+        ),
+      );
+    }
+
+    const gap = 8.0;
+    final count = tracks.length;
     return SizedBox(
       height: height,
-      child: tracks.length == 1
-          ? Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: SizedBox(width: height, height: height, child: item(0)),
-            )
-          : ScrollConfiguration(
-              behavior: scrollBehavior.copyWith(dragDevices: {...scrollBehavior.dragDevices, PointerDeviceKind.mouse}),
-              child: CarouselView.weightedBuilder(
-                enableSplash: false,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                flexWeights: shell.compact ? const [8, 2, 1] : const [6, 3, 1],
-                itemSnapping: true,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                itemCount: tracks.length,
-                itemBuilder: (context, index) => item(index),
-              ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final w = box.maxWidth;
+          final smallW = count == 2
+              ? ((w - gap) * 0.18).clamp(44.0, 84.0)
+              : ((w - gap * 2) * (shell.compact ? 0.12 : 0.14)).clamp(36.0, 76.0);
+          final bigW = count == 2 ? w - gap - smallW : w - gap * 2 - smallW * 2;
+          final maxCam = count <= 3 ? 0.0 : (count - 3) * (smallW + gap);
+
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (_) => _pos.stop(),
+            onHorizontalDragUpdate: (d) {
+              final next = (_pos.value - d.delta.dx / math.max(120.0, bigW * 0.72)).clamp(0.0, (count - 1).toDouble());
+              _pos.value = next;
+            },
+            onHorizontalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              final cur = _pos.value;
+              final target = v < -220
+                  ? cur.ceil()
+                  : v > 220
+                  ? cur.floor()
+                  : cur.round();
+              _animateTo(target);
+            },
+            child: AnimatedBuilder(
+              animation: _pos,
+              builder: (context, _) {
+                final p = _pos.value.clamp(0.0, (count - 1).toDouble());
+                final camX = count <= 3 ? 0.0 : ((p - 1.0) * (smallW + gap)).clamp(0.0, maxCam);
+                final children = <Widget>[];
+                var x = -camX;
+                for (var i = 0; i < count; i++) {
+                  final focus = (1.0 - (i - p).abs()).clamp(0.0, 1.0);
+                  final itemW = smallW + (bigW - smallW) * focus;
+                  if (x + itemW > -20 && x < w + 20) {
+                    children.add(
+                      Positioned(
+                        key: ValueKey(tracks[i].id),
+                        left: x,
+                        top: 0,
+                        width: itemW,
+                        height: height,
+                        child: cardFor(i, isSmall: focus < 0.55),
+                      ),
+                    );
+                  }
+                  x += itemW + gap;
+                }
+                return ClipRect(child: Stack(children: children));
+              },
             ),
+          );
+        },
+      ),
     );
   }
 }

@@ -21,7 +21,7 @@ import '../widgets/menus.dart' show OptionPicker;
 import '../widgets/page_scaffold.dart';
 import 'connect_share_page.dart';
 import 'listen_qr.dart';
-import 'sound_settings.dart' show SettingTile, SettingsCard;
+import 'sound_settings.dart' show SettingTile, SettingsCard, SettingsIcon;
 
 /// Riflay Connect: on a computer, allow other devices to control it and pair them; on any device, control a
 /// paired computer. [host] and [controller] are only for tests.
@@ -82,7 +82,7 @@ class _ConnectPageState extends State<ConnectPage> {
                     SettingsCard(
                       children: [
                         ListTile(
-                          leading: const Icon(Icons.library_music_rounded),
+                          leading: const SettingsIcon(Icons.library_music_rounded),
                           title: Text(tr.connectShareTitle),
                           subtitle: Text(tr.connectShareSummary),
                           trailing: const Icon(Icons.chevron_right_rounded),

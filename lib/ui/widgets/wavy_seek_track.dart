@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 
 import 'playing_motion.dart';
 
-/// Only the elapsed portion is wavy. Slider gestures and semantics stay native.
+/// Material 3 Expressive wavy seek track: only the elapsed portion flows as a smooth sine wave while playing
+/// (flattening smoothly to a straight line when paused), with M3 thumb gap and end stop dot.
 class WavySeekTrack extends SliderTrackShape with BaseSliderTrackShape {
   /// With a [motion] clock the wave travels towards the thumb while it runs and flattens to a
   /// line as it eases out (a pause). Without one it is the still wave.
@@ -14,7 +15,7 @@ class WavySeekTrack extends SliderTrackShape with BaseSliderTrackShape {
   final MotionClock? motion;
 
   /// Wavelengths the wave travels in a second.
-  static const _speed = 0.55;
+  static const _speed = 0.65;
 
   @override
   void paint(
@@ -50,25 +51,48 @@ class WavySeekTrack extends SliderTrackShape with BaseSliderTrackShape {
     final start = rtl ? rect.right : rect.left;
     final end = rtl ? rect.left : rect.right;
     final thumb = thumbCenter.dx.clamp(rect.left, rect.right);
+    final dir = rtl ? -1.0 : 1.0;
+    final thumbGap = (height * 1.4).clamp(5.0, 7.5);
     final pen = Paint()
       ..strokeWidth = height
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
-    context.canvas.drawLine(Offset(thumb, rect.center.dy), Offset(end, rect.center.dy), pen..color = inactive);
-    final length = (thumb - start).abs();
-    if (length < 0.01) return;
-    final amplitude = (height * 0.4 + 2).clamp(3.0, 5.0) * (motion?.eased ?? 1);
+
+    // Inactive straight track starts after the M3 Expressive thumb gap.
+    final inactiveStart = thumb + dir * thumbGap;
+    if ((end - inactiveStart) * dir > 1.0) {
+      context.canvas.drawLine(
+        Offset(inactiveStart, rect.center.dy),
+        Offset(end, rect.center.dy),
+        pen..color = inactive,
+      );
+      // Signature Material 3 stop indicator dot at the end of the inactive track.
+      context.canvas.drawCircle(
+        Offset(end, rect.center.dy),
+        (height * 0.45).clamp(1.6, 2.6),
+        Paint()..color = active.withValues(alpha: 0.7),
+      );
+    }
+
+    final activeEnd = thumb - dir * thumbGap;
+    final length = (activeEnd - start) * dir;
+    if (length < 0.5) return;
+
+    // Material 3 Expressive wave proportions: graceful ~32px wavelength and smooth ~4.2px amplitude.
+    final amplitude = (height * 0.55 + 2.2).clamp(3.6, 5.4) * (motion?.eased ?? 1);
     final shift = (motion?.time ?? 0) * _speed;
-    final wavelength = 16 + height * 0.5;
+    final wavelength = 28.0 + height * 1.2;
+    final fadeZone = wavelength * 0.4;
     final path = Path()..moveTo(start, rect.center.dy);
-    final steps = length.ceil();
+    final steps = (length * 1.5).ceil().clamp(1, 1200);
     for (var i = 1; i <= steps; i++) {
       final distance = length * i / steps;
-      // Join the straight remainder and thumb at the baseline, without a jump.
-      final fade = math.min(1.0, math.min(distance, length - distance) / (wavelength / 4));
+      // Smooth cosine envelope at both ends so the wave joins the baseline with zero kinks.
+      final edgeT = math.min(1.0, math.min(distance, length - distance) / fadeZone);
+      final fade = 0.5 - 0.5 * math.cos(math.pi * edgeT);
       path.lineTo(
-        start + (rtl ? -distance : distance),
+        start + dir * distance,
         rect.center.dy + math.sin((distance / wavelength - shift) * math.pi * 2) * amplitude * fade,
       );
     }

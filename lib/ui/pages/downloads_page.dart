@@ -38,34 +38,30 @@ class DownloadsPage extends StatelessWidget {
       builder: (context, _) {
         final jobs = c.youtube.jobs;
         final hasFinished = jobs.any((j) => !j.isActive);
+        final cs = Theme.of(context).colorScheme;
         return PageScaffold(
           title: tr.navDownloads,
+          onRefresh: () async {
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+          },
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
                 child: Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 12,
+                  spacing: 10,
+                  runSpacing: 10,
                   children: [
                     Text(tr.navDownloads, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.inverse,
-                        foregroundColor: AppColors.onInverse,
-                      ),
                       onPressed: shell.importFromYoutube,
                       icon: const Icon(Icons.add_link_rounded),
                       label: Text(tr.importFromYouTube),
                     ),
                     if (hasFinished)
-                      TextButton(
-                        style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
-                        onPressed: c.youtube.clearFinished,
-                        child: Text(tr.clearFinished),
-                      ),
+                      FilledButton.tonal(onPressed: c.youtube.clearFinished, child: Text(tr.clearFinished)),
                   ],
                 ),
               ),
@@ -74,15 +70,40 @@ class DownloadsPage extends StatelessWidget {
             if (jobs.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: pad, vertical: 8),
-                  child: Text(tr.nothingDownloading, style: text.bodyLarge?.copyWith(color: AppColors.textSecondary)),
+                  padding: EdgeInsets.fromLTRB(pad, 8, pad, 16),
+                  child: Card.filled(
+                    margin: EdgeInsets.zero,
+                    color: cs.surfaceContainerLow,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 22,
+                            backgroundColor: cs.secondaryContainer,
+                            foregroundColor: cs.onSecondaryContainer,
+                            child: const Icon(Icons.download_done_rounded),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Text(
+                              tr.nothingDownloading,
+                              style: text.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               )
             else
               SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: shell.compact ? 8 : 16),
-                sliver: SliverList.builder(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                sliver: SliverList.separated(
                   itemCount: jobs.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, i) => _JobRow(job: jobs[i]),
                 ),
               ),
@@ -191,78 +212,111 @@ class _DownloadedFilesState extends State<_DownloadedFiles> {
     const pinKey = PlaylistCovers.downloadsKey;
     final pins = preferences.pinnedTracks[pinKey] ?? const <String>{};
     final files = [...found.where((t) => pins.contains(t.id)), ...found.where((t) => !pins.contains(t.id))];
+    final cs = Theme.of(context).colorScheme;
     return SliverMainAxisGroup(
       slivers: [
         if (scan.bytes > 0)
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(pad, 0, pad, 16),
-              child: Text(
-                tr.downloadsUse(formatFileSize(scan.bytes)),
-                style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
+              padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: ShapeDecoration(
+                    color: cs.secondaryContainer.withValues(alpha: 0.7),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.storage_rounded, size: 16, color: cs.onSecondaryContainer),
+                      const SizedBox(width: 8),
+                      Text(
+                        tr.downloadsUse(formatFileSize(scan.bytes)),
+                        style: text.labelLarge?.copyWith(color: cs.onSecondaryContainer),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
         if (files.isNotEmpty) ...[
           SliverToBoxAdapter(
-            child: ExpansionTile(
-              title: Text('${tr.downloaded} (${files.length})'),
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.playlist_add_rounded),
-                  title: Text(tr.addAllToPlaylist),
-                  onTap: () => addToPlaylist(context, files),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.delete_sweep_outlined),
-                  title: Text(tr.deleteAllDownloads),
-                  onTap: () async {
-                    final c = _c!;
-                    if (!await confirmDialog(
-                      context,
-                      title: tr.deleteAllDownloads,
-                      body: tr.songsPlural(files.length),
-                      confirmLabel: tr.delete,
-                      destructive: true,
-                    )) {
-                      return;
-                    }
-                    final failed = await c.deleteDownloads(files);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(failed > 0 ? tr.removedFileNotDeleted : tr.downloadDeleted)),
-                      );
-                    }
-                  },
-                ),
-                for (final t in files)
-                  ListTile(
-                    title: Text(t.title),
-                    subtitle: Text(
-                      t.path == null ? t.artist : path.basename(t.path!),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
+              child: Card.filled(
+                margin: EdgeInsets.zero,
+                color: cs.surfaceContainerLow,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                child: Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    title: Text(
+                      '${tr.downloaded} (${files.length})',
+                      style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                     ),
-                    onTap: () => _c!.playList(files, files.indexOf(t)),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: pins.contains(t.id) ? tr.unpinTrack : tr.pinTrack,
-                          isSelected: pins.contains(t.id),
-                          selectedIcon: const Icon(Icons.push_pin_rounded),
-                          icon: const Icon(Icons.push_pin_outlined),
-                          onPressed: () => preferences.toggleTrackPin(pinKey, t.id),
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.playlist_add_rounded),
+                        title: Text(tr.addAllToPlaylist),
+                        onTap: () => addToPlaylist(context, files),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.delete_sweep_outlined),
+                        title: Text(tr.deleteAllDownloads),
+                        onTap: () async {
+                          final c = _c!;
+                          if (!await confirmDialog(
+                            context,
+                            title: tr.deleteAllDownloads,
+                            body: tr.songsPlural(files.length),
+                            confirmLabel: tr.delete,
+                            destructive: true,
+                          )) {
+                            return;
+                          }
+                          final failed = await c.deleteDownloads(files);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(failed > 0 ? tr.removedFileNotDeleted : tr.downloadDeleted)),
+                            );
+                          }
+                        },
+                      ),
+                      for (final t in files)
+                        ListTile(
+                          title: Text(t.title),
+                          subtitle: Text(
+                            t.path == null ? t.artist : path.basename(t.path!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _c!.playList(files, files.indexOf(t)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: pins.contains(t.id) ? tr.unpinTrack : tr.pinTrack,
+                                isSelected: pins.contains(t.id),
+                                selectedIcon: const Icon(Icons.push_pin_rounded),
+                                icon: const Icon(Icons.push_pin_outlined),
+                                onPressed: () => preferences.toggleTrackPin(pinKey, t.id),
+                              ),
+                              IconButton(
+                                tooltip: tr.delete,
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => confirmDeleteDownload(context, _c!, t),
+                              ),
+                            ],
+                          ),
                         ),
-                        IconButton(
-                          tooltip: tr.delete,
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => confirmDeleteDownload(context, _c!, t),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
-              ],
+                ),
+              ),
             ),
           ),
         ],
@@ -390,107 +444,117 @@ class _JobRow extends StatelessWidget {
         Theme.of(context).brightness == Brightness.dark ? const Color(0xFF8CDB9E) : const Color(0xFF21683A),
       _ => AppColors.textSecondary,
     };
+    final cs = Theme.of(context).colorScheme;
     final track = job.track;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(6),
-      hoverColor: job.status == DownloadStatus.done ? statusColor.withValues(alpha: .10) : AppColors.tile,
-      onTap: track == null ? null : () => c.playList([track], 0, from: tr.downloaded),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                width: 96,
-                height: 54,
-                child: Image.network(
-                  job.thumbnailUrl,
-                  // Decoded at the size shown, not YouTube's 480 or 1280 px.
-                  cacheWidth: (96 * MediaQuery.devicePixelRatioOf(context)).round(),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => ColoredBox(color: AppColors.hover),
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      color: cs.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: InkWell(
+        hoverColor: job.status == DownloadStatus.done ? statusColor.withValues(alpha: .10) : null,
+        onTap: track == null ? null : () => c.playList([track], 0, from: tr.downloaded),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 88,
+                  height: 50,
+                  child: Image.network(
+                    job.thumbnailUrl,
+                    // Decoded at the size shown, not YouTube's 480 or 1280 px.
+                    cacheWidth: (96 * MediaQuery.devicePixelRatioOf(context)).round(),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => ColoredBox(color: cs.surfaceContainerHighest),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    job.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      if (job.status == DownloadStatus.done) ...[
-                        Icon(Icons.check_circle_outline_rounded, color: statusColor, size: 15),
-                        const SizedBox(width: 5),
-                      ],
-                      Flexible(
-                        child: Text(
-                          status,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall?.copyWith(color: statusColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      job.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        if (job.status == DownloadStatus.done) ...[
+                          Icon(Icons.check_circle_outline_rounded, color: statusColor, size: 15),
+                          const SizedBox(width: 5),
+                        ],
+                        Flexible(
+                          child: Text(
+                            status,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(color: statusColor),
+                          ),
                         ),
+                      ],
+                    ),
+                    if (job.status == DownloadStatus.downloading) ...[
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(
+                        value: job.quality == null || job.phase != DownloadPhase.downloading ? null : job.progress,
+                        minHeight: 4,
+                        color: cs.primary,
+                        backgroundColor: cs.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(4),
                       ),
                     ],
-                  ),
-                  if (job.status == DownloadStatus.downloading) ...[
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: job.quality == null || job.phase != DownloadPhase.downloading ? null : job.progress,
-                      minHeight: 3,
-                      color: AppColors.textPrimary,
-                      backgroundColor: AppColors.hover,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            if (job.status == DownloadStatus.failed && job.extensionTrack != null)
-              IconButton(
-                tooltip: tr.spotiflacVerify,
-                icon: const Icon(Icons.open_in_browser_rounded),
-                onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  try {
-                    final provider =
-                        job.extensionDownloader ?? Spotiflac.instance.downloadProviderOf(job.extensionTrack!);
-                    if (!context.mounted) return;
-                    final verified = await showSpotiflacVerification(context, job.extensionTrack!, provider: provider);
-                    if (verified) c.youtube.retry(job);
-                  } catch (_) {
-                    messenger.showSnackBar(SnackBar(content: Text(tr.spotiflacFailed)));
-                  }
-                },
-              ),
-            switch (job.status) {
-              DownloadStatus.queued || DownloadStatus.downloading => IconButton(
-                tooltip: tr.cancel,
-                onPressed: () => c.youtube.cancel(job),
-                icon: const Icon(Icons.close_rounded),
-              ),
-              DownloadStatus.failed || DownloadStatus.cancelled => IconButton(
-                tooltip: tr.retry,
-                onPressed: () => c.youtube.retry(job),
-                icon: const Icon(Icons.refresh_rounded),
-              ),
-              DownloadStatus.done => IconButton(
-                tooltip: tr.play,
-                onPressed: () => c.playList([track!], 0, from: tr.downloaded),
-                icon: const Icon(Icons.play_arrow_rounded),
-              ),
-            },
-          ],
+              const SizedBox(width: 8),
+              if (job.status == DownloadStatus.failed && job.extensionTrack != null)
+                IconButton.filledTonal(
+                  tooltip: tr.spotiflacVerify,
+                  icon: const Icon(Icons.open_in_browser_rounded),
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      final provider =
+                          job.extensionDownloader ?? Spotiflac.instance.downloadProviderOf(job.extensionTrack!);
+                      if (!context.mounted) return;
+                      final verified = await showSpotiflacVerification(
+                        context,
+                        job.extensionTrack!,
+                        provider: provider,
+                      );
+                      if (verified) c.youtube.retry(job);
+                    } catch (_) {
+                      messenger.showSnackBar(SnackBar(content: Text(tr.spotiflacFailed)));
+                    }
+                  },
+                ),
+              switch (job.status) {
+                DownloadStatus.queued || DownloadStatus.downloading => IconButton.filledTonal(
+                  tooltip: tr.cancel,
+                  onPressed: () => c.youtube.cancel(job),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+                DownloadStatus.failed || DownloadStatus.cancelled => IconButton.filledTonal(
+                  tooltip: tr.retry,
+                  onPressed: () => c.youtube.retry(job),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+                DownloadStatus.done => IconButton.filledTonal(
+                  tooltip: tr.play,
+                  onPressed: () => c.playList([track!], 0, from: tr.downloaded),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                ),
+              },
+            ],
+          ),
         ),
       ),
     );

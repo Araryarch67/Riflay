@@ -19,6 +19,7 @@ import '../../services/ytdlp.dart';
 import '../navigation.dart';
 import '../shell_scope.dart';
 import '../widgets/title_bar.dart' show hasNativeWindow;
+import 'android_auto_settings_page.dart';
 import 'connect_page.dart';
 import 'settings_page.dart';
 
@@ -49,11 +50,12 @@ enum SettingsPlace {
   sources(SettingsTopic.sources),
   power(null),
   connect(null),
+  androidAuto(null),
   about(null);
 
   const SettingsPlace(this.topic);
 
-  /// The section this is, or null for Performance & power and About.
+  /// The section this is, or null for Performance & power, Connect, Android Auto and About.
   final SettingsTopic? topic;
 
   bool get available => topic?.available ?? (this != power || !Host.isWeb);
@@ -61,6 +63,7 @@ enum SettingsPlace {
   String get label => switch (this) {
     power => tr.settingsPower,
     connect => tr.connectTitle,
+    androidAuto => tr.androidAutoTitle,
     about => tr.about,
     _ => topic!.label,
   };
@@ -71,6 +74,7 @@ enum SettingsPlace {
   String get location => switch (this) {
     power => Locations.settingsTopic('power'),
     connect => Locations.settingsTopic('connect'),
+    androidAuto => Locations.settingsTopic('android-auto'),
     about => Locations.settingsTopic('about'),
     _ => topic!.location,
   };
@@ -78,6 +82,7 @@ enum SettingsPlace {
   Widget get page => switch (this) {
     power => const SettingsPowerPage(),
     connect => const ConnectPage(),
+    androidAuto => const AndroidAutoSettingsPage(),
     about => const SettingsAboutPage(),
     _ => SettingsTopicPage(section: topic!),
   };
@@ -1263,6 +1268,41 @@ abstract final class SettingsOptions {
       (t) => t.autoSyncTitle,
       subtitle: (t) => t.autoSyncSubtitle,
       available: () => Features.backup,
+    ),
+    SettingsOption(
+      'androidAuto',
+      .androidAuto,
+      (t) => t.carModeTitle,
+      subtitle: (t) => t.androidAutoSummary,
+      find: (t) => '${t.androidAutoTitle}, car, driving, mobil',
+    ),
+    SettingsOption(
+      'androidAutoStatus',
+      .androidAuto,
+      (t) => t.androidAutoStatusTitle,
+      subtitle: (t) => t.androidAutoStatusReady,
+      find: (t) => t.androidAutoTitle,
+    ),
+    SettingsOption(
+      'androidAutoBrowse',
+      .androidAuto,
+      (t) => t.androidAutoBrowseTitle,
+      subtitle: (t) => t.androidAutoBrowseSubtitle,
+      find: (t) => t.androidAutoTitle,
+    ),
+    SettingsOption(
+      'androidAutoVoice',
+      .androidAuto,
+      (t) => t.androidAutoVoiceTitle,
+      subtitle: (t) => t.androidAutoVoiceSubtitle,
+      find: (t) => t.androidAutoTitle,
+    ),
+    SettingsOption(
+      'updateReminder',
+      .about,
+      (t) => t.updateReminderTitle,
+      subtitle: (t) => t.updateReminderSubtitle,
+      available: () => Features.appUpdates,
     ),
     SettingsOption('version', .about, (t) => t.version, find: (t) => t.kwVersion),
     SettingsOption('commandLine', .about, (t) => t.commandLine),

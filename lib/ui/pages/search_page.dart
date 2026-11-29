@@ -51,15 +51,17 @@ class SearchTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.textPrimary : AppColors.textSecondary;
+    final cs = Theme.of(context).colorScheme;
+    final color = selected ? cs.onSecondaryContainer : cs.onSurfaceVariant;
     return Semantics(
       selected: selected,
       button: true,
       child: Material(
-        color: selected ? AppColors.hover : Colors.transparent,
-        borderRadius: LayoutPrefs.corner(8),
+        color: selected ? cs.secondaryContainer : Colors.transparent,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: LayoutPrefs.corner(8),
+          customBorder: const StadiumBorder(),
           onTap: selected ? null : onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -70,7 +72,8 @@ class SearchTab extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   label,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color, fontWeight: FontWeight.w600),
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: color, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
                 ),
               ],
             ),
@@ -522,7 +525,7 @@ class _SearchPageState extends State<SearchPage> {
       child: SearchBox(
         controller: _controller,
         // Centered beside a title bar without its box: Ctrl+F and the rail's Search still put the cursor here.
-        focusNode: widget.focusNode ?? (centered && widget.boxInBar == null ? widget.input?.focus : null),
+        focusNode: widget.focusNode ?? (widget.boxInBar?.value == true ? null : widget.input?.focus),
         onChanged: onChanged,
         onSubmitted: _submit,
         onSourceSelected: _selectSource,
@@ -534,6 +537,12 @@ class _SearchPageState extends State<SearchPage> {
     final page = PageScaffold(
       transparent: widget.popup,
       hideToolbar: widget.popup,
+      onRefresh: !widget.popup && searching
+          ? () async {
+              _submit(_query);
+              await Future<void>.delayed(const Duration(milliseconds: 300));
+            }
+          : null,
       slivers: _arrange(centered, widget.popup, field, [
         SliverToBoxAdapter(
           child: Padding(
@@ -541,7 +550,7 @@ class _SearchPageState extends State<SearchPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (shell.compact) ...[
+                if (shell.compact && widget.boxInBar == null) ...[
                   Row(
                     children: [
                       Expanded(
@@ -557,15 +566,30 @@ class _SearchPageState extends State<SearchPage> {
                   // Typing reaches [_onQuery] through the input's listener.
                   ValueListenableBuilder(
                     valueListenable: inBar,
-                    // Carried by the Liquid glass bar: its suggestions are drawn here, the field being at the bottom.
+                    // Carried by the Liquid glass bar (gliding to the top): leave room for it and draw suggestions below.
                     builder: (context, carried, _) => carried
-                        ? Padding(
-                            padding: EdgeInsets.only(bottom: searching ? 16 : 0),
-                            child: SearchSuggestions(input: widget.input!),
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 68),
+                              Padding(
+                                padding: EdgeInsets.only(bottom: searching ? 16 : 0),
+                                child: SearchSuggestions(input: widget.input!),
+                              ),
+                            ],
                           )
-                        : Padding(
-                            padding: EdgeInsets.only(bottom: searching ? 16 : 0),
-                            child: box(onChanged: (_) {}),
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (shell.compact) ...[
+                                Text(tr.navSearch, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 16),
+                              ],
+                              Padding(
+                                padding: EdgeInsets.only(bottom: searching ? 16 : 0),
+                                child: box(onChanged: (_) {}),
+                              ),
+                            ],
                           ),
                   ),
                 if (_onExtensions) const Padding(padding: EdgeInsets.only(top: 12), child: SpotiflacNotice()),
