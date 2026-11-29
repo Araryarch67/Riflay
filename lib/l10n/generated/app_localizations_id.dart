@@ -2643,6 +2643,33 @@ class AppLocalizationsId extends AppLocalizations {
   String get posterSectionCard => 'Kartu';
 
   @override
+  String get posterSectionMotion => 'Animasi';
+
+  @override
+  String get posterMotionNone => 'Tanpa';
+
+  @override
+  String get posterMotionFade => 'Pudar';
+
+  @override
+  String get posterMotionSlide => 'Geser';
+
+  @override
+  String get posterMotionZoom => 'Zoom';
+
+  @override
+  String get posterMotionPulse => 'Denyut';
+
+  @override
+  String get posterMotionLength => 'Durasi';
+
+  @override
+  String get posterMotionDelay => 'Jeda';
+
+  @override
+  String get posterPlay => 'Putar';
+
+  @override
   String get posterWatermarkHint => 'Tanda Riflay di bagian bawah poster';
 
   @override

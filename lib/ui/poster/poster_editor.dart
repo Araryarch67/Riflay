@@ -124,6 +124,9 @@ class _PosterSongPickerState extends State<_PosterSongPicker> {
   }
 }
 
+/// How a card moves when the poster plays: comes in faded, slid up or zoomed, or beats over and over.
+enum PosterMotion { none, fade, slide, zoom, pulse }
+
 /// One song card on the poster: where its centre is (0–1 of the poster), its size, how it is turned in space
 /// (radians: [pitch] about the across axis, [yaw] about the up axis, [tilt] in the poster's plane), how far along
 /// its progress bar is and its look.
@@ -159,12 +162,41 @@ class PosterItem {
   /// Locked: nothing on the poster moves, sizes or turns it, and taps go through to what is under it.
   bool locked = false;
 
+  /// How it moves when the poster plays: [motionLength] seconds each time, starting [motionDelay] seconds in.
+  PosterMotion motion = PosterMotion.none;
+  double motionLength = 1.2;
+  double motionDelay = 0;
+
   PosterItem copy() =>
       PosterItem(track, at: at, scale: scale, tilt: tilt, pitch: pitch, yaw: yaw, progress: progress, style: style)
         ..visible = visible
         ..opacity = opacity
         ..depth = depth
-        ..locked = locked;
+        ..locked = locked
+        ..motion = motion
+        ..motionLength = motionLength
+        ..motionDelay = motionDelay;
+
+  /// Its [motion] [t] seconds into playing (null: still, as edited and saved): how see-through (0–1), how far moved
+  /// down (part of the poster's height) and how much bigger.
+  ({double opacity, double drop, double grow}) motionAt(double? t) {
+    const still = (opacity: 1.0, drop: 0.0, grow: 1.0);
+    if (t == null || motion == PosterMotion.none) return still;
+    final run = (t - motionDelay) / motionLength;
+    final p = Curves.easeOutCubic.transform(run.clamp(0.0, 1.0));
+    return switch (motion) {
+      PosterMotion.none => still,
+      PosterMotion.fade => (opacity: p, drop: 0.0, grow: 1.0),
+      PosterMotion.slide => (opacity: p, drop: (1 - p) * 0.06, grow: 1.0),
+      PosterMotion.zoom => (opacity: p, drop: 0.0, grow: 0.8 + 0.2 * p),
+      // Over and over, a soft beat each [motionLength]; still before its delay.
+      PosterMotion.pulse => (
+        opacity: 1.0,
+        drop: 0.0,
+        grow: run < 0 ? 1.0 : 1 + 0.025 * (1 - math.cos(2 * math.pi * run)),
+      ),
+    };
+  }
 
   Map<String, dynamic> toJson() => {
     'track': track.toJson(),
@@ -180,6 +212,9 @@ class PosterItem {
     'opacity': opacity,
     'depth': depth,
     'locked': locked,
+    'motion': motion.name,
+    'motionLength': motionLength,
+    'motionDelay': motionDelay,
   };
 
   static PosterItem fromJson(Map<String, dynamic> j) {
@@ -197,7 +232,10 @@ class PosterItem {
       ..visible = j['visible'] != false
       ..opacity = n('opacity', 1)
       ..depth = n('depth', 4)
-      ..locked = j['locked'] == true;
+      ..locked = j['locked'] == true
+      ..motion = PosterMotion.values.asNameMap()[j['motion']] ?? PosterMotion.none
+      ..motionLength = n('motionLength', 1.2)
+      ..motionDelay = n('motionDelay', 0);
   }
 
   /// The card as drawn: seen in perspective, turned about its three axes, then sized.
@@ -318,8 +356,28 @@ class _Knob {
 /// The steps a poster is made in, one tab each.
 enum _Step { photo, songs, layout, decor, layers, canvas }
 
-class _PosterEditorState extends State<PosterEditor> {
+class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderStateMixin {
   final _poster = GlobalKey();
+
+  /// The cards' motions playing (Play), once through; [_playSeconds] long.
+  late final _play = AnimationController(vsync: this);
+  double _playSeconds = 0;
+
+  /// How far into playing, in seconds; null when still (as edited, and as saved).
+  double? get _playAt => _play.isAnimating ? _play.value * _playSeconds : null;
+
+  /// Every card's motion played once from the start, as long as the longest (a beat three times over).
+  void _playMotions() {
+    final moving = _items.where((i) => i.motion != PosterMotion.none);
+    if (moving.isEmpty) return;
+    _playSeconds = moving
+        .map((i) => i.motionDelay + i.motionLength * (i.motion == PosterMotion.pulse ? 3 : 1))
+        .reduce(math.max);
+    _play.duration = Duration(milliseconds: (_playSeconds * 1000).round());
+    unawaited(_play.forward(from: 0).orCancel.catchError((_) {}));
+  }
+
+  bool get _hasMotion => _items.any((i) => i.motion != PosterMotion.none);
 
   /// Bottom to top, over the photo: the cards and [PosterPerson.layer].
   final _layers = <Object>[PosterPerson.layer];
@@ -586,6 +644,7 @@ class _PosterEditorState extends State<PosterEditor> {
     if (_autosave?.isActive ?? false) unawaited(_saveNow());
     _autosave?.cancel();
     _view.dispose();
+    _play.dispose();
     super.dispose();
   }
 
@@ -815,7 +874,10 @@ class _PosterEditorState extends State<PosterEditor> {
             style: item.style,
           )
           ..opacity = item.opacity
-          ..depth = item.depth;
+          ..depth = item.depth
+          ..motion = item.motion
+          ..motionLength = item.motionLength
+          ..motionDelay = item.motionDelay;
     _layers.insert(_layers.indexOf(item) + 1, copy);
     _selected = copy;
   });
@@ -831,8 +893,12 @@ class _PosterEditorState extends State<PosterEditor> {
 
   /// The poster at its shape's width in pixels, nothing selected on it.
   Future<Uint8List> _render() async {
+    // Saved still, as edited: a motion playing stopped.
+    if (_play.isAnimating) setState(_play.stop);
     if (_selected != null) {
       setState(() => _selected = null);
+      // The pick's outline and the dimming faded out first.
+      await Future<void>.delayed(_pickFade);
       await WidgetsBinding.instance.endOfFrame;
     }
     final width = _poster.currentContext?.size?.width ?? 360;
@@ -1026,6 +1092,16 @@ class _PosterEditorState extends State<PosterEditor> {
               ),
             ),
             if (_live != null) Positioned(left: 0, right: 0, bottom: 16, child: Center(child: _liveLabel(_live!))),
+            if (_hasMotion)
+              Positioned(
+                left: 8,
+                bottom: 8,
+                child: FilledButton.tonalIcon(
+                  onPressed: _playMotions,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text(tr.posterPlay),
+                ),
+              ),
             Positioned(
               right: 8,
               bottom: 8,
@@ -1112,16 +1188,25 @@ class _PosterEditorState extends State<PosterEditor> {
                         }),
                   child: _background(scheme, size),
                 ),
-                for (final layer in _layers)
-                  switch (layer) {
-                    final PosterItem item when item.visible => _card(item, size, unit),
-                    final PosterDecoration d when d.visible => _decoration(d, size, unit),
-                    // The person over the cards below them, from the same photo at the same place.
-                    PosterPerson() when _cutout != null && _personShown => IgnorePointer(
-                      child: Opacity(opacity: _personOpacity, child: _placed(_cutout!, size)),
-                    ),
-                    _ => const SizedBox.shrink(),
-                  },
+                // The picked card or decoration drawn over everything while picked, as Lightroom lifts the picked
+                // photo; its place among the layers stays. Keyed, so a card lifted mid-drag keeps its gesture.
+                for (final layer in [
+                  for (final l in _layers)
+                    if (!identical(l, _lifted)) l,
+                  ?_lifted,
+                ])
+                  KeyedSubtree(
+                    key: ObjectKey(layer),
+                    child: switch (layer) {
+                      final PosterItem item when item.visible => _card(item, size, unit),
+                      final PosterDecoration d when d.visible => _decoration(d, size, unit),
+                      // The person over the cards below them, from the same photo at the same place.
+                      PosterPerson() when _cutout != null && _personShown => IgnorePointer(
+                        child: Opacity(opacity: _personOpacity, child: _placed(_cutout!, size)),
+                      ),
+                      _ => const SizedBox.shrink(),
+                    },
+                  ),
                 if (_guideX)
                   IgnorePointer(
                     child: Center(child: Container(width: 1.5, color: Colors.pinkAccent.withValues(alpha: 0.9))),
@@ -1226,8 +1311,16 @@ class _PosterEditorState extends State<PosterEditor> {
     );
   }
 
+  /// The picked card or decoration, drawn on top of the others.
+  Object? get _lifted => _selected is PosterItem || _selected is PosterDecoration ? _selected : null;
+
+  /// How long the pick's outline and the other cards' dimming take to change.
+  static const _pickFade = Duration(milliseconds: 160);
+
   Widget _card(PosterItem item, Size size, double unit) {
     final selected = identical(item, _selected);
+    // The other cards a little dimmed while one is picked, as Lightroom does: the picked one stands out.
+    final dimmed = !selected && _selected is PosterItem;
     return Positioned(
       left: item.at.dx * size.width - PosterCard.width / 2,
       top: item.at.dy * size.height,
@@ -1236,30 +1329,50 @@ class _PosterEditorState extends State<PosterEditor> {
         translation: const Offset(0, -0.5),
         child: IgnorePointer(
           ignoring: item.locked,
-          child: Opacity(
-            opacity: item.opacity,
-            child: PosterSlab(
-              style: item.style,
-              thickness: item.depth,
-              transform: item.transform(unit),
-              child: Listener(
-                onPointerDown: (e) => _touched(item, e.position),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _selected = item),
-                  onScaleStart: (d) => _dragStart(item, d.focalPoint),
-                  onScaleUpdate: (d) => _dragUpdate(item, d, size),
-                  onScaleEnd: (_) => _dragEnd(),
-                  child: DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(32),
-                      border: selected ? Border.all(color: Colors.white, width: 3 / (item.scale * unit)) : null,
-                    ),
-                    // A hand over what can be dragged, closed while dragging.
-                    child: MouseRegion(
-                      cursor: _dragging && selected ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-                      child: PosterCard(track: item.track, progress: item.progress, style: item.style),
+          // Its motion while the poster plays; still otherwise.
+          child: ListenableBuilder(
+            listenable: _play,
+            builder: (context, child) {
+              final m = item.motionAt(_playAt);
+              return Transform.translate(
+                offset: Offset(0, m.drop * size.height),
+                child: Transform.scale(
+                  scale: m.grow,
+                  child: Opacity(opacity: m.opacity, child: child),
+                ),
+              );
+            },
+            child: AnimatedOpacity(
+              opacity: item.opacity * (dimmed ? 0.6 : 1),
+              duration: _pickFade,
+              child: PosterSlab(
+                style: item.style,
+                thickness: item.depth,
+                transform: item.transform(unit),
+                child: Listener(
+                  onPointerDown: (e) => _touched(item, e.position),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _selected = item),
+                    onScaleStart: (d) => _dragStart(item, d.focalPoint),
+                    onScaleUpdate: (d) => _dragUpdate(item, d, size),
+                    onScaleEnd: (_) => _dragEnd(),
+                    // A thin, firm white outline (2 points on screen whatever the card's size), faded in and out.
+                    child: AnimatedContainer(
+                      duration: _pickFade,
+                      curve: Curves.easeOut,
+                      foregroundDecoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(32),
+                        border: Border.all(
+                          color: selected ? Colors.white : Colors.white.withValues(alpha: 0),
+                          width: 2 / (item.scale * unit),
+                        ),
+                      ),
+                      // A hand over what can be dragged, closed while dragging.
+                      child: MouseRegion(
+                        cursor: _dragging && selected ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
+                        child: PosterCard(track: item.track, progress: item.progress, style: item.style),
+                      ),
                     ),
                   ),
                 ),
@@ -2039,6 +2152,78 @@ class _PosterEditorState extends State<PosterEditor> {
           _lrSlider(k[5], locked: locked),
           _lrSlider(k[6], locked: locked),
         ]),
+        _motionSection(item),
+      ],
+    );
+  }
+
+  /// A card's motion when the poster plays: which, how long and after how long, and Play to see it.
+  Widget _motionSection(PosterItem item) {
+    String seconds(double v) => '${v.toStringAsFixed(1)} s';
+    return _section(
+      tr.posterSectionMotion,
+      [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final m in PosterMotion.values)
+                ChoiceChip(
+                  label: Text(switch (m) {
+                    PosterMotion.none => tr.posterMotionNone,
+                    PosterMotion.fade => tr.posterMotionFade,
+                    PosterMotion.slide => tr.posterMotionSlide,
+                    PosterMotion.zoom => tr.posterMotionZoom,
+                    PosterMotion.pulse => tr.posterMotionPulse,
+                  }),
+                  selected: item.motion == m,
+                  // Played as soon as picked, as PixelLab shows a look at once: seen before anything else is asked.
+                  onSelected: (_) {
+                    setState(() {
+                      _remember();
+                      item.motion = m;
+                    });
+                    _playMotions();
+                  },
+                ),
+            ],
+          ),
+        ),
+        if (item.motion != PosterMotion.none)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+            child: Column(
+              children: [
+                _slider(
+                  tr.posterMotionLength,
+                  item.motionLength,
+                  0.3,
+                  4,
+                  (v) => item.motionLength = v,
+                  divisions: 37,
+                  shown: seconds(item.motionLength),
+                ),
+                _slider(
+                  tr.posterMotionDelay,
+                  item.motionDelay,
+                  0,
+                  3,
+                  (v) => item.motionDelay = v,
+                  divisions: 30,
+                  shown: seconds(item.motionDelay),
+                ),
+              ],
+            ),
+          ),
+      ],
+      actions: [
+        TextButton.icon(
+          onPressed: item.motion == PosterMotion.none ? null : _playMotions,
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: Text(tr.posterPlay),
+        ),
       ],
     );
   }
@@ -2053,7 +2238,15 @@ class _PosterEditorState extends State<PosterEditor> {
     ),
   );
 
-  Widget _slider(String label, double value, double min, double max, ValueChanged<double> change) => Row(
+  Widget _slider(
+    String label,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> change, {
+    int? divisions,
+    String? shown,
+  }) => Row(
     children: [
       SizedBox(width: 84, child: Text(label, style: Theme.of(context).textTheme.labelLarge)),
       Expanded(
@@ -2061,6 +2254,8 @@ class _PosterEditorState extends State<PosterEditor> {
           value: value.clamp(min, max),
           min: min,
           max: max,
+          divisions: divisions,
+          label: shown,
           onChangeStart: (_) => _remember(),
           onChanged: (v) => setState(() => change(v)),
         ),
@@ -2931,6 +3126,7 @@ class _PosterEditorState extends State<PosterEditor> {
                   ),
               ],
             ),
+            _motionSection(item),
           ],
         ),
       ),

@@ -2646,6 +2646,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posterSectionCard => 'Card';
 
   @override
+  String get posterSectionMotion => 'Animation';
+
+  @override
+  String get posterMotionNone => 'None';
+
+  @override
+  String get posterMotionFade => 'Fade';
+
+  @override
+  String get posterMotionSlide => 'Slide';
+
+  @override
+  String get posterMotionZoom => 'Zoom';
+
+  @override
+  String get posterMotionPulse => 'Pulse';
+
+  @override
+  String get posterMotionLength => 'Length';
+
+  @override
+  String get posterMotionDelay => 'Delay';
+
+  @override
+  String get posterPlay => 'Play';
+
+  @override
   String get posterWatermarkHint => 'The Riflay mark at the foot of the poster';
 
   @override

@@ -4935,6 +4935,60 @@ abstract class AppLocalizations {
   /// **'Card'**
   String get posterSectionCard;
 
+  /// No description provided for @posterSectionMotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Animation'**
+  String get posterSectionMotion;
+
+  /// No description provided for @posterMotionNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get posterMotionNone;
+
+  /// No description provided for @posterMotionFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade'**
+  String get posterMotionFade;
+
+  /// No description provided for @posterMotionSlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide'**
+  String get posterMotionSlide;
+
+  /// No description provided for @posterMotionZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get posterMotionZoom;
+
+  /// No description provided for @posterMotionPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse'**
+  String get posterMotionPulse;
+
+  /// No description provided for @posterMotionLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get posterMotionLength;
+
+  /// No description provided for @posterMotionDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Delay'**
+  String get posterMotionDelay;
+
+  /// No description provided for @posterPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get posterPlay;
+
   /// No description provided for @posterWatermarkHint.
   ///
   /// In en, this message translates to:

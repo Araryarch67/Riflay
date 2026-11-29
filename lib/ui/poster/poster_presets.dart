@@ -82,7 +82,8 @@ enum PosterPreset {
     final byWidth = 0.94 / (2 * halfWide * (1 + (n - 1) * overlap));
     var scale = math.min(byHeight, byWidth);
     if (this == spotlight && n > 1) scale = math.min(byHeight, 0.94 / (2 * halfWide * (1.25 + (n - 1) * 0.6)));
-    if (scale < 0.22) return null;
+    // No smaller than the presets' own smallest cards (eight scattered): a thin band is left for [clearOfSubject].
+    if (scale < 0.3) return null;
     final hh = halfTall * scale;
     double rowY(double s) => top - 0.4 * halfTall * s;
     final step = 2 * halfWide * scale * overlap;
@@ -400,7 +401,10 @@ List<PosterPose> clearOfSubject(
   var least = cost(poses);
   if (least == 0) return poses;
   const middle = Offset(0.5, 0.5);
-  for (var g = 1.0; g >= 0.3; g -= 0.05) {
+  // Made at most a fifth smaller, moved instead: shrunk down to a third (to fit beside a person filling the photo),
+  // cards came out too small to read.
+  for (var k = 0; k <= 4; k++) {
+    final g = 1 - k * 0.05;
     for (var dx = -0.45; dx <= 0.451; dx += 0.05) {
       for (var dy = -0.45; dy <= 0.451; dy += 0.05) {
         final shift = Offset(dx, dy);

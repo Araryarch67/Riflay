@@ -2586,6 +2586,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get posterSectionCard => 'カード';
 
   @override
+  String get posterSectionMotion => 'アニメーション';
+
+  @override
+  String get posterMotionNone => 'なし';
+
+  @override
+  String get posterMotionFade => 'フェード';
+
+  @override
+  String get posterMotionSlide => 'スライド';
+
+  @override
+  String get posterMotionZoom => 'ズーム';
+
+  @override
+  String get posterMotionPulse => 'パルス';
+
+  @override
+  String get posterMotionLength => '長さ';
+
+  @override
+  String get posterMotionDelay => '遅延';
+
+  @override
+  String get posterPlay => '再生';
+
+  @override
   String get posterWatermarkHint => 'ポスター下部の Riflay マーク';
 
   @override
