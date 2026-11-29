@@ -8622,4 +8622,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get androidAutoVoiceSubtitle => 'Mendukung pencarian suara Google Assistant di seluruh koleksimu.';
+
+  @override
+  String get showInFolder => 'Tampilkan di folder';
 }

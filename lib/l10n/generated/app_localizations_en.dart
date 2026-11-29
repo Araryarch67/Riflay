@@ -8686,4 +8686,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get androidAutoVoiceSubtitle => 'Supports Google Assistant play-by-name voice search across your library.';
+
+  @override
+  String get showInFolder => 'Show in folder';
 }

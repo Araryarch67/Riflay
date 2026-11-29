@@ -15578,6 +15578,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Supports Google Assistant play-by-name voice search across your library.'**
   String get androidAutoVoiceSubtitle;
+
+  /// No description provided for @showInFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in folder'**
+  String get showInFolder;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

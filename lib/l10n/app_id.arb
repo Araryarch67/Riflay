@@ -2599,5 +2599,6 @@
   "androidAutoBrowseTitle": "Folder koleksi mobil",
   "androidAutoBrowseSubtitle": "Menampilkan Playlist, Album, Artis, Lagu yang Disukai, Baru diputar, dan Semua lagu.",
   "androidAutoVoiceTitle": "Perintah suara",
-  "androidAutoVoiceSubtitle": "Mendukung pencarian suara Google Assistant di seluruh koleksimu."
+  "androidAutoVoiceSubtitle": "Mendukung pencarian suara Google Assistant di seluruh koleksimu.",
+  "showInFolder": "Tampilkan di folder"
 }

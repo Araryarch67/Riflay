@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../platform/host.dart';
 
 import '../../models/track.dart';
 import '../../services/download_files.dart';
@@ -21,6 +25,25 @@ import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/track_row.dart';
 import '../ytmusic_edit.dart';
+
+/// A phone (or a browser) has no file manager to hand a folder to.
+bool get _hasFileManager => !(Host.isAndroid || Host.isIOS || Host.isWeb);
+
+/// Opens the file manager at [file] with it selected: Explorer on Windows, Finder on macOS. Linux's file managers
+/// don't agree on selecting a file, so its folder opens.
+Future<void> _revealInFolder(String file) async {
+  try {
+    if (Host.isWindows) {
+      await Process.start('explorer.exe', ['/select,', file]);
+    } else if (Host.isMacOS) {
+      await Process.start('open', ['-R', file]);
+    } else {
+      await launchUrl(Uri.directory(path.dirname(file)));
+    }
+  } catch (e) {
+    debugPrint('Show in folder: $e');
+  }
+}
 
 /// Progress and history of YouTube imports.
 class DownloadsPage extends StatelessWidget {
@@ -60,6 +83,12 @@ class DownloadsPage extends StatelessWidget {
                       icon: const Icon(Icons.add_link_rounded),
                       label: Text(tr.importFromYouTube),
                     ),
+                    if (_hasFileManager)
+                      FilledButton.tonalIcon(
+                        onPressed: () async => launchUrl(Uri.directory((await YoutubeImporter.downloadsDir()).path)),
+                        icon: const Icon(Icons.folder_open_rounded),
+                        label: Text(tr.openFolder),
+                      ),
                     if (hasFinished)
                       FilledButton.tonal(onPressed: c.youtube.clearFinished, child: Text(tr.clearFinished)),
                   ],
@@ -305,6 +334,12 @@ class _DownloadedFilesState extends State<_DownloadedFiles> {
                                 icon: const Icon(Icons.push_pin_outlined),
                                 onPressed: () => preferences.toggleTrackPin(pinKey, t.id),
                               ),
+                              if (_hasFileManager && t.path != null)
+                                IconButton(
+                                  tooltip: tr.showInFolder,
+                                  icon: const Icon(Icons.folder_open_outlined),
+                                  onPressed: () => _revealInFolder(t.path!),
+                                ),
                               IconButton(
                                 tooltip: tr.delete,
                                 icon: const Icon(Icons.delete_outline),

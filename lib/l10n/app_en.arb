@@ -4370,5 +4370,6 @@
   "androidAutoBrowseTitle": "Car library folders",
   "androidAutoBrowseSubtitle": "Exposes Playlists, Albums, Artists, Liked music, Recently played and Songs.",
   "androidAutoVoiceTitle": "Voice commands",
-  "androidAutoVoiceSubtitle": "Supports Google Assistant play-by-name voice search across your library."
+  "androidAutoVoiceSubtitle": "Supports Google Assistant play-by-name voice search across your library.",
+  "showInFolder": "Show in folder"
 }

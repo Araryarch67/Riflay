@@ -8426,4 +8426,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get androidAutoVoiceSubtitle => 'Google アシスタントによるライブラリ内の音声検索に対応しています。';
+
+  @override
+  String get showInFolder => 'フォルダで表示';
 }
