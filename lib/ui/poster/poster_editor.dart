@@ -833,6 +833,8 @@ class _PosterEditorState extends State<PosterEditor> {
   Future<Uint8List> _render() async {
     if (_selected != null) {
       setState(() => _selected = null);
+      // The pick's outline and the dimming faded out first.
+      await Future<void>.delayed(_pickFade);
       await WidgetsBinding.instance.endOfFrame;
     }
     final width = _poster.currentContext?.size?.width ?? 360;
@@ -1112,16 +1114,25 @@ class _PosterEditorState extends State<PosterEditor> {
                         }),
                   child: _background(scheme, size),
                 ),
-                for (final layer in _layers)
-                  switch (layer) {
-                    final PosterItem item when item.visible => _card(item, size, unit),
-                    final PosterDecoration d when d.visible => _decoration(d, size, unit),
-                    // The person over the cards below them, from the same photo at the same place.
-                    PosterPerson() when _cutout != null && _personShown => IgnorePointer(
-                      child: Opacity(opacity: _personOpacity, child: _placed(_cutout!, size)),
-                    ),
-                    _ => const SizedBox.shrink(),
-                  },
+                // The picked card or decoration drawn over everything while picked, as Lightroom lifts the picked
+                // photo; its place among the layers stays. Keyed, so a card lifted mid-drag keeps its gesture.
+                for (final layer in [
+                  for (final l in _layers)
+                    if (!identical(l, _lifted)) l,
+                  ?_lifted,
+                ])
+                  KeyedSubtree(
+                    key: ObjectKey(layer),
+                    child: switch (layer) {
+                      final PosterItem item when item.visible => _card(item, size, unit),
+                      final PosterDecoration d when d.visible => _decoration(d, size, unit),
+                      // The person over the cards below them, from the same photo at the same place.
+                      PosterPerson() when _cutout != null && _personShown => IgnorePointer(
+                        child: Opacity(opacity: _personOpacity, child: _placed(_cutout!, size)),
+                      ),
+                      _ => const SizedBox.shrink(),
+                    },
+                  ),
                 if (_guideX)
                   IgnorePointer(
                     child: Center(child: Container(width: 1.5, color: Colors.pinkAccent.withValues(alpha: 0.9))),
@@ -1226,8 +1237,16 @@ class _PosterEditorState extends State<PosterEditor> {
     );
   }
 
+  /// The picked card or decoration, drawn on top of the others.
+  Object? get _lifted => _selected is PosterItem || _selected is PosterDecoration ? _selected : null;
+
+  /// How long the pick's outline and the other cards' dimming take to change.
+  static const _pickFade = Duration(milliseconds: 160);
+
   Widget _card(PosterItem item, Size size, double unit) {
     final selected = identical(item, _selected);
+    // The other cards a little dimmed while one is picked, as Lightroom does: the picked one stands out.
+    final dimmed = !selected && _selected is PosterItem;
     return Positioned(
       left: item.at.dx * size.width - PosterCard.width / 2,
       top: item.at.dy * size.height,
@@ -1236,8 +1255,9 @@ class _PosterEditorState extends State<PosterEditor> {
         translation: const Offset(0, -0.5),
         child: IgnorePointer(
           ignoring: item.locked,
-          child: Opacity(
-            opacity: item.opacity,
+          child: AnimatedOpacity(
+            opacity: item.opacity * (dimmed ? 0.6 : 1),
+            duration: _pickFade,
             child: PosterSlab(
               style: item.style,
               thickness: item.depth,
@@ -1250,11 +1270,16 @@ class _PosterEditorState extends State<PosterEditor> {
                   onScaleStart: (d) => _dragStart(item, d.focalPoint),
                   onScaleUpdate: (d) => _dragUpdate(item, d, size),
                   onScaleEnd: (_) => _dragEnd(),
-                  child: DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: BoxDecoration(
+                  // A thin, firm white outline (2 points on screen whatever the card's size), faded in and out.
+                  child: AnimatedContainer(
+                    duration: _pickFade,
+                    curve: Curves.easeOut,
+                    foregroundDecoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(32),
-                      border: selected ? Border.all(color: Colors.white, width: 3 / (item.scale * unit)) : null,
+                      border: Border.all(
+                        color: selected ? Colors.white : Colors.white.withValues(alpha: 0),
+                        width: 2 / (item.scale * unit),
+                      ),
                     ),
                     // A hand over what can be dragged, closed while dragging.
                     child: MouseRegion(

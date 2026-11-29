@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/layout_prefs.dart';
 import 'package:riflay/services/player_controller.dart';
@@ -701,5 +702,154 @@ void main() {
     await tester.tapAt(poster.centerLeft - const Offset(40, 0));
     await tester.pumpAndSettle();
     expect(find.text('Size'), findsNothing);
+  });
+
+  test('cards kept clear of a person filling the photo stay a readable size', () {
+    // A person down the whole middle of the photo, a narrow strip clear either side.
+    final alpha = Uint8List(9 * 16);
+    for (var y = 0; y < 16; y++) {
+      for (var x = 2; x < 7; x++) {
+        alpha[y * 9 + x] = 255;
+      }
+    }
+    final map = SubjectMap(9, 16, alpha);
+    const halfWide = 130 / 390, halfTall = 230 / 390 * 9 / 16;
+    for (final preset in PosterPreset.values) {
+      final poses = preset.layout(4);
+      final moved = clearOfSubject(
+        poses,
+        (at, s) => map.covering(at, halfWide * s, halfTall * s, posterAspect: 9 / 16),
+        halfWide: halfWide,
+        halfTall: halfTall,
+      );
+      for (final (i, p) in moved.indexed) {
+        expect(p.scale, greaterThanOrEqualTo(poses[i].scale * 0.8 - 1e-9), reason: '$preset: not shrunk to fit beside');
+      }
+    }
+    expect(
+      PosterPreset.scatter.aboveHead(8, top: 0.3, headX: 0.5, halfWide: halfWide, halfTall: halfTall),
+      isNull,
+      reason: 'eight in one row above the head would be tiny',
+    );
+  });
+
+  testWidgets('a photo with a person in it: cards laid out around them keep their size on the poster', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final dir = Directory.systemTemp.createTempSync('riflay-poster-photo');
+    PosterDraft.dirOverride = dir;
+    addTearDown(() {
+      PosterDraft.dirOverride = null;
+      dir.deleteSync(recursive: true);
+    });
+    // The photo and its cut-out: the person down the whole middle.
+    final cut = img.Image(width: 90, height: 160, numChannels: 4);
+    for (final px in cut) {
+      px.setRgba(200, 160, 140, px.x >= 20 && px.x < 70 ? 255 : 0);
+    }
+    final png = img.encodePng(cut);
+    final songs = [
+      for (var i = 0; i < 2; i++) Track(id: '$i', uri: Uri.file('/m/$i.flac'), title: 'Song $i', artist: 'A'),
+    ];
+    await tester.runAsync(
+      () => PosterDraft.save(
+        {
+          'layers': [
+            for (final s in songs) PosterItem(s, at: const Offset(0.5, 0.5)).toJson(),
+            {'person': true},
+          ],
+        },
+        photo: png,
+        cutout: png,
+      ),
+    );
+    final c = PlayerController();
+    addTearDown(() async => tester.runAsync(() async => c.dispose()));
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        PlayerScope(
+          controller: c,
+          child: const MaterialApp(home: PosterEditor()),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    // Where the person is, read in the background.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
+    await tester.pump();
+    await tester.tap(find.text('Layout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scatter'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
+    await tester.pumpAndSettle();
+
+    final poster = tester.getRect(find.byType(AspectRatio).first).width;
+    expect(find.byType(PosterCard), findsNWidgets(2));
+    for (final card in find.byType(PosterCard).evaluate()) {
+      final box = card.renderObject! as RenderBox;
+      final shown = (box.localToGlobal(Offset(box.size.width, 0)) - box.localToGlobal(Offset.zero)).distance;
+      // Two scattered cards are 0.48 × 260 of 390 wide (0.32); at most a fifth smaller beside the person. Shrunk to
+      // fit the strips beside them, they had been 0.14.
+      expect(shown / poster, greaterThan(0.25), reason: 'not shrunk to a sliver');
+    }
+  });
+
+  testWidgets('a picked card: a white outline, drawn over the others, which dim; a tap on the poster lets it go', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final c = PlayerController();
+    addTearDown(() async => tester.runAsync(() async => c.dispose()));
+    final songs = [
+      for (var i = 0; i < 3; i++) Track(id: '$i', uri: Uri.file('/m/$i.flac'), title: 'Song $i', artist: 'A'),
+    ];
+    await tester.pumpWidget(
+      PlayerScope(
+        controller: c,
+        child: MaterialApp(home: PosterEditor(songs: songs)),
+      ),
+    );
+    await tester.pump();
+
+    PosterCard card(String title) =>
+        tester.widgetList<PosterCard>(find.byType(PosterCard)).firstWhere((c) => c.track.title == title);
+    Color outline(String title) {
+      final box = tester.widget<AnimatedContainer>(
+        find.ancestor(of: find.byWidget(card(title)), matching: find.byType(AnimatedContainer)).first,
+      );
+      return ((box.foregroundDecoration! as BoxDecoration).border! as Border).top.color;
+    }
+
+    double opacity(String title) => tester
+        .widget<AnimatedOpacity>(find.ancestor(of: find.byWidget(card(title)), matching: find.byType(AnimatedOpacity)))
+        .opacity;
+    List<String> drawn() => [for (final c in tester.widgetList<PosterCard>(find.byType(PosterCard))) c.track.title];
+
+    expect(drawn(), ['Song 0', 'Song 1', 'Song 2'], reason: 'the layers, bottom first');
+    expect(outline('Song 0').a, 0);
+
+    // The bottom card picked from Layers.
+    await tester.tap(find.text('Layers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(ReorderableListView), matching: find.text('Song 0')));
+    await tester.pumpAndSettle();
+    expect(drawn().last, 'Song 0', reason: 'drawn on top while picked');
+    expect(outline('Song 0'), Colors.white);
+    expect(outline('Song 1').a, 0);
+    expect(opacity('Song 0'), 1);
+    expect(opacity('Song 1'), lessThan(1), reason: 'the others dimmed');
+
+    // A tap on the poster's empty corner lets it go: back in its place, nothing outlined or dimmed.
+    final poster = tester.getRect(find.byType(AspectRatio));
+    await tester.tapAt(poster.topLeft + const Offset(6, 6));
+    await tester.pumpAndSettle();
+    expect(drawn(), ['Song 0', 'Song 1', 'Song 2']);
+    expect(outline('Song 0').a, 0);
+    expect(opacity('Song 1'), 1);
   });
 }
