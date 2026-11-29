@@ -167,7 +167,7 @@ class HomePage extends StatelessWidget {
                     SectionTitle(tr.quickPicks, compactSpacing: true, icon: Icons.bolt_rounded),
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: pad),
-                      child: _QuickPicksCarousel(tracks: picks),
+                      child: QuickPicksCarousel(tracks: picks),
                     ),
                   ],
                 ),
@@ -558,16 +558,24 @@ class _DailyMixShelfState extends State<_DailyMixShelf> {
   );
 }
 
-class _QuickPicksCarousel extends StatefulWidget {
-  const _QuickPicksCarousel({required this.tracks});
+/// Quick Picks' carousel: the focused card large, its neighbours narrow, a drag or a tap on a narrow one sliding
+/// the focus over; it follows the song that is playing. Also the artist page's music videos ([from], [onOpen]).
+class QuickPicksCarousel extends StatefulWidget {
+  const QuickPicksCarousel({super.key, required this.tracks, this.from, this.onOpen});
 
   final List<Track> tracks;
 
+  /// Where playback says it came from; Quick Picks by default.
+  final String? from;
+
+  /// What the large card and its play button do instead of playing and opening the player (a video: watch it).
+  final void Function(int index)? onOpen;
+
   @override
-  State<_QuickPicksCarousel> createState() => _QuickPicksCarouselState();
+  State<QuickPicksCarousel> createState() => QuickPicksCarouselState();
 }
 
-class _QuickPicksCarouselState extends State<_QuickPicksCarousel> with SingleTickerProviderStateMixin {
+class QuickPicksCarouselState extends State<QuickPicksCarousel> with SingleTickerProviderStateMixin {
   late final AnimationController _pos = AnimationController.unbounded(vsync: this);
   PlayerController? _player;
   String? _lastPlayingId;
@@ -596,7 +604,7 @@ class _QuickPicksCarouselState extends State<_QuickPicksCarousel> with SingleTic
   }
 
   @override
-  void didUpdateWidget(covariant _QuickPicksCarousel oldWidget) {
+  void didUpdateWidget(covariant QuickPicksCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final maxIdx = math.max(0, widget.tracks.length - 1).toDouble();
     if (_pos.value > maxIdx) _pos.value = maxIdx;
@@ -648,20 +656,28 @@ class _QuickPicksCarouselState extends State<_QuickPicksCarousel> with SingleTic
     final height = (shell.width * .74).clamp(180.0, 300.0);
     Widget cardFor(int index, {required bool isSmall}) {
       final track = tracks[index];
-      Future<void> play() => player.playList(tracks, index, from: tr.quickPicks);
+      Future<void> play() => player.playList(tracks, index, from: widget.from ?? tr.quickPicks);
+      final open = widget.onOpen;
       return ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: _HomeArtworkCard(
           artwork: Artwork(track: track, radius: 0),
           title: track.title,
           credits: track,
-          onTap: isSmall ? () => _animateTo(index) : () => shell.playAndOpen(play),
+          onTap: isSmall
+              ? () => _animateTo(index)
+              : open != null
+              ? () => open(index)
+              : () => shell.playAndOpen(play),
           playButton: isSmall
               ? null
               : PlayerSelect<bool>(
                   select: (c) => c.currentTrack?.id == track.id && c.showsPlaying,
-                  builder: (context, playing, _) =>
-                      PlayButton(playing: playing, size: 40, onPressed: playing ? player.togglePlay : play),
+                  builder: (context, playing, _) => PlayButton(
+                    playing: playing,
+                    size: 40,
+                    onPressed: playing ? player.togglePlay : (open != null ? () => open(index) : play),
+                  ),
                 ),
         ),
       );

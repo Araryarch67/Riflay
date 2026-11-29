@@ -25,6 +25,7 @@ import '../shell_scope.dart';
 import '../theme.dart';
 import '../player/player_parts.dart' show PartButton, PartLook;
 import '../widgets/collection_hero.dart';
+import 'home_page.dart' show QuickPicksCarousel;
 import '../widgets/controls.dart';
 import '../widgets/editable_title.dart';
 import '../widgets/about_artist.dart';
@@ -621,6 +622,32 @@ class _CollectionPageState extends State<CollectionPage> {
       },
     );
 
+    // Music videos slide as Quick Picks do: one large card, its neighbours narrow beside it.
+    Widget videos(List<Track> tracks) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(tr.artistMusicVideos, icon: Icons.smart_display_rounded),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: shell.compact ? 16 : 24),
+          child: QuickPicksCarousel(
+            tracks: tracks,
+            from: tr.artistMusicVideos,
+            onOpen: (i) {
+              Future<void> play() => player.playList(tracks, i, from: tr.artistMusicVideos);
+              // Desktop plays it like any song: the side panel already shows the video when video mode is on.
+              if (Features.videoMode && shell.compact) {
+                VideoMode.instance.setOn(true);
+                play().ignore();
+                shell.openNowPlaying();
+              } else {
+                shell.playAndOpen(play);
+              }
+            },
+          ),
+        ),
+      ],
+    );
+
     final local = Features.videoMode && artist.kind == CollectionKind.artist;
     if (local && !identical(_checkedArtistTracks, artist.tracks)) {
       _checkedArtistTracks = artist.tracks;
@@ -628,14 +655,14 @@ class _CollectionPageState extends State<CollectionPage> {
     }
     return [
       if (artist.artistVideos.isNotEmpty)
-        SliverToBoxAdapter(child: shelf(tr.artistMusicVideos, artist.artistVideos, video: true))
+        SliverToBoxAdapter(child: videos(artist.artistVideos))
       else if (local)
         SliverToBoxAdapter(
           child: FutureBuilder(
             future: _offlineVideos,
             builder: (context, snapshot) {
-              final videos = snapshot.data ?? const <Track>[];
-              return videos.isEmpty ? const SizedBox.shrink() : shelf(tr.artistMusicVideos, videos, video: true);
+              final found = snapshot.data ?? const <Track>[];
+              return found.isEmpty ? const SizedBox.shrink() : videos(found);
             },
           ),
         ),
