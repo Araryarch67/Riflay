@@ -18,6 +18,7 @@ import '../../services/layout_prefs.dart';
 import '../../services/desktop_visibility.dart';
 import '../player/player_glass.dart';
 import '../../services/lyrics.dart';
+import '../../services/chords.dart';
 import '../../services/lyrics_translation.dart';
 import '../../services/player_controller.dart';
 import '../../services/ui_beat.dart';

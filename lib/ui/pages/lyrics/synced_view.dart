@@ -19,20 +19,39 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
   // Whether the song is playing: the word fill only runs on the frame clock then.
   late final _playing = ValueNotifier<bool>(_c.showsPlaying);
 
+  // The chords over the lines, while Chords is on and once they are found.
+  final _chords = ValueNotifier<ChordSheet?>(null);
+
   void _onPlayer() {
     if (_playing.value != _c.showsPlaying) _playing.value = _c.showsPlaying;
+  }
+
+  Future<void> _loadChords() async {
+    if (!Chords.show.value) {
+      _chords.value = null;
+      return;
+    }
+    final sheet = await Chords.forTrack(widget.track, widget.lyrics);
+    // None found is an empty sheet, so the lyrics can say so.
+    if (mounted && Chords.show.value) _chords.value = sheet ?? const ChordSheet([], guessed: false);
   }
 
   @override
   void initState() {
     super.initState();
     _c.addListener(_onPlayer);
+    Chords.show.addListener(_loadChords);
+    _chordsChanged.addListener(_loadChords);
+    _loadChords();
   }
 
   @override
   void dispose() {
     _c.removeListener(_onPlayer);
+    Chords.show.removeListener(_loadChords);
+    _chordsChanged.removeListener(_loadChords);
     _playing.dispose();
+    _chords.dispose();
     super.dispose();
   }
 
@@ -44,6 +63,7 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
   @override
   Widget build(BuildContext context) => SyncedLyricsView(
     lyrics: widget.lyrics,
+    chords: _chords,
     ticks: _ticks,
     smoothTicks: _ticks,
     playing: _playing,
@@ -74,6 +94,7 @@ class SyncedLyricsView extends StatefulWidget {
   const SyncedLyricsView({
     super.key,
     required this.lyrics,
+    this.chords,
     required this.ticks,
     required this.smoothTicks,
     this.playing,
@@ -84,6 +105,9 @@ class SyncedLyricsView extends StatefulWidget {
   });
 
   final Lyrics lyrics;
+
+  /// The chords over the lines, when shown.
+  final ValueListenable<ChordSheet?>? chords;
 
   /// A line was held (long-pressed, or right-clicked): its card to share.
   final ValueChanged<int>? onHold;
@@ -150,10 +174,16 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
         _follow(at);
       }
     });
+    widget.chords?.addListener(_chordsArrived);
   }
+
+  void _chordsArrived() => setState(() {});
+
+  List<PlacedChord> chordsFor(int i) => widget.chords?.value?.lines.elementAtOrNull(i) ?? const [];
 
   @override
   void dispose() {
+    widget.chords?.removeListener(_chordsArrived);
     _sub?.cancel();
     _showBack.dispose();
     _at.dispose();
@@ -233,6 +263,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
       at: _at,
       line: lines[i],
       extra: extraFor(i),
+      chords: chordsFor(i),
       style: beside ? side : style,
       unsung: unsung,
       fade: beside ? 0.6 : 1,
@@ -350,6 +381,15 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                       child: Column(
                         crossAxisAlignment: _centred ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
                         children: [
+                          if (widget.chords?.value case final sheet? when sheet.guessed || sheet.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Text(
+                                sheet.isEmpty ? tr.chordsNotFound : tr.chordsGuessed,
+                                textAlign: _textAlign,
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                              ),
+                            ),
                           if (widget.lyrics.otherVersion)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 16),
@@ -367,6 +407,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                               at: _at,
                               line: lines[i],
                               extra: extraFor(i),
+                              chords: chordsFor(i),
                               style: style,
                               unsung: unsung,
                               position: widget.position,
@@ -440,6 +481,7 @@ class _LineSlot extends StatefulWidget {
     required this.at,
     required this.line,
     required this.extra,
+    this.chords = const [],
     required this.style,
     required this.unsung,
     required this.position,
@@ -459,6 +501,7 @@ class _LineSlot extends StatefulWidget {
   final ValueListenable<int> at;
   final LyricLine line;
   final String? extra;
+  final List<PlacedChord> chords;
   final TextStyle? style;
   final Color unsung;
   final Duration Function() position;
@@ -525,6 +568,7 @@ class _LineSlotState extends State<_LineSlot> {
       text: line.text.isEmpty ? '♪' : line.text,
       alignment: alignment,
       extra: widget.extra,
+      chords: widget.chords,
       style: widget.style,
       karaoke: timed
           ? KaraokeLine(
@@ -554,6 +598,7 @@ class _Line extends StatefulWidget {
   const _Line({
     required this.text,
     this.extra,
+    this.chords = const [],
     required this.style,
     required this.color,
     this.extraColor,
@@ -572,6 +617,9 @@ class _Line extends StatefulWidget {
 
   /// Pronunciation / translation, smaller, under the line.
   final String? extra;
+
+  /// Chords over the line's words.
+  final List<PlacedChord> chords;
   final TextStyle? style;
   final Color color;
 
@@ -617,6 +665,13 @@ class _LineState extends State<_Line> {
                 ? CrossAxisAlignment.stretch
                 : CrossAxisAlignment.start,
             children: [
+              if (widget.chords.isNotEmpty)
+                _ChordRow(
+                  chords: widget.chords,
+                  text: widget.text,
+                  style: widget.style,
+                  align: widget.alignment ?? _textAlign,
+                ),
               AnimatedDefaultTextStyle(
                 duration: _lineChange(200),
                 style: (widget.style ?? const TextStyle()).copyWith(
@@ -688,3 +743,63 @@ class _Glass extends StatelessWidget {
 /// How long a line takes to change look when the song moves on to the next one. Frugal Balanced on a computer
 /// (`LayoutPrefs.frugal`): change the highlight at once to avoid repainting inactive lines during the scroll.
 Duration _lineChange(int ms) => LayoutPrefs.frugal ? Duration.zero : LayoutPrefs.dur(Duration(milliseconds: ms));
+
+/// Chords over a line, each over the character it starts on (where the line's first row puts it), or right after the
+/// chord before when that would overlap it.
+// shortcut: a line wrapped over several rows gets its later chords on the one row above, in order.
+class _ChordRow extends StatelessWidget {
+  const _ChordRow({required this.chords, required this.text, required this.style, required this.align});
+
+  final List<PlacedChord> chords;
+  final String text;
+  final TextStyle? style;
+  final TextAlign align;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style.merge(style);
+    final chordStyle = base.copyWith(
+      fontSize: (base.fontSize ?? 20) * 0.6,
+      fontWeight: FontWeight.w700,
+      color: AppColors.accent,
+      height: 1.2,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final words = TextPainter(
+          text: TextSpan(text: text, style: base),
+          textAlign: align,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: box.maxWidth);
+        final children = <Widget>[];
+        var next = 0.0;
+        for (final (at, name) in chords) {
+          final label = TextPainter(
+            text: TextSpan(text: name, style: chordStyle),
+            textDirection: TextDirection.ltr,
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout();
+          final caret = words.getOffsetForCaret(TextPosition(offset: at.clamp(0, text.length)), Rect.zero);
+          var x = caret.dy > 0 ? next : math.max(caret.dx, next);
+          x = math.min(x, math.max(0.0, box.maxWidth - label.width));
+          children.add(
+            Positioned(
+              left: x,
+              child: Text(name, style: chordStyle),
+            ),
+          );
+          next = x + label.width + 8;
+          label.dispose();
+        }
+        final height = (chordStyle.fontSize! * 1.2) * MediaQuery.textScalerOf(context).scale(1);
+        words.dispose();
+        return SizedBox(
+          height: height,
+          width: box.maxWidth,
+          child: Stack(clipBehavior: Clip.none, children: children),
+        );
+      },
+    );
+  }
+}

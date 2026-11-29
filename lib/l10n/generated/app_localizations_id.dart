@@ -8190,4 +8190,27 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get connectStreamFailed =>
       'Tidak bisa terhubung ke komputer. Coba lagi di Wi-Fi atau jaringan yang sama, atau atur relay di Riflay Connect.';
+
+  @override
+  String get chords => 'Chord';
+
+  @override
+  String get chordsGuessed =>
+      'Chord ini ditebak otomatis dari suara lagu dan bisa salah. Pakai file ChordPro lagu ini untuk chord yang pasti.';
+
+  @override
+  String get useMyChordFile => 'Pakai file chordku (ChordPro)';
+
+  @override
+  String get removeMyChordFile => 'Hapus file chordku';
+
+  @override
+  String get chooseChordFile => 'Pilih file ChordPro';
+
+  @override
+  String get yourChordsInUse => 'Chordmu sedang dipakai';
+
+  @override
+  String get chordsNotFound =>
+      'Belum ada chord untuk lagu ini: tambahkan file ChordPro, atau putar dari file di perangkat ini';
 }

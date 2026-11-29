@@ -2464,5 +2464,12 @@
   "@connectShareReadOnly": {"placeholders": {"name": {"type": "String"}}},
   "connectOwnTitle": "Alirkan ini sebagai file milik saya",
   "connectOwnHint": "Perangkat yang dipasangkan bisa memutar lagu ini dari komputer ini. Hanya file yang Anda tandai sebagai milik sendiri yang pernah dialirkan; lagu dari layanan streaming atau unduhan dari layanan tidak akan pernah.",
-  "connectStreamFailed": "Tidak bisa terhubung ke komputer. Coba lagi di Wi-Fi atau jaringan yang sama, atau atur relay di Riflay Connect."
+  "connectStreamFailed": "Tidak bisa terhubung ke komputer. Coba lagi di Wi-Fi atau jaringan yang sama, atau atur relay di Riflay Connect.",
+  "chords": "Chord",
+  "chordsGuessed": "Chord ini ditebak otomatis dari suara lagu dan bisa salah. Pakai file ChordPro lagu ini untuk chord yang pasti.",
+  "useMyChordFile": "Pakai file chordku (ChordPro)",
+  "removeMyChordFile": "Hapus file chordku",
+  "chooseChordFile": "Pilih file ChordPro",
+  "yourChordsInUse": "Chordmu sedang dipakai",
+  "chordsNotFound": "Belum ada chord untuk lagu ini: tambahkan file ChordPro, atau putar dari file di perangkat ini"
 }

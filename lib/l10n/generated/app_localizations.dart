@@ -14768,6 +14768,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t reach the computer. Try again on the same Wi-Fi or network, or set up a relay in Riflay Connect.'**
   String get connectStreamFailed;
+
+  /// No description provided for @chords.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords'**
+  String get chords;
+
+  /// No description provided for @chordsGuessed.
+  ///
+  /// In en, this message translates to:
+  /// **'These chords are guessed from the song\'s sound and may be wrong. A ChordPro file of the song gives exact chords.'**
+  String get chordsGuessed;
+
+  /// No description provided for @useMyChordFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Use my chord file (ChordPro)'**
+  String get useMyChordFile;
+
+  /// No description provided for @removeMyChordFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove my chord file'**
+  String get removeMyChordFile;
+
+  /// No description provided for @chooseChordFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a ChordPro file'**
+  String get chooseChordFile;
+
+  /// No description provided for @yourChordsInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Your chords are in use'**
+  String get yourChordsInUse;
+
+  /// No description provided for @chordsNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No chords for this song: add a ChordPro file, or play it from a file on this device'**
+  String get chordsNotFound;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

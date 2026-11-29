@@ -33,6 +33,7 @@ import 'audio_analysis.dart';
 import 'layout_prefs.dart';
 import 'library_store.dart';
 import 'lyrics.dart';
+import 'chords.dart';
 import 'lyrics_translation.dart';
 import 'media_session.dart';
 import 'lock_screen_lyrics.dart';
@@ -2038,6 +2039,7 @@ class PlayerController extends ChangeNotifier {
     // A browser has no files, tag tools or music folders (see lib/platform/host.dart).
     if (!Host.isWeb) unawaited(Metadata.probeTagTools().then((_) => notifyListeners()));
     unawaited(LyricsTranslation.load());
+    unawaited(Chords.load());
     unawaited(MediaSession.loadLyricsSetting());
     unawaited(LockScreenLyrics.attach(this));
     Connection.instance.online.addListener(_onlineChanged);

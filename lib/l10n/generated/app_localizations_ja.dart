@@ -7999,4 +7999,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectStreamFailed => 'コンピューターに接続できませんでした。同じWi-Fiまたはネットワークで再試行するか、Riflay Connectでリレーを設定してください。';
+
+  @override
+  String get chords => 'コード';
+
+  @override
+  String get chordsGuessed => 'このコードは曲の音から自動で推定したもので、間違っていることがあります。正確なコードはChordProファイルで。';
+
+  @override
+  String get useMyChordFile => '自分のコードファイルを使う (ChordPro)';
+
+  @override
+  String get removeMyChordFile => '自分のコードファイルを削除';
+
+  @override
+  String get chooseChordFile => 'ChordProファイルを選ぶ';
+
+  @override
+  String get yourChordsInUse => '自分のコードを使ってる';
+
+  @override
+  String get chordsNotFound => 'この曲のコードがありません: ChordProファイルを追加するか、この端末のファイルから再生してください';
 }

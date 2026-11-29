@@ -8251,4 +8251,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get connectStreamFailed =>
       'Couldn\'t reach the computer. Try again on the same Wi-Fi or network, or set up a relay in Riflay Connect.';
+
+  @override
+  String get chords => 'Chords';
+
+  @override
+  String get chordsGuessed =>
+      'These chords are guessed from the song\'s sound and may be wrong. A ChordPro file of the song gives exact chords.';
+
+  @override
+  String get useMyChordFile => 'Use my chord file (ChordPro)';
+
+  @override
+  String get removeMyChordFile => 'Remove my chord file';
+
+  @override
+  String get chooseChordFile => 'Choose a ChordPro file';
+
+  @override
+  String get yourChordsInUse => 'Your chords are in use';
+
+  @override
+  String get chordsNotFound => 'No chords for this song: add a ChordPro file, or play it from a file on this device';
 }

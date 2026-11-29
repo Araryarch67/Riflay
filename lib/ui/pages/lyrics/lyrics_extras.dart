@@ -18,17 +18,27 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
   void initState() {
     super.initState();
     _lyricsChanged.addListener(_reload);
+    _chordsChanged.addListener(_checkChordFile);
+    _checkChordFile();
   }
 
   @override
   void dispose() {
     _lyricsChanged.removeListener(_reload);
+    _chordsChanged.removeListener(_checkChordFile);
     super.dispose();
   }
+
+  bool _hasChordFile = false;
 
   void _reload() => setState(() {
     _lyrics = LyricsService.forTrack(widget.track);
   });
+
+  Future<void> _checkChordFile() async {
+    final has = await Chords.hasMine(widget.track);
+    if (mounted && has != _hasChordFile) setState(() => _hasChordFile = has);
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Lyrics>(
@@ -51,6 +61,7 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
             const SizedBox(width: 4),
             toggle(LyricsTranslation.translate, Icons.translate_rounded, tr.translation),
           ],
+          if (has && l.synced) ...[const SizedBox(width: 4), toggle(Chords.show, Icons.music_note_rounded, tr.chords)],
           PopupMenuButton<String>(
             tooltip: tr.more,
             iconSize: 20,
@@ -60,6 +71,8 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               'copy' => copyLyrics(context, l),
               'timing' => showLyricsTiming(context, widget.track),
               'use' => useMyLyricsFile(context, widget.track),
+              'chordFile' => useMyChordFile(context, widget.track),
+              'noChordFile' => removeMyChordFile(context, widget.track),
               _ => removeMyLyrics(context, widget.track),
             },
             itemBuilder: (_) => [
@@ -67,6 +80,8 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               if (l.synced) PopupMenuItem(value: 'timing', child: Text(tr.adjustTiming)),
               if (Features.userLyrics) PopupMenuItem(value: 'use', child: Text(tr.useMyLyricsFile)),
               if (l.source == _userLyricsSource) PopupMenuItem(value: 'remove', child: Text(tr.removeMyLyrics)),
+              if (Features.userLyrics && l.synced) PopupMenuItem(value: 'chordFile', child: Text(tr.useMyChordFile)),
+              if (_hasChordFile) PopupMenuItem(value: 'noChordFile', child: Text(tr.removeMyChordFile)),
             ],
           ),
         ],
@@ -93,17 +108,27 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
   void initState() {
     super.initState();
     _lyricsChanged.addListener(_reload);
+    _chordsChanged.addListener(_checkChordFile);
+    _checkChordFile();
   }
 
   @override
   void dispose() {
     _lyricsChanged.removeListener(_reload);
+    _chordsChanged.removeListener(_checkChordFile);
     super.dispose();
   }
+
+  bool _hasChordFile = false;
 
   void _reload() => setState(() {
     _lyrics = LyricsService.forTrack(widget.track);
   });
+
+  Future<void> _checkChordFile() async {
+    final has = await Chords.hasMine(widget.track);
+    if (mounted && has != _hasChordFile) setState(() => _hasChordFile = has);
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Lyrics>(
@@ -143,6 +168,9 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
         onSelected: (v) => switch (v) {
           'romanize' => LyricsTranslation.romanize.value = !LyricsTranslation.romanize.value,
           'translate' => LyricsTranslation.translate.value = !LyricsTranslation.translate.value,
+          'chords' => Chords.show.value = !Chords.show.value,
+          'chordFile' => useMyChordFile(context, widget.track),
+          'noChordFile' => removeMyChordFile(context, widget.track),
           'copy' => copyLyrics(context, l!),
           'timing' => showLyricsTiming(context, widget.track),
           'use' => useMyLyricsFile(context, widget.track),
@@ -153,11 +181,15 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           if (has && LyricsTranslation.hasNonLatin(_lyricLines(l).join('\n')))
             option('romanize', Icons.abc_rounded, tr.pronunciation, on: LyricsTranslation.romanize.value),
           if (has) option('translate', Icons.translate_rounded, tr.translation, on: LyricsTranslation.translate.value),
+          if (has && l.synced) option('chords', Icons.music_note_rounded, tr.chords, on: Chords.show.value),
           if (has) option('copy', Icons.copy_rounded, tr.copyLyrics),
           if (l != null && l.synced) option('timing', Icons.timer_outlined, tr.adjustTiming),
           if (Features.userLyrics) option('use', Icons.upload_file_rounded, tr.useMyLyricsFile),
           if (l != null && l.source == _userLyricsSource)
             option('remove', Icons.delete_outline_rounded, tr.removeMyLyrics),
+          if (Features.userLyrics && l != null && l.synced)
+            option('chordFile', Icons.library_music_outlined, tr.useMyChordFile),
+          if (_hasChordFile) option('noChordFile', Icons.delete_outline_rounded, tr.removeMyChordFile),
           option('player', Icons.tune_rounded, tr.playerOptions),
         ],
       );
@@ -231,6 +263,41 @@ Future<void> useMyLyricsFile(BuildContext context, Track track) async {
     debugPrint('Lyrics file: $e');
     say(tr.couldntReadFile);
   }
+}
+
+/// Bumped when the person's chord file for a song is added or removed.
+final _chordsChanged = ValueNotifier<int>(0);
+
+/// Keeps a ChordPro file as the song's chords (they come before the ones guessed from the sound) and shows chords.
+Future<void> useMyChordFile(BuildContext context, Track track) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  void say(String m) => messenger?.showSnackBar(SnackBar(content: Text(m)));
+  try {
+    final file = (await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const [...Chords.sheetExtensions, 'txt'],
+      dialogTitle: tr.chooseChordFile,
+    )).firstOrNull;
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (bytes.length > 1 << 20) return say(tr.lyricsFileTooBig);
+    await Chords.saveMine(track, utf8.decode(bytes, allowMalformed: true).replaceFirst('\u{feff}', ''));
+    Chords.show.value = true;
+    _chordsChanged.value++;
+    say(tr.yourChordsInUse);
+  } catch (e) {
+    debugPrint('Chord file: $e');
+    say(tr.couldntReadFile);
+  }
+}
+
+Future<void> removeMyChordFile(BuildContext context, Track track) async {
+  try {
+    await Chords.removeMine(track);
+  } catch (e) {
+    debugPrint('Remove chord file: $e');
+  }
+  _chordsChanged.value++;
 }
 
 /// Goes back to the lyrics found online (or none).

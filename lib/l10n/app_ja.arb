@@ -2457,5 +2457,12 @@
   "@connectShareReadOnly": {"placeholders": {"name": {"type": "String"}}},
   "connectOwnTitle": "自分のファイルとして配信する",
   "connectOwnHint": "ペアリングした端末がこのコンピューターからこれらの曲を再生できます。自分のものとして印を付けたファイルだけが配信され、ストリーミングサービスの曲やサービスからダウンロードした曲は配信されません。",
-  "connectStreamFailed": "コンピューターに接続できませんでした。同じWi-Fiまたはネットワークで再試行するか、Riflay Connectでリレーを設定してください。"
+  "connectStreamFailed": "コンピューターに接続できませんでした。同じWi-Fiまたはネットワークで再試行するか、Riflay Connectでリレーを設定してください。",
+  "chords": "コード",
+  "chordsGuessed": "このコードは曲の音から自動で推定したもので、間違っていることがあります。正確なコードはChordProファイルで。",
+  "useMyChordFile": "自分のコードファイルを使う (ChordPro)",
+  "removeMyChordFile": "自分のコードファイルを削除",
+  "chooseChordFile": "ChordProファイルを選ぶ",
+  "yourChordsInUse": "自分のコードを使ってる",
+  "chordsNotFound": "この曲のコードがありません: ChordProファイルを追加するか、この端末のファイルから再生してください"
 }
