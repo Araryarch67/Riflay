@@ -15,7 +15,7 @@ class WavySeekTrack extends SliderTrackShape with BaseSliderTrackShape {
   final MotionClock? motion;
 
   /// Wavelengths the wave travels in a second.
-  static const _speed = 0.65;
+  static const _speed = 1.0;
 
   @override
   void paint(
@@ -83,18 +83,21 @@ class WavySeekTrack extends SliderTrackShape with BaseSliderTrackShape {
     final amplitude = (height * 0.55 + 2.2).clamp(3.6, 5.4) * (motion?.eased ?? 1);
     final shift = (motion?.time ?? 0) * _speed;
     final wavelength = 28.0 + height * 1.2;
-    final fadeZone = wavelength * 0.4;
-    final path = Path()..moveTo(start, rect.center.dy);
+    // Only the start eases in from the line; the wave keeps its full height right up to the thumb, so the end
+    // rises and falls with it instead of trailing off flat.
+    final fadeZone = wavelength * 0.5;
+    double y(double distance) {
+      final edgeT = math.min(1.0, distance / fadeZone);
+      final fade = 0.5 - 0.5 * math.cos(math.pi * edgeT);
+      // Phase counted back from the thumb: the wave flows into it, the same shape wherever the thumb is.
+      return rect.center.dy + math.sin(((distance - length) / wavelength - shift) * math.pi * 2) * amplitude * fade;
+    }
+
+    final path = Path()..moveTo(start, y(0));
     final steps = (length * 1.5).ceil().clamp(1, 1200);
     for (var i = 1; i <= steps; i++) {
       final distance = length * i / steps;
-      // Smooth cosine envelope at both ends so the wave joins the baseline with zero kinks.
-      final edgeT = math.min(1.0, math.min(distance, length - distance) / fadeZone);
-      final fade = 0.5 - 0.5 * math.cos(math.pi * edgeT);
-      path.lineTo(
-        start + dir * distance,
-        rect.center.dy + math.sin((distance / wavelength - shift) * math.pi * 2) * amplitude * fade,
-      );
+      path.lineTo(start + dir * distance, y(distance));
     }
     context.canvas.drawPath(path, pen..color = active);
   }
