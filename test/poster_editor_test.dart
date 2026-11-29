@@ -852,4 +852,66 @@ void main() {
     expect(outline('Song 0').a, 0);
     expect(opacity('Song 1'), 1);
   });
+
+  test("a card's animation keeps through a draft and a copy, and moves only while playing", () {
+    final song = Track(id: 'a', uri: Uri.file('/music/a.flac'), title: 'About You', artist: 'The 1975');
+    final item = PosterItem(song, at: const Offset(0.4, 0.6))
+      ..motion = PosterMotion.slide
+      ..motionLength = 2
+      ..motionDelay = 0.5;
+    for (final back in [PosterItem.fromJson(item.toJson()), item.copy()]) {
+      expect([back.motion, back.motionLength, back.motionDelay], [PosterMotion.slide, 2.0, 0.5]);
+    }
+    final old = PosterItem.fromJson(PosterItem(song, at: const Offset(0.5, 0.5)).toJson()..remove('motion'));
+    expect(old.motion, PosterMotion.none, reason: 'a poster saved before animations');
+
+    expect(item.motionAt(null), (opacity: 1.0, drop: 0.0, grow: 1.0), reason: 'still when not playing, and saved so');
+    expect(item.motionAt(0.2).opacity, 0, reason: 'not in yet, before its delay');
+    expect(item.motionAt(0.2).drop, greaterThan(0));
+    expect(item.motionAt(1.5).opacity, inExclusiveRange(0, 1));
+    expect(item.motionAt(2.5), (opacity: 1.0, drop: 0.0, grow: 1.0), reason: 'in place once done');
+
+    final zoom = PosterItem(song, at: Offset.zero)..motion = PosterMotion.zoom;
+    expect(zoom.motionAt(0).grow, lessThan(1));
+    final pulse = PosterItem(song, at: Offset.zero)
+      ..motion = PosterMotion.pulse
+      ..motionLength = 1;
+    expect(pulse.motionAt(0.5).grow, greaterThan(1.04));
+    expect(pulse.motionAt(1).grow, closeTo(1, 1e-9), reason: 'a beat, back each length');
+    expect(pulse.motionAt(5.5).grow, greaterThan(1.04), reason: 'over and over');
+  });
+
+  testWidgets('a card given Fade plays from Play on the poster, then stands still again', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = PlayerController();
+    addTearDown(() async => tester.runAsync(() async => c.dispose()));
+    final song = Track(id: 'a', uri: Uri.file('/music/a.flac'), title: 'About You', artist: 'The 1975');
+    await tester.pumpWidget(
+      PlayerScope(
+        controller: c,
+        child: MaterialApp(home: PosterEditor(songs: [song])),
+      ),
+    );
+    await tester.pump();
+    expect(find.widgetWithText(FilledButton, 'Play'), findsNothing, reason: 'nothing to play yet');
+    await tester.tap(find.byType(PosterCard));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Fade'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Fade'));
+    await tester.pumpAndSettle();
+    expect(find.text('Length'), findsOneWidget);
+
+    double shown() =>
+        tester.widget<Opacity>(find.ancestor(of: find.byType(PosterSlab), matching: find.byType(Opacity)).last).opacity;
+    expect(shown(), 1);
+    await tester.tap(find.widgetWithText(FilledButton, 'Play'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shown(), lessThan(0.6), reason: 'fading in');
+    await tester.pumpAndSettle();
+    expect(shown(), 1, reason: 'still again once played');
+  });
 }
