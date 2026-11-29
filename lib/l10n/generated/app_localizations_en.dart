@@ -3903,6 +3903,51 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get wrapTheme => 'Theme';
+
+  @override
+  String get wrapThemeTitle => 'Wrap theme';
+
+  @override
+  String get wrapThemeCover => 'Cover glow';
+
+  @override
+  String get wrapThemeCoverColors => 'Cover colours';
+
+  @override
+  String get wrapThemeNeon => 'Neon';
+
+  @override
+  String get wrapThemeVaporwave => 'Vaporwave';
+
+  @override
+  String get wrapThemeEditorial => 'Editorial';
+
+  @override
+  String get wrapThemeCassette => 'Cassette';
+
+  @override
+  String get wrapThemeVinyl => 'Vinyl';
+
+  @override
+  String get wrapThemePoster => '80s poster';
+
+  @override
+  String get wrapThemeMono => 'Monochrome';
+
+  @override
+  String get wrapThemePastel => 'Pastel';
+
+  @override
+  String get wrapThemeGalaxy => 'Galaxy';
+
+  @override
+  String get wrapThemeRiso => 'Risograph';
+
+  @override
+  String get wrapThemeTerminal => 'Terminal';
+
+  @override
   String get wrapNewThisMonth => 'New this month';
 
   @override

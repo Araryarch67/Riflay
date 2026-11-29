@@ -18,6 +18,11 @@ import '../widgets/faded_cover.dart';
 import '../widgets/streak_badge.dart';
 
 import '../card_export.dart';
+import '../../services/cover_palette.dart';
+import '../../services/metadata.dart';
+import '../../services/wrap_theme.dart';
+import '../widgets/frosted.dart';
+import 'wrap/wrap_look.dart';
 
 part 'wrap/lyric_card.dart';
 
@@ -78,19 +83,161 @@ class _WrapStoryState extends State<WrapStory> {
   late final List<GlobalKey> _keys;
   late final List<Widget Function(BuildContext, Color)> _cards;
   int _index = 0;
+  WrapTheme _theme = WrapTheme.chosen.value;
+
+  /// The top song's cover colours, for [WrapTheme.coverColors]; worked out the first time that theme is wanted.
+  CoverColors? _cover;
+  bool _coverAsked = false;
 
   @override
   void initState() {
     super.initState();
     _cards = _buildCards(widget.data, widget.trackFor);
     _keys = [for (final _ in _cards) GlobalKey()];
+    WrapTheme.chosen.addListener(_themeChanged);
+    WrapTheme.load();
+    if (_theme == WrapTheme.coverColors) _askCover();
   }
 
   @override
   void dispose() {
+    WrapTheme.chosen.removeListener(_themeChanged);
     _pages.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _themeChanged() {
+    setState(() => _theme = WrapTheme.chosen.value);
+    if (_theme == WrapTheme.coverColors) _askCover();
+  }
+
+  void _askCover() {
+    if (_coverAsked) return;
+    _coverAsked = true;
+    final top = widget.trackFor(widget.data.topSong.sample);
+    _cover = Metadata.cachedCoverColors(top);
+    if (_cover == null) {
+      Metadata.coverColors(top).then((c) {
+        if (mounted && c != null) setState(() => _cover = c);
+      }, onError: (_) {});
+    }
+  }
+
+  /// Card [i] drawn in [theme]: the background, the card's words in the theme's type and colours, and the
+  /// entrance once [active] (always finished when not [animate], as in the theme previews).
+  Widget _frame(
+    BuildContext context,
+    int i,
+    WrapTheme theme,
+    Color accent,
+    Track top, {
+    bool active = true,
+    bool animate = true,
+  }) {
+    final look = WrapLook.of(theme, accent: accent, cover: _cover, index: i);
+    Widget card(double t) => ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: WrapBackdrop(look, seed: i, t: t),
+          ),
+          // The top song's cover, soft and dim behind every card: the month's own picture, not a decoration.
+          if (look.coverWash) Opacity(opacity: 0.22, child: FadedCover(track: top, sharp: false, darken: 0.55)),
+          // Darker at the foot, so the footer reads on any cover.
+          if (look.footShade > 0)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: look.footShade),
+                  ],
+                  stops: const [0.6, 1],
+                ),
+              ),
+            ),
+          FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: 360,
+              height: 640,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+                child: WrapLookScope(
+                  look: look,
+                  child: _WrapTint(
+                    tint: look.accent,
+                    child: Column(
+                      children: [
+                        _Brand(month: widget.data.month.label),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: wrapMotion(look.motion, t, _cards[i](context, look.surfaces.first)),
+                          ),
+                        ),
+                        _Footer(index: i, count: _cards.length),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!animate) return card(1);
+    return WrapEntrance(key: ValueKey(theme), active: active, builder: (_, t) => card(t));
+  }
+
+  /// The themes side by side, each showing the card open now; picking one puts it on every card and keeps it.
+  Future<void> _pickTheme(Color accent, Track top) async {
+    _askCover();
+    final picked = await showAppSheet<WrapTheme>(
+      context: context,
+      backgroundColor: AppColors.elevated,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 720),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr.wrapThemeTitle, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              Flexible(
+                child: GridView.extent(
+                  shrinkWrap: true,
+                  maxCrossAxisExtent: 130,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 9 / 19,
+                  children: [
+                    for (final theme in WrapTheme.values)
+                      _ThemeTile(
+                        label: theme.label,
+                        selected: theme == _theme,
+                        onTap: () => Navigator.of(context).pop(theme),
+                        preview: _frame(context, _index, theme, accent, top, animate: false),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null) await WrapTheme.choose(picked);
   }
 
   void _go(int to) {
@@ -174,7 +321,11 @@ class _WrapStoryState extends State<WrapStory> {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: tr.wrapTheme,
+                          onPressed: () => _pickTheme(accent, top),
+                          icon: const Icon(Icons.palette_outlined),
+                        ),
                       ],
                     ),
                   ),
@@ -198,78 +349,18 @@ class _WrapStoryState extends State<WrapStory> {
                                   controller: _pages,
                                   itemCount: _cards.length,
                                   onPageChanged: (i) => setState(() => _index = i),
-                                  itemBuilder: (context, i) {
-                                    // Each card its own shade of the cover's colour, so the story moves.
-                                    final own = _shade(accent, i);
-                                    final base = AppColors.sink(own, 0.55);
-                                    return Padding(
-                                      padding: const EdgeInsets.all(12),
-                                      child: Center(
-                                        child: AspectRatio(
-                                          aspectRatio: 9 / 16,
-                                          child: RepaintBoundary(
-                                            key: _keys[i],
-                                            child: ClipRRect(
-                                              borderRadius: BorderRadius.circular(16),
-                                              child: Stack(
-                                                fit: StackFit.expand,
-                                                children: [
-                                                  CustomPaint(
-                                                    painter: _Backdrop(base: base, glow: own, seed: i),
-                                                  ),
-                                                  // The top song's cover, soft and dim behind every card: the month's
-                                                  // own picture, not a decoration.
-                                                  Opacity(
-                                                    opacity: 0.22,
-                                                    child: FadedCover(track: top, sharp: false, darken: 0.55),
-                                                  ),
-                                                  // Darker at the foot, so the footer reads on any cover.
-                                                  DecoratedBox(
-                                                    decoration: BoxDecoration(
-                                                      gradient: LinearGradient(
-                                                        begin: Alignment.topCenter,
-                                                        end: Alignment.bottomCenter,
-                                                        colors: [
-                                                          Colors.transparent,
-                                                          Colors.black.withValues(alpha: 0.35),
-                                                        ],
-                                                        stops: const [0.6, 1],
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  FittedBox(
-                                                    fit: BoxFit.contain,
-                                                    child: SizedBox(
-                                                      width: 360,
-                                                      height: 640,
-                                                      child: Padding(
-                                                        padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
-                                                        child: _WrapTint(
-                                                          tint: Color.lerp(own, Colors.white, 0.45)!,
-                                                          child: Column(
-                                                            children: [
-                                                              _Brand(month: widget.data.month.label),
-                                                              Expanded(
-                                                                child: Padding(
-                                                                  padding: const EdgeInsets.symmetric(vertical: 16),
-                                                                  child: _cards[i](context, base),
-                                                                ),
-                                                              ),
-                                                              _Footer(index: i, count: _cards.length),
-                                                            ],
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
+                                  itemBuilder: (context, i) => Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Center(
+                                      child: AspectRatio(
+                                        aspectRatio: 9 / 16,
+                                        child: RepaintBoundary(
+                                          key: _keys[i],
+                                          child: _frame(context, i, _theme, accent, top, active: i == _index),
                                         ),
                                       ),
-                                    );
-                                  },
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -311,18 +402,6 @@ class _WrapStoryState extends State<WrapStory> {
         );
       },
     );
-  }
-
-  /// How far each card turns the cover's hue, in degrees: neighbours differ, and the story comes back to it.
-  static const _turns = [0.0, 28, -24, 46, -40, 16, -12, 58, -52, 34, -30, 8];
-
-  /// The cover's colour for card [i], turned around the colour wheel and a touch more saturated.
-  static Color _shade(Color accent, int i) {
-    final hsl = HSLColor.fromColor(accent);
-    return hsl
-        .withHue((hsl.hue + _turns[i % _turns.length] + 360) % 360)
-        .withSaturation((hsl.saturation * 1.15).clamp(0.35, 0.9))
-        .toColor();
   }
 
   static List<String> get _weekdays => [
@@ -488,7 +567,8 @@ class _StreakPill extends StatelessWidget {
               tr.daysInARow(days),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800, color: WrapLook.maybeOf(context)?.ink),
             ),
           ),
         ],
@@ -506,56 +586,8 @@ class _Backdrop extends CustomPainter {
   final Color glow;
   final int seed;
 
-  /// Where the glows sit, as fractions of the card, one set per card in turn.
-  static const _spots = [
-    [Offset(0.15, 0.1), Offset(0.95, 0.55), Offset(0.3, 0.95)],
-    [Offset(0.9, 0.12), Offset(0.05, 0.6), Offset(0.7, 0.9)],
-    [Offset(0.5, 0.0), Offset(0.0, 0.85), Offset(1.0, 0.75)],
-    [Offset(0.05, 0.35), Offset(0.85, 0.05), Offset(0.6, 1.0)],
-  ];
-
   @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final hsl = HSLColor.fromColor(glow);
-    final second = hsl.withHue((hsl.hue + 40) % 360).toColor();
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.lerp(base, glow, 0.35)!, base, Color.lerp(base, Colors.black, 0.35)!],
-          stops: const [0, 0.55, 1],
-        ).createShader(rect),
-    );
-    final spots = _spots[seed % _spots.length];
-    final colors = [glow.withValues(alpha: 0.55), second.withValues(alpha: 0.4), Colors.white.withValues(alpha: 0.1)];
-    final radii = [0.75, 0.6, 0.5];
-    for (var k = 0; k < spots.length; k++) {
-      final center = Offset(spots[k].dx * size.width, spots[k].dy * size.height);
-      final r = size.width * radii[k];
-      canvas.drawCircle(
-        center,
-        r,
-        Paint()
-          ..shader = RadialGradient(colors: [colors[k], colors[k].withValues(alpha: 0)])
-              .createShader(Rect.fromCircle(center: center, radius: r)),
-      );
-    }
-    // Rings round the corner opposite the first glow.
-    final corner = Offset(
-      spots[0].dx < 0.5 ? size.width : 0,
-      spots[0].dy < 0.5 ? size.height * 0.82 : size.height * 0.18,
-    );
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = Colors.white.withValues(alpha: 0.07);
-    for (var k = 1; k <= 4; k++) {
-      canvas.drawCircle(corner, size.width * 0.14 * k, ring);
-    }
-  }
+  void paint(Canvas canvas, Size size) => paintCoverGlow(canvas, size, base, glow, seed);
 
   @override
   bool shouldRepaint(_Backdrop old) => old.base != base || old.glow != glow || old.seed != seed;
@@ -586,15 +618,20 @@ class _Brand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final look = WrapLook.maybeOf(context);
+    TextStyle? font(TextStyle? s) => s == null || look == null ? s : look.text(s);
     return Row(
       children: [
         const AppLogo(size: 22),
         const SizedBox(width: 8),
-        Text('Riflay', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+        Text(
+          'Riflay',
+          style: font(text.titleMedium)?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3, color: look?.ink),
+        ),
         const SizedBox(width: 6),
         Text(
           kind,
-          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: _WrapTint.of(context)),
+          style: font(text.titleMedium)?.copyWith(fontWeight: FontWeight.w800, color: _WrapTint.of(context)),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -603,11 +640,9 @@ class _Brand extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.end,
-            style: text.labelSmall?.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
-            ),
+            style: font(
+              text.labelSmall,
+            )?.copyWith(color: look?.muted ?? AppColors.textSecondary, fontWeight: FontWeight.w700, letterSpacing: 1.2),
           ),
         ),
       ],
@@ -624,8 +659,13 @@ class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelSmall
-        ?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w600, letterSpacing: 0.8);
+    final look = WrapLook.maybeOf(context);
+    final base = Theme.of(context).textTheme.labelSmall;
+    final style = (base == null || look == null ? base : look.text(base))?.copyWith(
+      color: look?.muted ?? AppColors.textSecondary,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.8,
+    );
     final tint = _WrapTint.of(context);
     return Row(
       children: [
@@ -639,7 +679,7 @@ class _Footer extends StatelessWidget {
             height: 4,
             margin: const EdgeInsets.only(left: 3),
             decoration: BoxDecoration(
-              color: i == index ? tint : Colors.white.withValues(alpha: 0.25),
+              color: i == index ? tint : (look?.muted ?? Colors.white).withValues(alpha: 0.3),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -663,7 +703,7 @@ class _Line {
   final String trailing;
 }
 
-/// One card's layout: a small line above, a big statement, and the detail under it.
+/// One card's layout: a small line above, a big statement, and the detail under it, in the card's [WrapLook].
 class _Card extends StatelessWidget {
   const _Card({this.kicker, this.headline, this.body, this.art, this.list, this.footer, this.center = false});
 
@@ -677,14 +717,129 @@ class _Card extends StatelessWidget {
   final Widget? footer;
   final bool center;
 
+  /// [picture] set on the card the way [look] sets covers.
+  static Widget _framed(WrapLook look, Artwork art) {
+    final Widget picture = look.art == null ? art : ColorFiltered(colorFilter: look.art!, child: art);
+    final tint = look.accent;
+    if (art.circle) {
+      // A ring round the artist: the card's colours, or a plain line.
+      return Container(
+        padding: EdgeInsets.all(look.frame == WrapFrame.glow ? 4 : 3),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: look.frame == WrapFrame.glow ? null : (look.frame == WrapFrame.soft ? Colors.white : look.ink),
+          gradient: look.frame == WrapFrame.glow
+              ? SweepGradient(colors: [tint, Colors.white, tint.withValues(alpha: 0.4), tint])
+              : null,
+          boxShadow: switch (look.frame) {
+            WrapFrame.glow => [BoxShadow(color: tint.withValues(alpha: 0.45), blurRadius: 36)],
+            WrapFrame.flat => [BoxShadow(color: tint, offset: const Offset(5, 5))],
+            WrapFrame.soft || WrapFrame.polaroid => [
+              BoxShadow(color: look.ink.withValues(alpha: 0.2), blurRadius: 30, offset: const Offset(0, 12)),
+            ],
+            WrapFrame.plain => null,
+          },
+        ),
+        child: picture,
+      );
+    }
+    switch (look.frame) {
+      case WrapFrame.glow:
+        // Tilted a little and lit from behind, like a sleeve on a table.
+        return Transform.rotate(
+          angle: -0.04,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: [
+                BoxShadow(color: tint.withValues(alpha: 0.4), blurRadius: 40, spreadRadius: 2),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 10)),
+              ],
+            ),
+            child: picture,
+          ),
+        );
+      case WrapFrame.flat:
+        // A print with a hard shadow in the second ink.
+        return Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: look.ink, width: 2),
+            boxShadow: [BoxShadow(color: tint, offset: const Offset(7, 7))],
+          ),
+          child: ClipRect(child: picture),
+        );
+      case WrapFrame.polaroid:
+        return Transform.rotate(
+          angle: 0.035,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 30),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFDF7),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 18, offset: const Offset(0, 8)),
+              ],
+            ),
+            child: picture,
+          ),
+        );
+      case WrapFrame.soft:
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 34, offset: const Offset(0, 16)),
+            ],
+          ),
+          child: ClipRRect(borderRadius: BorderRadius.circular(22), child: picture),
+        );
+      case WrapFrame.plain:
+        return DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(border: Border.all(color: look.ink.withValues(alpha: 0.25))),
+          child: picture,
+        );
+    }
+  }
+
+  BoxDecoration? _tile(WrapLook look, bool first) {
+    final edge = first ? look.accent : look.muted;
+    return switch (look.tiles) {
+      // Glass tiles; the first one lit in the card's colour.
+      WrapTiles.glass => BoxDecoration(
+        color: first ? look.accent.withValues(alpha: 0.18) : look.ink.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: first ? look.accent.withValues(alpha: 0.5) : look.ink.withValues(alpha: 0.08)),
+      ),
+      WrapTiles.outline => BoxDecoration(
+        color: look.tileFill,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(
+          color: edge.withValues(alpha: first ? 0.9 : 0.45),
+          width: first ? 1.6 : 1,
+        ),
+      ),
+      WrapTiles.solid => BoxDecoration(
+        color: look.tileFill,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: first ? look.accent : look.ink.withValues(alpha: 0.12), width: first ? 2 : 1),
+      ),
+      WrapTiles.rule => BoxDecoration(
+        border: Border(bottom: BorderSide(color: look.muted.withValues(alpha: 0.4))),
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final tint = _WrapTint.of(context);
-    final align = center ? CrossAxisAlignment.center : CrossAxisAlignment.start;
-    final textAlign = center ? TextAlign.center : TextAlign.start;
+    final look = WrapLook.maybeOf(context) ?? WrapLook.of(WrapTheme.cover, accent: tint);
+    final start = look.start || !center;
+    final align = start ? CrossAxisAlignment.start : CrossAxisAlignment.center;
+    final textAlign = start ? TextAlign.start : TextAlign.center;
     final picture = art;
-    final round = picture is Artwork && picture.circle;
+    final heading = look.headline(text.displaySmall!);
+    final words = headline == null ? null : (look.upper ? headline!.toUpperCase() : headline!);
     return Column(
       crossAxisAlignment: align,
       // A short list sits in the middle too, not under the brand with the card empty below it.
@@ -692,67 +847,44 @@ class _Card extends StatelessWidget {
       children: [
         if (kicker != null)
           Text(
-            kicker!,
+            look.kickerUpper ? kicker!.toUpperCase() : kicker!,
             textAlign: textAlign,
-            style: text.titleMedium?.copyWith(color: tint, fontWeight: FontWeight.w700, letterSpacing: 0.2),
+            style: look
+                .text(text.titleMedium!)
+                .copyWith(
+                  color: look.accent,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: look.kickerUpper ? 1.6 : 0.2,
+                  fontSize: look.kickerUpper ? 14 : null,
+                ),
           ),
         if (picture != null) ...[
           const SizedBox(height: 28),
-          if (round)
-            // A ring of the card's colours round the artist.
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: SweepGradient(colors: [tint, Colors.white, tint.withValues(alpha: 0.4), tint]),
-                boxShadow: [BoxShadow(color: tint.withValues(alpha: 0.45), blurRadius: 36)],
-              ),
-              child: picture,
-            )
-          else if (picture is Artwork)
-            // Tilted a little and lit from behind, like a sleeve on a table.
-            Transform.rotate(
-              angle: -0.04,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(color: tint.withValues(alpha: 0.4), blurRadius: 40, spreadRadius: 2),
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 10)),
-                  ],
-                ),
-                child: picture,
-              ),
+          // Not a cover (the streak's flame): it lights itself.
+          if (picture is Artwork) _framed(look, picture) else picture,
+        ],
+        if (words != null) ...[
+          const SizedBox(height: 22),
+          if (look.gradient)
+            // The headline's colour into the card's across the words.
+            ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (r) => LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [look.ink, Color.lerp(look.ink, look.accent, 0.7)!],
+              ).createShader(r),
+              child: Text(words, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: textAlign, style: heading),
             )
           else
-            // Not a cover (the streak's flame): it lights itself.
-            picture,
-        ],
-        if (headline != null) ...[
-          const SizedBox(height: 22),
-          // White into the card's colour across the words.
-          ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: (r) => LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Colors.white, Color.lerp(Colors.white, tint, 0.7)!],
-            ).createShader(r),
-            child: Text(
-              headline!,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              textAlign: textAlign,
-              style: text.displaySmall?.copyWith(fontWeight: FontWeight.w900, height: 1.02, letterSpacing: -1.2),
-            ),
-          ),
+            Text(words, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: textAlign, style: heading),
         ],
         if (body != null) ...[
           const SizedBox(height: 14),
           Text(
             body!,
             textAlign: textAlign,
-            style: text.titleMedium?.copyWith(color: AppColors.textPrimary.withValues(alpha: 0.78), height: 1.4),
+            style: look.text(text.titleMedium!).copyWith(color: look.muted, height: 1.4),
           ),
         ],
         if (footer != null) ...[const SizedBox(height: 18), footer!],
@@ -760,29 +892,26 @@ class _Card extends StatelessWidget {
           const SizedBox(height: 18),
           for (final l in list!)
             Container(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
-              decoration: BoxDecoration(
-                // Glass tiles; the first one lit in the card's colour.
-                color: l.rank == 1 ? tint.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: l.rank == 1 ? tint.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.08),
-                ),
-              ),
+              margin: EdgeInsets.symmetric(vertical: look.tiles == WrapTiles.rule ? 0 : 4),
+              padding: EdgeInsets.fromLTRB(look.tiles == WrapTiles.rule ? 0 : 10, 8, 12, 8),
+              decoration: _tile(look, l.rank == 1),
               child: Row(
                 children: [
                   SizedBox(
                     width: 30,
                     child: Text(
                       '${l.rank}',
-                      style: (l.rank == 1 ? text.headlineSmall : text.titleLarge)?.copyWith(
-                        color: l.rank == 1 ? tint : AppColors.textSecondary,
-                        fontWeight: FontWeight.w900,
-                      ),
+                      style: look
+                          .headline(l.rank == 1 ? text.headlineSmall! : text.titleLarge!)
+                          .copyWith(
+                            color: l.rank == 1 ? look.accent : look.muted,
+                            fontSize: (l.rank == 1 ? text.headlineSmall : text.titleLarge)?.fontSize,
+                            letterSpacing: 0,
+                            shadows: const [],
+                          ),
                     ),
                   ),
-                  l.art,
+                  look.art == null ? l.art : ColorFiltered(colorFilter: look.art!, child: l.art),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -792,13 +921,13 @@ class _Card extends StatelessWidget {
                           l.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w800),
+                          style: look.text(text.bodyLarge!).copyWith(fontWeight: FontWeight.w800, color: look.ink),
                         ),
                         Text(
                           l.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                          style: look.text(text.bodySmall!).copyWith(color: look.muted),
                         ),
                       ],
                     ),
@@ -806,7 +935,7 @@ class _Card extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     l.trailing,
-                    style: text.bodySmall?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                    style: look.text(text.bodySmall!).copyWith(color: look.muted, fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -815,4 +944,82 @@ class _Card extends StatelessWidget {
       ],
     );
   }
+}
+
+/// One theme in the picker: the card open now, drawn small in it, and its name.
+class _ThemeTile extends StatelessWidget {
+  const _ThemeTile({required this.label, required this.selected, required this.onTap, required this.preview});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final ring = Theme.of(context).colorScheme.primary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: selected ? ring : Colors.transparent, width: 2.5),
+                ),
+                child: IgnorePointer(
+                  child: AspectRatio(aspectRatio: 9 / 16, child: preview),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (selected) ...[Icon(Icons.check_circle_rounded, size: 16, color: ring), const SizedBox(width: 4)],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                      color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A theme's name, as the picker shows it.
+extension WrapThemeLabel on WrapTheme {
+  String get label => switch (this) {
+    WrapTheme.cover => tr.wrapThemeCover,
+    WrapTheme.coverColors => tr.wrapThemeCoverColors,
+    WrapTheme.neon => tr.wrapThemeNeon,
+    WrapTheme.vaporwave => tr.wrapThemeVaporwave,
+    WrapTheme.editorial => tr.wrapThemeEditorial,
+    WrapTheme.cassette => tr.wrapThemeCassette,
+    WrapTheme.vinyl => tr.wrapThemeVinyl,
+    WrapTheme.poster => tr.wrapThemePoster,
+    WrapTheme.mono => tr.wrapThemeMono,
+    WrapTheme.pastel => tr.wrapThemePastel,
+    WrapTheme.galaxy => tr.wrapThemeGalaxy,
+    WrapTheme.riso => tr.wrapThemeRiso,
+    WrapTheme.terminal => tr.wrapThemeTerminal,
+  };
 }

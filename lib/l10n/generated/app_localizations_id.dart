@@ -3891,6 +3891,51 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get wrapTheme => 'Tema';
+
+  @override
+  String get wrapThemeTitle => 'Tema Wrap';
+
+  @override
+  String get wrapThemeCover => 'Cahaya cover';
+
+  @override
+  String get wrapThemeCoverColors => 'Warna cover';
+
+  @override
+  String get wrapThemeNeon => 'Neon';
+
+  @override
+  String get wrapThemeVaporwave => 'Vaporwave';
+
+  @override
+  String get wrapThemeEditorial => 'Majalah';
+
+  @override
+  String get wrapThemeCassette => 'Kaset';
+
+  @override
+  String get wrapThemeVinyl => 'Piringan hitam';
+
+  @override
+  String get wrapThemePoster => 'Poster 80-an';
+
+  @override
+  String get wrapThemeMono => 'Monokrom';
+
+  @override
+  String get wrapThemePastel => 'Pastel';
+
+  @override
+  String get wrapThemeGalaxy => 'Galaksi';
+
+  @override
+  String get wrapThemeRiso => 'Risograf';
+
+  @override
+  String get wrapThemeTerminal => 'Terminal';
+
+  @override
   String get wrapNewThisMonth => 'Baru bulan ini';
 
   @override

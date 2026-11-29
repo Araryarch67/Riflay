@@ -3802,6 +3802,51 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get wrapTheme => 'テーマ';
+
+  @override
+  String get wrapThemeTitle => 'Wrap のテーマ';
+
+  @override
+  String get wrapThemeCover => 'カバーの光';
+
+  @override
+  String get wrapThemeCoverColors => 'カバーの色';
+
+  @override
+  String get wrapThemeNeon => 'ネオン';
+
+  @override
+  String get wrapThemeVaporwave => 'ヴェイパーウェイヴ';
+
+  @override
+  String get wrapThemeEditorial => 'マガジン';
+
+  @override
+  String get wrapThemeCassette => 'カセット';
+
+  @override
+  String get wrapThemeVinyl => 'レコード';
+
+  @override
+  String get wrapThemePoster => '80年代ポスター';
+
+  @override
+  String get wrapThemeMono => 'モノクロ';
+
+  @override
+  String get wrapThemePastel => 'パステル';
+
+  @override
+  String get wrapThemeGalaxy => '銀河';
+
+  @override
+  String get wrapThemeRiso => 'リソグラフ';
+
+  @override
+  String get wrapThemeTerminal => 'ターミナル';
+
+  @override
   String get wrapNewThisMonth => '今月の新顔';
 
   @override
