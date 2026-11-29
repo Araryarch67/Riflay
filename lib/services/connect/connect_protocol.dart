@@ -49,10 +49,11 @@ class ConnectTrack {
   /// An https address only: a local cover is a file on the desktop and stays there.
   final String? artworkUrl;
 
-  static ConnectTrack of(Track t) {
+  /// [ref] overrides the hash, for a song that came from the controller and keeps the name it gave it.
+  static ConnectTrack of(Track t, {String? ref}) {
     final art = t.artworkUrl;
     return ConnectTrack(
-      ref: connectRef(t.id),
+      ref: ref ?? connectRef(t.id),
       title: _clip(t.title, 200),
       artist: _clip(t.artist, 200),
       durationMs: t.duration?.inMilliseconds,
@@ -317,6 +318,16 @@ sealed class ConnectCommand {
                 playing is bool
             ? ConnectHandoff(track, positionMs: ms, playing: playing)
             : null;
+      case 'load':
+        final track = ConnectTrack.fromJson(j['track']), yt = j['yt'], ms = j['ms'], play = j['play'];
+        if (track == null || ms is! int || ms < 0 || play is! bool) return null;
+        if (yt != null) {
+          return yt is String && RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(yt)
+              ? ConnectLoad(track, videoId: yt, ms: ms, play: play)
+              : null;
+        }
+        // Without a YouTube id the song streams from the controller, named by its 16-hex ref and nothing else.
+        return RegExp(r'^[0-9a-f]{16}$').hasMatch(track.ref) ? ConnectLoad(track, ms: ms, play: play) : null;
       default:
         return null;
     }
@@ -455,4 +466,17 @@ class ConnectHandoff extends ConnectCommand {
   final bool playing;
   @override
   Map<String, dynamic> toJson() => {'t': 'handoff', 'track': track.toJson(), 'ms': positionMs, 'playing': playing};
+}
+
+/// "Play this song now", from a controller using the desktop as its speaker: the controller keeps its own queue
+/// and sends one song at a time. With [videoId] the desktop plays it from YouTube itself; without, it streams the
+/// controller's own file (marked as theirs) named by [track]'s ref over the direct connection of stage 3.
+class ConnectLoad extends ConnectCommand {
+  const ConnectLoad(this.track, {this.videoId, this.ms = 0, this.play = true});
+  final ConnectTrack track;
+  final String? videoId;
+  final int ms;
+  final bool play;
+  @override
+  Map<String, dynamic> toJson() => {'t': 'load', 'track': track.toJson(), 'yt': ?videoId, 'ms': ms, 'play': play};
 }

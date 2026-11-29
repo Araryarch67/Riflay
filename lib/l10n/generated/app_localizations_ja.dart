@@ -8454,4 +8454,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get importShortLink => 'リンクから';
+
+  @override
+  String get connectSpeaker => 'このデバイスの音楽をパソコンで再生';
+
+  @override
+  String connectSpeakerHint(String device) {
+    return 'ここで再生した曲(検索、ライブラリ、キュー)は $device で再生されます。YouTube の曲はそのまま再生され、自分のファイルは「共有する音楽」で自分のものとしてマークした場合のみ再生されます。';
+  }
 }

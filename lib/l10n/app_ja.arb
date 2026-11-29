@@ -2600,5 +2600,7 @@
   "albumsCount": "{count}枚のアルバム",
   "listView": "リスト表示",
   "gridView": "グリッド表示",
-  "importShortLink": "リンクから"
+  "importShortLink": "リンクから",
+  "connectSpeaker": "このデバイスの音楽をパソコンで再生",
+  "connectSpeakerHint": "ここで再生した曲(検索、ライブラリ、キュー)は {device} で再生されます。YouTube の曲はそのまま再生され、自分のファイルは「共有する音楽」で自分のものとしてマークした場合のみ再生されます。"
 }

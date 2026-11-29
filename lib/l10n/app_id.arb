@@ -2607,5 +2607,7 @@
   "albumsCount": "{count} album",
   "listView": "Tampilan daftar",
   "gridView": "Tampilan grid",
-  "importShortLink": "Dari link"
+  "importShortLink": "Dari link",
+  "connectSpeaker": "Putar musik perangkat ini di komputer",
+  "connectSpeakerHint": "Lagu yang kamu putar di sini, dari pencarian, library, atau antrean, diputar di {device}. Lagu YouTube diputar langsung di sana; file milikmu hanya jika sudah ditandai sebagai milikmu di Musik yang dibagikan."
 }

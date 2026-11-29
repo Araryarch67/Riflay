@@ -8650,4 +8650,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get importShortLink => 'Dari link';
+
+  @override
+  String get connectSpeaker => 'Putar musik perangkat ini di komputer';
+
+  @override
+  String connectSpeakerHint(String device) {
+    return 'Lagu yang kamu putar di sini, dari pencarian, library, atau antrean, diputar di $device. Lagu YouTube diputar langsung di sana; file milikmu hanya jika sudah ditandai sebagai milikmu di Musik yang dibagikan.';
+  }
 }

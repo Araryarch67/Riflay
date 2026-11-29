@@ -3671,6 +3671,7 @@ class PlayerController extends ChangeNotifier {
       album: t.album,
       duration: t.isCueTrack && t.end != null ? t.end! - t.start! : t.duration ?? player.duration,
       art: () => Metadata.artwork(t),
+      track: t,
     );
   }
 

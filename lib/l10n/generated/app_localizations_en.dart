@@ -8716,4 +8716,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importShortLink => 'From link';
+
+  @override
+  String get connectSpeaker => 'Play this device\'s music on the computer';
+
+  @override
+  String connectSpeakerHint(String device) {
+    return 'Songs you play here, from search, your library or the queue, play on $device. YouTube songs play there directly; your own files only once marked as yours in Shared music.';
+  }
 }

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart' show LoopMode;
 
+import '../../models/track.dart';
 import '../audio_engine.dart';
 import '../listen_together/internet.dart';
 import '../player_controller.dart';
@@ -29,7 +30,9 @@ ConnectState connectSnapshot(PlayerController p, {int? nowMs, int? ack}) {
   final audio = _audioOf(p);
   return ConnectState(
     playing: p.showsPlaying,
-    track: p.currentTrack == null ? null : ConnectTrack.of(p.currentTrack!),
+    track: p.currentTrack == null
+        ? null
+        : ConnectTrack.of(p.currentTrack!, ref: connectTrackParts(p.currentTrack!)?.ref),
     positionMs: p.position.inMilliseconds,
     durationMs: p.duration?.inMilliseconds,
     volume: p.volume.clamp(0.0, 1.0),
@@ -40,7 +43,7 @@ ConnectState connectSnapshot(PlayerController p, {int? nowMs, int? ack}) {
       LoopMode.all => ConnectRepeat.all,
       LoopMode.one => ConnectRepeat.one,
     },
-    queue: [for (final t in queue.take(connectQueueLimit)) ConnectTrack.of(t)],
+    queue: [for (final t in queue.take(connectQueueLimit)) ConnectTrack.of(t, ref: connectTrackParts(t)?.ref)],
     queueIndex: p.queueIndex,
     atMs: nowMs ?? DateTime.now().millisecondsSinceEpoch,
     outputDevice: audio != null && AudioEngine.hasOutputChoice ? audio.device : null,
@@ -61,8 +64,9 @@ ConnectState connectSnapshot(PlayerController p, {int? nowMs, int? ack}) {
 
 /// Applies a controller's command through the one [PlayerController] the rest of the app uses, so casting, the
 /// saved volume, Listen together and the queue rules all behave as if someone pressed the button here. Never
-/// throws: a bad command is the controller's problem, not a reason for the desktop to stop playing.
-Future<void> applyConnectCommand(PlayerController p, ConnectCommand command) async {
+/// throws: a bad command is the controller's problem, not a reason for the desktop to stop playing. [from] is the
+/// room of the controller that sent it: a song it streams is fetched from there.
+Future<void> applyConnectCommand(PlayerController p, ConnectCommand command, {String? from}) async {
   try {
     switch (command) {
       case ConnectSync():
@@ -117,6 +121,29 @@ Future<void> applyConnectCommand(PlayerController p, ConnectCommand command) asy
         await p.playList([track.toTrack()], 0);
         if (positionMs > 0) await p.seek(Duration(milliseconds: positionMs));
         if (!playing) await p.pause();
+      case ConnectLoad(:final track, :final videoId, :final ms, :final play):
+        final Track t;
+        if (videoId != null) {
+          final dur = track.durationMs;
+          t = Track.youtube(
+            videoId: videoId,
+            title: track.title,
+            artist: track.artist,
+            duration: dur == null ? null : Duration(milliseconds: dur),
+            artworkUrl: track.artworkUrl,
+          );
+        } else if (from != null) {
+          t = connectTrackOf(from, ShareTrack(track.title, track.artist, ref: track.ref));
+        } else {
+          return;
+        }
+        // The controller's queue decides what comes after this song, and repeats it if it wants to.
+        for (var i = 0; i < 3 && p.loopMode != LoopMode.off; i++) {
+          await p.cycleLoopMode();
+        }
+        await p.playList([t], 0);
+        if (ms > 0) await p.seek(Duration(milliseconds: ms));
+        if (!play) await p.pause();
     }
   } catch (e) {
     debugPrint('Riflay Connect: command ${command.runtimeType}: $e');
@@ -222,6 +249,11 @@ class ConnectHost extends ChangeNotifier {
   ConnectPairRequest? _pending;
   bool _unreachable = false;
 
+  /// The song a controller sent to play here (speaker mode) while it is still the one playing, and whether this
+  /// host is the one holding the player's autoplay for it.
+  String? _received;
+  bool _holdingAutoplay = false;
+
   /// Settings are read; [enabled] and [controllers] are meaningful.
   bool get loaded => _loaded;
 
@@ -276,6 +308,7 @@ class ConnectHost extends ChangeNotifier {
     } else {
       player.removeListener(_playerChanged);
       _audioOf(player)?.removeListener(_playerChanged);
+      _release();
       _push?.cancel();
       _closePairing();
       for (final b in _brokers.values.toList()) {
@@ -496,14 +529,32 @@ class ConnectHost extends ChangeNotifier {
     if (n is! int || command == null || n <= room.lastN) return;
     room.lastN = n;
     room.lastSeen = DateTime.now();
-    await applyConnectCommand(player, command);
+    await applyConnectCommand(player, command, from: room.peer.id);
+    if (command is ConnectLoad) _receive(player.currentTrack?.id);
     // A reply to a sync is what keeps a controller sure we are here; a command's result follows through the
     // player's own notification, but a no-op command (pause while paused) would otherwise get no answer.
     _send(room);
     notifyListeners();
   }
 
+  /// Autoplay would add the desktop's own picks after a sent song; the controller's queue decides, so autoplay
+  /// waits until something else plays here.
+  void _receive(String? id) {
+    if (id != null && _received == null && !player.holdAutoplay) {
+      player.holdAutoplay = true;
+      _holdingAutoplay = true;
+    }
+    _received = id;
+  }
+
+  void _release() {
+    _received = null;
+    if (_holdingAutoplay) player.holdAutoplay = false;
+    _holdingAutoplay = false;
+  }
+
   void _playerChanged() {
+    if (_received != null && player.currentTrack?.id != _received) _release();
     if (_rooms.values.every((r) => r.channel == null)) return;
     _push?.cancel();
     _push = Timer(stateDelay, () {
