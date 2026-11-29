@@ -502,18 +502,32 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
               ),
             ),
             const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.icon(
-                onPressed: code.isEmpty
-                    ? null
-                    : () => showDialog<void>(
-                        context: context,
-                        builder: (_) => ListenQrDialog(code: code),
-                      ),
-                icon: const Icon(Icons.qr_code_rounded),
-                label: Text(tr.showQr),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: code.isEmpty
+                      ? null
+                      : () => showDialog<void>(
+                          context: context,
+                          builder: (_) => ListenQrDialog(code: code),
+                        ),
+                  icon: const Icon(Icons.qr_code_rounded),
+                  label: Text(tr.showQr),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: code.isEmpty
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.maybeOf(context);
+                          await Clipboard.setData(ClipboardData(text: code));
+                          messenger?.showSnackBar(SnackBar(content: Text(tr.copied)));
+                        },
+                  icon: const Icon(Icons.content_copy_rounded),
+                  label: Text(tr.copy),
+                ),
+              ],
             ),
           ],
         ),

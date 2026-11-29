@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/language.dart';
@@ -157,6 +158,51 @@ void main() {
     await tester.pump();
     expect(session.chat.last.text, 'From the composer');
     expect(tester.widget<TextField>(composer).controller!.text, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+    session.dispose();
+    player.dispose();
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('the host copies the session code with one tap', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final player = TestPlayer();
+    final transport = TestHost();
+    final session = ListenTogether(player, hostTransport: (_, _) => transport);
+    ListenTogether.use(player, session);
+    await tester.runAsync(() => session.host(mode: ListenMode.internet, name: 'Host'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayerScope(
+          controller: player,
+          child: ShellScope(
+            compact: true,
+            width: 500,
+            open: (_, {location}) {},
+            openCollection: (_) {},
+            openQueue: () {},
+            openNowPlaying: () {},
+            openLyrics: () {},
+            openDownloads: () {},
+            importFromYoutube: () {},
+            addFiles: () {},
+            addFolder: null,
+            child: const Scaffold(body: ListenTogetherPage()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text(tr.copy));
+    await tester.pump();
+    expect(copied, session.code);
+    expect(find.text(tr.copied), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     session.dispose();
     player.dispose();
