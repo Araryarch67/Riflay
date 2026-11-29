@@ -698,9 +698,11 @@ ThemeData buildAppTheme({String? fontFamily}) {
       closeIconColor: cs.onInverseSurface,
       shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(8)),
     ),
+    // Material 3 plain tooltip: the inverse surface, 4 dp corners.
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: AppColors.hover, borderRadius: BorderRadius.circular(4)),
-      textStyle: text.bodySmall,
+      decoration: BoxDecoration(color: cs.inverseSurface, borderRadius: BorderRadius.circular(4)),
+      textStyle: text.bodySmall?.copyWith(color: cs.onInverseSurface),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     ),
     dividerTheme: DividerThemeData(color: AppColors.hover, thickness: 1, space: 1),
     listTileTheme: ListTileThemeData(iconColor: cs.onSurfaceVariant),
@@ -811,8 +813,33 @@ ThemeData buildAppTheme({String? fontFamily}) {
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: AppColors.accent)),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.panel,
-      indicatorColor: AppColors.accent.withValues(alpha: 0.2),
+      indicatorColor: cs.secondaryContainer,
       surfaceTintColor: Colors.transparent,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => text.labelMedium?.copyWith(
+          color: states.contains(WidgetState.selected) ? cs.onSurface : cs.onSurfaceVariant,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: Colors.transparent,
+      indicatorColor: cs.secondaryContainer,
+      selectedIconTheme: IconThemeData(color: cs.onSecondaryContainer),
+      unselectedIconTheme: IconThemeData(color: cs.onSurfaceVariant),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: cs.primary,
+      unselectedLabelColor: cs.onSurfaceVariant,
+      indicatorColor: cs.primary,
+      dividerColor: cs.outlineVariant,
+      labelStyle: text.titleSmall,
+      unselectedLabelStyle: text.titleSmall,
     ),
     menuTheme: MenuThemeData(style: menuStyle),
     dropdownMenuTheme: DropdownMenuThemeData(menuStyle: menuStyle, textStyle: menuLabel),
