@@ -21,6 +21,9 @@ import '../services/player_controller.dart';
 import '../services/wrap.dart';
 import 'pages/device_setup_page.dart';
 import 'pages/collection_page.dart';
+import 'pages/equalizer_page.dart';
+import 'pages/audio_lab_page.dart' show openAudioLab;
+import 'widgets/karaoke_sheet.dart' show showKaraoke;
 import 'pages/downloads_page.dart';
 import 'pages/home_page.dart';
 import 'pages/library_page.dart';
@@ -339,12 +342,36 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         open?.call();
         return open != null;
       case 'back':
-        if (_phoneRoutes.isNotEmpty) {
+        // A sheet or a pushed page (Karaoke, Audio Lab) closes first.
+        final root = Navigator.of(context, rootNavigator: true);
+        final pages = _history.navigatorKey.currentState;
+        if (root.canPop()) {
+          root.pop();
+        } else if (!_compact && (pages?.canPop() ?? false)) {
+          pages!.pop();
+        } else if (_phoneRoutes.isNotEmpty) {
           Navigator.of(context).pop();
         } else if (_compact) {
           await _phoneBack();
         } else {
           _history.back();
+        }
+      case 'open':
+        // A feature's page or sheet, for promo footage.
+        final host = _compact ? _nav?.context : _history.navigatorKey.currentContext;
+        switch (args['page']) {
+          case 'equalizer':
+            _open(const EqualizerPage());
+          case 'downloads':
+            _open(const DownloadsPage());
+          case 'listen':
+            _open(const ListenTogetherPage(), location: Locations.listen);
+          case 'karaoke':
+            if (host != null) unawaited(showKaraoke(host));
+          case 'audiolab':
+            if (host != null) unawaited(openAudioLab(host));
+          default:
+            throw ArgumentError('unknown page ${args['page']}');
         }
       case 'pause':
         await c.pause();
