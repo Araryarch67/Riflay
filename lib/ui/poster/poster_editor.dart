@@ -417,6 +417,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   /// The poster's zoom while editing (pinch or drag an empty spot); a saved poster is never zoomed.
   final _view = TransformationController();
 
+  /// When on, the magnifying glass zoom/pan mode is active and all cards/stickers are locked from accidental drags.
+  bool _zoomMode = false;
+
   /// The poster's middle lines, shown while a card being dragged sits on them.
   bool _guideX = false, _guideY = false;
 
@@ -1070,11 +1073,23 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     );
   }
 
-  /// The poster, zoomable, with the slider's value over it while sliding and Fit once zoomed.
+  void _stepZoom(double factor) {
+    final current = _view.value.getMaxScaleOnAxis();
+    final next = (current * factor).clamp(1.0, 5.0);
+    if ((next - 1.0).abs() < 0.02) {
+      _view.value = Matrix4.identity();
+      return;
+    }
+    final ratio = next / current;
+    final m = _view.value.clone()..scaleByDouble(ratio, ratio, 1, 1);
+    _view.value = m;
+  }
+
+  /// The poster, zoomable via the magnifying glass toggle, with Fit once zoomed.
   Widget _posterArea(ColorScheme scheme) => GestureDetector(
     // A click or tap beside the poster lets go of what is picked, as on the poster's empty part.
     behavior: HitTestBehavior.opaque,
-    onTap: _selected == null ? null : () => setState(() => _selected = null),
+    onTap: _zoomMode || _selected == null ? null : () => setState(() => _selected = null),
     child: Center(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -1084,11 +1099,14 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               transformationController: _view,
               minScale: 1,
               maxScale: 5,
-              // A drag on an empty spot pans the zoomed poster, unless the photo or a card is being moved.
-              panEnabled: !_movingPhoto && !_dragging && _downOn == null,
-              scaleEnabled: !_movingPhoto && !_dragging && !_movable(_selected),
+              // Canvas zoom & pan only when Zoom Mode (magnifying glass) is active, so card drags never fight it.
+              panEnabled: _zoomMode,
+              scaleEnabled: _zoomMode,
               child: Center(
-                child: AspectRatio(aspectRatio: _shape.ratio, child: _canvas(scheme)),
+                child: AspectRatio(
+                  aspectRatio: _shape.ratio,
+                  child: IgnorePointer(ignoring: _zoomMode, child: _canvas(scheme)),
+                ),
               ),
             ),
             if (_live != null) Positioned(left: 0, right: 0, bottom: 16, child: Center(child: _liveLabel(_live!))),
@@ -1107,13 +1125,51 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               bottom: 8,
               child: ListenableBuilder(
                 listenable: _view,
-                builder: (context, _) => _view.value.getMaxScaleOnAxis() <= 1.01
-                    ? const SizedBox.shrink()
-                    : FilledButton.tonalIcon(
-                        onPressed: () => _view.value = Matrix4.identity(),
-                        icon: const Icon(Icons.fit_screen_rounded),
-                        label: Text(tr.posterFit),
-                      ),
+                builder: (context, _) {
+                  final zoomed = _view.value.getMaxScaleOnAxis() > 1.01;
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_zoomMode) ...[
+                        IconButton.filledTonal(
+                          tooltip: 'Zoom out',
+                          onPressed: zoomed ? () => _stepZoom(0.75) : null,
+                          icon: const Icon(Icons.zoom_out_rounded),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
+                          tooltip: 'Zoom in',
+                          onPressed: () => _stepZoom(1.35),
+                          icon: const Icon(Icons.add_rounded),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (zoomed) ...[
+                        FilledButton.tonalIcon(
+                          onPressed: () => _view.value = Matrix4.identity(),
+                          icon: const Icon(Icons.fit_screen_rounded),
+                          label: Text(tr.posterFit),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (_zoomMode)
+                        IconButton.filled(
+                          tooltip: 'Zoom mode',
+                          onPressed: () => setState(() => _zoomMode = false),
+                          icon: const Icon(Icons.zoom_in_rounded),
+                        )
+                      else
+                        IconButton.filledTonal(
+                          tooltip: 'Zoom mode',
+                          onPressed: () => setState(() {
+                            _zoomMode = true;
+                            _selected = null;
+                          }),
+                          icon: const Icon(Icons.zoom_in_rounded),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -1188,13 +1244,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                         }),
                   child: _background(scheme, size),
                 ),
-                // The picked card or decoration drawn over everything while picked, as Lightroom lifts the picked
-                // photo; its place among the layers stays. Keyed, so a card lifted mid-drag keeps its gesture.
-                for (final layer in [
-                  for (final l in _layers)
-                    if (!identical(l, _lifted)) l,
-                  ?_lifted,
-                ])
+                // Keep every layer in its true z-order so the preview stays accurate (e.g. cards behind the person
+                // cutout stay behind); only the selection border is drawn on top below.
+                for (final layer in _layers)
                   KeyedSubtree(
                     key: ObjectKey(layer),
                     child: switch (layer) {
@@ -1207,6 +1259,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       _ => const SizedBox.shrink(),
                     },
                   ),
+                if (_selected case final PosterItem item when item.visible && !_zoomMode)
+                  _cardSelectionOutline(item, size, unit),
                 if (_guideX)
                   IgnorePointer(
                     child: Center(child: Container(width: 1.5, color: Colors.pinkAccent.withValues(alpha: 0.9))),
@@ -1312,7 +1366,37 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   }
 
   /// The picked card or decoration, drawn on top of the others.
-  Object? get _lifted => _selected is PosterItem || _selected is PosterDecoration ? _selected : null;
+  final _cardKeys = Expando<GlobalKey>();
+  GlobalKey _keyFor(PosterItem item) => _cardKeys[item] ??= GlobalKey();
+
+  /// Draws only the crisp white selection outline above all layers so the card's true z-order preview stays accurate.
+  Widget _cardSelectionOutline(PosterItem item, Size size, double unit) {
+    final box = _cardKeys[item]?.currentContext?.findRenderObject() as RenderBox?;
+    final cardSize = box != null && box.hasSize ? box.size : const Size(PosterCard.width, 396);
+    return Positioned(
+      left: item.at.dx * size.width - cardSize.width / 2,
+      top: item.at.dy * size.height,
+      child: IgnorePointer(
+        child: FractionalTranslation(
+          translation: const Offset(0, -0.5),
+          child: Transform(
+            alignment: Alignment.center,
+            transform: item.transform(unit),
+            child: SizedBox(
+              width: cardSize.width,
+              height: cardSize.height,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(32),
+                  border: Border.all(color: Colors.white, width: 2.5 / (item.scale * unit)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   /// How long the pick's outline and the other cards' dimming take to change.
   static const _pickFade = Duration(milliseconds: 160);
@@ -1371,7 +1455,12 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       // A hand over what can be dragged, closed while dragging.
                       child: MouseRegion(
                         cursor: _dragging && selected ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-                        child: PosterCard(track: item.track, progress: item.progress, style: item.style),
+                        child: PosterCard(
+                          key: _keyFor(item),
+                          track: item.track,
+                          progress: item.progress,
+                          style: item.style,
+                        ),
                       ),
                     ),
                   ),

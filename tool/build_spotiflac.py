@@ -24,6 +24,6 @@ else:
         run([go, 'build', '-mod=readonly', '-o', str(tools / (tool + suffix)), 'golang.org/x/mobile/cmd/' + tool])
     env['PATH'] = str(tools) + os.pathsep + str(pathlib.Path(go).parent) + os.pathsep + env['PATH']
     env['CGO_ENABLED'] = '1'
-    command = [str(tools / ('gomobile' + suffix)), 'bind', '-target=' + args.target, '-o', str(out)]
+    command = [str(tools / ('gomobile' + suffix)), 'bind', '-ldflags=-s -w', '-target=' + args.target, '-o', str(out)]
     command += ['-androidapi=24'] if args.target == 'android' else ['-iosversion=15.0']
     run(command + ['./bridge'])

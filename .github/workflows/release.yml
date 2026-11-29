@@ -189,8 +189,8 @@ jobs:
         # One versionCode for every APK (Flutter adds 1000-4000 per ABI by default): a phone
         # can then move between the universal and per-ABI APKs without "can't downgrade".
         run: |
-          flutter build apk --release $BUILD_ARGS
-          flutter build apk --release --split-per-abi -P force-version-code-ignoring-abi=true $BUILD_ARGS
+          flutter build apk --release --split-debug-info=build/symbols/android $BUILD_ARGS
+          flutter build apk --release --split-per-abi --split-debug-info=build/symbols/android-abi -P force-version-code-ignoring-abi=true $BUILD_ARGS
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/Riflay-android.apk
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/Riflay-android-arm64.apk
@@ -250,7 +250,7 @@ jobs:
           flutter test integration_test/plugins_test.dart -d windows
       - name: Build
         shell: bash
-        run: flutter build windows --release $BUILD_ARGS
+        run: flutter build windows --release --split-debug-info=build/symbols/windows $BUILD_ARGS
       - name: Build standalone CLI
         shell: bash
         working-directory: cli
@@ -262,7 +262,7 @@ jobs:
         run: |
           # The runner's Rust may be older than the edition the terminal player uses.
           rustup update stable --no-self-update && rustup default stable
-          cargo build --release --locked --manifest-path tui/Cargo.toml
+          CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_OPT_LEVEL=z cargo build --release --locked --manifest-path tui/Cargo.toml
           cp tui/target/release/riflay-tui.exe build/windows/x64/runner/Release/
       - name: Visual C++ runtime next to the exe
         # So it starts on PCs without the redistributable installed.
@@ -275,7 +275,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/Riflay-windows-x64.zip
+          Compress-Archive -CompressionLevel Optimal -Path build/windows/x64/runner/Release/* -DestinationPath dist/Riflay-windows-x64.zip
       - name: Installer
         shell: bash
         run: |
@@ -316,7 +316,7 @@ jobs:
       - name: Version from the tag
         run: echo "BUILD_ARGS=$(tool/ci_version.sh)" >> "$GITHUB_ENV"
       - name: Build
-        run: flutter build linux --release $BUILD_ARGS
+        run: flutter build linux --release --split-debug-info=build/symbols/linux $BUILD_ARGS
       - name: Build standalone CLI
         working-directory: cli
         run: |
@@ -326,7 +326,7 @@ jobs:
         run: |
           # The runner's Rust may be older than the edition the terminal player uses.
           rustup update stable --no-self-update && rustup default stable
-          cargo build --release --locked --manifest-path tui/Cargo.toml
+          CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_OPT_LEVEL=z cargo build --release --locked --manifest-path tui/Cargo.toml
           cp tui/target/release/riflay-tui build/linux/x64/release/bundle/
       - name: Archive
         run: |
@@ -408,7 +408,7 @@ jobs:
           brew uninstall --ignore-dependencies ffmpeg 2>/dev/null || true
           flutter test integration_test/zz_ffmpeg_download_test.dart -d macos
       - name: Build
-        run: flutter build macos --release $BUILD_ARGS
+        run: flutter build macos --release --split-debug-info=build/symbols/macos $BUILD_ARGS
       - name: Build standalone CLI
         working-directory: cli
         run: |
@@ -418,7 +418,7 @@ jobs:
         run: |
           # The runner's Rust may be older than the edition the terminal player uses.
           rustup update stable --no-self-update && rustup default stable
-          cargo build --release --locked --manifest-path tui/Cargo.toml
+          CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_OPT_LEVEL=z cargo build --release --locked --manifest-path tui/Cargo.toml
           cp tui/target/release/riflay-tui build/macos/Build/Products/Release/Riflay.app/Contents/MacOS/
       - name: .dmg and .zip
         run: |
@@ -479,7 +479,7 @@ jobs:
           xcrun simctl boot "$udid"
           flutter test integration_test/dsp_test.dart -d "$udid"
       - name: Build
-        run: flutter build ios --release --no-codesign $BUILD_ARGS
+        run: flutter build ios --release --no-codesign --split-debug-info=build/symbols/ios $BUILD_ARGS
       - name: .ipa
         run: |
           mkdir -p dist/Payload

@@ -96,6 +96,7 @@ abstract final class MusicGacha {
   static const long = Duration(minutes: 6);
 
   /// What landing on [kind] draws from [library]. [playsOf] and [lastPlayedSec] read the listening history.
+  /// [excludeIds] avoids repeating recently drawn songs until the pool is exhausted.
   static GachaOutcome draw(
     GachaSpaceKind kind,
     List<Track> library,
@@ -103,23 +104,34 @@ abstract final class MusicGacha {
     int Function(String id)? playsOf,
     int? Function(String id)? lastPlayedSec,
     DateTime? now,
+    Set<String> excludeIds = const {},
   }) {
     if (kind == GachaSpaceKind.start) return const GachaOutcome(space: GachaSpaceKind.start, rollAgain: true);
     if (library.isEmpty) return GachaOutcome(space: kind);
+    List<Track> fresh(List<Track> pool) {
+      if (excludeIds.isEmpty) return pool;
+      final f = [
+        for (final t in pool)
+          if (!excludeIds.contains(t.id)) t,
+      ];
+      return f.isNotEmpty ? f : pool;
+    }
+
     T pick<T>(List<T> list) => list[random.nextInt(list.length)];
+    Track pickTrack(List<Track> pool) => pick(fresh(pool));
     GachaOutcome one(List<Track> pool) => pool.isEmpty
-        ? GachaOutcome(space: kind, tracks: [pick(library)], fallback: true)
-        : GachaOutcome(space: kind, tracks: [pick(pool)]);
+        ? GachaOutcome(space: kind, tracks: [pickTrack(library)], fallback: true)
+        : GachaOutcome(space: kind, tracks: [pickTrack(pool)]);
 
     switch (kind) {
       case GachaSpaceKind.start:
       case GachaSpaceKind.randomSong:
-        return GachaOutcome(space: kind, tracks: [pick(library)]);
+        return GachaOutcome(space: kind, tracks: [pickTrack(library)]);
       case GachaSpaceKind.artist:
-        final (name, songs) = _pickGroup(library, (t) => t.artists.firstOrNull?.trim(), random);
+        final (name, songs) = _pickGroup(fresh(library), (t) => t.artists.firstOrNull?.trim(), random);
         return GachaOutcome(space: kind, label: name, tracks: (songs..shuffle(random)).take(5).toList());
       case GachaSpaceKind.album:
-        final (name, songs) = _pickGroup(library, (t) => t.albumKey, random);
+        final (name, songs) = _pickGroup(fresh(library), (t) => t.albumKey, random);
         if (name == null) return one(const []);
         songs.sort(compareAlbumOrder);
         return GachaOutcome(space: kind, label: songs.first.album, tracks: songs);
@@ -151,7 +163,7 @@ abstract final class MusicGacha {
       case GachaSpaceKind.recentlyAdded:
         return one(_newest(library, 20));
       case GachaSpaceKind.chance:
-        return _chance(GachaChance.values[random.nextInt(GachaChance.values.length)], library, random);
+        return _chance(GachaChance.values[random.nextInt(GachaChance.values.length)], fresh(library), random);
     }
   }
 

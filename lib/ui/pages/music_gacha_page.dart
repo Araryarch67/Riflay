@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../models/track.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/music_gacha.dart';
@@ -28,14 +29,37 @@ class MusicGachaPage extends StatefulWidget {
 }
 
 class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStateMixin {
-  late final _random = widget.random ?? math.Random();
+  late final _random = widget.random ?? math.Random.secure();
   late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
   late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  final _drawnIds = <String>{};
   var _position = 0;
   var _hopFrom = 0;
   var _dice = (1, 1);
   var _busy = false;
   GachaOutcome? _outcome;
+
+  /// Full deduplicated pool across local library, playlists, recent history, and YouTube Music liked/recent songs.
+  List<Track> _pool(PlayerController c) {
+    final seen = <String>{};
+    final out = <Track>[];
+    void addAll(Iterable<Track>? tracks) {
+      if (tracks == null) return;
+      for (final t in tracks) {
+        if (seen.add(t.id)) out.add(t);
+      }
+    }
+
+    addAll(c.library);
+    for (final p in c.playlists) {
+      addAll(p.tracks);
+    }
+    addAll(c.recentlyPlayed);
+    final yt = c.ytMusic.libraryNow;
+    addAll(yt?.liked);
+    addAll(yt?.recent);
+    return out;
+  }
 
   @override
   void initState() {
@@ -54,7 +78,8 @@ class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStat
   }
 
   Future<void> _roll(PlayerController c) async {
-    if (_busy || c.library.isEmpty) return;
+    final pool = _pool(c);
+    if (_busy || pool.isEmpty) return;
     final dice = MusicGacha.roll(_random);
     final path = MusicGacha.path(_position, dice.$1 + dice.$2);
     setState(() {
@@ -87,13 +112,18 @@ class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStat
     }
     unawaited(SharedPreferences.getInstance().then((p) => p.setInt(MusicGachaPage.positionKey, _position)));
     final history = PlayHistory.instance;
+    if (_drawnIds.length >= pool.length) _drawnIds.clear();
     final outcome = MusicGacha.draw(
       MusicGacha.board[_position].kind,
-      c.library,
+      pool,
       _random,
       playsOf: history.playsOf,
       lastPlayedSec: history.lastPlayedSec,
+      excludeIds: _drawnIds,
     );
+    for (final t in outcome.tracks) {
+      _drawnIds.add(t.id);
+    }
     setState(() {
       _busy = false;
       _outcome = outcome;
@@ -104,9 +134,9 @@ class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStat
   Widget build(BuildContext context) {
     final c = PlayerScope.identity(context);
     return ListenableBuilder(
-      listenable: c.libraryRevision,
+      listenable: Listenable.merge([c.libraryRevision, c.ytMusic]),
       builder: (context, _) {
-        final empty = c.library.isEmpty;
+        final empty = _pool(c).isEmpty;
         return PageScaffold(
           title: tr.musicGacha,
           slivers: [

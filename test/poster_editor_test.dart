@@ -838,7 +838,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(ReorderableListView), matching: find.text('Song 0')));
     await tester.pumpAndSettle();
-    expect(drawn().last, 'Song 0', reason: 'drawn on top while picked');
+    expect(
+      drawn(),
+      ['Song 0', 'Song 1', 'Song 2'],
+      reason: 'layers keep their true z-order; only the selection outline draws on top',
+    );
     expect(outline('Song 0'), Colors.white);
     expect(outline('Song 1').a, 0);
     expect(opacity('Song 0'), 1);
