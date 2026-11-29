@@ -1406,6 +1406,90 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get lyricCardStyle => 'スタイル';
+
+  @override
+  String get lyricCardSize => 'サイズ';
+
+  @override
+  String get lyricCardFont => '書体';
+
+  @override
+  String get lyricSizeStory => 'ストーリー 9:16';
+
+  @override
+  String get lyricSizeSquare => '正方形 1:1';
+
+  @override
+  String get lyricSizePortrait => '縦長 4:5';
+
+  @override
+  String get lyricSizeLandscape => '横長 16:9';
+
+  @override
+  String get lyricStyleWrap => 'Wrap';
+
+  @override
+  String get lyricStyleBlur => 'ぼかしジャケット';
+
+  @override
+  String get lyricStyleGradient => 'グラデーション';
+
+  @override
+  String get lyricStyleMinimal => 'ミニマル';
+
+  @override
+  String get lyricStyleBlock => 'カラーブロック';
+
+  @override
+  String get lyricStylePolaroid => 'ポラロイド';
+
+  @override
+  String get lyricStyleCassette => 'カセット';
+
+  @override
+  String get lyricStylePoster => '大きな文字';
+
+  @override
+  String get lyricFontApp => 'アプリの書体';
+
+  @override
+  String get lyricFontSerif => '明朝・セリフ';
+
+  @override
+  String get lyricFontMono => 'タイプライター';
+
+  @override
+  String get alignStart => '左揃え';
+
+  @override
+  String get alignCenter => '中央揃え';
+
+  @override
+  String get alignEnd => '右揃え';
+
+  @override
+  String get lyricShowCover => 'ジャケット';
+
+  @override
+  String get lyricShowTitle => '曲名';
+
+  @override
+  String get lyricShowArtist => 'アーティスト';
+
+  @override
+  String get saveVideo => '動画を保存';
+
+  @override
+  String get lyricVideoMaking => '動画を作成中…';
+
+  @override
+  String get lyricVideoNoAudio => 'この曲の音声が端末にありません。動画を作るには先にダウンロードしてください。';
+
+  @override
+  String get lyricVideoFailed => '動画を作成できませんでした';
+
+  @override
   String lyricCardCaption(String lines, String title, String artist) {
     return '「$lines」— $artist「$title」、Riflay で';
   }
