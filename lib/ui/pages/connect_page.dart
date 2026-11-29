@@ -8,7 +8,9 @@ import '../../platform/features.dart';
 import '../../services/connect/connect_controller.dart';
 import '../../services/connect/connect_host.dart';
 import '../../services/connect/connect_channel.dart';
+import '../../services/cast.dart';
 import '../../services/connect/connect_protocol.dart';
+import '../../services/connect/connect_receiver.dart';
 import '../../services/connect/connect_rtc_webrtc.dart';
 import '../../services/connect/connect_share.dart';
 import '../../services/language.dart';
@@ -598,6 +600,22 @@ class _RemotePanelState extends State<_RemotePanel> {
             Text(tr.connectAddHint, style: _muted(context)),
           ],
           const SizedBox(height: 16),
+          ListenableBuilder(
+            listenable: local.cast,
+            builder: (context, _) {
+              final speaker = local.cast.target is ReceiverTarget;
+              return SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr.connectSpeaker),
+                subtitle: Text(tr.connectSpeakerHint(_c.active?.name ?? '')),
+                value: speaker,
+                onChanged: connected || speaker
+                    ? (on) => unawaited(local.castTo(on ? ReceiverTarget(ConnectReceiver(_c)) : null))
+                    : null,
+              );
+            },
+          ),
+          const SizedBox(height: 8),
           OutlinedButton(onPressed: _c.disconnect, child: Text(tr.connectStopControlling)),
         ],
       ),

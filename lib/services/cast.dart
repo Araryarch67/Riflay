@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../models/track.dart';
 import '../platform/host.dart';
 import 'airplay.dart';
 import 'dlna.dart';
@@ -21,7 +22,11 @@ class CastItem {
     this.album,
     this.duration,
     this.art,
+    this.track,
   });
+
+  /// The song itself, for a receiver that plays it on its own ([CastReceiver]) rather than from [media].
+  final Track? track;
 
   /// Identifies the song (the track id).
   final String key;
@@ -74,6 +79,48 @@ class AirPlayTarget extends CastTarget {
   String get id => 'airplay:${device.id}';
   @override
   String get name => device.name;
+  @override
+  bool get hasVolume => true;
+}
+
+/// A device that plays the song itself and reports back, rather than playing what this app serves: another
+/// Riflay over Riflay Connect. [open] is given what to call when its state moves, the song ends, a song fails
+/// (`onError`, it stays connected) or the device is gone (`onLost`).
+abstract class CastReceiver {
+  String get id;
+  String get name;
+  bool get playing;
+  bool get loading;
+  Duration get position;
+  Duration? get duration;
+
+  /// 0-100, null until known.
+  int? get volume;
+
+  Future<void> open({
+    required VoidCallback onChanged,
+    required VoidCallback onEnded,
+    required void Function(String message) onError,
+    required void Function(String message) onLost,
+  });
+  Future<void> load(CastItem item, {Duration from = Duration.zero, bool play = true});
+  Future<void> play();
+  Future<void> pause();
+  Future<void> seek(Duration to);
+  Future<void> setVolume(int volume);
+
+  /// [stop]: the music over there stops too.
+  Future<void> close({bool stop = true});
+}
+
+class ReceiverTarget extends CastTarget {
+  const ReceiverTarget(this.receiver);
+  final CastReceiver receiver;
+
+  @override
+  String get id => 'receiver:${receiver.id}';
+  @override
+  String get name => receiver.name;
   @override
   bool get hasVolume => true;
 }
@@ -175,13 +222,15 @@ class Cast extends ChangeNotifier {
   Timer? _poll;
 
   AirPlaySession? _airplay;
+  CastReceiver? _receiver;
 
-  CastTarget? get target => switch ((_control, _airplay)) {
-    (final c?, _) => DlnaTarget(c.renderer),
-    (_, final a?) => AirPlayTarget(a.device),
+  CastTarget? get target => switch ((_control, _airplay, _receiver)) {
+    (final c?, _, _) => DlnaTarget(c.renderer),
+    (_, final a?, _) => AirPlayTarget(a.device),
+    (_, _, final r?) => ReceiverTarget(r),
     _ => null,
   };
-  bool get active => _control != null || _airplay != null;
+  bool get active => _control != null || _airplay != null || _receiver != null;
 
   // Multiroom: every device after the first is its own single-device [Cast]
   // that is sent the same song and the same commands. Only the first one's
@@ -266,6 +315,32 @@ class Cast extends ChangeNotifier {
         _volume = 60;
         session.setVolume(0.6).ignore();
         notifyListeners();
+      case ReceiverTarget(:final receiver):
+        await receiver.open(
+          onChanged: () {
+            if (_receiver != receiver) return;
+            _volume = receiver.volume;
+            notifyListeners();
+          },
+          onEnded: () {
+            if (_receiver != receiver) return;
+            notifyListeners();
+            onEnded();
+          },
+          onError: (message) {
+            if (_receiver == receiver) onError(message);
+          },
+          onLost: (message) {
+            if (_receiver != receiver) return;
+            _receiver = null;
+            _item = null;
+            notifyListeners();
+            onError(message);
+          },
+        );
+        _receiver = receiver;
+        _volume = receiver.volume;
+        notifyListeners();
     }
   }
 
@@ -296,6 +371,13 @@ class Cast extends ChangeNotifier {
     final others = [..._followers];
     _followers.clear();
     await Future.wait([for (final f in others) f.disconnect(stopRenderer: stopRenderer).whenComplete(f.dispose)]);
+    if (_receiver case final r?) {
+      _receiver = null;
+      _item = null;
+      notifyListeners();
+      await r.close(stop: stopRenderer);
+      return;
+    }
     if (_airplay case final a?) {
       _airplay = null;
       _item = null;
@@ -342,9 +424,9 @@ class Cast extends ChangeNotifier {
   /// STOPPED before that (while it's still loading) isn't taken as the end.
   bool _started = false;
 
-  bool get playing => _airplay?.playing ?? _playing;
-  bool get loading => _airplay == null && _loading;
-  Duration? get duration => _item?.duration ?? _duration;
+  bool get playing => _receiver?.playing ?? _airplay?.playing ?? _playing;
+  bool get loading => _receiver?.loading ?? (_airplay == null && _loading);
+  Duration? get duration => _receiver?.duration ?? _item?.duration ?? _duration;
 
   /// 0-100, null until the renderer says (or when it has no volume control).
   int? get volume => _volume;
@@ -352,6 +434,7 @@ class Cast extends ChangeNotifier {
   /// Where the renderer is, moving smoothly between its once-a-second answers.
   Duration get position {
     if (_airplay case final a?) return a.position;
+    if (_receiver case final r?) return r.position;
     var p = _offset + _pos;
     if (_playing) p += DateTime.now().difference(_posAt);
     final d = duration;
@@ -373,6 +456,11 @@ class Cast extends ChangeNotifier {
   /// Sends [item] to the renderer and starts it at [from] if [play].
   Future<void> load(CastItem item, {Duration from = Duration.zero, bool play = true}) async {
     _others((f) => f.load(item, from: from, play: play));
+    if (_receiver case final r?) {
+      _item = item;
+      notifyListeners();
+      return r.load(item, from: from, play: play);
+    }
     if (_airplay case final a?) {
       _item = item;
       notifyListeners();
@@ -469,6 +557,7 @@ class Cast extends ChangeNotifier {
 
   Future<void> play() async {
     _others((f) => f.play());
+    if (_receiver case final r?) return r.play();
     if (_airplay case final a?) {
       await a.play();
       return notifyListeners();
@@ -483,6 +572,7 @@ class Cast extends ChangeNotifier {
 
   Future<void> pause() async {
     _others((f) => f.pause());
+    if (_receiver case final r?) return r.pause();
     if (_airplay case final a?) {
       await a.pause();
       return notifyListeners();
@@ -497,6 +587,7 @@ class Cast extends ChangeNotifier {
 
   Future<void> seek(Duration to) async {
     _others((f) => f.seek(to));
+    if (_receiver case final r?) return r.seek(to);
     if (_airplay case final a?) {
       await a.seek(to);
       return notifyListeners();
@@ -512,6 +603,11 @@ class Cast extends ChangeNotifier {
 
   Future<void> setVolume(int volume) async {
     _others((f) => f.setVolume(volume));
+    if (_receiver case final r?) {
+      _volume = volume.clamp(0, 100);
+      notifyListeners();
+      return r.setVolume(_volume!);
+    }
     if (_airplay case final a?) {
       _volume = volume.clamp(0, 100);
       notifyListeners();
@@ -598,6 +694,7 @@ class Cast extends ChangeNotifier {
       s.cancel();
     }
     _airplay?.close();
+    _receiver?.close(stop: false);
     _poll?.cancel();
     _control?.close();
     _server.close();

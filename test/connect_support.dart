@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:riflay/models/track.dart';
+import 'package:riflay/services/cast.dart';
 import 'package:riflay/services/connect/connect_channel.dart';
 import 'package:riflay/services/player_controller.dart';
 
@@ -175,6 +176,23 @@ class FakeConnectPlayer implements PlayerController {
   Future<void> addToQueue(List<Track> tracks) async {
     calls.add('add ${tracks.map((t) => t.videoId).join(',')}');
     queued.addAll(tracks);
+  }
+
+  @override
+  bool holdAutoplay = false;
+
+  @override
+  late final Cast cast = Cast(onEnded: () {}, onError: (_) {});
+
+  @override
+  Future<void> playList(List<Track> tracks, int index, {String? from, bool shuffled = false}) async {
+    calls.add('list ${tracks.map((t) => t.id).join(',')}');
+    queued
+      ..clear()
+      ..addAll(tracks);
+    playing = true;
+    at = Duration.zero;
+    changed();
   }
 
   @override

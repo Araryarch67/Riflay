@@ -14876,6 +14876,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t change the app icon.'**
   String get appIconFailed;
+
+  /// No description provided for @connectSpeaker.
+  ///
+  /// In en, this message translates to:
+  /// **'Play this device\'s music on the computer'**
+  String get connectSpeaker;
+
+  /// No description provided for @connectSpeakerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs you play here, from search, your library or the queue, play on {device}. YouTube songs play there directly; your own files only once marked as yours in Shared music.'**
+  String connectSpeakerHint(String device);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

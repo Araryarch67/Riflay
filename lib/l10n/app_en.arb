@@ -4195,5 +4195,12 @@
   "appIconAmber": "Amber",
   "appIconPlumPop": "Plum Pop",
   "appIconCreamMix": "Cream Mix",
-  "appIconFailed": "Couldn't change the app icon."
+  "appIconFailed": "Couldn't change the app icon.",
+  "connectSpeaker": "Play this device's music on the computer",
+  "connectSpeakerHint": "Songs you play here, from search, your library or the queue, play on {device}. YouTube songs play there directly; your own files only once marked as yours in Shared music.",
+  "@connectSpeakerHint": {
+    "placeholders": {
+      "device": {"type": "String"}
+    }
+  }
 }
