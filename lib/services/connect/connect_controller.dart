@@ -448,6 +448,12 @@ class ConnectController extends ChangeNotifier {
         mark('queue');
         final ct = ConnectTrack.of(track.toTrack());
         next = cur.copyWith(track: ct, queue: [ct], queueIndex: 0, positionMs: positionMs, playing: playing);
+      case ConnectLoad(:final track, :final ms, :final play):
+        mark('play');
+        mark('seek');
+        mark('queue');
+        next = cur.copyWith(track: track, queue: [track], queueIndex: 0, positionMs: ms, playing: play);
+        _remoteAt = now;
         _remoteAt = now;
       case ConnectSync() || ConnectNext() || ConnectPrevious() || ConnectAdd():
         break;

@@ -1440,7 +1440,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   Offset _dragStartAt = Offset.zero;
 
   void _dragStart(Object layer, Offset from) {
-    _dragFrom = from;
+    _dragFrom = identical(layer, _downOn) ? _downAt ?? from : from;
     _dragStartAt = _dragAt = _poseOf(layer).at;
     _pending = _snapshot();
     _dragging = true;
@@ -1477,6 +1477,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     _dragging = false;
     _dragFrom = null;
     _downOn = null;
+    _downAt = null;
     _pending = null;
     _guideX = _guideY = false;
   });
@@ -1491,10 +1492,13 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   /// the second lands (two on a small decoration had been hard to fit).
   ({Object layer, double span, double angle, Offset middle, double scale, double tilt, Offset at})? _pinch;
 
+  Offset? _downAt;
+
   void _touched(Object layer, Offset at) {
     // Runs before the canvas counts the finger: the first finger's layer.
     if (_fingers.isEmpty) {
       _downOn = layer;
+      _downAt = at;
     }
   }
 
@@ -1541,7 +1545,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
 
   void _fingerUp(PointerEvent e) {
     _fingers.remove(e.pointer);
-    if (_fingers.isEmpty) _downOn = null;
+    if (_fingers.isEmpty) _downOn = _downAt = null;
     if (_pinch != null && _fingers.length < 2) {
       setState(() {
         _pinch = null;
