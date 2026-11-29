@@ -30,6 +30,9 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AudioRoute") {
       route.register(with: registrar)
     }
+    if let messenger = engineBridge.pluginRegistry.registrar(forPlugin: "LauncherIcons")?.messenger() {
+      registerLauncherIcons(messenger)
+    }
     if let messenger = engineBridge.pluginRegistry.registrar(forPlugin: "DownloadsBackground")?.messenger() {
       // Downloads ask for extra running time while the app is in the background. iOS grants about
       // 30 seconds unless audio is playing (the audio background mode keeps the app alive then).
@@ -53,6 +56,48 @@ import UserNotifications
           result(nil)
         default: result(FlutterMethodNotImplemented)
         }
+      }
+    }
+  }
+
+  private func registerLauncherIcons(_ messenger: FlutterBinaryMessenger) {
+    FlutterMethodChannel(name: "riflay/app_icons", binaryMessenger: messenger).setMethodCallHandler { call, result in
+      let application = UIApplication.shared
+      let icons = [
+        "violet": "AppIcon-Violet",
+        "midnight": "AppIcon-Midnight",
+        "jade": "AppIcon-Jade",
+        "rose": "AppIcon-Rose",
+        "amber": "AppIcon-Amber",
+        "plumPop": "AppIcon-PlumPop",
+        "creamMix": "AppIcon-CreamMix",
+      ]
+      switch call.method {
+      case "current":
+        guard application.supportsAlternateIcons else { return result(nil) }
+        let selected = icons.first { $0.value == application.alternateIconName }?.key
+        result(selected ?? "original")
+      case "set":
+        guard application.supportsAlternateIcons, let style = call.arguments as? String else {
+          return result(FlutterError(code: "app_icon", message: nil, details: nil))
+        }
+        let name = icons[style]
+        guard style == "original" || name != nil else {
+          return result(FlutterError(code: "app_icon", message: nil, details: nil))
+        }
+        guard application.alternateIconName != name else { return result(nil) }
+        application.setAlternateIconName(name) { error in
+          DispatchQueue.main.async {
+            if let error = error {
+              NSLog("LauncherIcons: %@", error.localizedDescription)
+              result(FlutterError(code: "app_icon", message: nil, details: nil))
+            } else {
+              result(nil)
+            }
+          }
+        }
+      default:
+        result(FlutterMethodNotImplemented)
       }
     }
   }

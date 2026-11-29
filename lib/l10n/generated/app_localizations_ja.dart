@@ -8020,4 +8020,37 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chordsNotFound => 'この曲のコードがありません: ChordProファイルを追加するか、この端末のファイルから再生してください';
+
+  @override
+  String get appIcon => 'アプリアイコン';
+
+  @override
+  String get appIconSubtitle => 'ホーム画面の Riflay アイコンを選びます。';
+
+  @override
+  String get appIconOriginal => 'オリジナル';
+
+  @override
+  String get appIconViolet => 'バイオレット';
+
+  @override
+  String get appIconMidnight => 'ミッドナイトブルー';
+
+  @override
+  String get appIconJade => 'ジェイドグリーン';
+
+  @override
+  String get appIconRose => 'ダスティローズ';
+
+  @override
+  String get appIconAmber => 'アンバー';
+
+  @override
+  String get appIconPlumPop => 'プラムポップ';
+
+  @override
+  String get appIconCreamMix => 'クリームミックス';
+
+  @override
+  String get appIconFailed => 'アプリアイコンを変更できませんでした。';
 }

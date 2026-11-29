@@ -14810,6 +14810,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No chords for this song: add a ChordPro file, or play it from a file on this device'**
   String get chordsNotFound;
+
+  /// No description provided for @appIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'App icon'**
+  String get appIcon;
+
+  /// No description provided for @appIconSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the Riflay icon on your home screen.'**
+  String get appIconSubtitle;
+
+  /// No description provided for @appIconOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get appIconOriginal;
+
+  /// No description provided for @appIconViolet.
+  ///
+  /// In en, this message translates to:
+  /// **'Violet'**
+  String get appIconViolet;
+
+  /// No description provided for @appIconMidnight.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight blue'**
+  String get appIconMidnight;
+
+  /// No description provided for @appIconJade.
+  ///
+  /// In en, this message translates to:
+  /// **'Jade green'**
+  String get appIconJade;
+
+  /// No description provided for @appIconRose.
+  ///
+  /// In en, this message translates to:
+  /// **'Dusty rose'**
+  String get appIconRose;
+
+  /// No description provided for @appIconAmber.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber'**
+  String get appIconAmber;
+
+  /// No description provided for @appIconPlumPop.
+  ///
+  /// In en, this message translates to:
+  /// **'Plum Pop'**
+  String get appIconPlumPop;
+
+  /// No description provided for @appIconCreamMix.
+  ///
+  /// In en, this message translates to:
+  /// **'Cream Mix'**
+  String get appIconCreamMix;
+
+  /// No description provided for @appIconFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change the app icon.'**
+  String get appIconFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

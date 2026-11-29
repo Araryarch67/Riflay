@@ -17,6 +17,7 @@ import 'package:window_manager/window_manager.dart';
 import 'app_version.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'models/track.dart';
+import 'platform/app_icons.dart';
 import 'platform/network.dart';
 import 'platform/host.dart';
 import 'services/lock_screen_lyrics.dart';
@@ -70,6 +71,7 @@ Future<void> main(List<String> args) => runWithNetwork(() => _main(args));
 
 Future<void> _main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  final startupIcon = Features.appIcon ? AppIcons.startupStyle() : Future.value(AppIconStyle.original);
   // Riflay already runs: the link goes to it, and this process ends before showing a window.
   await IncomingLinks.instance.claimDesktop(args);
   if (Host.isAndroid || Host.isWindows) {
@@ -142,7 +144,7 @@ Future<void> _main(List<String> args) async {
   final loading = controller.load();
   warmUpText();
   await windowSettled;
-  runApp(RiflayApp(controller: controller, startup: loading));
+  runApp(RiflayApp(controller: controller, startup: loading, startupIcon: await startupIcon));
   await loading;
   // Android can start this engine from a home-screen widget without ever rendering an activity.
   if (Host.isAndroid) unawaited(_startServices(controller));
@@ -267,12 +269,19 @@ Future<void> _logErrorsToFile() async {
 }
 
 class RiflayApp extends StatefulWidget {
-  const RiflayApp({super.key, required this.controller, this.theme, this.startup});
+  const RiflayApp({
+    super.key,
+    required this.controller,
+    this.theme,
+    this.startup,
+    this.startupIcon = AppIconStyle.original,
+  });
 
   final PlayerController controller;
 
   /// Actual launches show the mark while loading; embedded app views can open directly.
   final Future<void>? startup;
+  final AppIconStyle startupIcon;
 
   /// Overridable so tests can render with a locally loaded font.
   final ThemeData? theme;
@@ -538,7 +547,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
         },
         home: widget.startup == null
             ? const HomeShell()
-            : StartupSplash(ready: widget.startup!, child: const HomeShell()),
+            : StartupSplash(ready: widget.startup!, iconStyle: widget.startupIcon, child: const HomeShell()),
       ),
     );
   }

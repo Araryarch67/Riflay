@@ -51,10 +51,6 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
             <!-- "Open with Riflay" for YouTube and YouTube Music links (lib/services/incoming_links.dart).
                  No autoVerify: Riflay can't own these domains, so Android asks which app to use. -->
             <intent-filter>
@@ -109,6 +105,103 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <!-- Only launcher entries change. MainActivity still handles playback notifications and shared links. -->
+        <activity-alias
+            android:name="dev.riflay.riflay.LauncherOriginal"
+            android:targetActivity=".MainActivity"
+            android:label="${appLabel}"
+            android:icon="@mipmap/ic_launcher"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="dev.riflay.riflay.LauncherViolet"
+            android:targetActivity=".MainActivity"
+            android:label="${appLabel}"
+            android:icon="@mipmap/ic_launcher_violet"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="dev.riflay.riflay.LauncherMidnight"
+            android:targetActivity=".MainActivity"
+            android:label="${appLabel}"
+            android:icon="@mipmap/ic_launcher_midnight"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="dev.riflay.riflay.LauncherJade"
+            android:targetActivity=".MainActivity"
+            android:label="${appLabel}"
+            android:icon="@mipmap/ic_launcher_jade"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="dev.riflay.riflay.LauncherRose"
+            android:targetActivity=".MainActivity"
+            android:label="${appLabel}"
+            android:icon="@mipmap/ic_launcher_rose"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="dev.riflay.riflay.LauncherAmber"
+            android:targetActivity=".MainActivity"
+            android:label="${appLabel}"
+            android:icon="@mipmap/ic_launcher_amber"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="dev.riflay.riflay.LauncherPlumPop"
+            android:targetActivity=".MainActivity"
+            android:label="${appLabel}"
+            android:icon="@mipmap/ic_launcher_plum_pop"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="dev.riflay.riflay.LauncherCreamMix"
+            android:targetActivity=".MainActivity"
+            android:label="${appLabel}"
+            android:icon="@mipmap/ic_launcher_cream_mix"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <service android:name="com.ryanheise.audioservice.AudioService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="true" tools:ignore="Instantiatable">

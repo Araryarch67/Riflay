@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/l10n/generated/app_localizations.dart';
+import 'package:riflay/platform/app_icons.dart';
 import 'package:riflay/platform/host.dart';
 import 'package:riflay/services/layout_prefs.dart';
 import 'package:riflay/services/splash_window.dart';
@@ -12,12 +13,13 @@ import 'package:riflay/ui/widgets/startup_splash.dart';
 
 const _home = ValueKey('home');
 
-Widget _app(Future<void> ready, {bool intro = true}) => MaterialApp(
+Widget _app(Future<void> ready, {bool intro = true, AppIconStyle iconStyle = AppIconStyle.original}) => MaterialApp(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: StartupSplash(
     ready: ready,
     intro: intro,
+    iconStyle: iconStyle,
     child: const SizedBox(key: _home),
   ),
 );
@@ -65,6 +67,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(_home), findsOneWidget);
     expect(find.byKey(const ValueKey('intro')), findsNothing);
+  });
+
+  testWidgets('animates the selected icon and still hands off to Home', (tester) async {
+    await tester.pumpWidget(_app(Future<void>.value(), iconStyle: AppIconStyle.creamMix));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 850));
+    final art = tester.widget<Image>(find.byType(Image));
+    expect((art.image as AssetImage).assetName, 'assets/icon/launcher/creamMix.png');
+    expect(find.byKey(_home), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.byKey(_home), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
   });
 
   testWidgets('a click skips to the end', (tester) async {

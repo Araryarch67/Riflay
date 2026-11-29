@@ -2464,5 +2464,16 @@
   "removeMyChordFile": "自分のコードファイルを削除",
   "chooseChordFile": "ChordProファイルを選ぶ",
   "yourChordsInUse": "自分のコードを使ってる",
-  "chordsNotFound": "この曲のコードがありません: ChordProファイルを追加するか、この端末のファイルから再生してください"
+  "chordsNotFound": "この曲のコードがありません: ChordProファイルを追加するか、この端末のファイルから再生してください",
+  "appIcon": "アプリアイコン",
+  "appIconSubtitle": "ホーム画面の Riflay アイコンを選びます。",
+  "appIconOriginal": "オリジナル",
+  "appIconViolet": "バイオレット",
+  "appIconMidnight": "ミッドナイトブルー",
+  "appIconJade": "ジェイドグリーン",
+  "appIconRose": "ダスティローズ",
+  "appIconAmber": "アンバー",
+  "appIconPlumPop": "プラムポップ",
+  "appIconCreamMix": "クリームミックス",
+  "appIconFailed": "アプリアイコンを変更できませんでした。"
 }

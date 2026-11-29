@@ -13,6 +13,9 @@ import 'web_storage.dart';
 /// over a WebSocket. It has none of what needs the device itself: files, the mpv sound engine, a Google or Spotify
 /// session, the local network or other apps. Hide a control whose feature is off; never leave it dead.
 abstract final class Features {
+  /// Changing the system launcher icon is supported on Android and iOS.
+  static bool get appIcon => Host.isAndroid || Host.isIOS;
+
   /// A browser controls its own forward proxy; native app requests can configure one.
   static bool get networkProxy => !Host.isWeb;
 

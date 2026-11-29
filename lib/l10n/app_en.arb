@@ -4184,5 +4184,16 @@
   "removeMyChordFile": "Remove my chord file",
   "chooseChordFile": "Choose a ChordPro file",
   "yourChordsInUse": "Your chords are in use",
-  "chordsNotFound": "No chords for this song: add a ChordPro file, or play it from a file on this device"
+  "chordsNotFound": "No chords for this song: add a ChordPro file, or play it from a file on this device",
+  "appIcon": "App icon",
+  "appIconSubtitle": "Choose the Riflay icon on your home screen.",
+  "appIconOriginal": "Original",
+  "appIconViolet": "Violet",
+  "appIconMidnight": "Midnight blue",
+  "appIconJade": "Jade green",
+  "appIconRose": "Dusty rose",
+  "appIconAmber": "Amber",
+  "appIconPlumPop": "Plum Pop",
+  "appIconCreamMix": "Cream Mix",
+  "appIconFailed": "Couldn't change the app icon."
 }

@@ -8273,4 +8273,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chordsNotFound => 'No chords for this song: add a ChordPro file, or play it from a file on this device';
+
+  @override
+  String get appIcon => 'App icon';
+
+  @override
+  String get appIconSubtitle => 'Choose the Riflay icon on your home screen.';
+
+  @override
+  String get appIconOriginal => 'Original';
+
+  @override
+  String get appIconViolet => 'Violet';
+
+  @override
+  String get appIconMidnight => 'Midnight blue';
+
+  @override
+  String get appIconJade => 'Jade green';
+
+  @override
+  String get appIconRose => 'Dusty rose';
+
+  @override
+  String get appIconAmber => 'Amber';
+
+  @override
+  String get appIconPlumPop => 'Plum Pop';
+
+  @override
+  String get appIconCreamMix => 'Cream Mix';
+
+  @override
+  String get appIconFailed => 'Couldn\'t change the app icon.';
 }

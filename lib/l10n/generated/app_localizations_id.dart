@@ -8213,4 +8213,37 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get chordsNotFound =>
       'Belum ada chord untuk lagu ini: tambahkan file ChordPro, atau putar dari file di perangkat ini';
+
+  @override
+  String get appIcon => 'Ikon aplikasi';
+
+  @override
+  String get appIconSubtitle => 'Pilih ikon Riflay di layar utama.';
+
+  @override
+  String get appIconOriginal => 'Asli';
+
+  @override
+  String get appIconViolet => 'Ungu';
+
+  @override
+  String get appIconMidnight => 'Biru malam';
+
+  @override
+  String get appIconJade => 'Hijau giok';
+
+  @override
+  String get appIconRose => 'Mawar';
+
+  @override
+  String get appIconAmber => 'Amber';
+
+  @override
+  String get appIconPlumPop => 'Plum Pop';
+
+  @override
+  String get appIconCreamMix => 'Cream Mix';
+
+  @override
+  String get appIconFailed => 'Ikon aplikasi gagal diganti.';
 }

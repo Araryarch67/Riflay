@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../platform/app_icons.dart';
 import '../../platform/host.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/splash_window.dart';
@@ -12,10 +13,17 @@ import 'desktop_intro.dart';
 /// Shows the app mark while the library loads, once per launch: on native apps with full motion the animated
 /// [DesktopIntro] (in its own see-through window where [SplashWindow] made one), otherwise the plain mark briefly.
 class StartupSplash extends StatefulWidget {
-  const StartupSplash({super.key, required this.ready, required this.child, this.intro});
+  const StartupSplash({
+    super.key,
+    required this.ready,
+    required this.child,
+    this.intro,
+    this.iconStyle = AppIconStyle.original,
+  });
 
   final Future<void> ready;
   final Widget child;
+  final AppIconStyle iconStyle;
 
   /// Whether to play the animated intro; by default on native apps with full motion (Reduced, Off and
   /// Lightweight keep the plain mark).
@@ -70,6 +78,7 @@ class _StartupSplashState extends State<StartupSplash> {
     if (_intro) {
       return DesktopIntro(
         ready: widget.ready,
+        iconStyle: widget.iconStyle,
         transparent: _window,
         onFirstFrame: _window ? SplashWindow.show : null,
         beforeApp: _window ? SplashWindow.close : null,
@@ -82,7 +91,11 @@ class _StartupSplashState extends State<StartupSplash> {
         : ColoredBox(
             color: AppColors.of(context).background,
             child: Center(
-              child: Semantics(label: 'Riflay', image: true, child: const AppLogo(size: 96)),
+              child: Semantics(
+                label: 'Riflay',
+                image: true,
+                child: LauncherLogo(style: widget.iconStyle, size: 96),
+              ),
             ),
           );
   }

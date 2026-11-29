@@ -153,6 +153,8 @@ flutter:
     - assets/taskbar/
     # The tray icon on computers (lib/platform/tray_io.dart): PNG for Linux and macOS, ICO for Windows.
     - assets/tray/
+    # Mobile launch animation follows the selected launcher icon.
+    - assets/icon/launcher/
 
   fonts:
     # Riflay's typefaces (SIL Open Font License, see assets/fonts/*OFL.txt): bundled, never fetched at runtime.

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../platform/app_icons.dart';
+import '../../platform/features.dart';
 import '../../platform/host.dart';
 import '../../services/appearance.dart';
 import '../../services/layout_prefs.dart';
@@ -29,6 +32,7 @@ class AppearanceSettings extends StatelessWidget {
       listenable: Listenable.merge([look, LayoutPrefs.instance]),
       builder: (context, _) => SettingsCard(
         children: [
+          if (Features.appIcon) const _LauncherIconTile(),
           ListTile(leading: const Icon(Icons.dark_mode_outlined), title: Text(tr.theme)),
           // The whole width, not under the tile's icon: two or more cards a row even on a phone.
           Padding(
@@ -440,6 +444,77 @@ class _FontDialogState extends State<_FontDialog> {
         ),
       ),
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel))],
+    );
+  }
+}
+
+class _LauncherIconTile extends StatefulWidget {
+  const _LauncherIconTile();
+
+  @override
+  State<_LauncherIconTile> createState() => _LauncherIconTileState();
+}
+
+class _LauncherIconTileState extends State<_LauncherIconTile> {
+  AppIconStyle? _current;
+  bool _changing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final style = await AppIcons.current();
+      if (mounted) setState(() => _current = style);
+    } on PlatformException catch (error) {
+      debugPrint('App icon setting unavailable: ${error.code}');
+    } on MissingPluginException {
+      // The running app may predate this channel after a Dart-only reload.
+    }
+  }
+
+  Future<void> _choose(AppIconStyle style) async {
+    if (_changing || _current == style) return;
+    setState(() => _changing = true);
+    try {
+      await AppIcons.set(style);
+      if (mounted) setState(() => _current = style);
+    } on PlatformException catch (error) {
+      debugPrint('App icon update failed: ${error.code}');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.appIconFailed)));
+      await _load();
+    } on MissingPluginException {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.appIconFailed)));
+    } finally {
+      if (mounted) setState(() => _changing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _current;
+    if (current == null) return const SizedBox.shrink();
+    return SettingTile(
+      icon: Icons.apps_rounded,
+      title: Text(tr.appIcon),
+      subtitle: Text(tr.appIconSubtitle, style: settingsMuted(context)),
+      control: OptionPicker<AppIconStyle>(
+        value: current,
+        options: [
+          (AppIconStyle.original, tr.appIconOriginal),
+          (AppIconStyle.violet, tr.appIconViolet),
+          (AppIconStyle.midnight, tr.appIconMidnight),
+          (AppIconStyle.jade, tr.appIconJade),
+          (AppIconStyle.rose, tr.appIconRose),
+          (AppIconStyle.amber, tr.appIconAmber),
+          (AppIconStyle.plumPop, tr.appIconPlumPop),
+          (AppIconStyle.creamMix, tr.appIconCreamMix),
+        ],
+        onChanged: _changing ? null : _choose,
+      ),
     );
   }
 }

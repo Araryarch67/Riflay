@@ -2471,5 +2471,16 @@
   "removeMyChordFile": "Hapus file chordku",
   "chooseChordFile": "Pilih file ChordPro",
   "yourChordsInUse": "Chordmu sedang dipakai",
-  "chordsNotFound": "Belum ada chord untuk lagu ini: tambahkan file ChordPro, atau putar dari file di perangkat ini"
+  "chordsNotFound": "Belum ada chord untuk lagu ini: tambahkan file ChordPro, atau putar dari file di perangkat ini",
+  "appIcon": "Ikon aplikasi",
+  "appIconSubtitle": "Pilih ikon Riflay di layar utama.",
+  "appIconOriginal": "Asli",
+  "appIconViolet": "Ungu",
+  "appIconMidnight": "Biru malam",
+  "appIconJade": "Hijau giok",
+  "appIconRose": "Mawar",
+  "appIconAmber": "Amber",
+  "appIconPlumPop": "Plum Pop",
+  "appIconCreamMix": "Cream Mix",
+  "appIconFailed": "Ikon aplikasi gagal diganti."
 }

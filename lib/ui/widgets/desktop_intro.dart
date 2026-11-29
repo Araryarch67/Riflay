@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../platform/app_icons.dart';
 import '../theme.dart';
 import 'app_logo.dart';
 
@@ -24,6 +25,7 @@ class DesktopIntro extends StatefulWidget {
     required this.ready,
     required this.child,
     this.transparent = false,
+    this.iconStyle = AppIconStyle.original,
     this.onFirstFrame,
     this.beforeApp,
     this.afterApp,
@@ -32,6 +34,7 @@ class DesktopIntro extends StatefulWidget {
   final Future<void> ready;
   final Widget child;
   final bool transparent;
+  final AppIconStyle iconStyle;
   final VoidCallback? onFirstFrame;
   final Future<void> Function()? beforeApp;
   final VoidCallback? afterApp;
@@ -137,6 +140,8 @@ class _DesktopIntroState extends State<DesktopIntro> with TickerProviderStateMix
             builder: (context, _) {
               final ms = _clock.value * _end;
               final exit = Curves.easeInCubic.transform(_seg(ms, _hold.toDouble(), _end.toDouble()));
+              final chevron = LauncherLogo.chevronFor(widget.iconStyle);
+              final breathe = breath?.value ?? 0;
               final body = Center(
                 child: Transform.scale(
                   // Alone on the desktop it is drawn larger: the window around it is all there is to see.
@@ -144,14 +149,34 @@ class _DesktopIntroState extends State<DesktopIntro> with TickerProviderStateMix
                   child: SizedBox(
                     width: 360,
                     height: 360,
-                    child: CustomPaint(
-                      painter: _IntroPainter(
-                        ms: ms,
-                        breath: breath?.value ?? 0,
-                        light: colors.textPrimary,
-                        accent: colors.accent,
-                        shadow: widget.transparent,
-                      ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      alignment: Alignment.center,
+                      children: [
+                        CustomPaint(
+                          painter: _IntroPainter(
+                            ms: ms,
+                            breath: breathe,
+                            light: colors.textPrimary,
+                            accent: LauncherLogo.accentFor(widget.iconStyle, colors.accent),
+                            shadow: widget.transparent,
+                            chevron: chevron,
+                          ),
+                        ),
+                        if (chevron == null)
+                          Center(
+                            child: _ArtIntro(
+                              style: widget.iconStyle,
+                              ms: ms,
+                              breath: breathe,
+                              shine: Color.lerp(
+                                Colors.white,
+                                LauncherLogo.accentFor(widget.iconStyle, colors.accent),
+                                0.3,
+                              )!,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -169,6 +194,72 @@ class _DesktopIntroState extends State<DesktopIntro> with TickerProviderStateMix
   }
 }
 
+/// The impact's kick: a damped spring (overshoots, dips once, settles).
+double _punch(double ms) {
+  final t = _seg(ms, _impact, _impact + 380);
+  return t > 0 ? 0.08 * math.exp(-5 * t) * math.sin(3 * math.pi * t) : 0.0;
+}
+
+/// An illustrated icon's intro, in the mark's rhythm: it opens from a circle in the middle, kicks at the impact
+/// with the ring, then a glint sweeps across it.
+class _ArtIntro extends StatelessWidget {
+  const _ArtIntro({required this.style, required this.ms, required this.breath, required this.shine});
+
+  final AppIconStyle style;
+  final double ms, breath;
+  final Color shine;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = Curves.easeInOutCubic.transform(_seg(ms, 150, 1100));
+    final glint = _seg(ms, _impact + 120, _impact + 560);
+    // The band crosses from beyond one corner to beyond the other.
+    final x = -1.6 + 3.2 * Curves.easeInOut.transform(glint);
+    return Transform.scale(
+      scale: (0.9 + 0.1 * open) * (1 + _punch(ms)) * (1 + 0.025 * breath),
+      child: ClipPath(
+        clipper: _Iris(open),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(_markSize * .19),
+          child: Stack(
+            children: [
+              LauncherLogo(style: style, size: _markSize),
+              if (glint > 0 && glint < 1)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment(x - 0.6, -1),
+                        end: Alignment(x + 0.6, 1),
+                        colors: [shine.withValues(alpha: 0), shine.withValues(alpha: 0.55), shine.withValues(alpha: 0)],
+                        stops: const [0.4, 0.5, 0.6], // a thin band, like the mark's glint
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A circle from the middle, [open] of the way to covering the whole box.
+class _Iris extends CustomClipper<Path> {
+  const _Iris(this.open);
+
+  final double open;
+
+  @override
+  Path getClip(Size size) =>
+      Path()
+        ..addOval(Rect.fromCircle(center: size.center(Offset.zero), radius: open * size.longestSide * math.sqrt1_2));
+
+  @override
+  bool shouldReclip(_Iris old) => old.open != open;
+}
+
 /// 0 before [a], 1 after [b], linear between.
 double _seg(double ms, double a, double b) => ((ms - a) / (b - a)).clamp(0.0, 1.0);
 
@@ -179,6 +270,7 @@ class _IntroPainter extends CustomPainter {
     required this.light,
     required this.accent,
     required this.shadow,
+    required this.chevron,
   });
 
   final double ms, breath;
@@ -186,6 +278,9 @@ class _IntroPainter extends CustomPainter {
 
   /// On a see-through window: a soft shadow keeps the mark readable on any wallpaper.
   final bool shadow;
+
+  /// The right chevron's colour; null draws no mark (an illustrated icon is shown over the ring instead).
+  final Color? chevron;
 
   static final _pieces = [LogoMark.left, LogoMark.top, LogoMark.bottom, LogoMark.right];
 
@@ -199,11 +294,11 @@ class _IntroPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     _ring(canvas, center);
+    final chevron = this.chevron;
+    if (chevron == null) return;
 
     // Punch: a damped spring kicked at the impact (overshoots, dips once, settles).
-    final pt = _seg(ms, _impact, _impact + 380);
-    final punch = pt > 0 ? 0.08 * math.exp(-5 * pt) * math.sin(3 * math.pi * pt) : 0.0;
-    final scale = (1 + punch) * (1 + 0.025 * breath);
+    final scale = (1 + _punch(ms)) * (1 + 0.025 * breath);
 
     canvas
       ..save()
@@ -257,7 +352,7 @@ class _IntroPainter extends CustomPainter {
   /// outline fades.
   void _drawPiece(Canvas canvas, int i) {
     final piece = _pieces[i];
-    final color = identical(piece, LogoMark.right) ? AppLogo.accent : light;
+    final color = identical(piece, LogoMark.right) ? chevron! : light; // only called once [paint] has a chevron
     final drawn = Curves.easeInOutCubic.transform(_seg(ms, i * _drawEvery, i * _drawEvery + _drawFor));
     final filled = Curves.easeOutCubic.transform(
       _seg(ms, _fillFrom + i * _fillEvery, _fillFrom + i * _fillEvery + _fillFor),
@@ -329,5 +424,10 @@ class _IntroPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_IntroPainter old) =>
-      old.ms != ms || old.breath != breath || old.light != light || old.accent != accent || old.shadow != shadow;
+      old.ms != ms ||
+      old.breath != breath ||
+      old.light != light ||
+      old.accent != accent ||
+      old.shadow != shadow ||
+      old.chevron != chevron;
 }
