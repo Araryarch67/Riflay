@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../platform/features.dart';
 import '../../platform/host.dart';
+import '../../services/layout_prefs.dart';
 import '../../services/listen_together/listen_together.dart';
 import '../../services/listen_together/protocol.dart';
 import '../../services/listen_together/transport.dart';
@@ -14,7 +15,6 @@ import '../../services/player_controller.dart';
 import '../navigation.dart';
 import 'listen_qr.dart';
 import '../shell_scope.dart';
-import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../../services/language.dart';
@@ -56,9 +56,9 @@ class ListenTogetherButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: ActionChip(
               visualDensity: VisualDensity.compact,
-              backgroundColor: AppColors.accent.withValues(alpha: 0.18),
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
               side: BorderSide.none,
-              avatar: Icon(Icons.group_rounded, size: 16, color: AppColors.accent),
+              avatar: Icon(Icons.group_rounded, size: 16, color: Theme.of(context).colorScheme.onSecondaryContainer),
               label: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 150),
                 child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -212,6 +212,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
       listenable: session,
       builder: (context, _) {
         final text = Theme.of(context).textTheme;
+        final cs = Theme.of(context).colorScheme;
         final body = switch (session.role) {
           ListenRole.none => _idle(context),
           ListenRole.host => _hosting(context, session),
@@ -231,34 +232,33 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                tr.listenTogether,
-                                style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+                        Text(tr.listenTogether, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 16),
+                        if (problem != null) ...[
+                          Card.filled(
+                            margin: EdgeInsets.zero,
+                            color: cs.errorContainer,
+                            shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(16)),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(Icons.info_outline_rounded, color: cs.onErrorContainer),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(problem, style: text.bodyMedium?.copyWith(color: cs.onErrorContainer)),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         body,
                         if (session.role != ListenRole.none) ...[
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 12),
                           _RoomChatEntry(session: session),
-                        ],
-                        if (problem != null) ...[
-                          const SizedBox(height: 16),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.info_outline_rounded, size: 18, color: AppColors.textSecondary),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(problem, style: text.bodyMedium?.copyWith(color: AppColors.textSecondary)),
-                              ),
-                            ],
-                          ),
                         ],
                       ],
                     ),
@@ -272,9 +272,65 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
     );
   }
 
+  /// One block of the page: a tonal Material 3 card with an optional title.
+  Widget _card(BuildContext context, {String? title, Widget? trailing, required List<Widget> children, Color? color}) {
+    final text = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return Card.filled(
+      margin: const EdgeInsets.only(bottom: 12),
+      color: color ?? cs.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(title, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+                  ),
+                  ?trailing,
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// A person in the room: their initial in a tonal circle, and a Host badge on the host.
+  Widget _person(BuildContext context, String name, {bool host = false}) {
+    final cs = Theme.of(context).colorScheme;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        backgroundColor: host ? cs.primaryContainer : cs.secondaryContainer,
+        foregroundColor: host ? cs.onPrimaryContainer : cs.onSecondaryContainer,
+        child: host
+            ? const Icon(Icons.headphones_rounded, size: 20)
+            : Text(name.isEmpty ? '?' : name.characters.first.toUpperCase()),
+      ),
+      title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: host
+          ? Badge(
+              label: Text(tr.host),
+              backgroundColor: cs.primary,
+              textColor: cs.onPrimary,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            )
+          : null,
+    );
+  }
+
   Widget _idle(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final muted = text.bodyMedium?.copyWith(color: AppColors.textSecondary);
+    final cs = Theme.of(context).colorScheme;
+    final muted = text.bodyMedium?.copyWith(color: cs.onSurfaceVariant);
     // A Wi-Fi code needs the local network, which the web build can't reach.
     final canCode = switch (ListenTogether.modeForCode(_code.text.trim())) {
       null => false,
@@ -283,112 +339,120 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
     };
     final internet = _mode == ListenMode.internet;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(tr.listenTogetherIntro, style: muted),
-        const SizedBox(height: 20),
-        TextField(
-          controller: _name,
-          focusNode: _nameFocus,
-          textCapitalization: TextCapitalization.words,
-          maxLength: 24,
-          onChanged: (_) => setState(() => _nameMissing = false),
-          onSubmitted: (_) => _saveName(),
-          decoration: InputDecoration(
-            labelText: tr.yourName,
-            helperText: tr.yourNameHelper,
-            errorText: _nameMissing && _who.isEmpty ? tr.enterNameFirst : null,
-            counterText: '',
-          ),
+        _card(
+          context,
+          title: tr.startSession,
+          children: [
+            Text(tr.listenTogetherIntro, style: muted),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _name,
+              focusNode: _nameFocus,
+              textCapitalization: TextCapitalization.words,
+              maxLength: 24,
+              onChanged: (_) => setState(() => _nameMissing = false),
+              onSubmitted: (_) => _saveName(),
+              decoration: InputDecoration(
+                labelText: tr.yourName,
+                prefixIcon: const Icon(Icons.person_outline_rounded),
+                helperText: tr.yourNameHelper,
+                errorText: _nameMissing && _who.isEmpty ? tr.enterNameFirst : null,
+                counterText: '',
+              ),
+            ),
+            if (Features.listenOnLan) ...[
+              const SizedBox(height: 16),
+              SegmentedButton<ListenMode>(
+                segments: [
+                  ButtonSegment(value: ListenMode.wifi, icon: const Icon(Icons.wifi_rounded), label: Text(tr.sameWifi)),
+                  ButtonSegment(
+                    value: ListenMode.internet,
+                    icon: const Icon(Icons.public_rounded),
+                    label: Text(tr.anywhere),
+                  ),
+                ],
+                selected: {_mode},
+                onSelectionChanged: _busy ? null : (v) => _setMode(v.first),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(internet ? tr.anywhereNote : tr.sameWifiNote, style: muted),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), shape: const StadiumBorder()),
+              onPressed: _busy ? null : _start,
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(tr.startSession),
+            ),
+          ],
         ),
-        if (Features.listenOnLan) ...[
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<ListenMode>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: ListenMode.wifi, label: Text(tr.sameWifi)),
-                ButtonSegment(
-                  value: ListenMode.internet,
-                  label: Row(mainAxisSize: MainAxisSize.min, children: [Text(tr.anywhere)]),
+        _card(
+          context,
+          title: tr.join,
+          trailing: FilledButton.tonalIcon(
+            onPressed: _busy ? null : _scan,
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+            label: Text(tr.scanQr),
+          ),
+          children: [
+            if (Features.listenOnLan) ...[
+              Text(tr.onThisWifi, style: text.titleSmall),
+              const SizedBox(height: 4),
+              if (_nearby.isEmpty)
+                Row(
+                  children: [
+                    const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(tr.lookingForSessions, style: muted)),
+                  ],
+                )
+              else
+                for (final s in _nearby)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      backgroundColor: cs.secondaryContainer,
+                      foregroundColor: cs.onSecondaryContainer,
+                      child: const Icon(Icons.group_rounded),
+                    ),
+                    title: Text(s.hostName),
+                    subtitle: Text(tr.tapToJoin),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    enabled: !_busy,
+                    onTap: () => _join(s.code),
+                  ),
+              const SizedBox(height: 16),
+            ],
+            Text(tr.haveACode, style: text.titleSmall),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _code,
+                    maxLength: 11,
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9-]')), _UpperCase()],
+                    style: const TextStyle(letterSpacing: 4, fontWeight: FontWeight.w600),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => canCode && !_busy ? _join(_code.text.trim()) : null,
+                    decoration: InputDecoration(
+                      hintText: tr.sessionCodeHint,
+                      prefixIcon: const Icon(Icons.tag_rounded),
+                      counterText: '',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(88, 52), shape: const StadiumBorder()),
+                  onPressed: canCode && !_busy ? () => _join(_code.text.trim()) : null,
+                  child: Text(tr.join),
                 ),
               ],
-              selected: {_mode},
-              onSelectionChanged: _busy ? null : (v) => _setMode(v.first),
-            ),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Text(internet ? tr.anywhereNote : tr.sameWifiNote, style: muted),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.inverse,
-              foregroundColor: AppColors.onInverse,
-              minimumSize: const Size.fromHeight(52),
-            ),
-            onPressed: _busy ? null : _start,
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(tr.startSession),
-          ),
-        ),
-        const SizedBox(height: 32),
-        Text(tr.join, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _busy ? null : _scan,
-          icon: const Icon(Icons.qr_code_scanner_rounded),
-          label: Text(tr.scanQr),
-        ),
-        if (Features.listenOnLan) ...[
-          const SizedBox(height: 16),
-          Text(tr.onThisWifi, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          if (_nearby.isEmpty)
-            Text(tr.lookingForSessions, style: muted)
-          else
-            for (final s in _nearby)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.hover,
-                  child: Icon(Icons.group_rounded, color: AppColors.textPrimary),
-                ),
-                title: Text(s.hostName),
-                subtitle: Text(tr.tapToJoin),
-                enabled: !_busy,
-                onTap: () => _join(s.code),
-              ),
-        ],
-        const SizedBox(height: 16),
-        Text(tr.haveACode, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _code,
-                maxLength: 11,
-                textCapitalization: TextCapitalization.characters,
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9-]')), _UpperCase()],
-                style: const TextStyle(letterSpacing: 4, fontWeight: FontWeight.w700),
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => canCode && !_busy ? _join(_code.text.trim()) : null,
-                decoration: InputDecoration(hintText: tr.sessionCodeHint, counterText: ''),
-              ),
-            ),
-            const SizedBox(width: 12),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.inverse,
-                foregroundColor: AppColors.onInverse,
-                minimumSize: const Size(80, 48),
-              ),
-              onPressed: canCode && !_busy ? () => _join(_code.text.trim()) : null,
-              child: Text(tr.join),
             ),
           ],
         ),
@@ -398,71 +462,93 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
 
   Widget _hosting(BuildContext context, ListenTogether s) {
     final text = Theme.of(context).textTheme;
-    final muted = text.bodyMedium?.copyWith(color: AppColors.textSecondary);
+    final cs = Theme.of(context).colorScheme;
+    final muted = text.bodyMedium?.copyWith(color: cs.onSurfaceVariant);
     final code = s.code ?? '';
     final internet = s.mode == ListenMode.internet;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!internet) const FirewallNotice(),
-        Text(internet ? tr.joinCodeAnywhere : tr.joinCodeWifi, style: muted),
-        const SizedBox(height: 16),
-        Row(
+        // The code is the thing to hand over: its own tonal card.
+        _card(
+          context,
+          color: cs.secondaryContainer,
           children: [
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: SelectableText(
-                  internet ? code : _spaced(code),
-                  maxLines: 1,
-                  style: text.displaySmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: internet ? 2 : 4),
+            Row(
+              children: [
+                Icon(internet ? Icons.public_rounded : Icons.wifi_rounded, size: 18, color: cs.onSecondaryContainer),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    internet ? tr.joinCodeAnywhere : tr.joinCodeWifi,
+                    style: text.bodyMedium?.copyWith(color: cs.onSecondaryContainer),
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: SelectableText(
+                internet ? code : _spaced(code),
+                maxLines: 1,
+                style: text.displaySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: internet ? 2 : 4,
+                  color: cs.onSecondaryContainer,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.icon(
+                onPressed: code.isEmpty
+                    ? null
+                    : () => showDialog<void>(
+                        context: context,
+                        builder: (_) => ListenQrDialog(code: code),
+                      ),
+                icon: const Icon(Icons.qr_code_rounded),
+                label: Text(tr.showQr),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: code.isEmpty
-              ? null
-              : () => showDialog<void>(
-                  context: context,
-                  builder: (_) => ListenQrDialog(code: code),
-                ),
-          icon: const Icon(Icons.qr_code_rounded),
-          label: Text(tr.showQr),
+        _card(
+          context,
+          title: tr.listening,
+          trailing: s.listeners.isEmpty ? null : _count(context, s.listeners.length),
+          children: [
+            if (s.listeners.isEmpty)
+              Text(tr.nobodyJoined, style: muted)
+            else
+              for (final name in s.listeners) _person(context, name),
+          ],
         ),
-        const SizedBox(height: 24),
-        Text(tr.listening, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        if (s.listeners.isEmpty)
-          Text(tr.nobodyJoined, style: muted)
-        else
-          for (final name in s.listeners)
-            ListTile(
+        _card(
+          context,
+          children: [
+            SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: const Icon(Icons.person_outline_rounded),
-              title: Text(name),
+              title: Text(tr.letFriendsAdd),
+              subtitle: Text(tr.letFriendsAddSubtitle),
+              value: s.suggestionsAllowed,
+              onChanged: (v) => s.setSuggestionsAllowed(v),
             ),
-        const SizedBox(height: 16),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr.letFriendsAdd),
-          subtitle: Text(tr.letFriendsAddSubtitle),
-          value: s.suggestionsAllowed,
-          onChanged: (v) => s.setSuggestionsAllowed(v),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr.letFriendsSeek),
+              subtitle: Text(tr.letFriendsSeekSubtitle),
+              value: s.seekingAllowed,
+              onChanged: s.setSeekingAllowed,
+            ),
+            const SizedBox(height: 8),
+            Text(tr.youPickSongs, style: muted),
+          ],
         ),
-        const SizedBox(height: 16),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(tr.letFriendsSeek),
-          subtitle: Text(tr.letFriendsSeekSubtitle),
-          value: s.seekingAllowed,
-          onChanged: s.setSeekingAllowed,
-        ),
-        Text(tr.youPickSongs, style: muted),
-        const SizedBox(height: 24),
         _leaveButton(s, tr.endSession),
       ],
     );
@@ -470,65 +556,56 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
 
   Widget _guest(BuildContext context, ListenTogether s) {
     final text = Theme.of(context).textTheme;
-    final muted = text.bodyMedium?.copyWith(color: AppColors.textSecondary);
+    final cs = Theme.of(context).colorScheme;
+    final muted = text.bodyMedium?.copyWith(color: cs.onSurfaceVariant);
     final host = s.hostName ?? 'a friend';
     final now = s.hostTrack;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (s.mode == ListenMode.wifi) const FirewallNotice(),
-        Row(
+        _card(
+          context,
+          title: tr.listeningWith(host),
           children: [
-            Flexible(
-              child: Text(
-                tr.listeningWith(host),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-              ),
-            ),
+            if (now == null) Text(tr.waitingForHost(host), style: muted) else _SongTile(song: now, size: 72, big: true),
+            if (s.hostPlayingUnshareable) ...[
+              const SizedBox(height: 12),
+              Text(tr.hostPlayingOwnFiles(host), style: muted),
+            ],
+            const SizedBox(height: 12),
+            Text(s.suggestionsAllowed ? tr.playGoesToHostQueue(host) : tr.hostNotTakingSongs(host), style: muted),
           ],
         ),
-        const SizedBox(height: 16),
-        if (now == null) Text(tr.waitingForHost(host), style: muted) else _SongTile(song: now, size: 72, big: true),
-        if (s.hostPlayingUnshareable) ...[const SizedBox(height: 12), Text(tr.hostPlayingOwnFiles(host), style: muted)],
-        const SizedBox(height: 16),
-        Text(s.suggestionsAllowed ? tr.playGoesToHostQueue(host) : tr.hostNotTakingSongs(host), style: muted),
-        const SizedBox(height: 24),
-        Text(tr.listening, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          leading: const Icon(Icons.headphones_rounded),
-          title: Text(host),
-          subtitle: Text(tr.host),
+        _card(
+          context,
+          title: tr.listening,
+          trailing: _count(context, s.listeners.length + 1),
+          children: [_person(context, host, host: true), for (final name in s.listeners) _person(context, name)],
         ),
-        for (final name in s.listeners)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            leading: const Icon(Icons.person_outline_rounded),
-            title: Text(name),
+        if (s.upNext.isNotEmpty)
+          _card(
+            context,
+            title: tr.upNext,
+            children: [for (final song in s.upNext) _SongTile(song: song, size: 44)],
           ),
-        if (s.upNext.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          Text(tr.upNext, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          for (final song in s.upNext) _SongTile(song: song, size: 44),
-        ],
-        const SizedBox(height: 24),
-        Text(s.seekingAllowed ? tr.seekForEveryone : tr.onlyHostSeeks, style: muted),
-        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+          child: Text(s.seekingAllowed ? tr.seekForEveryone : tr.onlyHostSeeks, style: muted),
+        ),
         _leaveButton(s, tr.leave),
       ],
     );
   }
 
-  Widget _leaveButton(ListenTogether s, String label) => OutlinedButton(
-    style: OutlinedButton.styleFrom(minimumSize: const Size(140, 48)),
-    onPressed: () => s.leave(),
-    child: Text(label),
+  Widget _leaveButton(ListenTogether s, String label) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(minimumSize: const Size(140, 48), shape: const StadiumBorder()),
+      onPressed: () => s.leave(),
+      icon: const Icon(Icons.logout_rounded),
+      label: Text(label),
+    ),
   );
 
   static String _spaced(String code) => code.split('').join(' ');
@@ -589,7 +666,7 @@ class _FirewallNoticeState extends State<FirewallNotice> {
       padding: const EdgeInsets.only(bottom: 16),
       child: Material(
         color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: LayoutPrefs.corner(16),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -642,28 +719,22 @@ class _RoomChatEntry extends StatelessWidget {
     final preview = latest == null ? tr.roomChatEmpty : '${latest.name}: ${latest.text}';
 
     return Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(20),
+      color: colors.surfaceContainer,
+      borderRadius: LayoutPrefs.corner(28),
       clipBehavior: Clip.antiAlias,
       child: ListTile(
-        leading: const Icon(Icons.chat_bubble_outline_rounded),
-        title: Text(tr.roomChat, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+        leading: CircleAvatar(
+          backgroundColor: colors.tertiaryContainer,
+          foregroundColor: colors.onTertiaryContainer,
+          child: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+        ),
+        title: Text(tr.roomChat, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (messages.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(999)),
-                child: Text(
-                  '${messages.length}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+            if (messages.isNotEmpty) _count(context, messages.length),
             const SizedBox(width: 4),
             const Icon(Icons.chevron_right_rounded),
           ],
@@ -721,7 +792,7 @@ class _ListenTogetherChatPageState extends State<ListenTogetherChatPage> {
               children: [
                 Text(tr.roomChat),
                 if (widget.session.code case final code?)
-                  Text(code, style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textSecondary)),
+                  Text(code, style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
               ],
             ),
           ),
@@ -782,10 +853,8 @@ class _ListenTogetherChatPageState extends State<ListenTogetherChatPage> {
                           onSubmitted: (_) => _send(),
                           decoration: InputDecoration(
                             hintText: tr.roomChatHint,
-                            filled: true,
                             fillColor: colors.surfaceContainerHigh,
                             counterText: '',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
                           ),
                         ),
                       ),
@@ -834,7 +903,7 @@ class _RoomChatBubble extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.only(top: startsGroup ? 8 : 3),
             child: Material(
-              color: own ? colors.primaryContainer : colors.surfaceContainerHighest,
+              color: own ? colors.primaryContainer : colors.surfaceContainerHigh,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadiusDirectional.only(
                   topStart: Radius.circular(own || !startsGroup ? 20 : 5),
@@ -869,6 +938,12 @@ class _RoomChatBubble extends StatelessWidget {
   }
 }
 
+/// How many, as a Material 3 badge in the primary colour (red is for errors).
+Widget _count(BuildContext context, int count) {
+  final cs = Theme.of(context).colorScheme;
+  return Badge.count(count: count, backgroundColor: cs.primary, textColor: cs.onPrimary);
+}
+
 class _UpperCase extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(TextEditingValue old, TextEditingValue next) =>
@@ -889,7 +964,7 @@ class _SongTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Artwork(track: song.toTrack(), size: size, radius: 4),
+          Artwork(track: song.toTrack(), size: size, radius: 8),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -899,13 +974,13 @@ class _SongTile extends StatelessWidget {
                   song.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: (big ? text.titleMedium : text.bodyLarge)?.copyWith(fontWeight: FontWeight.w700),
+                  style: (big ? text.titleMedium : text.bodyLarge)?.copyWith(fontWeight: FontWeight.w600),
                 ),
                 Text(
                   song.artist,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                  style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
