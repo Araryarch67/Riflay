@@ -658,10 +658,13 @@ TextStyle? settingsHeading(BuildContext context) =>
         ?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700);
 
 class SettingsSection extends StatelessWidget {
-  const SettingsSection({super.key, required this.title, required this.child});
+  const SettingsSection({super.key, required this.title, required this.child, this.trailing});
 
   final String title;
   final Widget child;
+
+  /// At the end of the heading: the section's own action (Reset, Copy).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -669,10 +672,34 @@ class SettingsSection extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text(title, style: settingsHeading(context)),
-        ),
+        if (trailing == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(title, style: settingsHeading(context)),
+          )
+        else
+          // The same gaps as a heading alone: the button's label on the heading's line, its bottom padding the
+          // heading's 8 px gap to the card.
+          Padding(
+            padding: const EdgeInsets.only(left: 16, right: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: Text(title, style: settingsHeading(context))),
+                TextButtonTheme(
+                  data: TextButtonThemeData(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 28),
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.standard,
+                    ).merge(Theme.of(context).textButtonTheme.style),
+                  ),
+                  child: trailing!,
+                ),
+              ],
+            ),
+          ),
         child,
       ],
     ),
