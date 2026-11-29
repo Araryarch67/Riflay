@@ -442,6 +442,13 @@ class ConnectController extends ChangeNotifier {
           final list = List<ConnectTrack>.from(cur.queue)..removeAt(index);
           next = cur.copyWith(queue: list);
         }
+      case ConnectHandoff(:final track, :final positionMs, :final playing):
+        mark('play');
+        mark('seek');
+        mark('queue');
+        final ct = ConnectTrack.of(track.toTrack());
+        next = cur.copyWith(track: ct, queue: [ct], queueIndex: 0, positionMs: positionMs, playing: playing);
+        _remoteAt = now;
       case ConnectSync() || ConnectNext() || ConnectPrevious() || ConnectAdd():
         break;
     }
@@ -466,6 +473,8 @@ class ConnectController extends ChangeNotifier {
   bool setOutputDevice(String deviceId) => send(ConnectSetDevice(deviceId));
   bool setEq({bool? enabled, String? preset}) => send(ConnectSetEq(enabled: enabled, preset: preset));
   bool setBitPerfect(bool on) => send(ConnectSetBitPerfect(on));
+  bool handoffToDesktop(SharedTrack track, Duration position, {required bool playing}) =>
+      send(ConnectHandoff(track, positionMs: position.inMilliseconds, playing: playing));
 
   @override
   void dispose() {

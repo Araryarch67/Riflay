@@ -8437,4 +8437,129 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get choose => 'Pilih';
+
+  @override
+  String get jellyfinTitle => 'Jellyfin';
+
+  @override
+  String get jellyfinSubtitle => 'Streaming audio lossless dan playlist dari server Jellyfin self-hosted';
+
+  @override
+  String get serverOfflinePin => 'Simpan untuk offline';
+
+  @override
+  String serverOfflinePinned(int count) {
+    return '$count lagu disimpan untuk didengar offline';
+  }
+
+  @override
+  String get internetRadioTitle => 'Radio internet';
+
+  @override
+  String get internetRadioSubtitle => 'Dengarkan stasiun radio FLAC lossless dan siaran langsung via Radio Browser';
+
+  @override
+  String get internetRadioSearchHint => 'Cari stasiun radio…';
+
+  @override
+  String get internetRadioFavorites => 'Stasiun favorit';
+
+  @override
+  String get internetRadioStations => 'Stasiun';
+
+  @override
+  String get libraryToolsTitle => 'Alat koleksi';
+
+  @override
+  String get exportPlaylistTitle => 'Ekspor playlist (M3U8 / XSPF)';
+
+  @override
+  String get exportPlaylistSubtitle => 'Simpan playlist ke format standar untuk player lain';
+
+  @override
+  String get noPlaylistsYet => 'Belum ada playlist.';
+
+  @override
+  String get autoOrganizeTitle => 'Rapikan file lokal otomatis';
+
+  @override
+  String get autoOrganizeSubtitle => 'Susun file lagu ke dalam folder berdasarkan tag metadata';
+
+  @override
+  String get autoOrganizePattern => 'Pola folder & nama file';
+
+  @override
+  String get autoOrganizeCopyOnly => 'Salin saja (jangan pindahkan file asli)';
+
+  @override
+  String get autoOrganizeRun => 'Pilih folder tujuan';
+
+  @override
+  String autoOrganizeDone(int count) {
+    return '$count file berhasil dirapikan';
+  }
+
+  @override
+  String get musicBrainzTitle => 'Pencarian metadata MusicBrainz';
+
+  @override
+  String get musicBrainzSubtitle => 'Cari info album, tahun, dan cover dari Cover Art Archive';
+
+  @override
+  String get musicBrainzLookup => 'Cari';
+
+  @override
+  String get customSmartPlaylistsTitle => 'Smart playlist kustom';
+
+  @override
+  String get customSmartPlaylistsSubtitle => 'Buat playlist berbasis aturan dari koleksimu';
+
+  @override
+  String get playlistName => 'Nama playlist';
+
+  @override
+  String get smartRuleValueHint => 'Nilai…';
+
+  @override
+  String get smartRuleMatchAll => 'Cocokkan semua aturan';
+
+  @override
+  String get batchLyricsTitle => 'Unduh lirik offline massal';
+
+  @override
+  String get batchLyricsSubtitle => 'Unduh file .lrc tersinkronisasi untuk koleksi lokalmu';
+
+  @override
+  String get batchLyricsOverwrite => 'Timpa file .lrc yang sudah ada';
+
+  @override
+  String batchLyricsStart(int count) {
+    return 'Unduh untuk $count lagu';
+  }
+
+  @override
+  String batchLyricsDone(int downloaded, int skipped, int notFound) {
+    return 'Selesai: $downloaded disimpan, $skipped dilewati, $notFound tidak ditemukan';
+  }
+
+  @override
+  String get connectHandoffHere => 'Lanjutkan di komputer';
+
+  @override
+  String get musicAlarmTitle => 'Alarm musik';
+
+  @override
+  String get musicAlarmSubtitle => 'Bangun dengan fade-in musik yang lembut';
+
+  @override
+  String get musicAlarmFadeIn => 'Durasi fade-in';
+
+  @override
+  String get musicAlarmCurrentQueue => 'Antrean saat ini';
+
+  @override
+  String get floatingLyricsTitle => 'Lirik melayang mini';
+
+  @override
+  String get floatingLyricsPin => 'Selalu di atas';
 }

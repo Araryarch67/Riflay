@@ -7,8 +7,11 @@ import '../../services/player_controller.dart';
 import '../widgets/menus.dart';
 import '../navigation.dart';
 import '../shell_scope.dart';
+import 'batch_lyrics_page.dart';
 import 'duplicates_page.dart';
+import 'library_tools_page.dart';
 import 'replaygain_scanner_page.dart';
+import 'smart_playlist_builder_page.dart';
 import 'sound_settings.dart';
 import 'spotify_page.dart';
 import 'youtube_music_page.dart';
@@ -170,6 +173,38 @@ class LibrarySettings extends StatelessWidget {
                         location: Locations.settingsTopic('library/library/replaygain'),
                       ),
                     ),
+                  ListTile(
+                    leading: const Icon(Icons.auto_awesome_rounded),
+                    title: Text(tr.customSmartPlaylistsTitle),
+                    subtitle: Text(tr.customSmartPlaylistsSubtitle, style: muted),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => shell.open(
+                      const SmartPlaylistBuilderPage(),
+                      location: Locations.settingsTopic('library/library/smart-playlists'),
+                    ),
+                  ),
+                  if (Features.localLibrary) ...[
+                    ListTile(
+                      leading: const Icon(Icons.lyrics_outlined),
+                      title: Text(tr.batchLyricsTitle),
+                      subtitle: Text(tr.batchLyricsSubtitle, style: muted),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => shell.open(
+                        const BatchLyricsPage(),
+                        location: Locations.settingsTopic('library/library/batch-lyrics'),
+                      ),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.build_outlined),
+                      title: Text(tr.libraryToolsTitle),
+                      subtitle: Text(tr.exportPlaylistSubtitle, style: muted),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => shell.open(
+                        const LibraryToolsPage(),
+                        location: Locations.settingsTopic('library/library/tools'),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

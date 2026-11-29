@@ -15230,6 +15230,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose'**
   String get choose;
+
+  /// No description provided for @jellyfinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Jellyfin'**
+  String get jellyfinTitle;
+
+  /// No description provided for @jellyfinSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream lossless audio and playlists from your self-hosted Jellyfin server'**
+  String get jellyfinSubtitle;
+
+  /// No description provided for @serverOfflinePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin for offline listening'**
+  String get serverOfflinePin;
+
+  /// No description provided for @serverOfflinePinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned {count} tracks for offline listening'**
+  String serverOfflinePinned(int count);
+
+  /// No description provided for @internetRadioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet radio'**
+  String get internetRadioTitle;
+
+  /// No description provided for @internetRadioSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to FLAC lossless and live radio stations from Radio Browser'**
+  String get internetRadioSubtitle;
+
+  /// No description provided for @internetRadioSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search radio stations…'**
+  String get internetRadioSearchHint;
+
+  /// No description provided for @internetRadioFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite stations'**
+  String get internetRadioFavorites;
+
+  /// No description provided for @internetRadioStations.
+  ///
+  /// In en, this message translates to:
+  /// **'Stations'**
+  String get internetRadioStations;
+
+  /// No description provided for @libraryToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Library tools'**
+  String get libraryToolsTitle;
+
+  /// No description provided for @exportPlaylistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export playlists (M3U8 / XSPF)'**
+  String get exportPlaylistTitle;
+
+  /// No description provided for @exportPlaylistSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your playlists in standard formats for other players'**
+  String get exportPlaylistSubtitle;
+
+  /// No description provided for @noPlaylistsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet.'**
+  String get noPlaylistsYet;
+
+  /// No description provided for @autoOrganizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-organize local files'**
+  String get autoOrganizeTitle;
+
+  /// No description provided for @autoOrganizeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrange local tracks into folders using metadata tags'**
+  String get autoOrganizeSubtitle;
+
+  /// No description provided for @autoOrganizePattern.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder & file pattern'**
+  String get autoOrganizePattern;
+
+  /// No description provided for @autoOrganizeCopyOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy instead of moving originals'**
+  String get autoOrganizeCopyOnly;
+
+  /// No description provided for @autoOrganizeRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose destination folder'**
+  String get autoOrganizeRun;
+
+  /// No description provided for @autoOrganizeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Organized {count} files'**
+  String autoOrganizeDone(int count);
+
+  /// No description provided for @musicBrainzTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MusicBrainz metadata lookup'**
+  String get musicBrainzTitle;
+
+  /// No description provided for @musicBrainzSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up album, year and Cover Art Archive metadata'**
+  String get musicBrainzSubtitle;
+
+  /// No description provided for @musicBrainzLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up'**
+  String get musicBrainzLookup;
+
+  /// No description provided for @customSmartPlaylistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom smart playlists'**
+  String get customSmartPlaylistsTitle;
+
+  /// No description provided for @customSmartPlaylistsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Build rule-based playlists from your library'**
+  String get customSmartPlaylistsSubtitle;
+
+  /// No description provided for @playlistName.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist name'**
+  String get playlistName;
+
+  /// No description provided for @smartRuleValueHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Value…'**
+  String get smartRuleValueHint;
+
+  /// No description provided for @smartRuleMatchAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Match all rules'**
+  String get smartRuleMatchAll;
+
+  /// No description provided for @batchLyricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch offline lyrics'**
+  String get batchLyricsTitle;
+
+  /// No description provided for @batchLyricsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download synced .lrc sidecar files for your local library'**
+  String get batchLyricsSubtitle;
+
+  /// No description provided for @batchLyricsOverwrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrite existing .lrc files'**
+  String get batchLyricsOverwrite;
+
+  /// No description provided for @batchLyricsStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Download for {count} tracks'**
+  String batchLyricsStart(int count);
+
+  /// No description provided for @batchLyricsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {downloaded} saved, {skipped} skipped, {notFound} not found'**
+  String batchLyricsDone(int downloaded, int skipped, int notFound);
+
+  /// No description provided for @connectHandoffHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue on computer'**
+  String get connectHandoffHere;
+
+  /// No description provided for @musicAlarmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Music alarm'**
+  String get musicAlarmTitle;
+
+  /// No description provided for @musicAlarmSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake up with a gentle fade-in'**
+  String get musicAlarmSubtitle;
+
+  /// No description provided for @musicAlarmFadeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade-in duration'**
+  String get musicAlarmFadeIn;
+
+  /// No description provided for @musicAlarmCurrentQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Current queue'**
+  String get musicAlarmCurrentQueue;
+
+  /// No description provided for @floatingLyricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Floating mini-lyrics'**
+  String get floatingLyricsTitle;
+
+  /// No description provided for @floatingLyricsPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep on top'**
+  String get floatingLyricsPin;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

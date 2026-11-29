@@ -8503,4 +8503,129 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get choose => 'Choose';
+
+  @override
+  String get jellyfinTitle => 'Jellyfin';
+
+  @override
+  String get jellyfinSubtitle => 'Stream lossless audio and playlists from your self-hosted Jellyfin server';
+
+  @override
+  String get serverOfflinePin => 'Pin for offline listening';
+
+  @override
+  String serverOfflinePinned(int count) {
+    return 'Pinned $count tracks for offline listening';
+  }
+
+  @override
+  String get internetRadioTitle => 'Internet radio';
+
+  @override
+  String get internetRadioSubtitle => 'Listen to FLAC lossless and live radio stations from Radio Browser';
+
+  @override
+  String get internetRadioSearchHint => 'Search radio stations…';
+
+  @override
+  String get internetRadioFavorites => 'Favorite stations';
+
+  @override
+  String get internetRadioStations => 'Stations';
+
+  @override
+  String get libraryToolsTitle => 'Library tools';
+
+  @override
+  String get exportPlaylistTitle => 'Export playlists (M3U8 / XSPF)';
+
+  @override
+  String get exportPlaylistSubtitle => 'Save your playlists in standard formats for other players';
+
+  @override
+  String get noPlaylistsYet => 'No playlists yet.';
+
+  @override
+  String get autoOrganizeTitle => 'Auto-organize local files';
+
+  @override
+  String get autoOrganizeSubtitle => 'Arrange local tracks into folders using metadata tags';
+
+  @override
+  String get autoOrganizePattern => 'Folder & file pattern';
+
+  @override
+  String get autoOrganizeCopyOnly => 'Copy instead of moving originals';
+
+  @override
+  String get autoOrganizeRun => 'Choose destination folder';
+
+  @override
+  String autoOrganizeDone(int count) {
+    return 'Organized $count files';
+  }
+
+  @override
+  String get musicBrainzTitle => 'MusicBrainz metadata lookup';
+
+  @override
+  String get musicBrainzSubtitle => 'Look up album, year and Cover Art Archive metadata';
+
+  @override
+  String get musicBrainzLookup => 'Look up';
+
+  @override
+  String get customSmartPlaylistsTitle => 'Custom smart playlists';
+
+  @override
+  String get customSmartPlaylistsSubtitle => 'Build rule-based playlists from your library';
+
+  @override
+  String get playlistName => 'Playlist name';
+
+  @override
+  String get smartRuleValueHint => 'Value…';
+
+  @override
+  String get smartRuleMatchAll => 'Match all rules';
+
+  @override
+  String get batchLyricsTitle => 'Batch offline lyrics';
+
+  @override
+  String get batchLyricsSubtitle => 'Download synced .lrc sidecar files for your local library';
+
+  @override
+  String get batchLyricsOverwrite => 'Overwrite existing .lrc files';
+
+  @override
+  String batchLyricsStart(int count) {
+    return 'Download for $count tracks';
+  }
+
+  @override
+  String batchLyricsDone(int downloaded, int skipped, int notFound) {
+    return 'Done: $downloaded saved, $skipped skipped, $notFound not found';
+  }
+
+  @override
+  String get connectHandoffHere => 'Continue on computer';
+
+  @override
+  String get musicAlarmTitle => 'Music alarm';
+
+  @override
+  String get musicAlarmSubtitle => 'Wake up with a gentle fade-in';
+
+  @override
+  String get musicAlarmFadeIn => 'Fade-in duration';
+
+  @override
+  String get musicAlarmCurrentQueue => 'Current queue';
+
+  @override
+  String get floatingLyricsTitle => 'Floating mini-lyrics';
+
+  @override
+  String get floatingLyricsPin => 'Keep on top';
 }

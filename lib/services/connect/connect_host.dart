@@ -113,6 +113,10 @@ Future<void> applyConnectCommand(PlayerController p, ConnectCommand command) asy
         if (enabled != null) await p.audio.setEqEnabled(enabled);
       case ConnectSetBitPerfect(:final on):
         if (p.audio.hasBitPerfect) await p.audio.setBitPerfect(on);
+      case ConnectHandoff(:final track, :final positionMs, :final playing):
+        await p.playList([track.toTrack()], 0);
+        if (positionMs > 0) await p.seek(Duration(milliseconds: positionMs));
+        if (!playing) await p.pause();
     }
   } catch (e) {
     debugPrint('Riflay Connect: command ${command.runtimeType}: $e');

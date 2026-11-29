@@ -165,6 +165,56 @@ class Track {
   /// [id]'s prefix for an OpenSubsonic / Navidrome track.
   static const subsonicPrefix = 'sub:';
 
+  /// A track hosted on a self-hosted Jellyfin media server.
+  factory Track.jellyfin({
+    required String itemId,
+    required Uri streamUri,
+    required String title,
+    required String artist,
+    String? album,
+    Duration? duration,
+    int? trackNumber,
+    int? discNumber,
+    String? artworkUrl,
+    String? audioQuality,
+  }) => Track(
+    id: '$jellyfinPrefix$itemId',
+    uri: streamUri,
+    title: title,
+    artist: artist,
+    album: album,
+    duration: duration,
+    trackNumber: trackNumber,
+    discNumber: discNumber,
+    tagged: true,
+    artworkUrl: artworkUrl,
+    audioQuality: audioQuality,
+  );
+
+  /// [id]'s prefix for a Jellyfin track.
+  static const jellyfinPrefix = 'jf:';
+
+  /// A live Internet Radio station stream (e.g. Radio Browser / Icecast / FLAC radio).
+  factory Track.radio({
+    required String stationId,
+    required Uri streamUri,
+    required String name,
+    String? subtitle,
+    String? artworkUrl,
+    String? audioQuality,
+  }) => Track(
+    id: '$radioPrefix$stationId',
+    uri: streamUri,
+    title: name,
+    artist: subtitle ?? 'Internet Radio',
+    tagged: true,
+    artworkUrl: artworkUrl,
+    audioQuality: audioQuality,
+  );
+
+  /// [id]'s prefix for an Internet Radio station.
+  static const radioPrefix = 'radio:';
+
   /// Builds a track from a file URI, guessing title/artist from the
   /// "Artist - Title.ext" filename convention until real tags are read.
   factory Track.fromUri(Uri uri, {String? displayName}) {

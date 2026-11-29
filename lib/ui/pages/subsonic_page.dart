@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../models/track.dart';
 import '../../services/language.dart';
 import '../../services/player_controller.dart';
+import '../../services/server_offline_cache.dart';
 import '../../services/subsonic.dart';
 import '../theme.dart';
 import '../widgets/page_scaffold.dart';
@@ -154,7 +155,20 @@ class _SubsonicPageState extends State<SubsonicPage> {
     final c = PlayerScope.read(context);
     try {
       final tracks = await _client.albumTracks(album.id);
-      if (tracks.isNotEmpty) await c.playList(tracks, 0, from: album.name);
+      final resolved = [for (final t in tracks) await ServerOfflineCache.instance.resolve(t)];
+      if (resolved.isNotEmpty) await c.playList(resolved, 0, from: album.name);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _pinAlbum(SubsonicAlbum album) async {
+    try {
+      final tracks = await _client.albumTracks(album.id);
+      final saved = await ServerOfflineCache.instance.pinTracks(tracks);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.serverOfflinePinned(saved))));
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
@@ -164,7 +178,8 @@ class _SubsonicPageState extends State<SubsonicPage> {
     final c = PlayerScope.read(context);
     try {
       final tracks = await _client.playlistTracks(playlist.id);
-      if (tracks.isNotEmpty) await c.playList(tracks, 0, from: playlist.name);
+      final resolved = [for (final t in tracks) await ServerOfflineCache.instance.resolve(t)];
+      if (resolved.isNotEmpty) await c.playList(resolved, 0, from: playlist.name);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
@@ -311,7 +326,17 @@ class _SubsonicPageState extends State<SubsonicPage> {
                             overflow: TextOverflow.ellipsis,
                             style: muted,
                           ),
-                          trailing: const Icon(Icons.play_arrow_rounded),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.download_for_offline_outlined, size: 20),
+                                tooltip: tr.serverOfflinePin,
+                                onPressed: () => _pinAlbum(album),
+                              ),
+                              const Icon(Icons.play_arrow_rounded),
+                            ],
+                          ),
                           onTap: () => _playAlbum(album),
                         ),
                     ],

@@ -665,10 +665,28 @@ class _RemotePanelState extends State<_RemotePanel> {
           ],
           if (shareable != null) ...[
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: connected ? () => _c.addToQueue(shareable) : null,
-              icon: const Icon(Icons.playlist_add_rounded),
-              label: Text(tr.connectAddHere),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: connected
+                      ? () {
+                          final pos = local.position;
+                          final playing = local.isPlaying;
+                          unawaited(local.pause());
+                          _c.handoffToDesktop(shareable, pos, playing: playing);
+                        }
+                      : null,
+                  icon: const Icon(Icons.devices_rounded),
+                  label: Text(tr.connectHandoffHere),
+                ),
+                OutlinedButton.icon(
+                  onPressed: connected ? () => _c.addToQueue(shareable) : null,
+                  icon: const Icon(Icons.playlist_add_rounded),
+                  label: Text(tr.connectAddHere),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(tr.connectAddHint, style: _muted(context)),

@@ -1,15 +1,19 @@
 package dev.riflay.riflay
 
 import android.Manifest
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.media.MediaScannerConnection
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.engine.FlutterEngine
@@ -73,6 +77,20 @@ class MainActivity : AudioServiceActivity() {
         // The home-screen player: Dart sends it the song (not disposed with the activity, as the music isn't).
         PlayerWidget.attach(applicationContext, flutterEngine)
         // Share: Android's own share sheet (messaging apps, Nearby Share…) with the song's name and link.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "riflay/gallery").setMethodCallHandler { call, result ->
+            if (call.method != "saveImage") return@setMethodCallHandler result.notImplemented()
+            val bytes = call.argument<ByteArray>("bytes")
+            val name = call.argument<String>("name")
+            if (bytes == null || name.isNullOrBlank()) {
+                return@setMethodCallHandler result.error("bad-args", "bytes and name are required", null)
+            }
+            try {
+                val savedName = saveImageToGallery(bytes, name)
+                result.success(savedName)
+            } catch (e: Exception) {
+                result.error("save-failed", e.message, null)
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "riflay/share").setMethodCallHandler { call, result ->
             val text = call.argument<String>("text")
             if (call.method != "share" || text == null) return@setMethodCallHandler result.notImplemented()
@@ -184,6 +202,38 @@ class MainActivity : AudioServiceActivity() {
             ).joinToString("\n").ifBlank { null }
             else -> null
         }
+    }
+
+    private fun saveImageToGallery(bytes: ByteArray, fileName: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Riflay")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = applicationContext.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("MediaStore insert returned null")
+            try {
+                resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: throw IllegalStateException("Could not open MediaStore stream")
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            return "Pictures/Riflay/$fileName"
+        }
+        @Suppress("DEPRECATION")
+        val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+        val dir = java.io.File(pictures, "Riflay").apply { mkdirs() }
+        val file = java.io.File(dir, fileName)
+        file.writeBytes(bytes)
+        MediaScannerConnection.scanFile(applicationContext, arrayOf(file.absolutePath), arrayOf("image/png"), null)
+        return "Pictures/Riflay/$fileName"
     }
 
     // The activity is recreated when see-through turns on or off: a search's lock goes with the old one.

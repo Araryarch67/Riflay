@@ -4290,5 +4290,66 @@
   },
   "autoSyncPushed": "Synced local changes to remote",
   "autoSyncPulled": "Restored newer snapshot from remote",
-  "choose": "Choose"
+  "choose": "Choose",
+  "jellyfinTitle": "Jellyfin",
+  "jellyfinSubtitle": "Stream lossless audio and playlists from your self-hosted Jellyfin server",
+  "serverOfflinePin": "Pin for offline listening",
+  "serverOfflinePinned": "Pinned {count} tracks for offline listening",
+  "@serverOfflinePinned": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "internetRadioTitle": "Internet radio",
+  "internetRadioSubtitle": "Listen to FLAC lossless and live radio stations from Radio Browser",
+  "internetRadioSearchHint": "Search radio stations…",
+  "internetRadioFavorites": "Favorite stations",
+  "internetRadioStations": "Stations",
+  "libraryToolsTitle": "Library tools",
+  "exportPlaylistTitle": "Export playlists (M3U8 / XSPF)",
+  "exportPlaylistSubtitle": "Save your playlists in standard formats for other players",
+  "noPlaylistsYet": "No playlists yet.",
+  "autoOrganizeTitle": "Auto-organize local files",
+  "autoOrganizeSubtitle": "Arrange local tracks into folders using metadata tags",
+  "autoOrganizePattern": "Folder & file pattern",
+  "autoOrganizeCopyOnly": "Copy instead of moving originals",
+  "autoOrganizeRun": "Choose destination folder",
+  "autoOrganizeDone": "Organized {count} files",
+  "@autoOrganizeDone": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "musicBrainzTitle": "MusicBrainz metadata lookup",
+  "musicBrainzSubtitle": "Look up album, year and Cover Art Archive metadata",
+  "musicBrainzLookup": "Look up",
+  "customSmartPlaylistsTitle": "Custom smart playlists",
+  "customSmartPlaylistsSubtitle": "Build rule-based playlists from your library",
+  "playlistName": "Playlist name",
+  "smartRuleValueHint": "Value…",
+  "smartRuleMatchAll": "Match all rules",
+  "batchLyricsTitle": "Batch offline lyrics",
+  "batchLyricsSubtitle": "Download synced .lrc sidecar files for your local library",
+  "batchLyricsOverwrite": "Overwrite existing .lrc files",
+  "batchLyricsStart": "Download for {count} tracks",
+  "@batchLyricsStart": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "batchLyricsDone": "Done: {downloaded} saved, {skipped} skipped, {notFound} not found",
+  "@batchLyricsDone": {
+    "placeholders": {
+      "downloaded": { "type": "int" },
+      "skipped": { "type": "int" },
+      "notFound": { "type": "int" }
+    }
+  },
+  "connectHandoffHere": "Continue on computer",
+  "musicAlarmTitle": "Music alarm",
+  "musicAlarmSubtitle": "Wake up with a gentle fade-in",
+  "musicAlarmFadeIn": "Fade-in duration",
+  "musicAlarmCurrentQueue": "Current queue",
+  "floatingLyricsTitle": "Floating mini-lyrics",
+  "floatingLyricsPin": "Keep on top"
 }

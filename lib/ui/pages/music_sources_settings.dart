@@ -6,6 +6,8 @@ import '../../services/sources/music_sources.dart';
 import '../../platform/features.dart';
 import '../../services/spotiflac.dart';
 import '../shell_scope.dart';
+import 'internet_radio_page.dart';
+import 'jellyfin_page.dart';
 import 'spotiflac_page.dart';
 import 'subsonic_page.dart';
 import '../widgets/monochrome_mark.dart';
@@ -100,6 +102,20 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
                 subtitle: Text(tr.subsonicSubtitle, style: muted),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => ShellScope.of(context).open(const SubsonicPage()),
+              ),
+              ListTile(
+                leading: const Icon(Icons.hub_outlined),
+                title: Text(tr.jellyfinTitle),
+                subtitle: Text(tr.jellyfinSubtitle, style: muted),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => ShellScope.of(context).open(const JellyfinPage()),
+              ),
+              ListTile(
+                leading: const Icon(Icons.radio_rounded),
+                title: Text(tr.internetRadioTitle),
+                subtitle: Text(tr.internetRadioSubtitle, style: muted),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => ShellScope.of(context).open(const InternetRadioPage()),
               ),
             ],
           ),

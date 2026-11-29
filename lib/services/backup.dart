@@ -35,6 +35,7 @@ abstract final class Backup {
     'library.file.v1',
     'soundcloud.clientId.v1',
     'subsonic.config.v1',
+    'jellyfin.config.v1',
     'autosync.config.v1',
   };
   static const _keptPrefixes = ['musixmatch.', 'spotiflac.'];

@@ -14,7 +14,9 @@ import '../../services/youtube_importer.dart';
 import '../cast_picker.dart';
 import '../pages/car_mode_page.dart';
 import '../pages/equalizer_page.dart';
+import '../pages/floating_lyrics_page.dart';
 import '../pages/listen_together_page.dart';
+import '../pages/music_alarm_page.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
@@ -246,6 +248,8 @@ class PlayerMoreSheet extends StatelessWidget {
                   subtitle: sleep.active ? SleepTimerLabel.of(sleep) : null,
                 ),
               ),
+              tile(Icons.alarm_rounded, tr.musicAlarmTitle, then(showMusicAlarmSheet)),
+              if (Features.miniPlayer) tile(Icons.subtitles_outlined, tr.floatingLyricsTitle, then(openFloatingLyrics)),
               if (!kIsWeb)
                 ListenableBuilder(
                   listenable: c.karaoke,
@@ -277,11 +281,7 @@ class PlayerMoreSheet extends StatelessWidget {
                   tr.listenTogether,
                   then((host) => openListenTogether(host, closePlayer: closePlayer)),
                 ),
-              tile(
-                Icons.directions_car_rounded,
-                tr.carModeTitle,
-                then(openCarMode),
-              ),
+              tile(Icons.directions_car_rounded, tr.carModeTitle, then(openCarMode)),
             ]),
             if (AudioEngine.supported)
               group(tr.sectionSound, [

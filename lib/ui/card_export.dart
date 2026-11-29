@@ -27,8 +27,11 @@ Future<Uint8List> renderCard(GlobalKey key, {double pixelRatio = 3}) async {
   return bytes;
 }
 
-/// Saves a card to Downloads (the app's documents where there is none; the browser's downloads on the web);
-/// the saved file's name, or null if it failed.
+const _galleryChannel = MethodChannel('riflay/gallery');
+
+/// Saves a card (poster, Wrap card, lyric card) to the device's Gallery (`Pictures/Riflay` on Android via
+/// MediaStore, `Pictures/Riflay` or Downloads on desktop, browser downloads on web); returns the saved label
+/// or null if it failed.
 Future<String?> saveCard(
   BuildContext context,
   Future<Uint8List> Function() render,
@@ -43,7 +46,18 @@ Future<String?> saveCard(
       if (!quiet) messenger.showSnackBar(SnackBar(content: Text(tr.savedFile(fileName))));
       return fileName;
     }
-    final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+    if (Host.isAndroid) {
+      try {
+        final saved = await _galleryChannel.invokeMethod<String>('saveImage', {'bytes': bytes, 'name': fileName});
+        if (saved != null && saved.isNotEmpty) {
+          if (!quiet) messenger.showSnackBar(SnackBar(content: Text(tr.savedFile(saved))));
+          return saved;
+        }
+      } on MissingPluginException {
+        // Fallback for unit/widget tests without Android native channel.
+      }
+    }
+    final dir = await _preferredSaveDir();
     final file = File(p.join(dir.path, fileName));
     await file.writeAsBytes(bytes, flush: true);
     if (!quiet) messenger.showSnackBar(SnackBar(content: Text(tr.savedFile(p.basename(file.path)))));
@@ -53,6 +67,21 @@ Future<String?> saveCard(
     messenger.showSnackBar(SnackBar(content: Text(tr.couldntSaveImage)));
     return null;
   }
+}
+
+Future<Directory> _preferredSaveDir() async {
+  if (Host.isWindows || Host.isLinux || Host.isMacOS) {
+    final home = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+    if (home != null && home.isNotEmpty) {
+      final pictures = Directory(p.join(home, 'Pictures'));
+      if (pictures.existsSync()) {
+        final riflayDir = Directory(p.join(pictures.path, 'Riflay'));
+        await riflayDir.create(recursive: true);
+        return riflayDir;
+      }
+    }
+  }
+  return await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
 }
 
 /// The phone's share sheet with a card and a caption. A computer has none: the card is saved and the caption

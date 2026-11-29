@@ -8244,4 +8244,129 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get choose => '選択';
+
+  @override
+  String get jellyfinTitle => 'Jellyfin';
+
+  @override
+  String get jellyfinSubtitle => 'セルフホストのJellyfinサーバーからロスレス音源やプレイリストを再生';
+
+  @override
+  String get serverOfflinePin => 'オフライン保存';
+
+  @override
+  String serverOfflinePinned(int count) {
+    return '$count曲をオフライン保存しました';
+  }
+
+  @override
+  String get internetRadioTitle => 'インターネットラジオ';
+
+  @override
+  String get internetRadioSubtitle => 'Radio BrowserからFLACロスレスや世界のラジオ局を再生';
+
+  @override
+  String get internetRadioSearchHint => 'ラジオ局を検索…';
+
+  @override
+  String get internetRadioFavorites => 'お気に入り局';
+
+  @override
+  String get internetRadioStations => 'ラジオ局';
+
+  @override
+  String get libraryToolsTitle => 'ライブラリツール';
+
+  @override
+  String get exportPlaylistTitle => 'プレイリストを書き出し (M3U8 / XSPF)';
+
+  @override
+  String get exportPlaylistSubtitle => '他のプレイヤーでも使える標準形式で保存します';
+
+  @override
+  String get noPlaylistsYet => 'プレイリストがありません。';
+
+  @override
+  String get autoOrganizeTitle => 'ローカルファイルを自動整理';
+
+  @override
+  String get autoOrganizeSubtitle => 'メタデータタグに従ってフォルダとファイル名を整理します';
+
+  @override
+  String get autoOrganizePattern => 'フォルダ・ファイル名パターン';
+
+  @override
+  String get autoOrganizeCopyOnly => '元ファイルを移動せずコピーする';
+
+  @override
+  String get autoOrganizeRun => '保存先フォルダを選択';
+
+  @override
+  String autoOrganizeDone(int count) {
+    return '$count件のファイルを整理しました';
+  }
+
+  @override
+  String get musicBrainzTitle => 'MusicBrainz メタデータ検索';
+
+  @override
+  String get musicBrainzSubtitle => 'アルバム・発売年・Cover Art Archiveの情報を検索';
+
+  @override
+  String get musicBrainzLookup => '検索';
+
+  @override
+  String get customSmartPlaylistsTitle => 'カスタムスマートプレイリスト';
+
+  @override
+  String get customSmartPlaylistsSubtitle => 'ルールを組み合わせてライブラリから自動生成';
+
+  @override
+  String get playlistName => 'プレイリスト名';
+
+  @override
+  String get smartRuleValueHint => '値…';
+
+  @override
+  String get smartRuleMatchAll => 'すべてのルールに一致';
+
+  @override
+  String get batchLyricsTitle => 'オフライン歌詞を一括取得';
+
+  @override
+  String get batchLyricsSubtitle => 'ローカル音源の同期.lrcファイルをまとめて保存します';
+
+  @override
+  String get batchLyricsOverwrite => '既存の.lrcファイルを上書き';
+
+  @override
+  String batchLyricsStart(int count) {
+    return '$count曲の歌詞を取得';
+  }
+
+  @override
+  String batchLyricsDone(int downloaded, int skipped, int notFound) {
+    return '完了: $downloaded件保存、$skipped件スキップ、$notFound件未検出';
+  }
+
+  @override
+  String get connectHandoffHere => 'パソコンで続きを再生';
+
+  @override
+  String get musicAlarmTitle => 'ミュージックアラーム';
+
+  @override
+  String get musicAlarmSubtitle => 'フェードインでやさしく目覚める';
+
+  @override
+  String get musicAlarmFadeIn => 'フェードイン時間';
+
+  @override
+  String get musicAlarmCurrentQueue => '現在のキュー';
+
+  @override
+  String get floatingLyricsTitle => 'フローティングミニ歌詞';
+
+  @override
+  String get floatingLyricsPin => '常に手前に表示';
 }

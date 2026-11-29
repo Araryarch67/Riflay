@@ -306,6 +306,17 @@ sealed class ConnectCommand {
       case 'bp':
         final on = j['on'];
         return on is bool ? ConnectSetBitPerfect(on) : null;
+      case 'handoff':
+        final track = SharedTrack.fromJson(j['track']);
+        final ms = j['ms'];
+        final playing = j['playing'];
+        return track != null &&
+                RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(track.videoId) &&
+                ms is int &&
+                ms >= 0 &&
+                playing is bool
+            ? ConnectHandoff(track, positionMs: ms, playing: playing)
+            : null;
       default:
         return null;
     }
@@ -434,4 +445,14 @@ class ConnectSetBitPerfect extends ConnectCommand {
   final bool on;
   @override
   Map<String, dynamic> toJson() => {'t': 'bp', 'on': on};
+}
+
+/// Transfers current playback (track + exact timestamp + play state) to the desktop.
+class ConnectHandoff extends ConnectCommand {
+  const ConnectHandoff(this.track, {required this.positionMs, required this.playing});
+  final SharedTrack track;
+  final int positionMs;
+  final bool playing;
+  @override
+  Map<String, dynamic> toJson() => {'t': 'handoff', 'track': track.toJson(), 'ms': positionMs, 'playing': playing};
 }
