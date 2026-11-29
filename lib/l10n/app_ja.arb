@@ -63,7 +63,7 @@
   "discoveryMix": "ディスカバリーミックス",
   "discoveryMixDescription": "最近聴いていないアーティスト",
   "artistMusicVideos": "ミュージックビデオ",
-  "artistSoloSongs": "ソロ曲",
+  "artistSoloSongs": "シングル",
   "artistCollaborations": "コラボ曲",
   "audioSource": "音声ソース",
   "audioSourceHint": "この曲の音声を選択します。カバー、歌詞、動画はYouTube Musicのままです。選択は保存されます。",
@@ -2593,5 +2593,12 @@
   "androidAutoBrowseSubtitle": "プレイリスト・アルバム・アーティスト・高評価・最近再生した曲・すべての曲を表示します。",
   "androidAutoVoiceTitle": "音声コマンド",
   "androidAutoVoiceSubtitle": "Google アシスタントによるライブラリ内の音声検索に対応しています。",
-  "showInFolder": "フォルダで表示"
+  "showInFolder": "フォルダで表示",
+  "onThisDevice": "このデバイス",
+  "yourDownloads": "ダウンロード済み",
+  "artistsCount": "{count}人のアーティスト",
+  "albumsCount": "{count}枚のアルバム",
+  "listView": "リスト表示",
+  "gridView": "グリッド表示",
+  "importShortLink": "リンクから"
 }

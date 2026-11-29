@@ -467,7 +467,7 @@ class TitleBarMenu extends StatelessWidget {
   }
 }
 
-/// Sidebar entry for YouTube downloads, with a progress ring while busy.
+/// Sidebar entry for YouTube downloads, with a progress ring while busy. It opens Library › Downloaded.
 class DownloadsLink extends StatelessWidget {
   const DownloadsLink({super.key, required this.collapsed, required this.selected});
 

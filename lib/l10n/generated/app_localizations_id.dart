@@ -209,7 +209,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get artistMusicVideos => 'Video musik';
 
   @override
-  String get artistSoloSongs => 'Lagu solo';
+  String get artistSoloSongs => 'Single';
 
   @override
   String get artistCollaborations => 'Kolaborasi';
@@ -8625,4 +8625,29 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get showInFolder => 'Tampilkan di folder';
+
+  @override
+  String get onThisDevice => 'Di perangkat ini';
+
+  @override
+  String get yourDownloads => 'Unduhanmu';
+
+  @override
+  String artistsCount(int count) {
+    return '$count artis';
+  }
+
+  @override
+  String albumsCount(int count) {
+    return '$count album';
+  }
+
+  @override
+  String get listView => 'Tampilan daftar';
+
+  @override
+  String get gridView => 'Tampilan grid';
+
+  @override
+  String get importShortLink => 'Dari link';
 }

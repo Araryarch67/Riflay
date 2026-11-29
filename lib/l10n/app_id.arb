@@ -63,7 +63,7 @@
   "discoveryMix": "Mix Penemuan",
   "discoveryMixDescription": "Artis yang belum kamu putar akhir-akhir ini",
   "artistMusicVideos": "Video musik",
-  "artistSoloSongs": "Lagu solo",
+  "artistSoloSongs": "Single",
   "artistCollaborations": "Kolaborasi",
   "audioSource": "Sumber audio",
   "audioSourceHint": "Pilih audio untuk lagu ini. Sampul, lirik, dan video tetap dari YouTube Music. Pilihanmu akan disimpan.",
@@ -2600,5 +2600,12 @@
   "androidAutoBrowseSubtitle": "Menampilkan Playlist, Album, Artis, Lagu yang Disukai, Baru diputar, dan Semua lagu.",
   "androidAutoVoiceTitle": "Perintah suara",
   "androidAutoVoiceSubtitle": "Mendukung pencarian suara Google Assistant di seluruh koleksimu.",
-  "showInFolder": "Tampilkan di folder"
+  "showInFolder": "Tampilkan di folder",
+  "onThisDevice": "Di perangkat ini",
+  "yourDownloads": "Unduhanmu",
+  "artistsCount": "{count} artis",
+  "albumsCount": "{count} album",
+  "listView": "Tampilan daftar",
+  "gridView": "Tampilan grid",
+  "importShortLink": "Dari link"
 }

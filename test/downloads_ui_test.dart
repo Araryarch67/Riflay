@@ -35,19 +35,32 @@ Future<void> _app(WidgetTester tester, Size size) async {
 }
 
 void main() {
-  testWidgets('phone: Downloads is its own bottom tab and opens the downloads page', (tester) async {
+  testWidgets('phone: Downloads live in Library › Downloaded, with no tab of their own', (tester) async {
     await _app(tester, const Size(400, 800));
-    for (final label in ['Home', 'Search', 'Library', 'Downloads', 'Settings']) {
+    for (final label in ['Home', 'Search', 'Library', 'Settings']) {
       expect(find.byTooltip(label), findsWidgets, reason: 'tab $label');
     }
+    expect(find.byTooltip('Downloads'), findsWidgets, reason: "Home's download button, not a tab");
     expect(find.textContaining('Nothing downloading'), findsNothing);
+    // Home's download button opens the Library tab on Downloaded.
     await tester.tap(find.byTooltip('Downloads').last);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('Nothing downloading'), findsOneWidget);
-    // Back to Home with its tab.
-    await tester.tap(find.byTooltip('Home').last);
+    // Another type, and back by its chip.
+    await tester.tap(find.widgetWithText(FilterChip, 'All'));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('Nothing downloading'), findsNothing);
+    // The last chip, off to the side of a narrow row.
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilterChip, 'Downloaded'),
+      120,
+      scrollable: find.ancestor(of: find.byType(FilterChip).first, matching: find.byType(Scrollable)).first,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(FilterChip, 'Downloaded'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.textContaining('Nothing downloading'), findsOneWidget);
   });
 
   for (final width in const <double>[900, 1400]) {

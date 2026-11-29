@@ -28,7 +28,11 @@ void main() {
       expect(theme.bottomSheetTheme.backgroundColor, p.menu);
       expect(theme.cardTheme.color, p.elevated);
       expect(theme.sliderTheme.activeTrackColor, p.accent);
-      expect(theme.chipTheme.selectedColor, p.accent);
+      expect(
+        theme.chipTheme.selectedColor,
+        theme.colorScheme.secondaryContainer,
+        reason: 'Material 3: a picked chip is tonal',
+      );
       expect(theme.switchTheme.trackColor!.resolve({WidgetState.selected}), p.accent);
       expect(theme.filledButtonTheme.style!.backgroundColor!.resolve({}), p.accent);
       expect(theme.filledButtonTheme.style!.foregroundColor!.resolve({}), p.onAccent);

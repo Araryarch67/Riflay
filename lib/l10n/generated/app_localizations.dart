@@ -480,7 +480,7 @@ abstract class AppLocalizations {
   /// No description provided for @artistSoloSongs.
   ///
   /// In en, this message translates to:
-  /// **'Solo songs'**
+  /// **'Singles'**
   String get artistSoloSongs;
 
   /// No description provided for @artistCollaborations.
@@ -15584,6 +15584,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show in folder'**
   String get showInFolder;
+
+  /// No description provided for @onThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get onThisDevice;
+
+  /// No description provided for @yourDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Your downloads'**
+  String get yourDownloads;
+
+  /// No description provided for @artistsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 artist} other{{count} artists}}'**
+  String artistsCount(int count);
+
+  /// No description provided for @albumsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 album} other{{count} albums}}'**
+  String albumsCount(int count);
+
+  /// No description provided for @listView.
+  ///
+  /// In en, this message translates to:
+  /// **'List view'**
+  String get listView;
+
+  /// No description provided for @gridView.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid view'**
+  String get gridView;
+
+  /// No description provided for @importShortLink.
+  ///
+  /// In en, this message translates to:
+  /// **'From link'**
+  String get importShortLink;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

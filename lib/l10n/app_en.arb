@@ -65,7 +65,7 @@
   "discoveryMix": "Discovery Mix",
   "discoveryMixDescription": "Artists you haven't played lately",
   "artistMusicVideos": "Music videos",
-  "artistSoloSongs": "Solo songs",
+  "artistSoloSongs": "Singles",
   "artistCollaborations": "Collaborations",
   "audioSource": "Audio source",
   "audioSourceHint": "Choose audio for this song. YouTube Music keeps its cover, lyrics and video. Your choice is remembered.",
@@ -4371,5 +4371,14 @@
   "androidAutoBrowseSubtitle": "Exposes Playlists, Albums, Artists, Liked music, Recently played and Songs.",
   "androidAutoVoiceTitle": "Voice commands",
   "androidAutoVoiceSubtitle": "Supports Google Assistant play-by-name voice search across your library.",
-  "showInFolder": "Show in folder"
+  "showInFolder": "Show in folder",
+  "onThisDevice": "On this device",
+  "yourDownloads": "Your downloads",
+  "artistsCount": "{count, plural, =1{1 artist} other{{count} artists}}",
+  "@artistsCount": { "placeholders": { "count": { "type": "int" } } },
+  "albumsCount": "{count, plural, =1{1 album} other{{count} albums}}",
+  "@albumsCount": { "placeholders": { "count": { "type": "int" } } },
+  "listView": "List view",
+  "gridView": "Grid view",
+  "importShortLink": "From link"
 }

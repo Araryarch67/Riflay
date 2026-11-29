@@ -4,6 +4,7 @@ import '../platform/host.dart';
 import '../services/appearance.dart';
 import '../services/layout_prefs.dart';
 import 'debug_switches.dart';
+import 'widgets/menus.dart' show menuShape;
 import 'widgets/wavy_seek_track.dart' show pillSliderTheme, thinSliderTheme;
 
 /// How bright the cover behind the glass is (0 dark, 1 white), measured by the backdrop: a bright cover gets
@@ -624,6 +625,21 @@ ThemeData buildAppTheme({String? fontFamily}) {
     fontFamily: fontFamily ?? AppTypeface.defaultFamily,
   );
   final text = base.textTheme.apply(bodyColor: AppColors.textPrimary, displayColor: AppColors.textPrimary);
+  final cs = base.colorScheme;
+  // Material 3 menus: a tonal container at elevation level 2, 112–280 dp wide, 48 dp rows of a 24 dp icon and a
+  // labelLarge label, and a light state layer on hover and focus. Glass keeps its own frosted surface.
+  final menuSurface = AppColors.glass ? AppColors.menu : cs.surfaceContainer;
+  final menuStyle = MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(menuSurface),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    elevation: const WidgetStatePropertyAll(3),
+    shadowColor: WidgetStatePropertyAll(cs.shadow),
+    shape: WidgetStatePropertyAll(menuShape),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
+    minimumSize: const WidgetStatePropertyAll(Size(112, 0)),
+    maximumSize: const WidgetStatePropertyAll(Size(280, double.infinity)),
+  );
+  final menuLabel = text.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w500, color: cs.onSurface);
   return base.copyWith(
     textTheme: text,
     iconTheme: IconThemeData(color: AppColors.textSecondary),
@@ -639,14 +655,16 @@ ThemeData buildAppTheme({String? fontFamily}) {
       overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
       trackShape: const RoundedRectSliderTrackShape(),
     ),
+    // Material 3 chips: a tonal surface, the secondary container once picked.
     chipTheme: ChipThemeData(
-      backgroundColor: AppColors.hover,
-      selectedColor: AppColors.accent,
-      // Material 3 ignores secondaryLabelStyle: the selected (inverse) chip needs
-      // its label from a state colour, or the text vanishes.
+      backgroundColor: cs.surfaceContainerHigh,
+      selectedColor: cs.secondaryContainer,
+      checkmarkColor: cs.onSecondaryContainer,
+      iconTheme: IconThemeData(size: 18, color: cs.onSurfaceVariant),
+      // Material 3 ignores secondaryLabelStyle: the selected chip needs its label from a state colour.
       labelStyle: text.labelLarge?.copyWith(
         color: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? AppColors.onAccent : AppColors.textPrimary,
+          (states) => states.contains(WidgetState.selected) ? cs.onSecondaryContainer : cs.onSurface,
         ),
       ),
       side: BorderSide.none,
@@ -655,15 +673,16 @@ ThemeData buildAppTheme({String? fontFamily}) {
     ),
     // Menus: a dark rounded card with a hairline border (see widgets/menus.dart).
     popupMenuTheme: PopupMenuThemeData(
-      color: AppColors.menu,
+      color: menuSurface,
       surfaceTintColor: Colors.transparent,
-      elevation: 12,
-      shadowColor: Colors.black,
-      menuPadding: const EdgeInsets.symmetric(vertical: 6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.border),
-      ),
+      elevation: 3,
+      shadowColor: cs.shadow,
+      menuPadding: const EdgeInsets.symmetric(vertical: 8),
+      shape: menuShape,
+      textStyle: menuLabel,
+      labelTextStyle: WidgetStatePropertyAll(menuLabel),
+      iconColor: cs.onSurfaceVariant,
+      iconSize: 24,
     ),
     // A small card floating over the bottom of the page: centred and
     // narrow on desktop, inset from the edges on phones.
@@ -671,29 +690,56 @@ ThemeData buildAppTheme({String? fontFamily}) {
       behavior: SnackBarBehavior.floating,
       width: _desktop ? 440 : null,
       insetPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      backgroundColor: AppColors.hover,
-      elevation: 8,
-      contentTextStyle: text.bodyMedium?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w500),
-      actionTextColor: AppColors.accent,
-      closeIconColor: AppColors.textSecondary,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: AppColors.border),
-      ),
+      // Material 3: the inverse surface, so it stands apart from the page under it.
+      backgroundColor: cs.inverseSurface,
+      elevation: 3,
+      contentTextStyle: text.bodyMedium?.copyWith(color: cs.onInverseSurface),
+      actionTextColor: cs.inversePrimary,
+      closeIconColor: cs.onInverseSurface,
+      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(8)),
     ),
+    // Material 3 plain tooltip: the inverse surface, 4 dp corners.
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: AppColors.hover, borderRadius: BorderRadius.circular(4)),
-      textStyle: text.bodySmall,
+      decoration: BoxDecoration(color: cs.inverseSurface, borderRadius: BorderRadius.circular(4)),
+      textStyle: text.bodySmall?.copyWith(color: cs.onInverseSurface),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     ),
     dividerTheme: DividerThemeData(color: AppColors.hover, thickness: 1, space: 1),
-    listTileTheme: ListTileThemeData(iconColor: AppColors.textSecondary),
-    dialogTheme: DialogThemeData(backgroundColor: AppColors.menu, surfaceTintColor: Colors.transparent),
+    listTileTheme: ListTileThemeData(iconColor: cs.onSurfaceVariant),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.menu,
+      surfaceTintColor: Colors.transparent,
+      elevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
+      titleTextStyle: text.headlineSmall?.copyWith(color: cs.onSurface),
+      contentTextStyle: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+      iconColor: cs.secondary,
+    ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: AppColors.menu,
       modalBackgroundColor: AppColors.menu,
       surfaceTintColor: Colors.transparent,
+      elevation: 1,
+      modalElevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: LayoutPrefs.corner(28).topLeft)),
+      dragHandleColor: cs.onSurfaceVariant.withValues(alpha: .4),
+      dragHandleSize: const Size(32, 4),
     ),
-    cardTheme: CardThemeData(color: AppColors.elevated, surfaceTintColor: Colors.transparent),
+    // Flat tonal cards: on a dark page a shadow only drew a black rim.
+    cardTheme: CardThemeData(
+      color: AppColors.elevated,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(12)),
+    ),
+    // The search bar as Search's field: a tonal pill with no shadow.
+    searchBarTheme: SearchBarThemeData(
+      elevation: const WidgetStatePropertyAll(0),
+      backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+      hintStyle: WidgetStatePropertyAll(text.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
+    ),
     // Every field looks like Search's: a filled pill with no outline, a light ring while typing. These win over a
     // field's own `border`, so one written with `OutlineInputBorder()` gets them too. 24: a pill at a field's
     // height, soft corners on a field of several lines.
@@ -726,16 +772,19 @@ ThemeData buildAppTheme({String? fontFamily}) {
             ? AppColors.textMuted
             : states.contains(WidgetState.selected)
             ? AppColors.onAccent
-            : AppColors.textSecondary,
+            : cs.outline,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.disabled)
             ? AppColors.tile
             : states.contains(WidgetState.selected)
             ? AppColors.accent
-            : AppColors.hover,
+            : cs.surfaceContainerHighest,
       ),
-      trackOutlineColor: WidgetStatePropertyAll(AppColors.border),
+      // Material 3: an outlined track while off, none once on.
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? Colors.transparent : cs.outline,
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(backgroundColor: AppColors.accent, foregroundColor: AppColors.onAccent),
@@ -748,27 +797,72 @@ ThemeData buildAppTheme({String? fontFamily}) {
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.accent,
-        side: BorderSide(color: AppColors.border),
-      ),
+      style: OutlinedButton.styleFrom(foregroundColor: AppColors.accent, side: BorderSide(color: cs.outline)),
+    ),
+    // Material 3 FAB: primary container, 16 dp corners, a low shadow (a black one at 6 read as a border on dark).
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: cs.primaryContainer,
+      foregroundColor: cs.onPrimaryContainer,
+      elevation: 3,
+      focusElevation: 3,
+      hoverElevation: 4,
+      highlightElevation: 3,
+      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(16)),
+      extendedTextStyle: text.labelLarge,
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: AppColors.accent)),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.panel,
-      indicatorColor: AppColors.accent.withValues(alpha: 0.2),
+      indicatorColor: cs.secondaryContainer,
       surfaceTintColor: Colors.transparent,
-    ),
-    menuTheme: MenuThemeData(
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(AppColors.menu),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? cs.onSecondaryContainer : cs.onSurfaceVariant,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => text.labelMedium?.copyWith(
+          color: states.contains(WidgetState.selected) ? cs.onSurface : cs.onSurfaceVariant,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+        ),
       ),
     ),
-    dropdownMenuTheme: DropdownMenuThemeData(
-      menuStyle: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(AppColors.menu),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: Colors.transparent,
+      indicatorColor: cs.secondaryContainer,
+      selectedIconTheme: IconThemeData(color: cs.onSecondaryContainer),
+      unselectedIconTheme: IconThemeData(color: cs.onSurfaceVariant),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: cs.primary,
+      unselectedLabelColor: cs.onSurfaceVariant,
+      indicatorColor: cs.primary,
+      dividerColor: cs.outlineVariant,
+      labelStyle: text.titleSmall,
+      unselectedLabelStyle: text.titleSmall,
+    ),
+    menuTheme: MenuThemeData(style: menuStyle),
+    dropdownMenuTheme: DropdownMenuThemeData(menuStyle: menuStyle, textStyle: menuLabel),
+    menuButtonTheme: MenuButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(112, 48)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+        textStyle: WidgetStatePropertyAll(menuLabel),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) ? cs.onSurface.withValues(alpha: .38) : cs.onSurface,
+        ),
+        iconColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) ? cs.onSurface.withValues(alpha: .38) : cs.onSurfaceVariant,
+        ),
+        iconSize: const WidgetStatePropertyAll(24),
+        backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.pressed) || states.contains(WidgetState.focused)
+              ? cs.onSurface.withValues(alpha: .10)
+              : states.contains(WidgetState.hovered)
+              ? cs.onSurface.withValues(alpha: .08)
+              : null,
+        ),
       ),
     ),
     textSelectionTheme: TextSelectionThemeData(
@@ -776,7 +870,12 @@ ThemeData buildAppTheme({String? fontFamily}) {
       selectionColor: AppColors.accent.withValues(alpha: 0.35),
       selectionHandleColor: AppColors.accent,
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: AppColors.accent),
+    // The 2024 Material 3 indicators: a rounded track beside the active part, a gap between them.
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: AppColors.accent,
+      // ignore: deprecated_member_use
+      year2023: false,
+    ),
   );
 }
 

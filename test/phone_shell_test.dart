@@ -20,7 +20,6 @@ import 'package:riflay/ui/pages/youtube_music_page.dart' show RemoteCollectionPa
 import 'package:riflay/ui/pages/home_page.dart';
 import 'package:riflay/ui/pages/search_page.dart';
 import 'package:riflay/ui/pages/library_page.dart';
-import 'package:riflay/ui/pages/downloads_page.dart';
 import 'package:riflay/ui/pages/settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -114,7 +113,6 @@ void main() {
     expect(find.byType(HomePage, skipOffstage: false), findsOneWidget);
     expect(find.byType(SearchPage, skipOffstage: false), findsNothing);
     expect(find.byType(LibraryPage, skipOffstage: false), findsNothing);
-    expect(find.byType(DownloadsPage, skipOffstage: false), findsNothing);
     expect(find.byType(SettingsPage, skipOffstage: false), findsNothing);
     expect(find.byType(Navigator, skipOffstage: false), findsNWidgets(2));
   });

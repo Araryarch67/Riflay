@@ -554,7 +554,6 @@ class LayoutSettings extends StatelessWidget {
                       ('home', tr.navHome),
                       ('search', tr.navSearch),
                       ('library', tr.navLibrary),
-                      if (Features.downloads) ('downloads', tr.navDownloads),
                       ('settings', tr.navSettings),
                     ],
                     onChanged: p.setStartupTab,

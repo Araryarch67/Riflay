@@ -208,7 +208,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get artistMusicVideos => 'Music videos';
 
   @override
-  String get artistSoloSongs => 'Solo songs';
+  String get artistSoloSongs => 'Singles';
 
   @override
   String get artistCollaborations => 'Collaborations';
@@ -8689,4 +8689,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get showInFolder => 'Show in folder';
+
+  @override
+  String get onThisDevice => 'On this device';
+
+  @override
+  String get yourDownloads => 'Your downloads';
+
+  @override
+  String artistsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count artists', one: '1 artist');
+    return '$_temp0';
+  }
+
+  @override
+  String albumsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count albums', one: '1 album');
+    return '$_temp0';
+  }
+
+  @override
+  String get listView => 'List view';
+
+  @override
+  String get gridView => 'Grid view';
+
+  @override
+  String get importShortLink => 'From link';
 }

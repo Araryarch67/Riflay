@@ -206,7 +206,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get artistMusicVideos => 'ミュージックビデオ';
 
   @override
-  String get artistSoloSongs => 'ソロ曲';
+  String get artistSoloSongs => 'シングル';
 
   @override
   String get artistCollaborations => 'コラボ曲';
@@ -8429,4 +8429,29 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get showInFolder => 'フォルダで表示';
+
+  @override
+  String get onThisDevice => 'このデバイス';
+
+  @override
+  String get yourDownloads => 'ダウンロード済み';
+
+  @override
+  String artistsCount(int count) {
+    return '$count人のアーティスト';
+  }
+
+  @override
+  String albumsCount(int count) {
+    return '$count枚のアルバム';
+  }
+
+  @override
+  String get listView => 'リスト表示';
+
+  @override
+  String get gridView => 'グリッド表示';
+
+  @override
+  String get importShortLink => 'リンクから';
 }
