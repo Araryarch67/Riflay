@@ -1370,20 +1370,6 @@ class _TypeHeader extends StatelessWidget {
       ),
       null => null,
     };
-    final stat = DecoratedBox(
-      decoration: BoxDecoration(color: cs.surfaceContainerHighest, borderRadius: LayoutPrefs.corner(18)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('$count', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-            Text(noun, style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
-          ],
-        ),
-      ),
-    );
     return Card.filled(
       margin: EdgeInsets.zero,
       color: cs.surfaceContainerLow,
@@ -1393,10 +1379,11 @@ class _TypeHeader extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 560;
+            // How many, as the line over the name: no box of its own beside the buttons.
             final name = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr.yourLibrary, style: text.labelLarge?.copyWith(color: cs.primary)),
+                Text('$count $noun', style: text.labelLarge?.copyWith(color: cs.primary)),
                 const SizedBox(height: 2),
                 Text(
                   title,
@@ -1415,8 +1402,7 @@ class _TypeHeader extends StatelessWidget {
                       _ShapeBadge(icon, size: 88),
                       const SizedBox(width: 20),
                       Expanded(child: name),
-                      stat,
-                      if (button != null) ...[const SizedBox(width: 16), SizedBox(width: 220, child: button)],
+                      if (button != null) SizedBox(width: 220, child: button),
                     ],
                   ),
                   if (quick(fill: false) case final quick?) ...[const SizedBox(height: 16), quick],
@@ -1430,32 +1416,11 @@ class _TypeHeader extends StatelessWidget {
                   children: [
                     _ShapeBadge(icon, size: wide ? 104 : 92),
                     const SizedBox(width: 20),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(tr.yourLibrary, style: text.labelLarge?.copyWith(color: cs.primary)),
-                          const SizedBox(height: 2),
-                          Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ),
+                    Expanded(child: name),
+                    if (wide && button != null) ...[const SizedBox(width: 16), SizedBox(width: 220, child: button)],
                   ],
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    stat,
-                    const Spacer(),
-                    if (wide && button != null) SizedBox(width: 240, child: button),
-                  ],
-                ),
-                if (!wide && button != null) ...[const SizedBox(height: 16), button],
+                if (!wide && button != null) ...[const SizedBox(height: 20), button],
                 if (quick(fill: true) case final quick?) ...[const SizedBox(height: 12), quick],
               ],
             );
