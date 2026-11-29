@@ -703,7 +703,7 @@ ThemeData buildAppTheme({String? fontFamily}) {
       textStyle: text.bodySmall,
     ),
     dividerTheme: DividerThemeData(color: AppColors.hover, thickness: 1, space: 1),
-    listTileTheme: ListTileThemeData(iconColor: AppColors.textSecondary),
+    listTileTheme: ListTileThemeData(iconColor: cs.onSurfaceVariant),
     dialogTheme: DialogThemeData(
       backgroundColor: AppColors.menu,
       surfaceTintColor: Colors.transparent,
@@ -723,7 +723,21 @@ ThemeData buildAppTheme({String? fontFamily}) {
       dragHandleColor: cs.onSurfaceVariant.withValues(alpha: .4),
       dragHandleSize: const Size(32, 4),
     ),
-    cardTheme: CardThemeData(color: AppColors.elevated, surfaceTintColor: Colors.transparent),
+    // Flat tonal cards: on a dark page a shadow only drew a black rim.
+    cardTheme: CardThemeData(
+      color: AppColors.elevated,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(12)),
+    ),
+    // The search bar as Search's field: a tonal pill with no shadow.
+    searchBarTheme: SearchBarThemeData(
+      elevation: const WidgetStatePropertyAll(0),
+      backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+      hintStyle: WidgetStatePropertyAll(text.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
+    ),
     // Every field looks like Search's: a filled pill with no outline, a light ring while typing. These win over a
     // field's own `border`, so one written with `OutlineInputBorder()` gets them too. 24: a pill at a field's
     // height, soft corners on a field of several lines.
