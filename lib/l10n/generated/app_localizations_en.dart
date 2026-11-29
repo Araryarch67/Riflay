@@ -8686,4 +8686,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get androidAutoVoiceSubtitle => 'Supports Google Assistant play-by-name voice search across your library.';
+
+  @override
+  String get musicGacha => 'Music Gacha';
+
+  @override
+  String get gachaIntro => 'Can\'t pick a song? Roll the dice and let the board choose.';
+
+  @override
+  String get gachaRoll => 'Roll the dice';
+
+  @override
+  String get gachaEmpty => 'Add songs to your library, then come back and roll.';
+
+  @override
+  String gachaRolled(int total) {
+    return 'You rolled $total';
+  }
+
+  @override
+  String get gachaRollAgain => 'Bonus! Roll again.';
+
+  @override
+  String get gachaFallback => 'None of that kind in your library, so here\'s a random song.';
+
+  @override
+  String get gachaAddedToQueue => 'Added to queue';
+
+  @override
+  String get gachaSpaceStart => 'Start';
+
+  @override
+  String get gachaSpaceRandom => 'Random song';
+
+  @override
+  String get gachaSpaceArtist => 'Random artist';
+
+  @override
+  String get gachaSpaceAlbum => 'Random album';
+
+  @override
+  String get gachaSpaceForgotten => 'Long forgotten';
+
+  @override
+  String get gachaSpaceFavorite => 'Favorites';
+
+  @override
+  String get gachaSpaceChance => 'Chance card';
+
+  @override
+  String get gachaSpaceShort => 'Quick hits';
+
+  @override
+  String get gachaSpaceLong => 'Long journey';
+
+  @override
+  String get gachaSpaceLossless => 'Hi-Fi';
+
+  @override
+  String get gachaSpaceRecent => 'Just added';
+
+  @override
+  String get gachaChanceThreeRandom => 'Three random songs';
+
+  @override
+  String get gachaChanceRecent => 'Three fresh additions';
+
+  @override
+  String get gachaChanceAlbum => 'A whole album';
+
+  @override
+  String get gachaChanceArtistTrio => 'Three from one artist';
+
+  @override
+  String get gachaChanceRollAgain => 'Lucky break: roll again';
 }

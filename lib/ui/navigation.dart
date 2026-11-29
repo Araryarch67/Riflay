@@ -19,6 +19,7 @@ abstract final class Locations {
   static const spotify = 'spotify';
   static const stats = 'stats';
   static const wrap = 'wrap';
+  static const gacha = 'gacha';
 
   static String settingsTopic(String name) => 'settings:$name';
 
