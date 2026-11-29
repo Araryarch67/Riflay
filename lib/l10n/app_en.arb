@@ -4378,5 +4378,6 @@
   "albumsCount": "{count, plural, =1{1 album} other{{count} albums}}",
   "@albumsCount": { "placeholders": { "count": { "type": "int" } } },
   "listView": "List view",
-  "gridView": "Grid view"
+  "gridView": "Grid view",
+  "importShortLink": "From link"
 }

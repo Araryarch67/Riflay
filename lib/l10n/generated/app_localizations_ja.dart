@@ -8448,4 +8448,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gridView => 'グリッド表示';
+
+  @override
+  String get importShortLink => 'リンクから';
 }

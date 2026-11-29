@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -21,14 +22,15 @@ import '../playlist_import.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
+import '../widgets/marquee_text.dart';
 import '../widgets/track_row.dart' show TrackRow;
 import 'listening_stats_page.dart';
 import 'settings_index.dart';
 import 'settings_page.dart';
+import 'spotify_page.dart';
 import 'youtube_music_page.dart';
 import '../widgets/smooth_scroll.dart';
 import '../navigation.dart';
-import '../widgets/menus.dart';
 
 /// [downloaded]: what was downloaded, grouped (the songs, and the albums and artists they're from), still in the
 /// rest of the library too. [local]: what is on this device by where it is, each music folder the person added
@@ -235,14 +237,7 @@ class _LibraryListState extends State<LibraryList> {
               padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      tr.editPlaylists,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium,
-                    ),
-                  ),
+                  Expanded(child: MarqueeText(tr.editPlaylists, style: text.titleMedium, whilePaused: true)),
                   const SizedBox(width: 8),
                   FilledButton.tonal(onPressed: () => setState(() => _editingPlaylists = false), child: Text(tr.done)),
                 ],
@@ -518,7 +513,6 @@ class _LibraryListState extends State<LibraryList> {
 
     final menu = MenuAnchor(
       useRootOverlay: true,
-      style: MenuStyle(shape: WidgetStatePropertyAll(menuShape)),
       menuChildren: [
         if (playlistCount != 0)
           item(Icons.edit_outlined, tr.editPlaylists, () => setState(() => _editingPlaylists = true)),
@@ -545,7 +539,7 @@ class _LibraryListState extends State<LibraryList> {
           ),
         if (c.library.isNotEmpty)
           item(Icons.playlist_add_rounded, tr.addAllToPlaylist, () => addToPlaylist(context, c.allSongs.tracks)),
-        const Divider(height: 8),
+        const Divider(height: 16),
         item(Icons.add_rounded, tr.newPlaylist, () => createPlaylist(context)),
         if (Features.playlistImport)
           item(Icons.link_rounded, tr.importPlaylistFromUrl, () => askToImportPlaylist(context, fromFile: false)),
@@ -738,6 +732,29 @@ class _LibraryListState extends State<LibraryList> {
               count: playlistCount,
               noun: tr.playlists,
               action: (icon: Icons.add_rounded, label: tr.newPlaylist, onPressed: () => createPlaylist(context)),
+              shortcuts: [
+                if (Features.playlistImport) ...[
+                  (
+                    icon: Icons.link_rounded,
+                    label: tr.importPlaylistFromUrl,
+                    short: tr.importShortLink,
+                    onPressed: () => askToImportPlaylist(context, fromFile: false),
+                  ),
+                  (
+                    icon: Icons.library_music_outlined,
+                    label: tr.spotifyLibrary,
+                    short: 'Spotify',
+                    onPressed: () => shell.open(const SpotifyPage(), location: Locations.spotify),
+                  ),
+                ],
+                if (Features.playlistFileImport)
+                  (
+                    icon: Icons.file_open_outlined,
+                    label: tr.importPlaylistFile,
+                    short: 'M3U/CSV',
+                    onPressed: () => askToImportPlaylist(context, fromFile: true),
+                  ),
+              ],
             ),
             LibraryFilter.artists => _TypeHeader(
               icon: _filterIcon(_filter),
@@ -1221,6 +1238,63 @@ String _filterLabel(LibraryFilter? f) => switch (f) {
   LibraryFilter.local => tr.local,
 };
 
+/// Every button in the Library's cards: one height, one shape.
+final _libraryButton = FilledButton.styleFrom(
+  minimumSize: const Size(0, 48),
+  padding: const EdgeInsets.symmetric(horizontal: 20),
+  shape: const StadiumBorder(),
+);
+
+/// Material 3's connected button group (as the player's Song / Video switch): one capsule in pieces 2 dp apart,
+/// fully round only at its two ends. [fill] shares the width out evenly; a label too long for its piece slides.
+class _ConnectedButtons extends StatelessWidget {
+  const _ConnectedButtons(this.buttons, {required this.fill});
+
+  final List<({IconData icon, String label, String short, VoidCallback onPressed})> buttons;
+  final bool fill;
+
+  @override
+  Widget build(BuildContext context) {
+    const outer = Radius.circular(24);
+    final inner = Radius.circular(math.min(24, LayoutPrefs.radius(8)));
+    final last = buttons.length - 1;
+    Widget piece(int i) {
+      final b = buttons[i];
+      final shape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(left: i == 0 ? outer : inner, right: i == last ? outer : inner),
+      );
+      return Tooltip(
+        message: b.label,
+        child: FilledButton.tonal(
+          style: _libraryButton.copyWith(
+            shape: WidgetStatePropertyAll(shape),
+            padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: fill ? 10 : 20)),
+          ),
+          onPressed: b.onPressed,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(b.icon, size: 18),
+              SizedBox(width: fill ? 6 : 8),
+              if (fill) Flexible(child: MarqueeText(b.short, whilePaused: true)) else Text(b.label),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        for (var i = 0; i <= last; i++) ...[
+          if (i > 0) const SizedBox(width: 2),
+          fill ? Expanded(child: piece(i)) : piece(i),
+        ],
+      ],
+    );
+  }
+}
+
 /// Material 3's flower: eight soft petals.
 const _flower = StarBorder(points: 8, innerRadiusRatio: .78, pointRounding: .6, valleyRounding: .4);
 
@@ -1264,7 +1338,14 @@ class _ShapeBadge extends StatelessWidget {
 
 /// The top of one library type: its shape and name, how many there are, and its main action.
 class _TypeHeader extends StatelessWidget {
-  const _TypeHeader({required this.icon, required this.title, required this.count, required this.noun, this.action});
+  const _TypeHeader({
+    required this.icon,
+    required this.title,
+    required this.count,
+    required this.noun,
+    this.action,
+    this.shortcuts = const [],
+  });
 
   final IconData icon;
   final String title;
@@ -1272,13 +1353,17 @@ class _TypeHeader extends StatelessWidget {
   final String noun;
   final ({IconData icon, String label, VoidCallback onPressed})? action;
 
+  /// Quick ways in under the header (Playlists: importing from Spotify, a link or a file).
+  final List<({IconData icon, String label, String short, VoidCallback onPressed})> shortcuts;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
+    Widget? quick({required bool fill}) => shortcuts.isEmpty ? null : _ConnectedButtons(shortcuts, fill: fill);
     final button = switch (action) {
       final a? => FilledButton.icon(
-        style: FilledButton.styleFrom(minimumSize: const Size(0, 56), shape: const StadiumBorder()),
+        style: _libraryButton,
         onPressed: a.onPressed,
         icon: Icon(a.icon),
         label: Text(a.label),
@@ -1322,13 +1407,19 @@ class _TypeHeader extends StatelessWidget {
               ],
             );
             if (constraints.maxWidth >= 800) {
-              return Row(
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ShapeBadge(icon, size: 88),
-                  const SizedBox(width: 20),
-                  Expanded(child: name),
-                  stat,
-                  if (button != null) ...[const SizedBox(width: 16), SizedBox(width: 220, child: button)],
+                  Row(
+                    children: [
+                      _ShapeBadge(icon, size: 88),
+                      const SizedBox(width: 20),
+                      Expanded(child: name),
+                      stat,
+                      if (button != null) ...[const SizedBox(width: 16), SizedBox(width: 220, child: button)],
+                    ],
+                  ),
+                  if (quick(fill: false) case final quick?) ...[const SizedBox(height: 16), quick],
                 ],
               );
             }
@@ -1365,6 +1456,7 @@ class _TypeHeader extends StatelessWidget {
                   ],
                 ),
                 if (!wide && button != null) ...[const SizedBox(height: 16), button],
+                if (quick(fill: true) case final quick?) ...[const SizedBox(height: 12), quick],
               ],
             );
           },
@@ -1387,11 +1479,10 @@ class _SectionHeader extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(
+          child: MarqueeText(
             title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            whilePaused: true,
           ),
         ),
         TextButton.icon(
@@ -1437,11 +1528,10 @@ class _Overview extends StatelessWidget {
                 '$songs',
                 style: text.displaySmall?.copyWith(color: cs.onPrimaryContainer, fontWeight: FontWeight.w700),
               ),
-              Text(
+              MarqueeText(
                 tr.allSongs,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: text.titleMedium?.copyWith(color: cs.onPrimaryContainer),
+                whilePaused: true,
               ),
             ],
           ),
@@ -1468,13 +1558,12 @@ class _Overview extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                    MarqueeText(t.title, style: text.titleSmall, whilePaused: true),
                     if (t.subtitle case final subtitle?)
-                      Text(
+                      MarqueeText(
                         subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                        whilePaused: true,
                       ),
                   ],
                 ),
@@ -1504,14 +1593,9 @@ class _Overview extends StatelessWidget {
                 child: SizedBox.square(dimension: 44, child: Icon(t.icon, size: 22, color: cs.onSecondaryContainer)),
               ),
               const Spacer(),
-              Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleMedium),
+              MarqueeText(t.title, style: text.titleMedium, whilePaused: true),
               if (t.subtitle case final subtitle?)
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                MarqueeText(subtitle, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant), whilePaused: true),
             ],
           ),
         ),
@@ -1648,14 +1732,14 @@ class _SimpleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final shell = ShellScope.of(context);
-    final name = Text(
+    // A name too long for its card or row slides to be read whole (a few times, then rests).
+    final name = MarqueeText(
       title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
       style: text.bodyLarge?.copyWith(
         fontWeight: FontWeight.w600,
         color: playingHere ? AppColors.accent : AppColors.textPrimary,
       ),
+      whilePaused: true,
     );
     if (grid && artist) {
       return _LibraryGridCard(
@@ -1675,11 +1759,10 @@ class _SimpleRow extends StatelessWidget {
           children: [
             if (online) ...[const SourceMark(online: true, size: 13), const SizedBox(width: 4)],
             Expanded(
-              child: Text(
+              child: MarqueeText(
                 subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                whilePaused: true,
               ),
             ),
             if (grid && playingHere)
@@ -1915,7 +1998,7 @@ class _Prompt extends StatelessWidget {
             const SizedBox(height: 6),
             Text(body, style: text.bodyMedium),
             const SizedBox(height: 16),
-            FilledButton(onPressed: onPressed, child: Text(button)),
+            FilledButton(style: _libraryButton, onPressed: onPressed, child: Text(button)),
           ],
         ),
       ),

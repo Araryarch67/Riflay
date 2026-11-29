@@ -8710,4 +8710,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gridView => 'Grid view';
+
+  @override
+  String get importShortLink => 'From link';
 }

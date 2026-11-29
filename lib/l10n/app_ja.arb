@@ -2598,5 +2598,6 @@
   "artistsCount": "{count}人のアーティスト",
   "albumsCount": "{count}枚のアルバム",
   "listView": "リスト表示",
-  "gridView": "グリッド表示"
+  "gridView": "グリッド表示",
+  "importShortLink": "リンクから"
 }

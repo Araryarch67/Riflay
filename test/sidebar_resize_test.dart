@@ -121,8 +121,9 @@ void main() {
     expect(sidebar, findsNothing);
     expect(find.byType(NowPlayingSidePanel), findsOneWidget);
     expect(find.byType(SliverGrid), findsWidgets, reason: 'All has a grid per section');
-    expect(find.text('Morning mix'), findsOneWidget);
-    expect(find.text('Evening mix'), findsOneWidget);
+    // findsWidgets: a name too long for its card slides with a second copy behind it.
+    expect(find.text('Morning mix'), findsWidgets);
+    expect(find.text('Evening mix'), findsWidgets);
     expect(tester.getSize(search).height, 40);
     expect(tester.getSize(search).width, lessThanOrEqualTo(248));
     expect(tester.getTopLeft(search).dx, greaterThan(tester.getTopRight(find.text(tr.yourLibrary)).dx));
@@ -140,7 +141,7 @@ void main() {
     final field = find.descendant(of: find.byType(SearchBar), matching: find.byType(TextField));
     await tester.enterText(field, 'morning');
     await tester.pump();
-    expect(find.text('Morning mix'), findsOneWidget);
+    expect(find.text('Morning mix'), findsWidgets);
     expect(find.text('Evening mix'), findsNothing);
     await tester.enterText(field, 'missing');
     await tester.pump();

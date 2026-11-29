@@ -8644,4 +8644,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get gridView => 'Tampilan grid';
+
+  @override
+  String get importShortLink => 'Dari link';
 }

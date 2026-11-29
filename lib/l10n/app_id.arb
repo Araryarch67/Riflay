@@ -2605,5 +2605,6 @@
   "artistsCount": "{count} artis",
   "albumsCount": "{count} album",
   "listView": "Tampilan daftar",
-  "gridView": "Tampilan grid"
+  "gridView": "Tampilan grid",
+  "importShortLink": "Dari link"
 }

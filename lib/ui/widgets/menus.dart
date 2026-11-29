@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../../services/layout_prefs.dart';
 import '../theme.dart';
 
-/// Menus and pickers share one look: a dark rounded card with a hairline
-/// border, compact rows with an icon.
-BorderSide get _menuBorder => BorderSide(color: AppColors.border);
-// On glass: smaller corners, as the panels and fields around it.
-RoundedRectangleBorder get menuShape =>
-    RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(AppColors.glass ? 8 : 12), side: _menuBorder);
+/// Menus and pickers share one look (the menu themes in theme.dart): a tonal Material 3 container with soft
+/// corners. Glass keeps a hairline edge and smaller corners, as the frosted panels around it.
+RoundedRectangleBorder get menuShape => AppColors.glass
+    ? RoundedRectangleBorder(
+        borderRadius: LayoutPrefs.corner(8),
+        side: BorderSide(color: AppColors.border),
+      )
+    : RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(16));
 
 /// One row of a popup menu: icon and label, sized for both mouse and touch.
 class MenuRow extends StatelessWidget {
@@ -21,13 +23,13 @@ class MenuRow extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       IconTheme.merge(
-        data: IconThemeData(size: 20, color: AppColors.textSecondary),
+        data: IconThemeData(size: 24, color: Theme.of(context).colorScheme.onSurfaceVariant),
         child: leading,
       ),
-      const SizedBox(width: 14),
+      const SizedBox(width: 12),
       Expanded(
         child: DefaultTextStyle.merge(
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w500),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           child: title,
@@ -62,24 +64,12 @@ class OptionPicker<T> extends StatelessWidget {
     final current = options.where((o) => o.$1 == value).firstOrNull?.$2 ?? '';
     return MenuAnchor(
       alignmentOffset: const Offset(0, 6),
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(AppColors.menu),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        shape: WidgetStatePropertyAll(menuShape),
-        elevation: const WidgetStatePropertyAll(12),
-        shadowColor: const WidgetStatePropertyAll(Colors.black),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
-        maximumSize: const WidgetStatePropertyAll(Size(360, 420)),
-      ),
+      style: const MenuStyle(maximumSize: WidgetStatePropertyAll(Size(280, 420))),
       menuChildren: [
         for (final (v, label) in options)
           MenuItemButton(
             onPressed: () => onChanged?.call(v),
-            style: MenuItemButton.styleFrom(
-              minimumSize: const Size(200, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              foregroundColor: AppColors.textPrimary,
-            ),
+            style: MenuItemButton.styleFrom(minimumSize: const Size(200, 48)),
             leadingIcon: SizedBox(
               width: 20,
               child: v == value ? Icon(Icons.check_rounded, size: 18, color: AppColors.accent) : null,

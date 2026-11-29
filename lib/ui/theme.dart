@@ -4,6 +4,7 @@ import '../platform/host.dart';
 import '../services/appearance.dart';
 import '../services/layout_prefs.dart';
 import 'debug_switches.dart';
+import 'widgets/menus.dart' show menuShape;
 import 'widgets/wavy_seek_track.dart' show pillSliderTheme, thinSliderTheme;
 
 /// How bright the cover behind the glass is (0 dark, 1 white), measured by the backdrop: a bright cover gets
@@ -624,6 +625,21 @@ ThemeData buildAppTheme({String? fontFamily}) {
     fontFamily: fontFamily ?? AppTypeface.defaultFamily,
   );
   final text = base.textTheme.apply(bodyColor: AppColors.textPrimary, displayColor: AppColors.textPrimary);
+  final cs = base.colorScheme;
+  // Material 3 menus: a tonal container at elevation level 2, 112–280 dp wide, 48 dp rows of a 24 dp icon and a
+  // labelLarge label, and a light state layer on hover and focus. Glass keeps its own frosted surface.
+  final menuSurface = AppColors.glass ? AppColors.menu : cs.surfaceContainer;
+  final menuStyle = MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(menuSurface),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    elevation: const WidgetStatePropertyAll(3),
+    shadowColor: WidgetStatePropertyAll(cs.shadow),
+    shape: WidgetStatePropertyAll(menuShape),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
+    minimumSize: const WidgetStatePropertyAll(Size(112, 0)),
+    maximumSize: const WidgetStatePropertyAll(Size(280, double.infinity)),
+  );
+  final menuLabel = text.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w500, color: cs.onSurface);
   return base.copyWith(
     textTheme: text,
     iconTheme: IconThemeData(color: AppColors.textSecondary),
@@ -655,15 +671,16 @@ ThemeData buildAppTheme({String? fontFamily}) {
     ),
     // Menus: a dark rounded card with a hairline border (see widgets/menus.dart).
     popupMenuTheme: PopupMenuThemeData(
-      color: AppColors.menu,
+      color: menuSurface,
       surfaceTintColor: Colors.transparent,
-      elevation: 12,
-      shadowColor: Colors.black,
-      menuPadding: const EdgeInsets.symmetric(vertical: 6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: AppColors.border),
-      ),
+      elevation: 3,
+      shadowColor: cs.shadow,
+      menuPadding: const EdgeInsets.symmetric(vertical: 8),
+      shape: menuShape,
+      textStyle: menuLabel,
+      labelTextStyle: WidgetStatePropertyAll(menuLabel),
+      iconColor: cs.onSurfaceVariant,
+      iconSize: 24,
     ),
     // A small card floating over the bottom of the page: centred and
     // narrow on desktop, inset from the edges on phones.
@@ -759,16 +776,28 @@ ThemeData buildAppTheme({String? fontFamily}) {
       indicatorColor: AppColors.accent.withValues(alpha: 0.2),
       surfaceTintColor: Colors.transparent,
     ),
-    menuTheme: MenuThemeData(
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(AppColors.menu),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-      ),
-    ),
-    dropdownMenuTheme: DropdownMenuThemeData(
-      menuStyle: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(AppColors.menu),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    menuTheme: MenuThemeData(style: menuStyle),
+    dropdownMenuTheme: DropdownMenuThemeData(menuStyle: menuStyle, textStyle: menuLabel),
+    menuButtonTheme: MenuButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(112, 48)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+        textStyle: WidgetStatePropertyAll(menuLabel),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) ? cs.onSurface.withValues(alpha: .38) : cs.onSurface,
+        ),
+        iconColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) ? cs.onSurface.withValues(alpha: .38) : cs.onSurfaceVariant,
+        ),
+        iconSize: const WidgetStatePropertyAll(24),
+        backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.pressed) || states.contains(WidgetState.focused)
+              ? cs.onSurface.withValues(alpha: .10)
+              : states.contains(WidgetState.hovered)
+              ? cs.onSurface.withValues(alpha: .08)
+              : null,
+        ),
       ),
     ),
     textSelectionTheme: TextSelectionThemeData(

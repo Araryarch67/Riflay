@@ -227,9 +227,10 @@ void main() {
       expect(find.ancestor(of: find.text(artist), matching: find.byType(Card)), findsNothing);
     }
     expect(find.ancestor(of: find.text('Online mix'), matching: find.byType(Card)), findsOneWidget);
-    await tester.ensureVisible(find.text(tr.musicFolders));
+    // A long name slides (a second copy follows it), so the first is the one to tap.
+    await tester.ensureVisible(find.text(tr.musicFolders).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(tr.musicFolders));
+    await tester.tap(find.text(tr.musicFolders).first);
     expect((opened.single as SettingsTopicPage).section, SettingsTopic.library);
 
     await tester.tap(find.byTooltip(tr.moreOptions));

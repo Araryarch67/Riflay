@@ -15614,6 +15614,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Grid view'**
   String get gridView;
+
+  /// No description provided for @importShortLink.
+  ///
+  /// In en, this message translates to:
+  /// **'From link'**
+  String get importShortLink;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
