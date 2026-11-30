@@ -15,6 +15,7 @@ import '../../services/player_controller.dart';
 import '../navigation.dart';
 import 'listen_qr.dart';
 import 'listen_together_game.dart';
+import 'taste_match_page.dart';
 import '../shell_scope.dart';
 import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
@@ -262,6 +263,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                           _RoomChatEntry(session: session),
                           const SizedBox(height: 12),
                           GuessGameEntry(session: session),
+                          TasteMatchEntry(session: session),
                         ],
                       ],
                     ),

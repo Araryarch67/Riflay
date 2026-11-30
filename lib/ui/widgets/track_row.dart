@@ -27,6 +27,7 @@ import '../download_source_dialog.dart';
 import '../flac_convert_dialog.dart';
 import '../shell_scope.dart';
 import '../soundcloud_pages.dart' show openSoundcloud;
+import '../pages/song_tags_page.dart';
 import '../tag_editor.dart';
 import '../../services/youtube_music_account.dart';
 import '../../services/ytmusic_web.dart' show WebResultKind;
@@ -891,6 +892,10 @@ class TrackMenuButton extends StatelessWidget {
                 ),
               ),
             ],
+            PopupMenuItem(
+              onTap: () => showSongTagsSheet(host, track),
+              child: const MenuRow(leading: Icon(Icons.label_outline_rounded), title: Text('Tags')),
+            ),
             if (secondary.isNotEmpty)
               PopupMenuItem(
                 onTap: () =>

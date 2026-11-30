@@ -135,6 +135,58 @@ class ListenTogether extends ChangeNotifier {
   /// Total number of unique shareable songs contributed by everyone in the room.
   int get gamePoolCount => _combinedGamePool().length;
 
+  /// Computes a Taste Match compatibility score and a fair Blend Playlist across everyone in the room.
+  TasteMatchSummary computeTasteMatch() {
+    final mine = _sampleLocalPool(limit: 80);
+    final peerLists = [
+      for (final list in _peerPools.values)
+        if (list.isNotEmpty) list,
+    ];
+    final peerAll = [for (final list in peerLists) ...list];
+
+    final myArtists = {for (final t in mine) t.artist.toLowerCase().trim(): t.artist};
+    final peerArtists = {for (final t in peerAll) t.artist.toLowerCase().trim(): t.artist};
+    final sharedArtists = <String>[
+      for (final k in myArtists.keys)
+        if (k.isNotEmpty && peerArtists.containsKey(k)) myArtists[k]!,
+    ]..sort();
+
+    final myById = {for (final t in mine) t.videoId: t};
+    final sharedSongs = <SharedTrack>[];
+    final sharedIds = <String>{};
+    for (final t in peerAll) {
+      if (myById.containsKey(t.videoId) && sharedIds.add(t.videoId)) {
+        sharedSongs.add(t);
+      }
+    }
+
+    int matchPercent = 0;
+    if (mine.isNotEmpty && peerAll.isNotEmpty) {
+      final unionArtists = {...myArtists.keys, ...peerArtists.keys}.where((k) => k.isNotEmpty).length;
+      final artistScore = unionArtists == 0 ? 0.0 : sharedArtists.length / unionArtists;
+      final songScore = sharedSongs.length / max(1, min(mine.length, peerAll.length));
+      // Blend artist overlap + exact song overlap into an intuitive 15%..99% match score.
+      final raw = (artistScore * 0.72 + songScore * 0.28).clamp(0.0, 1.0);
+      matchPercent = (18 + (raw * 81)).round().clamp(18, 99);
+    }
+
+    // Build Blend Playlist: shared songs first, then interleaved tracks from everyone.
+    final blend = <SharedTrack>[...sharedSongs];
+    final seen = {for (final t in blend) t.videoId};
+    for (final t in _combinedGamePool()) {
+      if (seen.add(t.videoId)) blend.add(t);
+      if (blend.length >= 40) break;
+    }
+
+    return TasteMatchSummary(
+      matchPercent: matchPercent,
+      memberCount: 1 + peerLists.length,
+      sharedArtists: sharedArtists,
+      sharedSongs: sharedSongs,
+      blendTracks: [for (final t in blend) t.toTrack()],
+    );
+  }
+
   List<SharedTrack> _sampleLocalPool({int limit = 40}) {
     final seen = <String>{};
     final all = <SharedTrack>[];
@@ -1105,4 +1157,21 @@ class ListenTogether extends ChangeNotifier {
     unawaited(_teardown());
     super.dispose();
   }
+}
+
+/// Taste Match & Blend summary across room members in Listen Together.
+class TasteMatchSummary {
+  const TasteMatchSummary({
+    required this.matchPercent,
+    required this.memberCount,
+    required this.sharedArtists,
+    required this.sharedSongs,
+    required this.blendTracks,
+  });
+
+  final int matchPercent;
+  final int memberCount;
+  final List<String> sharedArtists;
+  final List<SharedTrack> sharedSongs;
+  final List<Track> blendTracks;
 }

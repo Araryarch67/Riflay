@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/track.dart';
+import '../../services/audio_analysis.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/listen_together/listen_together.dart';
@@ -175,6 +176,53 @@ class _QueuePageState extends State<QueuePage> {
                                   .showSnackBar(SnackBar(content: Text(tr.queueRefreshFailed)));
                             }
                           },
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (!guest && upNext.length > 1) ...[
+                  PopupMenuButton<_QueueSortMode>(
+                    tooltip: 'Smart sort queue',
+                    onSelected: (mode) => _smartSortQueue(context, c, upNext, mode),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: _QueueSortMode.energyUp,
+                        child: MenuRow(
+                          leading: Icon(Icons.trending_up_rounded),
+                          title: Text('Energy ramp up (Chill → Hype)'),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: _QueueSortMode.energyDown,
+                        child: MenuRow(
+                          leading: Icon(Icons.trending_down_rounded),
+                          title: Text('Wind down (Hype → Chill)'),
+                        ),
+                      ),
+                      PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: _QueueSortMode.durationAsc,
+                        child: MenuRow(leading: Icon(Icons.timer_outlined), title: Text('Shortest first')),
+                      ),
+                      PopupMenuItem(
+                        value: _QueueSortMode.durationDesc,
+                        child: MenuRow(leading: Icon(Icons.hourglass_bottom_rounded), title: Text('Longest first')),
+                      ),
+                      PopupMenuItem(
+                        value: _QueueSortMode.artist,
+                        child: MenuRow(leading: Icon(Icons.person_outline_rounded), title: Text('Artist A–Z')),
+                      ),
+                      PopupMenuItem(
+                        value: _QueueSortMode.title,
+                        child: MenuRow(leading: Icon(Icons.sort_by_alpha_rounded), title: Text('Title A–Z')),
+                      ),
+                    ],
+                    child: IgnorePointer(
+                      child: IconButton.filledTonal(
+                        tooltip: 'Smart sort queue',
+                        icon: const Icon(Icons.sort_rounded),
+                        onPressed: () {},
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 6),
                 ],
@@ -454,4 +502,74 @@ class _QueueRow extends StatelessWidget {
       child: Material(type: MaterialType.transparency, child: row),
     );
   }
+}
+
+enum _QueueSortMode { energyUp, energyDown, durationAsc, durationDesc, artist, title }
+
+/// Estimates track energy/tempo score from measured AudioAnalysis (LUFS + dynamic range)
+/// with a lightweight metadata fallback when audio analysis hasn't run on a track yet.
+double _energyScore(Track t) {
+  final path = AudioAnalysis.fileOf(t);
+  final report = path != null ? AudioAnalysis.savedFor(path) : null;
+  if (report != null && report.lufs != null) {
+    // Louder LUFS (closer to -5 vs -20) and tighter DR (DR5 vs DR14) correlate strongly with higher energy/BPM.
+    final lufsNorm = ((report.lufs! + 24.0) / 18.0).clamp(0.0, 1.0);
+    final drNorm = report.dr != null ? (1.0 - ((report.dr! - 4) / 12.0).clamp(0.0, 1.0)) : 0.5;
+    return lufsNorm * 0.65 + drNorm * 0.35;
+  }
+  // Heuristic fallback for streamed/unanalyzed tracks.
+  var score = 0.5;
+  final text = '${t.title} ${t.artist} ${t.album ?? ''}'.toLowerCase();
+  if (RegExp(r'acoustic|ballad|piano|lofi|lo-fi|chill|sleep|ambient|slowed|lullaby').hasMatch(text)) {
+    score -= 0.28;
+  }
+  if (RegExp(r'remix|phonk|edm|rock|metal|hyper|nightcore|sped up|bass|club|dance|trap|hardstyle').hasMatch(text)) {
+    score += 0.28;
+  }
+  final secs = t.duration?.inSeconds ?? 210;
+  if (secs > 300) score -= 0.08;
+  if (secs < 170) score += 0.08;
+  return score.clamp(0.0, 1.0);
+}
+
+Future<void> _smartSortQueue(BuildContext context, PlayerController c, List<Track> upNext, _QueueSortMode mode) async {
+  if (upNext.length < 2) return;
+  final indices = List<int>.generate(upNext.length, (i) => i);
+  final scores = mode == _QueueSortMode.energyUp || mode == _QueueSortMode.energyDown
+      ? [for (final t in upNext) _energyScore(t)]
+      : const <double>[];
+
+  indices.sort(
+    (a, b) => switch (mode) {
+      _QueueSortMode.energyUp => scores[a].compareTo(scores[b]),
+      _QueueSortMode.energyDown => scores[b].compareTo(scores[a]),
+      _QueueSortMode.durationAsc => (upNext[a].duration?.inSeconds ?? 999999).compareTo(
+        upNext[b].duration?.inSeconds ?? 999999,
+      ),
+      _QueueSortMode.durationDesc => (upNext[b].duration?.inSeconds ?? 0).compareTo(upNext[a].duration?.inSeconds ?? 0),
+      _QueueSortMode.artist => upNext[a].artist.toLowerCase().compareTo(upNext[b].artist.toLowerCase()),
+      _QueueSortMode.title => upNext[a].title.toLowerCase().compareTo(upNext[b].title.toLowerCase()),
+    },
+  );
+
+  final current = List<int>.generate(upNext.length, (i) => i);
+  for (var target = 0; target < indices.length; target++) {
+    final desired = indices[target];
+    final from = current.indexOf(desired);
+    if (from != target && from >= 0) {
+      await c.moveInQueue(from, target);
+      final moved = current.removeAt(from);
+      current.insert(target, moved);
+    }
+  }
+  if (!context.mounted) return;
+  final label = switch (mode) {
+    _QueueSortMode.energyUp => 'Energy ramp up (Chill → Hype)',
+    _QueueSortMode.energyDown => 'Wind down (Hype → Chill)',
+    _QueueSortMode.durationAsc => 'Shortest first',
+    _QueueSortMode.durationDesc => 'Longest first',
+    _QueueSortMode.artist => 'Artist A–Z',
+    _QueueSortMode.title => 'Title A–Z',
+  };
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Queue sorted: $label')));
 }

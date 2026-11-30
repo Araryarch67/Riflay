@@ -388,88 +388,87 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
       slivers: [
         // Explorer navigation & toolbar card
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, 2, hPad, 10),
+          padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 10),
           sliver: SliverToBoxAdapter(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerLow,
-                borderRadius: LayoutPrefs.corner(18),
-                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.45)),
-              ),
+            child: Card.filled(
+              margin: EdgeInsets.zero,
+              color: cs.surfaceContainerLow,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Breadcrumb path bar
+                    // Row 1: Full-width Material 3 breadcrumb path bar with soft edge fade
                     Row(
                       children: [
                         if (!_flatAllFiles && _currentPath != null) ...[
                           IconButton.filledTonal(
                             visualDensity: VisualDensity.compact,
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size(32, 32),
+                              fixedSize: const Size(32, 32),
+                              padding: EdgeInsets.zero,
+                            ),
                             tooltip: 'Up',
                             onPressed: () => setState(() => _currentPath = currentNode?.parentPath),
-                            icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                            icon: const Icon(Icons.arrow_upward_rounded, size: 17),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                         ],
                         Expanded(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            reverse: crumbs.isNotEmpty,
-                            child: Row(
-                              children: [
-                                _BreadcrumbChip(
-                                  icon: Icons.sd_storage_rounded,
-                                  label: tr.local,
-                                  active: !_flatAllFiles && _currentPath == null,
-                                  onTap: () => setState(() {
-                                    _flatAllFiles = false;
-                                    _currentPath = null;
-                                  }),
-                                ),
-                                if (!_flatAllFiles)
-                                  for (final (idx, node) in crumbs.indexed) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                                      child: Icon(Icons.chevron_right_rounded, size: 16, color: cs.onSurfaceVariant),
-                                    ),
-                                    _BreadcrumbChip(
-                                      label: node.name,
-                                      active: idx == crumbs.length - 1,
-                                      onTap: () => setState(() => _currentPath = node.path),
-                                    ),
-                                  ],
-                              ],
+                          child: ShaderMask(
+                            shaderCallback: (bounds) => LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: crumbs.isNotEmpty
+                                  ? const [Colors.transparent, Colors.white, Colors.white]
+                                  : const [Colors.white, Colors.white, Colors.white],
+                              stops: const [0.0, 0.08, 1.0],
+                            ).createShader(bounds),
+                            blendMode: BlendMode.dstIn,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              reverse: crumbs.isNotEmpty,
+                              padding: EdgeInsets.only(left: crumbs.isNotEmpty ? 10 : 0),
+                              child: Row(
+                                children: [
+                                  _BreadcrumbChip(
+                                    icon: Icons.sd_storage_rounded,
+                                    label: tr.local,
+                                    active: !_flatAllFiles && _currentPath == null,
+                                    onTap: () => setState(() {
+                                      _flatAllFiles = false;
+                                      _currentPath = null;
+                                    }),
+                                  ),
+                                  if (!_flatAllFiles)
+                                    for (final (idx, node) in crumbs.indexed) ...[
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                                        child: Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 16,
+                                          color: cs.onSurfaceVariant.withValues(alpha: 0.65),
+                                        ),
+                                      ),
+                                      _BreadcrumbChip(
+                                        label: node.name,
+                                        active: idx == crumbs.length - 1,
+                                        onTap: () => setState(() => _currentPath = node.path),
+                                      ),
+                                    ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        SegmentedButton<bool>(
-                          showSelectedIcon: false,
-                          style: const ButtonStyle(
-                            visualDensity: VisualDensity.compact,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          segments: [
-                            ButtonSegment(
-                              value: false,
-                              icon: const Icon(Icons.folder_outlined, size: 18),
-                              tooltip: 'Explorer',
-                            ),
-                            ButtonSegment(
-                              value: true,
-                              icon: const Icon(Icons.music_note_rounded, size: 18),
-                              tooltip: tr.allSongs,
-                            ),
-                          ],
-                          selected: {_flatAllFiles},
-                          onSelectionChanged: (s) => setState(() => _flatAllFiles = s.first),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    // Summary + Play / Shuffle folder actions
+                    Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.35)),
+                    const SizedBox(height: 6),
+                    // Row 2: Summary + Play / Shuffle + Explorer/All toggle
                     Row(
                       children: [
                         Expanded(
@@ -516,10 +515,11 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                           ),
                         ],
                         if (playableTracks.isNotEmpty) ...[
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
+                          FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
                               visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                              minimumSize: const Size(0, 32),
                             ),
                             onPressed: () => shell.playAndOpen(
                               () => c.playList(playableTracks, 0, from: currentNode?.name ?? tr.local),
@@ -527,7 +527,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                             icon: const Icon(Icons.play_arrow_rounded, size: 18),
                             label: Text(tr.play),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 2),
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             tooltip: tr.shufflePlay,
@@ -545,6 +545,14 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                             icon: const Icon(Icons.shuffle_rounded, size: 18),
                           ),
                         ],
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: _flatAllFiles ? 'Folder explorer' : tr.allSongs,
+                          isSelected: _flatAllFiles,
+                          onPressed: () => setState(() => _flatAllFiles = !_flatAllFiles),
+                          icon: const Icon(Icons.folder_outlined, size: 18),
+                          selectedIcon: const Icon(Icons.music_note_rounded, size: 18),
+                        ),
                       ],
                     ),
                   ],
@@ -619,13 +627,14 @@ class _BreadcrumbChip extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final fg = active ? cs.onPrimaryContainer : cs.onSurfaceVariant;
     return Material(
-      color: active ? cs.primaryContainer : cs.surfaceContainerHigh.withValues(alpha: 0.7),
-      borderRadius: BorderRadius.circular(12),
+      color: active ? cs.primaryContainer : Colors.transparent,
+      borderRadius: BorderRadius.circular(999),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        hoverColor: cs.surfaceContainerHigh,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: EdgeInsets.symmetric(horizontal: active ? 12 : 6, vertical: 5),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

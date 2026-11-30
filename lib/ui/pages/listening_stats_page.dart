@@ -104,6 +104,13 @@ class _ListeningStatsPageState extends State<ListeningStatsPage> {
                   Text(tr.listeningTime, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 12),
                   _BarChart(bars: stats.bars),
+                  const SizedBox(height: 24),
+                  _ListeningHeatmap(
+                    history: _history,
+                    now: now,
+                    trackFor: trackFor,
+                    onPlay: (tracks, index, label) => c.playList(tracks, index, from: label),
+                  ),
                   const SizedBox(height: 28),
                   _Section(
                     title: tr.topSongs,
@@ -480,4 +487,247 @@ class _BarPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BarPainter old) =>
       old.bars != bars || old.bar != bar || old.empty != empty || old.label != label || old.peak != peak;
+}
+
+/// GitHub-style Material 3 Listening Calendar Heatmap: tap any day to inspect & replay songs heard that day.
+class _ListeningHeatmap extends StatefulWidget {
+  const _ListeningHeatmap({required this.history, required this.now, required this.trackFor, required this.onPlay});
+
+  final PlayHistory history;
+  final DateTime now;
+  final Track Function(SongInfo) trackFor;
+  final void Function(List<Track> tracks, int index, String from) onPlay;
+
+  @override
+  State<_ListeningHeatmap> createState() => _ListeningHeatmapState();
+}
+
+class _ListeningHeatmapState extends State<_ListeningHeatmap> {
+  DateTime? _selectedDay;
+
+  static int _dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+
+  static String _formatDate(DateTime d) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final today = DateTime(widget.now.year, widget.now.month, widget.now.day);
+    // 26 full weeks ending on the current week's Sunday.
+    final endSunday = today.add(Duration(days: DateTime.sunday - today.weekday));
+    const weeks = 26;
+    final startMonday = endSunday.subtract(const Duration(days: weeks * 7 - 1));
+    final startEpoch = startMonday.millisecondsSinceEpoch ~/ 1000;
+
+    final counts = <int, int>{};
+    final heard = <int, int>{};
+    var maxCount = 0;
+    for (var i = 0; i < widget.history.length; i++) {
+      final sec = widget.history.atSec(i);
+      if (sec < startEpoch) continue;
+      final dt = DateTime.fromMillisecondsSinceEpoch(sec * 1000);
+      final k = _dayKey(dt);
+      final next = (counts[k] ?? 0) + 1;
+      counts[k] = next;
+      heard[k] = (heard[k] ?? 0) + widget.history.heardSec(i);
+      if (next > maxCount) maxCount = next;
+    }
+
+    Color cellColor(int count) {
+      if (count <= 0 || maxCount == 0) return cs.surfaceContainerHighest;
+      final ratio = count / maxCount;
+      if (ratio <= 0.25) return cs.primaryContainer.withValues(alpha: 0.55);
+      if (ratio <= 0.5) return cs.primaryContainer;
+      if (ratio <= 0.75) return cs.primary.withValues(alpha: 0.72);
+      return cs.primary;
+    }
+
+    final activeDays = counts.length;
+    final selected = _selectedDay;
+    List<({SongInfo song, int plays, int seconds})> selectedSongs = const [];
+    if (selected != null) {
+      final targetKey = _dayKey(selected);
+      final map = <String, ({SongInfo song, int plays, int seconds})>{};
+      for (var i = 0; i < widget.history.length; i++) {
+        final dt = DateTime.fromMillisecondsSinceEpoch(widget.history.atSec(i) * 1000);
+        if (_dayKey(dt) != targetKey) continue;
+        final info = widget.history.songInfo(widget.history.songIndex(i));
+        final prev = map[info.key];
+        map[info.key] = (
+          song: info,
+          plays: (prev?.plays ?? 0) + 1,
+          seconds: (prev?.seconds ?? 0) + widget.history.heardSec(i),
+        );
+      }
+      selectedSongs = map.values.toList()..sort((a, b) => b.plays.compareTo(a.plays));
+    }
+
+    const dayLabels = ['M', '', 'W', '', 'F', '', 'S'];
+
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      color: cs.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.calendar_month_rounded, size: 20, color: cs.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Music Calendar', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+                Text('$activeDays active days', style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Column(
+                    children: [
+                      for (final label in dayLabels)
+                        SizedBox(
+                          width: 18,
+                          height: 16,
+                          child: Center(
+                            child: Text(
+                              label,
+                              style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 4),
+                  for (var w = 0; w < weeks; w++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 3),
+                      child: Column(
+                        children: [
+                          for (var d = 0; d < 7; d++)
+                            Builder(
+                              builder: (context) {
+                                final date = startMonday.add(Duration(days: w * 7 + d));
+                                final future = date.isAfter(today);
+                                final k = _dayKey(date);
+                                final count = future ? 0 : (counts[k] ?? 0);
+                                final isSelected = selected != null && _dayKey(selected) == k;
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 3),
+                                  child: Tooltip(
+                                    message: future
+                                        ? ''
+                                        : '${_formatDate(date)} • $count ${count == 1 ? 'play' : 'plays'}',
+                                    child: GestureDetector(
+                                      onTap: future
+                                          ? null
+                                          : () => setState(() => _selectedDay = isSelected ? null : date),
+                                      child: Container(
+                                        width: 13,
+                                        height: 13,
+                                        decoration: BoxDecoration(
+                                          color: future ? Colors.transparent : cellColor(count),
+                                          borderRadius: BorderRadius.circular(3.5),
+                                          border: isSelected ? Border.all(color: cs.onSurface, width: 1.5) : null,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  'Tap any day to see what you played',
+                  style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+                const Spacer(),
+                Text('Less', style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10)),
+                const SizedBox(width: 4),
+                for (final c in [
+                  cs.surfaceContainerHighest,
+                  cs.primaryContainer.withValues(alpha: 0.55),
+                  cs.primaryContainer,
+                  cs.primary.withValues(alpha: 0.72),
+                  cs.primary,
+                ])
+                  Container(
+                    width: 10,
+                    height: 10,
+                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2.5)),
+                  ),
+                const SizedBox(width: 4),
+                Text('More', style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10)),
+              ],
+            ),
+            if (selected != null) ...[
+              const SizedBox(height: 12),
+              Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.5)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_formatDate(selected)} • ${counts[_dayKey(selected)] ?? 0} plays (${formatListened(Duration(seconds: heard[_dayKey(selected)] ?? 0))})',
+                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () => setState(() => _selectedDay = null),
+                  ),
+                ],
+              ),
+              if (selectedSongs.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'No plays recorded on this day.',
+                    style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                )
+              else
+                for (final (idx, entry) in selectedSongs.take(8).indexed)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Artwork(track: widget.trackFor(entry.song), size: 40),
+                    title: Text(entry.song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(entry.song.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: Text(
+                      '${entry.plays}×',
+                      style: text.labelMedium?.copyWith(color: cs.primary, fontWeight: FontWeight.w700),
+                    ),
+                    onTap: () {
+                      final tracks = [for (final s in selectedSongs) widget.trackFor(s.song)];
+                      widget.onPlay(tracks, idx, _formatDate(selected));
+                    },
+                  ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

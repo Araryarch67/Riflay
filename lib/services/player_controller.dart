@@ -1179,7 +1179,12 @@ class PlayerController extends ChangeNotifier {
     _cancelPlaybackRetry();
     if (ListenTogether.of(this).requestSeek(to)) return;
     if (!casting && _soundcloudExpired) return _refreshSoundcloud(at: to);
-    await (casting ? cast.seek(to) : player.seek(to));
+    if (casting) {
+      await cast.seek(to);
+      if (_castKeepLocalAudio) unawaited(player.seek(to));
+      return;
+    }
+    await player.seek(to);
   }
 
   /// Plays. At the end of the queue (nothing left to play) it starts the queue over, as [togglePlay] does:
@@ -1227,7 +1232,11 @@ class PlayerController extends ChangeNotifier {
     _bluetoothPause = null;
     if (_starting || _recovering) _cancelledOpening = true;
     _cancelPlaybackRetry();
-    return casting ? cast.pause() : player.pause();
+    if (casting) {
+      if (_castKeepLocalAudio) unawaited(player.pause());
+      return cast.pause();
+    }
+    return player.pause();
   }
 
   ({String device, String track})? _bluetoothResume;
@@ -3443,7 +3452,7 @@ class PlayerController extends ChangeNotifier {
     if (player.audioSources.isEmpty) {
       if (canPlay) await playCollection(allSongs);
     } else if (casting) {
-      await (cast.playing ? cast.pause() : _play());
+      await (cast.playing ? pause() : _play());
     } else if (player.playing && player.processingState != ProcessingState.completed) {
       await player.pause();
     } else {
@@ -3671,7 +3680,11 @@ class PlayerController extends ChangeNotifier {
     if (cast.loadedKey != currentTrack?.id) return _castCurrent(play: true);
     // Already sent (the queue change just did it).
     if (cast.loading) return;
-    if (restart) await cast.seek(Duration.zero);
+    if (restart) {
+      await cast.seek(Duration.zero);
+      if (_castKeepLocalAudio) unawaited(player.seek(Duration.zero));
+    }
+    if (_castKeepLocalAudio) unawaited(player.play());
     return cast.play();
   }
 
@@ -3792,6 +3805,26 @@ class PlayerController extends ChangeNotifier {
 
   bool get casting => cast.active;
 
+  /// When casting (e.g. Riflay Connect to PC), whether this device also keeps playing audio locally
+  /// alongside the computer (`true` = PC + this device, `false` = PC only).
+  bool _castKeepLocalAudio = false;
+  bool get castKeepLocalAudio => _castKeepLocalAudio;
+
+  Future<void> setCastKeepLocalAudio(bool on) async {
+    if (_castKeepLocalAudio == on) return;
+    _castKeepLocalAudio = on;
+    notifyListeners();
+    if (!casting) return;
+    if (on) {
+      if (currentTrack != null) {
+        await player.seek(cast.position);
+        if (cast.playing) unawaited(player.play());
+      }
+    } else {
+      await player.pause();
+    }
+  }
+
   void _castChanged() {
     _updatePresence();
     notifyListeners();
@@ -3813,7 +3846,7 @@ class PlayerController extends ChangeNotifier {
       _errors.add(tr.couldntReachDevice(devices.first.name));
       return;
     }
-    await player.pause();
+    if (!_castKeepLocalAudio) await player.pause();
     if (currentTrack != null) await _castCurrent(from: from, play: wasPlaying);
     _updatePresence(force: true);
   }
@@ -3857,6 +3890,9 @@ class PlayerController extends ChangeNotifier {
       return;
     }
     await cast.load(_castItem(t), from: from, play: play);
+    if (_castKeepLocalAudio) {
+      unawaited(player.seek(from).then((_) => play ? player.play() : player.pause()));
+    }
   }
 
   void _castEnded() {

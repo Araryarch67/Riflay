@@ -68,6 +68,13 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
             iconColor: AppColors.textSecondary,
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (v) => switch (v) {
+              'chordSheet' => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ChordSheetPage(track: widget.track, lyrics: l),
+                ),
+              ),
+              'vocab' => showLyricsVocabPicker(context, widget.track, l),
+              'flashcards' => ShellScope.of(context).open(const LyricsVocabPage(), location: 'vocab'),
               'copy' => copyLyrics(context, l),
               'timing' => showLyricsTiming(context, widget.track),
               'use' => useMyLyricsFile(context, widget.track),
@@ -76,6 +83,9 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               _ => removeMyLyrics(context, widget.track),
             },
             itemBuilder: (_) => [
+              if (has && l.synced) const PopupMenuItem(value: 'chordSheet', child: Text('Chord sheet & metronome')),
+              if (has) const PopupMenuItem(value: 'vocab', child: Text('Learn vocab (tap to translate)')),
+              const PopupMenuItem(value: 'flashcards', child: Text('Vocab flashcards')),
               if (has) PopupMenuItem(value: 'copy', child: Text(tr.copyLyrics)),
               if (l.synced) PopupMenuItem(value: 'timing', child: Text(tr.adjustTiming)),
               if (Features.userLyrics) PopupMenuItem(value: 'use', child: Text(tr.useMyLyricsFile)),
@@ -169,6 +179,13 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           'romanize' => LyricsTranslation.romanize.value = !LyricsTranslation.romanize.value,
           'translate' => LyricsTranslation.translate.value = !LyricsTranslation.translate.value,
           'chords' => Chords.show.value = !Chords.show.value,
+          'chordSheet' => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ChordSheetPage(track: widget.track, lyrics: l!),
+            ),
+          ),
+          'vocab' => showLyricsVocabPicker(context, widget.track, l!),
+          'flashcards' => ShellScope.of(context).open(const LyricsVocabPage(), location: 'vocab'),
           'chordFile' => useMyChordFile(context, widget.track),
           'noChordFile' => removeMyChordFile(context, widget.track),
           'copy' => copyLyrics(context, l!),
@@ -182,6 +199,9 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
             option('romanize', Icons.abc_rounded, tr.pronunciation, on: LyricsTranslation.romanize.value),
           if (has) option('translate', Icons.translate_rounded, tr.translation, on: LyricsTranslation.translate.value),
           if (has && l.synced) option('chords', Icons.music_note_rounded, tr.chords, on: Chords.show.value),
+          if (has && l.synced) option('chordSheet', Icons.queue_music_rounded, 'Chord sheet & metronome'),
+          if (has) option('vocab', Icons.school_outlined, 'Learn vocab'),
+          option('flashcards', Icons.style_outlined, 'Vocab flashcards'),
           if (has) option('copy', Icons.copy_rounded, tr.copyLyrics),
           if (l != null && l.synced) option('timing', Icons.timer_outlined, tr.adjustTiming),
           if (Features.userLyrics) option('use', Icons.upload_file_rounded, tr.useMyLyricsFile),

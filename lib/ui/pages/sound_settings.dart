@@ -24,6 +24,7 @@ import '../widgets/menus.dart';
 import '../widgets/device_profiles_sheet.dart';
 import '../widgets/signal_path.dart';
 import 'equalizer_page.dart';
+import 'abx_test_page.dart';
 import 'lossless_check_page.dart';
 import '../widgets/app_dialog.dart';
 
@@ -646,7 +647,7 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => showSignalPath(context),
             ),
-            if (AudioAnalysis.supported)
+            if (AudioAnalysis.supported) ...[
               ListTile(
                 leading: const Icon(Icons.verified_outlined),
                 title: Text(tr.losslessCheck),
@@ -654,6 +655,14 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => ShellScope.of(context).open(const LosslessCheckPage()),
               ),
+              ListTile(
+                leading: const Icon(Icons.hearing_rounded),
+                title: const Text('Blind ABX Test'),
+                subtitle: Text('Test lossless vs lossy (MP3/AAC/Opus) with p-value', style: muted),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => ShellScope.of(context).open(const AbxTestPage(), location: 'abx-test'),
+              ),
+            ],
           ],
         );
       },

@@ -9,13 +9,10 @@ import '../../services/connect/connect_controller.dart';
 import '../../services/connect/connect_host.dart';
 import '../../services/connect/connect_channel.dart';
 import '../../services/cast.dart';
-import '../../services/connect/connect_protocol.dart';
 import '../../services/connect/connect_receiver.dart';
 import '../../services/connect/connect_rtc_webrtc.dart';
 import '../../services/connect/connect_share.dart';
 import '../../services/language.dart';
-import '../../services/listen_together/protocol.dart' show SharedTrack;
-import '../../services/ui_beat.dart';
 import '../player_scope.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
@@ -410,8 +407,8 @@ class _ControllerSectionState extends State<_ControllerSection> {
   };
 }
 
-/// What the controlled computer plays, and the buttons to steer it. While not connected it shows the last state
-/// it had, dimmed and not tappable, with "Not connected" in words.
+/// Connected computer panel: automatically plays this device's music on the paired computer so the user
+/// simply plays music in Riflay as usual, with an option to hear audio on PC only or on both PC and this device.
 class _RemotePanel extends StatefulWidget {
   const _RemotePanel({required this.controller});
 
@@ -422,165 +419,183 @@ class _RemotePanel extends StatefulWidget {
 }
 
 class _RemotePanelState extends State<_RemotePanel> {
-  UiBeatListener? _beat;
-  double? _dragging;
+  String? _autoCastHostId;
 
   ConnectController get _c => widget.controller;
 
   @override
   void initState() {
     super.initState();
-    _c.addListener(_follow);
-    _follow();
+    _c.addListener(_ensureDefaultSpeaker);
   }
 
-  /// The position is counted on once a second, and only while the song plays.
-  void _follow() {
-    final ticking = _c.state == ConnectLinkState.connected && (_c.remote?.playing ?? false);
-    if (ticking && _beat == null) {
-      _beat = UiBeat.listen(const Duration(seconds: 1), (_) {
-        if (mounted && _dragging == null) setState(() {});
-      });
-    } else if (!ticking) {
-      _beat?.cancel();
-      _beat = null;
-    }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ensureDefaultSpeaker();
   }
 
   @override
   void dispose() {
-    _c.removeListener(_follow);
-    _beat?.cancel();
+    _c.removeListener(_ensureDefaultSpeaker);
     super.dispose();
   }
 
-  String _clock(Duration d) {
-    final s = d.inSeconds;
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  /// By default, once connected to a computer, automatically route this device's playback to that computer.
+  void _ensureDefaultSpeaker() {
+    if (!mounted) return;
+    final hostId = _c.active?.id;
+    if (_c.state != ConnectLinkState.connected || hostId == null) {
+      if (_c.active == null) _autoCastHostId = null;
+      return;
+    }
+    if (_autoCastHostId == hostId) return;
+    _autoCastHostId = hostId;
+    final local = PlayerScope.read(context);
+    if (local.cast.target is! ReceiverTarget) {
+      unawaited(local.castTo(ReceiverTarget(ConnectReceiver(_c))));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final connected = _c.state == ConnectLinkState.connected;
+    final hostName = _c.active?.name ?? 'PC';
     final s = _c.remote;
-    final end = s?.durationMs;
-    final position = _c.position.inMilliseconds;
-    final seekable = connected && end != null && end > 0 && s?.track != null;
     final local = PlayerScope.read(context);
-    final shareable = local.currentTrack == null ? null : SharedTrack.of(local.currentTrack!);
+
     return Opacity(
-      opacity: connected ? 1 : 0.6,
+      opacity: connected ? 1 : 0.7,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-            liveRegion: true,
-            child: Row(
-              children: [
-                Icon(
-                  connected ? Icons.check_circle_outline_rounded : Icons.cloud_off_rounded,
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(switch (_c.state) {
-                    ConnectLinkState.connected => tr.connectConnected,
-                    ConnectLinkState.connecting => tr.connectConnecting,
-                    ConnectLinkState.disconnected => tr.connectDisconnected,
-                  }, style: _muted(context)),
-                ),
-              ],
+          // Clear Material 3 connected guidance banner
+          Card.filled(
+            margin: EdgeInsets.zero,
+            color: connected ? cs.primaryContainer : cs.surfaceContainerLow,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: connected
+                        ? cs.onPrimaryContainer.withValues(alpha: 0.14)
+                        : cs.surfaceContainerHigh,
+                    foregroundColor: connected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                    child: Icon(connected ? Icons.computer_rounded : Icons.cloud_off_rounded, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          connected
+                              ? '${tr.connectConnected} • $hostName'
+                              : switch (_c.state) {
+                                  ConnectLinkState.connecting => tr.connectConnecting,
+                                  _ => tr.connectDisconnected,
+                                },
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: connected ? cs.onPrimaryContainer : cs.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          connected
+                              ? 'Just play music in Riflay as usual — your music will play on $hostName automatically.'
+                              : 'Waiting for $hostName to come back online…',
+                          style: text.bodySmall?.copyWith(
+                            color: connected ? cs.onPrimaryContainer.withValues(alpha: 0.85) : cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          if (s?.track case final track?) ...[
-            Text(track.title, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800), maxLines: 2),
-            Text(track.artist, style: _muted(context), maxLines: 1, overflow: TextOverflow.ellipsis),
-          ] else
-            Text(tr.connectNothingPlaying, style: _muted(context)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text(_clock(Duration(milliseconds: (_dragging ?? position.toDouble()).round()))),
-              Expanded(
-                child: Slider(
-                  value: seekable ? (_dragging ?? position.toDouble()).clamp(0, end.toDouble()) : 0,
-                  max: seekable ? end.toDouble() : 1,
-                  onChanged: seekable ? (v) => setState(() => _dragging = v) : null,
-                  onChangeEnd: (v) {
-                    _c.seek(Duration(milliseconds: v.round()));
-                    setState(() => _dragging = null);
-                  },
+          const SizedBox(height: 16),
+          // Audio Output Mode: PC only vs PC + This device
+          ListenableBuilder(
+            listenable: Listenable.merge([local, local.cast]),
+            builder: (context, _) {
+              final both = local.castKeepLocalAudio;
+              return Card.filled(
+                margin: EdgeInsets.zero,
+                color: cs.surfaceContainerLow,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Audio output', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(
+                        both
+                            ? 'Playing on $hostName and this device at the same time.'
+                            : 'Only $hostName plays audio (this device stays silent).',
+                        style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<bool>(
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment(
+                              value: false,
+                              icon: const Icon(Icons.computer_rounded, size: 18),
+                              label: Text('$hostName only'),
+                            ),
+                            const ButtonSegment(
+                              value: true,
+                              icon: Icon(Icons.devices_rounded, size: 18),
+                              label: Text('PC + This device'),
+                            ),
+                          ],
+                          selected: {both},
+                          onSelectionChanged: connected ? (v) => unawaited(local.setCastKeepLocalAudio(v.first)) : null,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Text(_clock(Duration(milliseconds: end ?? 0))),
-            ],
+              );
+            },
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                tooltip: tr.previous,
-                onPressed: connected ? _c.previous : null,
-                icon: const Icon(Icons.skip_previous_rounded),
-              ),
-              IconButton.filled(
-                tooltip: (s?.playing ?? false) ? tr.pause : tr.play,
-                iconSize: 32,
-                onPressed: connected ? ((s?.playing ?? false) ? _c.pause : _c.play) : null,
-                icon: Icon((s?.playing ?? false) ? Icons.pause_rounded : Icons.play_arrow_rounded),
-              ),
-              IconButton(
-                tooltip: tr.next,
-                onPressed: connected ? _c.next : null,
-                icon: const Icon(Icons.skip_next_rounded),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              IconButton(
-                tooltip: tr.connectShuffle,
-                isSelected: s?.shuffle ?? false,
-                onPressed: connected ? () => _c.setShuffle(!(s?.shuffle ?? false)) : null,
-                icon: const Icon(Icons.shuffle_rounded),
-              ),
-              IconButton(
-                tooltip: switch (s?.repeat ?? ConnectRepeat.off) {
-                  ConnectRepeat.off => tr.connectRepeatOff,
-                  ConnectRepeat.all => tr.connectRepeatAll,
-                  ConnectRepeat.one => tr.connectRepeatOne,
-                },
-                isSelected: (s?.repeat ?? ConnectRepeat.off) != ConnectRepeat.off,
-                onPressed: connected
-                    ? () => _c.setRepeat(
-                        ConnectRepeat.values[((s?.repeat ?? ConnectRepeat.off).index + 1) %
-                            ConnectRepeat.values.length],
-                      )
-                    : null,
-                icon: Icon(
-                  (s?.repeat ?? ConnectRepeat.off) == ConnectRepeat.one
-                      ? Icons.repeat_one_rounded
-                      : Icons.repeat_rounded,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(Icons.volume_up_rounded, size: 20),
-              Expanded(
-                child: Slider(
-                  value: (s?.volume ?? 0).clamp(0, 1),
-                  semanticFormatterCallback: (v) => '${(v * 100).round()}%',
-                  onChanged: connected && (s?.canSetVolume ?? false) ? _c.setVolume : null,
-                ),
-              ),
-            ],
-          ),
-          if (s != null && (s.outputDevices.isNotEmpty || s.eqEnabled != null || s.hasBitPerfect)) ...[
+          if (s != null &&
+              (s.canSetVolume || s.outputDevices.isNotEmpty || s.eqEnabled != null || s.hasBitPerfect)) ...[
             const SizedBox(height: 12),
             SettingsCard(
               children: [
+                if (s.canSetVolume)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.volume_up_rounded, size: 20),
+                        const SizedBox(width: 12),
+                        Text('$hostName volume', style: text.bodyMedium),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Slider(
+                            value: s.volume.clamp(0, 1),
+                            semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+                            onChanged: connected ? _c.setVolume : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (s.outputDevices.isNotEmpty)
                   SettingTile(
                     icon: Icons.speaker_rounded,
@@ -627,90 +642,15 @@ class _RemotePanelState extends State<_RemotePanel> {
               ],
             ),
           ],
-          if (s != null && s.queue.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(tr.queue, style: text.titleMedium),
-            const SizedBox(height: 4),
-            for (final (i, t) in s.queue.indexed)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                selected: i == s.queueIndex,
-                onTap: connected ? () => _c.jumpTo(i) : null,
-                title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: connected && s.queueIndex != null && i > s.queueIndex!
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (i > s.queueIndex! + 1)
-                            IconButton(
-                              icon: const Icon(Icons.keyboard_arrow_up_rounded, size: 18),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _c.moveQueue(i, i - 1),
-                            ),
-                          if (i + 1 < s.queue.length)
-                            IconButton(
-                              icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _c.moveQueue(i, i + 1),
-                            ),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 16),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => _c.removeFromQueue(i),
-                          ),
-                        ],
-                      )
-                    : null,
-              ),
-          ],
-          if (shareable != null) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: connected
-                      ? () {
-                          final pos = local.position;
-                          final playing = local.isPlaying;
-                          unawaited(local.pause());
-                          _c.handoffToDesktop(shareable, pos, playing: playing);
-                        }
-                      : null,
-                  icon: const Icon(Icons.devices_rounded),
-                  label: Text(tr.connectHandoffHere),
-                ),
-                OutlinedButton.icon(
-                  onPressed: connected ? () => _c.addToQueue(shareable) : null,
-                  icon: const Icon(Icons.playlist_add_rounded),
-                  label: Text(tr.connectAddHere),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(tr.connectAddHint, style: _muted(context)),
-          ],
           const SizedBox(height: 16),
-          ListenableBuilder(
-            listenable: local.cast,
-            builder: (context, _) {
-              final speaker = local.cast.target is ReceiverTarget;
-              return SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(tr.connectSpeaker),
-                subtitle: Text(tr.connectSpeakerHint(_c.active?.name ?? '')),
-                value: speaker,
-                onChanged: connected || speaker
-                    ? (on) => unawaited(local.castTo(on ? ReceiverTarget(ConnectReceiver(_c)) : null))
-                    : null,
-              );
+          OutlinedButton.icon(
+            onPressed: () {
+              unawaited(local.castTo(null));
+              _c.disconnect();
             },
+            icon: const Icon(Icons.link_off_rounded, size: 18),
+            label: Text(tr.connectStopControlling),
           ),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: _c.disconnect, child: Text(tr.connectStopControlling)),
         ],
       ),
     );

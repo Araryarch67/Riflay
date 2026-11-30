@@ -17,6 +17,7 @@ import '../../services/play_history.dart';
 import '../../services/player_controller.dart';
 import '../../services/playlist_covers.dart';
 import '../../services/smart_playlists.dart';
+import '../../services/song_tags.dart';
 import '../../services/spotify_account.dart';
 import '../../services/spotify_library.dart';
 import '../../services/youtube_music_account.dart';
@@ -31,6 +32,7 @@ import '../widgets/track_row.dart' show TrackRow;
 import 'listening_stats_page.dart';
 import 'settings_index.dart';
 import 'settings_page.dart';
+import 'song_tags_page.dart';
 import 'spotify_page.dart';
 import 'youtube_music_page.dart';
 import '../widgets/smooth_scroll.dart';
@@ -104,6 +106,7 @@ class _LibraryListState extends State<LibraryList> {
   @override
   void initState() {
     super.initState();
+    unawaited(SongTags.instance.load());
     unawaited(SpotifyAccount.instance.load().then((_) => SpotifyAccount.instance.refreshLibrary()));
   }
 
@@ -144,6 +147,7 @@ class _LibraryListState extends State<LibraryList> {
         FolderWatch.instance,
         LayoutPrefs.instance,
         PlaylistCovers.instance,
+        SongTags.instance,
       ]),
       builder: (context, _) => _build(context, c, c.ytMusic.libraryNow),
     );
@@ -634,6 +638,7 @@ class _LibraryListState extends State<LibraryList> {
         if (c.library.isNotEmpty)
           item(Icons.playlist_add_rounded, tr.addAllToPlaylist, () => addToPlaylist(context, c.allSongs.tracks)),
         const Divider(height: 16),
+        item(Icons.label_outline_rounded, 'Song Tags', () => shell.open(const SongTagsPage(), location: 'tags')),
         item(Icons.add_rounded, tr.newPlaylist, () => createPlaylist(context)),
         if (Features.playlistImport)
           item(Icons.link_rounded, tr.importPlaylistFromUrl, () => askToImportPlaylist(context, fromFile: false)),
@@ -819,6 +824,13 @@ class _LibraryListState extends State<LibraryList> {
                     title: tr.albums,
                     subtitle: tr.albumsCount(sectionAlbums.length),
                     onTap: () => _select(LibraryFilter.albums),
+                  ),
+                if (SongTags.instance.taggedSongCount > 0)
+                  (
+                    icon: Icons.label_outline_rounded,
+                    title: 'Song Tags',
+                    subtitle: '${SongTags.instance.allTags.length} tags',
+                    onTap: () => shell.open(const SongTagsPage(), location: 'tags'),
                   ),
                 if (!PlayHistory.instance.isEmpty)
                   (
@@ -1126,7 +1138,45 @@ class _LibraryListState extends State<LibraryList> {
                             ),
                           if (_filter == LibraryFilter.local && !widget.collapsed)
                             ...const []
-                          else if (sectioned) ...[
+                          else if (_filter == LibraryFilter.downloaded && !widget.collapsed && _query.isEmpty) ...[
+                            if (downloadRows.isNotEmpty) ...[
+                              SliverToBoxAdapter(child: _SectionHeader(title: tr.playlists)),
+                              rowsSliver(downloadRows.length, (context, i) => downloadRows[i], bottom: 0),
+                            ],
+                            if (local.where((col) => col.kind == CollectionKind.artist).toList()
+                                case final dlArtists when dlArtists.isNotEmpty) ...[
+                              SliverToBoxAdapter(child: _SectionHeader(title: tr.artists)),
+                              if (!widget.dense)
+                                carousel(
+                                  dlArtists.length,
+                                  (context, i) => _LibraryRow(collection: dlArtists[i], collapsed: false, grid: true),
+                                  artist: true,
+                                )
+                              else
+                                rowsSliver(
+                                  dlArtists.length,
+                                  (context, i) => _LibraryRow(collection: dlArtists[i], collapsed: false, grid: false),
+                                  bottom: 0,
+                                ),
+                            ],
+                            if (local.where((col) => col.kind == CollectionKind.album).toList()
+                                case final dlAlbums when dlAlbums.isNotEmpty) ...[
+                              SliverToBoxAdapter(child: _SectionHeader(title: tr.albums)),
+                              if (!widget.dense)
+                                carousel(
+                                  dlAlbums.length,
+                                  (context, i) => _LibraryRow(collection: dlAlbums[i], collapsed: false, grid: true),
+                                  artist: false,
+                                )
+                              else
+                                rowsSliver(
+                                  dlAlbums.length,
+                                  (context, i) => _LibraryRow(collection: dlAlbums[i], collapsed: false, grid: false),
+                                  bottom: 0,
+                                ),
+                            ],
+                            SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
+                          ] else if (sectioned) ...[
                             if (playlistSection.isNotEmpty) ...[
                               SliverToBoxAdapter(
                                 child: _SectionHeader(
@@ -1581,10 +1631,10 @@ class _TypeHeader extends StatelessWidget {
 
 /// A section of All: its name and the way to the type's own view.
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.onShowAll});
+  const _SectionHeader({required this.title, this.onShowAll});
 
   final String title;
-  final VoidCallback onShowAll;
+  final VoidCallback? onShowAll;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1598,12 +1648,13 @@ class _SectionHeader extends StatelessWidget {
             whilePaused: true,
           ),
         ),
-        TextButton.icon(
-          onPressed: onShowAll,
-          iconAlignment: IconAlignment.end,
-          icon: const Icon(Icons.chevron_right_rounded),
-          label: Text(tr.showAll),
-        ),
+        if (onShowAll != null)
+          TextButton.icon(
+            onPressed: onShowAll,
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.chevron_right_rounded),
+            label: Text(tr.showAll),
+          ),
       ],
     ),
   );
