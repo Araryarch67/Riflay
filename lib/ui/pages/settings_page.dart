@@ -19,6 +19,8 @@ import '../shortcuts.dart';
 import '../theme.dart';
 import '../widgets/page_scaffold.dart';
 import '../../services/audio_engine.dart';
+import '../../app_version.dart';
+import '../../services/launch_at_startup.dart';
 import '../../services/layout_prefs.dart';
 import 'appearance_settings.dart';
 import 'settings_index.dart';
@@ -564,6 +566,7 @@ class SettingsPowerPage extends StatelessWidget {
     child: Column(
       children: [
         SettingsCard(children: PowerSettings.rows(context)),
+        if (LaunchAtStartup.supported) ...[const SizedBox(height: 28), const _StartupSection()],
         if (SystemTray.offered) ...[const SizedBox(height: 28), const CloseWindowSection()],
       ],
     ),
@@ -1205,4 +1208,61 @@ class _BetterLyricsKeyDialogState extends State<_BetterLyricsKeyDialog> {
       ),
     ],
   );
+}
+
+class _StartupSection extends StatefulWidget {
+  const _StartupSection();
+
+  @override
+  State<_StartupSection> createState() => _StartupSectionState();
+}
+
+class _StartupSectionState extends State<_StartupSection> {
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(LaunchAtStartup.load());
+  }
+
+  Future<void> _toggle(bool value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await LaunchAtStartup.setEnabled(value);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
+          child: Text('Startup', style: settingsHeading(context)),
+        ),
+        SettingsCard(
+          children: [
+            ValueListenableBuilder<bool>(
+              valueListenable: LaunchAtStartup.enabled,
+              builder: (context, on, _) => SwitchListTile(
+                secondary: const SettingsIcon(Icons.power_settings_new_rounded),
+                title: const Text('Start on startup'),
+                subtitle: Text(
+                  'Launch $appName automatically when you sign in to your computer',
+                  style: settingsMuted(context),
+                ),
+                value: on,
+                onChanged: _busy ? null : _toggle,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
