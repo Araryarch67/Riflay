@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../models/track.dart';
 import '../../services/chords.dart';
 import '../../services/lyrics.dart';
+import '../../services/player_controller.dart';
 import '../widgets/controls.dart';
 
 /// Full-screen music-stand Chord Sheet with live Transpose/Capo, Auto-Scroll, and a BPM Metronome with Tap Tempo.
@@ -44,13 +45,17 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
   void initState() {
     super.initState();
     _sheet = widget.sheet;
-    if (_sheet == null) _loadChords();
+    if (_sheet == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadChords());
+    }
   }
 
   Future<void> _loadChords() async {
+    if (!mounted) return;
     setState(() => _loading = true);
     try {
-      final result = await Chords.forTrack(widget.track, widget.lyrics);
+      final streamInput = PlayerScope.read(context).pcmInputFor(widget.track);
+      final result = await Chords.forTrack(widget.track, widget.lyrics, streamInput: streamInput);
       if (mounted) setState(() => _sheet = result);
     } finally {
       if (mounted) setState(() => _loading = false);

@@ -1799,6 +1799,10 @@ class PlayerController extends ChangeNotifier {
   bool isOffline(Track t) =>
       !t.streams || downloadedCopy(t) != null || (t.videoId != null && YoutubeAudioSource.isCachedOffline(t.videoId!));
 
+  /// True when [t] is playable offline only via stream cache (not explicitly downloaded to the library).
+  bool isCachedOnly(Track t) =>
+      t.streams && downloadedCopy(t) == null && t.videoId != null && YoutubeAudioSource.isCachedOffline(t.videoId!);
+
   /// Streamed songs whose audio is completely cached on disk and ready to play without internet.
   Collection? get cachedSongs {
     final ids = YoutubeAudioSource.cachedVideoIds();
@@ -1824,11 +1828,13 @@ class PlayerController extends ChangeNotifier {
       scan(online.liked);
     }
     if (tracks.isEmpty) return null;
+    final bytes = YoutubeAudioSource.cachedBytes();
+    final mb = bytes > 0 ? ' • ${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB' : '';
     return Collection(
       kind: CollectionKind.remote,
       id: 'cached-offline',
       title: 'Cached music',
-      subtitle: '${tr.songsCount(tracks.length)} • Play offline',
+      subtitle: '${tr.songsCount(tracks.length)}$mb • Play offline',
       tracks: tracks,
     );
   }

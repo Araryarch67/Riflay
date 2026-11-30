@@ -1262,6 +1262,7 @@ class SourceMark extends StatelessWidget {
   const SourceMark({
     super.key,
     required this.online,
+    this.cached = false,
     this.source = TrackSource.youtubeMusic,
     this.size = 14,
     this.tooltip = true,
@@ -1269,6 +1270,9 @@ class SourceMark extends StatelessWidget {
   });
 
   final bool online;
+
+  /// True when a streamed track is playable offline via stream cache rather than an explicit download.
+  final bool cached;
   final TrackSource source;
   final double size;
 
@@ -1280,9 +1284,12 @@ class SourceMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = this.color ?? (online ? AppColors.textSecondary : AppColors.accent);
+    final cs = Theme.of(context).colorScheme;
+    final color = this.color ?? (online ? AppColors.textSecondary : (cached ? cs.tertiary : AppColors.accent));
     final mark = source == TrackSource.device
         ? AppLogo(size: size, monochromeColor: this.color)
+        : !online && cached
+        ? Icon(Icons.offline_bolt_rounded, size: size, color: color)
         : !online
         ? Icon(Icons.offline_pin_rounded, size: size, color: color)
         : source == TrackSource.soundcloud
@@ -1301,6 +1308,8 @@ class SourceMark extends StatelessWidget {
     return Tooltip(
       message: source == TrackSource.device
           ? tr.local
+          : !online && cached
+          ? 'Cached offline'
           : !online
           ? tr.playsOfflineHere
           : source == TrackSource.soundcloud

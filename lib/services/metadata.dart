@@ -172,7 +172,12 @@ abstract final class Metadata {
     final bitrate = metadata.bitrate;
     final parts = lossless
         ? [if (bits != null) '$bits-bit', if (rate != null && rate > 0) SignalPath.formatRate(rate)]
-        : [if (bitrate != null && bitrate > 0) '${(bitrate / 1000).round()} kbps'];
+        : [
+            if (bitrate != null && bitrate >= 1000)
+              '${(bitrate / 1000).round()} kbps'
+            else if (bitrate != null && bitrate >= 32)
+              '$bitrate kbps',
+          ];
     return parts.isEmpty ? format : '$format · ${parts.join(' / ')}';
   }
 

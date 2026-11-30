@@ -18,6 +18,7 @@ import '../../services/listen_together/listen_together.dart';
 import '../../services/metadata.dart';
 import '../../services/player_controller.dart';
 import '../../services/smart_merge.dart';
+import '../../services/song_tags.dart';
 import '../../services/soundcloud.dart' show SoundcloudKind;
 import '../../services/video_mode.dart';
 import '../../services/youtube_stream.dart';
@@ -127,12 +128,12 @@ class _TrackRowState extends State<TrackRow> {
     // Rebuilt when this row's own state changes (it starts or stops playing, it
     // gets downloaded), not for every change of the player: on a song change
     // only two rows of a long list differ.
-    return PlayerSelect<(bool, bool, bool, String?)>(
+    return PlayerSelect<(bool, bool, bool, bool, String?)>(
       select: (c) {
         final current = widget.currentOccurrence ?? (c.currentTrack?.id == t.id);
-        return (current, current && c.showsPlaying, t.streams && !c.isOffline(t), c.qualityOf(t));
+        return (current, current && c.showsPlaying, t.streams && !c.isOffline(t), c.isCachedOnly(t), c.qualityOf(t));
       },
-      builder: (context, s, _) => _row(context, isCurrent: s.$1, playing: s.$2, online: s.$3, quality: s.$4),
+      builder: (context, s, _) => _row(context, isCurrent: s.$1, playing: s.$2, online: s.$3, cached: s.$4, quality: s.$5),
     );
   }
 
@@ -141,6 +142,7 @@ class _TrackRowState extends State<TrackRow> {
     required bool isCurrent,
     required bool playing,
     required bool online,
+    required bool cached,
     String? quality,
   }) {
     TrackRow.debugRowBuilds++;
@@ -234,7 +236,7 @@ class _TrackRowState extends State<TrackRow> {
                             fallback: SourceMark(online: true, source: t.source, size: 14),
                           )
                         else
-                          SourceMark(online: false, source: t.source, size: 14),
+                          SourceMark(online: false, cached: cached, source: t.source, size: 14),
                         const SizedBox(width: 4),
                       ],
                       Flexible(
@@ -271,6 +273,35 @@ class _TrackRowState extends State<TrackRow> {
                           ),
                         ),
                       ],
+                      ListenableBuilder(
+                        listenable: SongTags.instance,
+                        builder: (context, _) {
+                          final tags = SongTags.instance.tagsFor(t.id);
+                          if (tags.isEmpty) return const SizedBox.shrink();
+                          final cs = Theme.of(context).colorScheme;
+                          final first = tags.first;
+                          final extra = tags.length > 1 ? ' +${tags.length - 1}' : '';
+                          return Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: cs.secondaryContainer,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '#$first$extra',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall?.copyWith(
+                                  color: cs.onSecondaryContainer,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ],

@@ -127,7 +127,7 @@ class _ArtistLinksState extends State<ArtistLinks> {
       children: [
         // Smart merge: the sound is another source's, the song still this one's. One badge for both, as in rows.
         if (c.isOffline(track))
-          SourceMark(online: false, source: track.source, size: size)
+          SourceMark(online: false, cached: c.isCachedOnly(track), source: track.source, size: size)
         else
           SmartMergeMark(
             track: track,

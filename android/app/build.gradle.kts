@@ -53,6 +53,10 @@ android {
         dex {
             useLegacyPackaging = false
         }
+        // Compress native .so libraries inside the APK so direct GitHub downloads are ~40–50% smaller.
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     buildTypes {

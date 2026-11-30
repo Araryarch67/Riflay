@@ -84,6 +84,9 @@ class YoutubeAudioSource extends StreamAudioSource {
     for (final key in _cache.completedKeys) key.startsWith('aac:') ? key.substring(4) : key,
   };
 
+  /// Total bytes of complete cached YouTube audio files currently on disk.
+  static int cachedBytes() => _cache.completedBytes;
+
   static const _chunkSize = 1 << 20;
   static const _maxFailedAttempts = 6;
 
@@ -148,10 +151,28 @@ class YoutubeAudioSource extends StreamAudioSource {
     try {
       final r = await YoutubeStream.best(videoId, aac: aac);
       if ((r.size ?? 0) > 0) return r;
-      if (YtDlp.supported) throw StateError('Unknown stream size for $videoId');
+      // Some valid streams omit clen/contentLength in metadata: probe Content-Length via HEAD before giving up.
+      try {
+        final head = await _http.head(r.url).timeout(const Duration(seconds: 6));
+        final probed = int.tryParse(head.headers['content-length'] ?? '');
+        if (probed != null && probed > 0) {
+          return ResolvedAudio(
+            url: r.url,
+            formatId: r.formatId,
+            ext: r.ext,
+            codec: r.codec,
+            kbps: r.kbps,
+            size: probed,
+            resolvedAt: r.resolvedAt,
+            via: r.via,
+            loudness: r.loudness,
+            loudnessTarget: r.loudnessTarget,
+          );
+        }
+      } catch (_) {}
+      debugPrint('YouTube stream size unknown for $videoId, trying youtube_explode');
     } catch (e) {
-      if (YtDlp.supported) rethrow;
-      debugPrint('YouTube stream lookup failed, trying youtube_explode: $e');
+      debugPrint('YouTube stream lookup failed for $videoId, trying youtube_explode: $e');
     }
     final manifest = await yt.videos.streams.getManifest(videoId);
     final best = YoutubeImporter.pickBestAudio(manifest.audioOnly, aacOnly: aac);

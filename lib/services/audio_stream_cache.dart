@@ -78,6 +78,9 @@ class AudioStreamCache<T> {
       if (e.value.complete) e.key,
   ];
 
+  /// Total bytes of complete cached audio files currently on disk.
+  int get completedBytes => _entries.values.fold<int>(0, (sum, e) => e.complete ? sum + e.length : sum);
+
   /// The folder this session's songs are in, once one was opened.
   Future<String?> folderPath() async => (await _folder)?.path;
 
