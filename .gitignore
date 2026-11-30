@@ -56,11 +56,7 @@ app.*.map.json
 # Node / Remotion (promo-video, web tools)
 **/node_modules/
 **/.remotion/
-/promo-video/out/
-/promo-video/public/*.wav
-/promo-video/public/*.mp3
-/promo-video/public/*.flac
-/promo-video/public/*.m4a
+/promo-video/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
