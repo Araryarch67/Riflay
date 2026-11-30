@@ -181,13 +181,15 @@ class SelectedHighlight extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = history;
     if (h == null) return child;
+    final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
       listenable: h,
       builder: (context, child) => AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: h.location == location ? AppColors.hover : AppColors.hover.withValues(alpha: 0),
-          borderRadius: BorderRadius.circular(6),
+          color: h.location == location ? cs.secondaryContainer : cs.secondaryContainer.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: child,
       ),

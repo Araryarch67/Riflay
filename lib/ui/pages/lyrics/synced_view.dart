@@ -606,7 +606,45 @@ class _LineSlotState extends State<_LineSlot> {
     // Line by line never fills word by word, even where the lyrics have word timings.
     final timed =
         _place == _LinePlace.current && line.words.isNotEmpty && LayoutPrefs.instance.lyricsSync == LyricsSync.word;
-    final extraWords = timed && widget.extra != null ? _syncExtraWords(widget.extra!, line.words) : const <LyricWord>[];
+    // Split multi-line extras (e.g. romanization + translation) so each line syncs independently
+    // across the full source line duration instead of translation waiting for romanization to finish.
+    final extraParts = timed && widget.extra != null
+        ? [
+            for (final part in widget.extra!.split('\n'))
+              if (part.trim().isNotEmpty) _syncExtraWords(part, line.words),
+          ].where((words) => words.isNotEmpty).toList()
+        : const <List<LyricWord>>[];
+    Widget? extraKaraoke;
+    if (extraParts.length == 1) {
+      extraKaraoke = KaraokeLine(
+        words: extraParts.first,
+        textAlign: alignment,
+        sungColor: _faded(AppColors.textPrimary),
+        position: widget.position,
+        ticks: widget.ticks,
+        playing: widget.playing,
+        trusted: widget.trusted,
+      );
+    } else if (extraParts.length > 1) {
+      extraKaraoke = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: _centred || alignment == TextAlign.end
+            ? CrossAxisAlignment.stretch
+            : CrossAxisAlignment.start,
+        children: [
+          for (final words in extraParts)
+            KaraokeLine(
+              words: words,
+              textAlign: alignment,
+              sungColor: _faded(AppColors.textPrimary),
+              position: widget.position,
+              ticks: widget.ticks,
+              playing: widget.playing,
+              trusted: widget.trusted,
+            ),
+        ],
+      );
+    }
     return _Line(
       text: line.text.isEmpty ? '♪' : line.text,
       alignment: alignment,
@@ -624,17 +662,7 @@ class _LineSlotState extends State<_LineSlot> {
               trusted: widget.trusted,
             )
           : null,
-      extraKaraoke: extraWords.isNotEmpty
-          ? KaraokeLine(
-              words: extraWords,
-              textAlign: alignment,
-              sungColor: _faded(AppColors.textPrimary),
-              position: widget.position,
-              ticks: widget.ticks,
-              playing: widget.playing,
-              trusted: widget.trusted,
-            )
-          : null,
+      extraKaraoke: extraKaraoke,
       color: _faded(switch (_place) {
         _LinePlace.current => timed ? widget.unsung : AppColors.textPrimary,
         _LinePlace.sung => AppColors.textPrimary.withValues(alpha: 0.75),

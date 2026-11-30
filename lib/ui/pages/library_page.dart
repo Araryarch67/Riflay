@@ -157,6 +157,7 @@ class _LibraryListState extends State<LibraryList> {
     }
     final shell = ShellScope.of(context);
     final text = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final account = c.ytMusic;
     bool show(LibraryFilter f) => _filter == null || _filter == f;
     bool matches(String title, [String subtitle = '']) =>
@@ -417,6 +418,19 @@ class _LibraryListState extends State<LibraryList> {
           matches(downloads.title, downloads.subtitle) &&
           (show(LibraryFilter.playlists) || _filter == LibraryFilter.downloaded || _filter == LibraryFilter.local))
         _LibraryRow(collection: downloads, collapsed: widget.collapsed, grid: useGrid),
+      if (!overview &&
+          c.cachedSongs != null &&
+          matches(c.cachedSongs!.title, c.cachedSongs!.subtitle) &&
+          (show(LibraryFilter.playlists) || _filter == LibraryFilter.downloaded))
+        _SimpleRow(
+          collapsed: widget.collapsed,
+          art: _IconArt(Icons.offline_bolt_rounded, grid: useGrid),
+          title: c.cachedSongs!.title,
+          subtitle: '${tr.playlist} • ${c.cachedSongs!.subtitle}',
+          location: Locations.collection(c.cachedSongs!),
+          onTap: () => shell.openCollection(c.cachedSongs!),
+          grid: useGrid,
+        ),
     ];
     final likedRows = <Widget>[
       if (show(LibraryFilter.playlists) &&
@@ -559,8 +573,17 @@ class _LibraryListState extends State<LibraryList> {
     final desktop = widget.dense || widget.full;
     final headerTitle = Row(
       children: [
-        Icon(Icons.library_music_rounded, size: desktop ? 18 : null, color: AppColors.textSecondary),
-        const SizedBox(width: 12),
+        if (widget.dense)
+          DecoratedBox(
+            decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(10)),
+            child: SizedBox.square(
+              dimension: 32,
+              child: Icon(Icons.library_music_rounded, size: 18, color: cs.onPrimaryContainer),
+            ),
+          )
+        else
+          Icon(Icons.library_music_rounded, size: desktop ? 20 : null, color: cs.onSurfaceVariant),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(
             tr.yourLibrary,
@@ -568,7 +591,7 @@ class _LibraryListState extends State<LibraryList> {
             overflow: TextOverflow.ellipsis,
             style: (widget.dense ? text.titleMedium : text.headlineSmall)?.copyWith(
               fontWeight: FontWeight.w800,
-              color: widget.dense ? AppColors.textSecondary : null,
+              color: cs.onSurface,
             ),
           ),
         ),
@@ -632,14 +655,16 @@ class _LibraryListState extends State<LibraryList> {
       ),
     );
     Widget search() => SearchBar(
-      constraints: const BoxConstraints(minHeight: 40, maxHeight: 40, maxWidth: 248),
+      constraints: BoxConstraints(minHeight: 40, maxHeight: 40, maxWidth: widget.dense ? double.infinity : 248),
       elevation: const WidgetStatePropertyAll(0),
-      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
-      textStyle: WidgetStatePropertyAll(text.bodyMedium),
-      hintStyle: WidgetStatePropertyAll(text.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+      backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHigh),
+      shape: const WidgetStatePropertyAll(StadiumBorder()),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+      textStyle: WidgetStatePropertyAll(text.bodyMedium?.copyWith(color: cs.onSurface)),
+      hintStyle: WidgetStatePropertyAll(text.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
       controller: _search,
       hintText: tr.searchYourLibrary,
-      leading: const Icon(Icons.search_rounded, size: 18),
+      leading: Icon(Icons.search_rounded, size: 18, color: cs.onSurfaceVariant),
       trailing: [
         if (_query.isNotEmpty)
           IconButton(
@@ -711,7 +736,6 @@ class _LibraryListState extends State<LibraryList> {
               ],
             ),
     );
-    final cs = Theme.of(context).colorScheme;
     final sortOptions = [
       (PlaylistOrder.library, tr.playlistLibraryOrder),
       (PlaylistOrder.nameAscending, '${tr.name} A–Z'),
@@ -737,9 +761,11 @@ class _LibraryListState extends State<LibraryList> {
         side: BorderSide.none,
         backgroundColor: cs.surfaceContainerHigh,
         selectedColor: cs.primaryContainer,
-        padding: widget.dense ? null : const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: widget.dense
+            ? const EdgeInsets.symmetric(horizontal: 4, vertical: 2)
+            : const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         labelStyle: text.labelLarge?.copyWith(color: fg, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
-        avatar: widget.dense ? null : Icon(_filterIcon(f), size: 18, color: fg),
+        avatar: Icon(_filterIcon(f), size: widget.dense ? 16 : 18, color: fg),
         label: Text(_filterLabel(f)),
         selected: selected,
         onSelected: (_) => _select(f),
@@ -900,34 +926,24 @@ class _LibraryListState extends State<LibraryList> {
               header,
               // Albums and artists are the device's own music (and the signed-in account's); the web build has playlists.
               if (!widget.collapsed && constraints.maxHeight >= 300 && Features.localLibrary)
-                if (widget.dense)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [for (final f in filters) chip(f, compact: constraints.maxWidth < 270)],
-                    ),
-                  )
-                else
-                  SizedBox(
-                    height: 48,
-                    // Built whole (a handful of chips), so a type picked by a swipe can be scrolled into view.
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                      child: Row(
-                        children: [
-                          for (final f in filters)
-                            Padding(
-                              key: _chipKeys[f] ??= GlobalKey(),
-                              padding: const EdgeInsetsDirectional.only(end: 8),
-                              child: chip(f),
-                            ),
-                        ],
-                      ),
+                SizedBox(
+                  height: widget.dense ? 44 : 48,
+                  // Built whole (a handful of chips), so a type picked by a swipe can be scrolled into view.
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: widget.dense ? 2 : 4),
+                    child: Row(
+                      children: [
+                        for (final f in filters)
+                          Padding(
+                            key: _chipKeys[f] ??= GlobalKey(),
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: chip(f, compact: widget.dense),
+                          ),
+                      ],
                     ),
                   ),
+                ),
               if (isMobile && constraints.maxHeight >= 300) ...[
                 if (_filter == null || _filter == LibraryFilter.playlists)
                   Padding(
@@ -1779,13 +1795,13 @@ class _IconArt extends StatelessWidget {
     return SizedBox.square(
       dimension: 48,
       child: flat
-          ? Icon(icon, color: AppColors.textSecondary)
+          ? Icon(icon, color: cs.onSurfaceVariant)
           : DecoratedBox(
               decoration: BoxDecoration(
-                color: glass ? cs.onSurface.withValues(alpha: 0.12) : cs.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(10),
+                color: glass ? cs.onSurface.withValues(alpha: 0.14) : cs.secondaryContainer,
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: glass ? cs.onSurface : cs.onSurfaceVariant),
+              child: Icon(icon, color: glass ? cs.onSurface : cs.onSecondaryContainer),
             ),
     );
   }
@@ -1867,9 +1883,10 @@ class _SimpleRow extends StatelessWidget {
     if (grid) {
       return _LibraryGridCard(art: art, labels: labels, action: action, onTap: onTap);
     }
+    final cs = Theme.of(context).colorScheme;
     final tile = InkWell(
-      borderRadius: BorderRadius.circular(6),
-      hoverColor: AppColors.tile,
+      borderRadius: BorderRadius.circular(16),
+      hoverColor: cs.surfaceContainerHigh.withValues(alpha: 0.7),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -1881,11 +1898,7 @@ class _SimpleRow extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(child: labels),
                   if (playingHere)
-                    Icon(
-                      playing ? Icons.volume_up_rounded : Icons.volume_mute_rounded,
-                      color: AppColors.accent,
-                      size: 18,
-                    ),
+                    Icon(playing ? Icons.volume_up_rounded : Icons.volume_mute_rounded, color: cs.primary, size: 18),
                   ?action,
                 ],
               ),
