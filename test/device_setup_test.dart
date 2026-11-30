@@ -145,19 +145,27 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Choose your look'), findsOneWidget);
-    if (Features.desktopLayout) await tester.tap(find.text('Rail'));
     final stacked = PlayerPreset.all[1];
-    await tester.tap(find.text(stacked.name));
+    if (Features.desktopLayout) {
+      expect(find.text(stacked.name), findsNothing, reason: 'mobile player presets stay hidden on desktop');
+      await tester.tap(find.text('Rail'));
+    } else {
+      expect(find.text('Rail'), findsNothing, reason: 'desktop layout choices stay hidden on mobile');
+      await tester.tap(find.text(stacked.name));
+    }
     await tester.pump();
-    expect(stacked.matches(LayoutPrefs.instance), isFalse, reason: 'nothing changes before Continue');
+    expect(LayoutPrefs.instance.desktopLayout, DesktopLayout.classic, reason: 'nothing changes before Continue');
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Choose your look'), findsNothing);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(stacked.matches(LayoutPrefs.instance), isTrue);
-    if (Features.desktopLayout) expect(LayoutPrefs.instance.desktopLayout, DesktopLayout.rail);
+    if (Features.desktopLayout) {
+      expect(LayoutPrefs.instance.desktopLayout, DesktopLayout.rail);
+    } else {
+      expect(stacked.matches(LayoutPrefs.instance), isTrue);
+    }
     expect(LayoutPrefs.instance.performance, PerformanceMode.balanced);
   });
 }

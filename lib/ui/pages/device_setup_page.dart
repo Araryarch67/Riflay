@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../platform/features.dart';
+import '../../platform/host.dart';
+import '../../services/appearance.dart';
 import '../../services/device_setup.dart';
 import '../../services/player_presets.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
+import '../../services/spotify_account.dart';
+import '../../services/spotify_session.dart';
 import '../theme.dart';
 import '../../services/player_controller.dart';
 import '../playlist_import.dart';
+import 'local_file_explorer.dart' show runLocalAutoScan;
+import 'spotify_login_page.dart';
 import 'youtube_music_page.dart';
 import '../widgets/title_bar.dart';
 import 'player_presets_page.dart' show PresetSchematic;
@@ -92,6 +98,53 @@ class _DeviceSetupPageState extends State<DeviceSetupPage> {
                           ),
                         ),
                       ),
+                      Card.filled(
+                        child: ListenableBuilder(
+                          listenable: SpotifyAccount.instance,
+                          builder: (context, _) => ListTile(
+                            leading: const Icon(Icons.graphic_eq_rounded),
+                            title: Text(SpotifyAccount.instance.isSignedIn ? 'Spotify' : 'Sign in to Spotify'),
+                            subtitle: Text(
+                              SpotifyAccount.instance.isSignedIn
+                                  ? tr.connected
+                                  : 'Stream and browse your Spotify playlists & liked songs',
+                            ),
+                            trailing: Icon(SpotifyAccount.instance.isSignedIn ? Icons.check : Icons.chevron_right),
+                            onTap: SpotifyAccount.instance.isSignedIn
+                                ? null
+                                : () async {
+                                    final session = await Navigator.of(context).push<SpotifySession>(
+                                      MaterialPageRoute(builder: (_) => const SpotifyLoginPage()),
+                                    );
+                                    if (session != null) {
+                                      await SpotifyAccount.instance.connect(session);
+                                    }
+                                  },
+                          ),
+                        ),
+                      ),
+                      if (Features.localLibrary)
+                        Card.filled(
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: player.autoScanning,
+                            builder: (context, scanning, _) => ListTile(
+                              leading: scanning
+                                  ? const SizedBox.square(
+                                      dimension: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.radar_rounded),
+                              title: Text(scanning ? 'Scanning device music...' : 'Scan music on this device'),
+                              subtitle: Text(
+                                player.library.isNotEmpty
+                                    ? tr.songsCount(player.library.length)
+                                    : 'Automatically find local audio folders & files',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: scanning ? null : () => runLocalAutoScan(context, player),
+                            ),
+                          ),
+                        ),
                       Card.filled(
                         child: ListTile(
                           leading: const Icon(Icons.playlist_add_rounded),
@@ -200,6 +253,7 @@ extension on _DeviceSetupPageState {
       padding: const EdgeInsets.only(top: 24, bottom: 10),
       child: Text(label, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
     );
+    final showDesktopLayout = Features.desktopLayout && !Host.isAndroid && !Host.isIOS;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
@@ -211,7 +265,33 @@ extension on _DeviceSetupPageState {
               Text(tr.setupLookTitle, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
               Text(tr.setupLookIntro, style: muted),
-              if (Features.desktopLayout) ...[
+              heading('Theme'),
+              ListenableBuilder(
+                listenable: Appearance.instance,
+                builder: (context, _) => SegmentedButton<ThemeBrightness>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeBrightness.dark,
+                      icon: Icon(Icons.dark_mode_outlined, size: 18),
+                      label: Text('Dark'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeBrightness.black,
+                      icon: Icon(Icons.contrast_rounded, size: 18),
+                      label: Text('AMOLED'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeBrightness.light,
+                      icon: Icon(Icons.light_mode_outlined, size: 18),
+                      label: Text('Light'),
+                    ),
+                  ],
+                  selected: {Appearance.instance.brightness},
+                  onSelectionChanged: (s) => Appearance.instance.setBrightness(s.first),
+                ),
+              ),
+              if (showDesktopLayout) ...[
                 heading(tr.layoutLabel),
                 Row(
                   children: [
@@ -229,25 +309,26 @@ extension on _DeviceSetupPageState {
                     ],
                   ],
                 ),
-              ],
-              heading(tr.playerStyle),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (final option in presets)
-                    SizedBox(
-                      width: 196,
-                      child: _LookCard(
-                        selected: option.name == preset?.name,
-                        title: option.name,
-                        note: presetNote(option),
-                        picture: PresetSchematic(preset: option),
-                        onTap: () => _update(() => _preset = option),
+              ] else ...[
+                heading(tr.playerStyle),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (final option in presets)
+                      SizedBox(
+                        width: 196,
+                        child: _LookCard(
+                          selected: option.name == preset?.name,
+                          title: option.name,
+                          note: presetNote(option),
+                          picture: PresetSchematic(preset: option),
+                          onTap: () => _update(() => _preset = option),
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 28),
               Row(
                 children: [
