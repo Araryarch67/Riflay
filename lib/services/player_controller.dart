@@ -1787,7 +1787,42 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// Whether [t] can play without internet.
-  bool isOffline(Track t) => !t.streams || downloadedCopy(t) != null;
+  bool isOffline(Track t) =>
+      !t.streams || downloadedCopy(t) != null || (t.videoId != null && YoutubeAudioSource.isCachedOffline(t.videoId!));
+
+  /// Streamed songs whose audio is completely cached on disk and ready to play without internet.
+  Collection? get cachedSongs {
+    final ids = YoutubeAudioSource.cachedVideoIds();
+    if (ids.isEmpty) return null;
+    final seen = <String>{};
+    final tracks = <Track>[];
+    void scan(Iterable<Track> source) {
+      for (final t in source) {
+        final vid = t.videoId;
+        if (vid != null && ids.contains(vid) && downloadedCopy(t) == null && seen.add(vid)) {
+          tracks.add(t);
+        }
+      }
+    }
+
+    scan(recentlyPlayed);
+    scan(queue);
+    scan(library);
+    for (final pl in playlists) {
+      scan(pl.tracks);
+    }
+    if (ytMusic.libraryNow case final online?) {
+      scan(online.liked);
+    }
+    if (tracks.isEmpty) return null;
+    return Collection(
+      kind: CollectionKind.remote,
+      id: 'cached-offline',
+      title: 'Cached music',
+      subtitle: '${tr.songsCount(tracks.length)} • Play offline',
+      tracks: tracks,
+    );
+  }
 
   List<Collection> get albums => _views.albums;
 

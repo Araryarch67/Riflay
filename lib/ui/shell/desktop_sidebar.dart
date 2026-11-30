@@ -174,7 +174,6 @@ class DesktopSidebar extends StatelessWidget {
       if (!inTitleBar) ...[
         item(Locations.home, Icons.home_outlined, Icons.home_rounded, tr.navHome, onHome),
         item(Locations.search, Icons.search_rounded, Icons.manage_search_rounded, tr.navSearch, onSearch),
-        if (Features.downloads) DownloadsLink(collapsed: collapsed, selected: location == Locations.downloads),
         if (Features.listenTogether)
           item(Locations.listen, Icons.group_outlined, Icons.group_rounded, tr.listenTogether, () {
             if (location != Locations.listen) {
@@ -279,7 +278,6 @@ class ShortcutRail extends StatelessWidget {
             item(Locations.library, Icons.library_music_outlined, Icons.library_music_rounded, tr.navLibrary, () {
               shell.open(const LibraryPage(), location: Locations.library);
             }),
-            if (Features.downloads) DownloadsLink(collapsed: true, selected: location == Locations.downloads),
             if (Features.listenTogether)
               item(Locations.listen, Icons.group_outlined, Icons.group_rounded, tr.listenTogether, () {
                 shell.open(const ListenTogetherPage(), location: Locations.listen);
@@ -446,18 +444,6 @@ class TitleBarMenu extends StatelessWidget {
             ],
           ),
           itemBuilder: (context) => [
-            if (Features.downloads)
-              entry(
-                Icons.download_rounded,
-                tr.navDownloads,
-                onDownloads,
-                trailing: progress == null
-                    ? null
-                    : Text(
-                        '${c.youtube.activeCount}',
-                        style: text.labelSmall?.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
-                      ),
-              ),
             if (Features.listenTogether) entry(Icons.group_outlined, tr.listenTogether, onListen),
             entry(Icons.settings_outlined, tr.navSettings, onSettings),
           ],

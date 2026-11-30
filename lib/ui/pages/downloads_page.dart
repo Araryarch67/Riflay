@@ -44,15 +44,25 @@ Future<void> _revealInFolder(String file) async {
   }
 }
 
+enum _DownloadFilter { all, active, completed, failed }
+
 /// What the Downloads page held, now inside Library › Downloaded: the downloads running or done (while there are
 /// any), then the downloaded files and the songs whose file went missing. Slivers, for the Library's scroll view.
-class DownloadsSection extends StatelessWidget {
+class DownloadsSection extends StatefulWidget {
   const DownloadsSection({super.key, this.pad = 16});
 
   final double pad;
 
   @override
+  State<DownloadsSection> createState() => _DownloadsSectionState();
+}
+
+class _DownloadsSectionState extends State<DownloadsSection> {
+  _DownloadFilter _filter = _DownloadFilter.all;
+
+  @override
   Widget build(BuildContext context) {
+    final pad = widget.pad;
     // Only the downloads matter here, not every change of what's playing.
     final c = PlayerScope.read(context);
     final text = Theme.of(context).textTheme;
@@ -60,10 +70,78 @@ class DownloadsSection extends StatelessWidget {
       listenable: c.youtube,
       builder: (context, _) {
         final jobs = c.youtube.jobs;
+        final activeJobs = [
+          for (final j in jobs)
+            if (j.isActive) j,
+        ];
+        final doneJobs = [
+          for (final j in jobs)
+            if (j.status == DownloadStatus.done) j,
+        ];
+        final failedJobs = [
+          for (final j in jobs)
+            if (!j.isActive && j.status != DownloadStatus.done) j,
+        ];
+        final visibleJobs = switch (_filter) {
+          _DownloadFilter.all => jobs,
+          _DownloadFilter.active => activeJobs,
+          _DownloadFilter.completed => doneJobs,
+          _DownloadFilter.failed => failedJobs,
+        };
         final hasFinished = jobs.any((j) => !j.isActive);
         final cs = Theme.of(context).colorScheme;
+
+        Widget filterChip(_DownloadFilter value, String label, IconData icon, {int count = 0}) {
+          final selected = _filter == value;
+          final fg = selected ? cs.onPrimaryContainer : cs.onSurfaceVariant;
+          return FilterChip(
+            showCheckmark: false,
+            shape: const StadiumBorder(),
+            side: BorderSide.none,
+            backgroundColor: cs.surfaceContainerHigh,
+            selectedColor: cs.primaryContainer,
+            avatar: Icon(icon, size: 16, color: fg),
+            label: Text(
+              count > 0 ? '$label ($count)' : label,
+              style: text.labelMedium?.copyWith(color: fg, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
+            ),
+            selected: selected,
+            onSelected: (_) => setState(() => _filter = value),
+          );
+        }
+
         return SliverMainAxisGroup(
           slivers: [
+            // Status filter chips: All, In progress, Completed, Failed
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, 10),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      filterChip(_DownloadFilter.all, 'All', Icons.all_inclusive_rounded),
+                      const SizedBox(width: 8),
+                      filterChip(
+                        _DownloadFilter.active,
+                        'In progress',
+                        Icons.downloading_rounded,
+                        count: activeJobs.length,
+                      ),
+                      const SizedBox(width: 8),
+                      filterChip(_DownloadFilter.completed, 'Completed', Icons.check_circle_outline_rounded),
+                      const SizedBox(width: 8),
+                      filterChip(
+                        _DownloadFilter.failed,
+                        'Failed',
+                        Icons.error_outline_rounded,
+                        count: failedJobs.length,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             if (_hasFileManager)
               SliverToBoxAdapter(
                 child: Padding(
@@ -78,7 +156,7 @@ class DownloadsSection extends StatelessWidget {
                   ),
                 ),
               ),
-            if (jobs.isEmpty)
+            if (visibleJobs.isEmpty && (_filter == _DownloadFilter.all || _filter == _DownloadFilter.active))
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
@@ -109,8 +187,8 @@ class DownloadsSection extends StatelessWidget {
                   ),
                 ),
               )
-            else ...[
-              if (hasFinished)
+            else if (visibleJobs.isNotEmpty) ...[
+              if (hasFinished && _filter != _DownloadFilter.active)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
@@ -127,13 +205,17 @@ class DownloadsSection extends StatelessWidget {
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
                 sliver: SliverList.separated(
-                  itemCount: jobs.length,
+                  itemCount: visibleJobs.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, i) => _JobRow(job: jobs[i]),
+                  itemBuilder: (context, i) => _JobRow(job: visibleJobs[i]),
                 ),
               ),
             ],
-            const _DownloadedFiles(),
+            if (_filter != _DownloadFilter.active)
+              _DownloadedFiles(
+                showCompleted: _filter == _DownloadFilter.all || _filter == _DownloadFilter.completed,
+                showMissing: _filter == _DownloadFilter.all || _filter == _DownloadFilter.failed,
+              ),
           ],
         );
       },
@@ -143,7 +225,10 @@ class DownloadsSection extends StatelessWidget {
 
 /// How much room the downloads take, and the songs whose file has gone missing.
 class _DownloadedFiles extends StatefulWidget {
-  const _DownloadedFiles();
+  const _DownloadedFiles({this.showCompleted = true, this.showMissing = true});
+
+  final bool showCompleted;
+  final bool showMissing;
 
   @override
   State<_DownloadedFiles> createState() => _DownloadedFilesState();
@@ -242,7 +327,7 @@ class _DownloadedFilesState extends State<_DownloadedFiles> {
     final cs = Theme.of(context).colorScheme;
     return SliverMainAxisGroup(
       slivers: [
-        if (scan.bytes > 0)
+        if (widget.showCompleted && scan.bytes > 0)
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
@@ -269,7 +354,7 @@ class _DownloadedFilesState extends State<_DownloadedFiles> {
               ),
             ),
           ),
-        if (files.isNotEmpty) ...[
+        if (widget.showCompleted && files.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
@@ -353,7 +438,7 @@ class _DownloadedFilesState extends State<_DownloadedFiles> {
             ),
           ),
         ],
-        if (missing.isNotEmpty) ...[
+        if (widget.showMissing && missing.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(pad, 8, pad, 4),

@@ -298,103 +298,104 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage> with Ti
       key: const ValueKey('lobby'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Hero card
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [cs.primaryContainer.withValues(alpha: 0.85), cs.tertiaryContainer.withValues(alpha: 0.70)],
-            ),
-            borderRadius: LayoutPrefs.corner(28),
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  color: cs.primary,
-                  shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.35), blurRadius: 18)],
+        // Authentic flat M3 tonal hero card (no gradients, no fake glow)
+        Card.filled(
+          margin: EdgeInsets.zero,
+          color: cs.surfaceContainerLow,
+          shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: LayoutPrefs.corner(18)),
+                      child: Icon(Icons.music_note_rounded, size: 28, color: cs.onPrimaryContainer),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Tebak Judul Lagu', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${players.length} pemain di room • Musik dijeda sementara',
+                            style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                child: Icon(Icons.music_note_rounded, size: 34, color: cs.onPrimary),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Tebak Judul Lagu',
-                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: cs.onPrimaryContainer),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Musik Listen Together akan dijeda sementara. Lagu diambil acak & adil dari library semua orang di room (${players.length} pemain).',
-                style: text.bodyMedium?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: 0.85)),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                alignment: WrapAlignment.center,
-                children: [
-                  _InfoPill(icon: Icons.timer_outlined, label: '1s › 10s › 30s › Full'),
-                  if (isHost) _InfoPill(icon: Icons.library_music_rounded, label: '$poolCount lagu siap diacak'),
-                ],
-              ),
-            ],
+                const SizedBox(height: 14),
+                Text(
+                  'Lagu diacak secara adil dari library semua orang di room. Tebak judul lagu secepat mungkin dari klip bertahap.',
+                  style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    const _InfoPill(icon: Icons.timer_outlined, label: '1s › 10s › 30s › Full'),
+                    if (isHost) _InfoPill(icon: Icons.library_music_outlined, label: '$poolCount lagu siap diacak'),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (isHost)
           Card.filled(
             margin: EdgeInsets.zero,
             color: cs.surfaceContainerLow,
-            shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(24)),
+            shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Jumlah Ronde', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final n in const [3, 5, 8, 10])
-                        ChoiceChip(
-                          label: Text('$n Ronde'),
-                          selected: _selectedRounds == n,
-                          onSelected: (_) => setState(() => _selectedRounds = n),
-                        ),
+                  Text('Jumlah Ronde', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 3, label: Text('3')),
+                      ButtonSegment(value: 5, label: Text('5')),
+                      ButtonSegment(value: 8, label: Text('8')),
+                      ButtonSegment(value: 10, label: Text('10')),
                     ],
+                    selected: {_selectedRounds},
+                    onSelectionChanged: (s) => setState(() => _selectedRounds = s.first),
                   ),
-                  const SizedBox(height: 18),
-                  Text('Waktu Nebak per Tahap', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final sec in const [10, 15, 20, 30])
-                        ChoiceChip(
-                          label: Text('${sec}d'),
-                          selected: _selectedGuessSec == sec,
-                          onSelected: (_) => setState(() => _selectedGuessSec = sec),
-                        ),
+                  const SizedBox(height: 16),
+                  Text('Waktu Nebak per Tahap', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 10, label: Text('10d')),
+                      ButtonSegment(value: 15, label: Text('15d')),
+                      ButtonSegment(value: 20, label: Text('20d')),
+                      ButtonSegment(value: 30, label: Text('30d')),
                     ],
+                    selected: {_selectedGuessSec},
+                    onSelectionChanged: (s) => setState(() => _selectedGuessSec = s.first),
                   ),
-                  const SizedBox(height: 22),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                      onPressed: _starting ? null : _startGame,
-                      icon: _starting
-                          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.play_arrow_rounded),
-                      label: Text(_starting ? 'Menyiapkan lagu...' : 'Mulai Tebak Lagu'),
-                    ),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    onPressed: _starting ? null : _startGame,
+                    icon: _starting
+                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.play_arrow_rounded),
+                    label: Text(_starting ? 'Menyiapkan lagu...' : 'Mulai Tebak Lagu'),
                   ),
                 ],
               ),
@@ -593,32 +594,44 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage> with Ti
       key: const ValueKey('finished'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [cs.primaryContainer, cs.secondaryContainer],
-            ),
-            borderRadius: LayoutPrefs.corner(28),
-          ),
-          child: Column(
-            children: [
-              const Text('🏆', style: TextStyle(fontSize: 48)),
-              const SizedBox(height: 8),
-              Text(
-                'Game Selesai!',
-                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: cs.onPrimaryContainer),
-              ),
-              if (champion != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Juara: ${champion.key} (${champion.value} poin)',
-                  style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: cs.primary),
+        Card.filled(
+          margin: EdgeInsets.zero,
+          color: cs.primaryContainer,
+          shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(color: cs.primary, borderRadius: LayoutPrefs.corner(18)),
+                  child: Icon(Icons.emoji_events_rounded, size: 30, color: cs.onPrimary),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Game Selesai',
+                        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.onPrimaryContainer),
+                      ),
+                      if (champion != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Juara: ${champion.key} (${champion.value} poin)',
+                          style: text.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: cs.onPrimaryContainer.withValues(alpha: 0.88),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -773,13 +786,17 @@ class _InfoPill extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(color: cs.surface.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(20)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: cs.primary),
+          Icon(icon, size: 15, color: cs.onSecondaryContainer),
           const SizedBox(width: 6),
-          Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: cs.onSecondaryContainer, fontWeight: FontWeight.w600),
+          ),
         ],
       ),
     );
@@ -844,34 +861,30 @@ class _MysteryVinylCard extends StatelessWidget {
                       height: 142,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: RadialGradient(
-                          colors: [
-                            const Color(0xFF282630),
-                            const Color(0xFF131218),
-                            const Color(0xFF1F1D26),
-                            const Color(0xFF0E0D12),
-                          ],
-                          stops: const [0.0, 0.45, 0.72, 1.0],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: ringColor.withValues(alpha: playing ? 0.35 : 0.14),
-                            blurRadius: playing ? 22 : 10,
-                          ),
-                        ],
+                        color: cs.surfaceContainerHigh,
+                        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5), width: 1.5),
                       ),
                       alignment: Alignment.center,
                       child: Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: ringColor),
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.35), width: 1),
+                        ),
                         alignment: Alignment.center,
-                        child: playing
-                            ? AnimatedBuilder(
-                                animation: pulse,
-                                builder: (_, _) => _MiniEqBars(phase: pulse.value, color: cs.onPrimary),
-                              )
-                            : Icon(Icons.question_mark_rounded, size: 28, color: cs.onPrimary),
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: ringColor),
+                          alignment: Alignment.center,
+                          child: playing
+                              ? AnimatedBuilder(
+                                  animation: pulse,
+                                  builder: (_, _) => _MiniEqBars(phase: pulse.value, color: cs.onPrimary),
+                                )
+                              : Icon(Icons.question_mark_rounded, size: 28, color: cs.onPrimary),
+                        ),
                       ),
                     ),
                   ),

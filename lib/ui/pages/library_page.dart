@@ -766,6 +766,13 @@ class _LibraryListState extends State<LibraryList> {
                     subtitle: tr.songsCount(downloads.tracks.length),
                     onTap: () => _select(LibraryFilter.downloaded),
                   ),
+                if (c.cachedSongs case final cached?)
+                  (
+                    icon: Icons.offline_bolt_rounded,
+                    title: cached.title,
+                    subtitle: cached.subtitle,
+                    onTap: () => shell.openCollection(cached),
+                  ),
                 if (Features.localLibrary)
                   (
                     icon: Icons.folder_rounded,
@@ -1666,85 +1673,81 @@ class _Overview extends StatelessWidget {
     // Two tiles stand beside the large one; the rest go under it, two to a row (a last odd one spans the row).
     final side = tiles.take(2).toList();
     final rest = tiles.skip(2).toList();
-    // A wide window: one row, the large tile and then each other tile as a column of its own.
-    Widget column(_Tile t) => Material(
-      color: cs.surfaceContainerHigh,
-      borderRadius: LayoutPrefs.corner(28),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: t.onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    // Wide layout: a balanced Material 3 bento grid — hero All Songs card on the left,
+    // and the remaining tiles split evenly across two spacious horizontal rows on the right.
+    Widget wide() {
+      if (tiles.isEmpty) return SizedBox(height: row * 2 + gap, child: big);
+      final topCount = (tiles.length / 2).ceil();
+      final topRow = tiles.take(topCount).toList();
+      final bottomRow = tiles.skip(topCount).toList();
+      Widget tileRow(List<_Tile> list) => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, t) in list.indexed) ...[if (i > 0) const SizedBox(width: gap), Expanded(child: tile(t))],
+        ],
+      );
+      return SizedBox(
+        height: row * 2 + gap,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 2, child: big),
+            const SizedBox(width: gap),
+            Expanded(
+              flex: bottomRow.isEmpty ? 2 : 5,
+              child: bottomRow.isEmpty
+                  ? tileRow(topRow)
+                  : Column(
+                      children: [
+                        Expanded(child: tileRow(topRow)),
+                        const SizedBox(height: gap),
+                        Expanded(child: tileRow(bottomRow)),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget narrow() => Column(
+      children: [
+        SizedBox(
+          height: row * 2 + gap,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(color: cs.secondaryContainer, shape: BoxShape.circle),
-                child: SizedBox.square(dimension: 44, child: Icon(t.icon, size: 22, color: cs.onSecondaryContainer)),
-              ),
-              const Spacer(),
-              MarqueeText(t.title, style: text.titleMedium, whilePaused: true),
-              if (t.subtitle case final subtitle?)
-                MarqueeText(subtitle, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant), whilePaused: true),
+              Expanded(child: big),
+              if (side.isNotEmpty) ...[
+                const SizedBox(width: gap),
+                Expanded(
+                  child: Column(
+                    children: [
+                      for (final (i, t) in side.indexed) ...[
+                        if (i > 0) const SizedBox(height: gap),
+                        SizedBox(height: row, child: tile(t)),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-      ),
-    );
-    Widget wide() => SizedBox(
-      height: row * 2 + gap,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(width: 300, child: big),
-          for (final t in tiles) ...[const SizedBox(width: gap), Expanded(child: column(t))],
-        ],
-      ),
-    );
-    Widget narrow() => Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: Column(
-          children: [
-            SizedBox(
-              height: row * 2 + gap,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: big),
-                  if (side.isNotEmpty) ...[
-                    const SizedBox(width: gap),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          for (final (i, t) in side.indexed) ...[
-                            if (i > 0) const SizedBox(height: gap),
-                            SizedBox(height: row, child: tile(t)),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+        for (var i = 0; i < rest.length; i += 2) ...[
+          const SizedBox(height: gap),
+          SizedBox(
+            height: row,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: tile(rest[i])),
+                if (i + 1 < rest.length) ...[const SizedBox(width: gap), Expanded(child: tile(rest[i + 1]))],
+              ],
             ),
-            for (var i = 0; i < rest.length; i += 2) ...[
-              const SizedBox(height: gap),
-              SizedBox(
-                height: row,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: tile(rest[i])),
-                    if (i + 1 < rest.length) ...[const SizedBox(width: gap), Expanded(child: tile(rest[i + 1]))],
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+          ),
+        ],
+      ],
     );
     return LayoutBuilder(builder: (context, constraints) => constraints.maxWidth >= 900 ? wide() : narrow());
   }

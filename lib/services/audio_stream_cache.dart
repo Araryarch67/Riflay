@@ -72,6 +72,12 @@ class AudioStreamCache<T> {
   static Future<Directory> _temporary() async =>
       Directory((await getTemporaryDirectory()).path).createTemp('riflay-stream-');
 
+  /// Keys whose cached audio file is complete on disk and playable without internet.
+  Iterable<String> get completedKeys => [
+    for (final e in _entries.entries)
+      if (e.value.complete) e.key,
+  ];
+
   /// The folder this session's songs are in, once one was opened.
   Future<String?> folderPath() async => (await _folder)?.path;
 

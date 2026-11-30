@@ -76,6 +76,14 @@ class YoutubeAudioSource extends StreamAudioSource {
   @visibleForTesting
   static bool cacheCompleteFor(String id) => _cache.find(id)?.complete ?? false;
 
+  /// Whether [videoId] has a complete cached audio file on disk playable without internet.
+  static bool isCachedOffline(String videoId) => cacheCompleteFor(videoId) || cacheCompleteFor('aac:$videoId');
+
+  /// All YouTube video IDs whose audio is completely cached on disk right now.
+  static Set<String> cachedVideoIds() => {
+    for (final key in _cache.completedKeys) key.startsWith('aac:') ? key.substring(4) : key,
+  };
+
   static const _chunkSize = 1 << 20;
   static const _maxFailedAttempts = 6;
 
