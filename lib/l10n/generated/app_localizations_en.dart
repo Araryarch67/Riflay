@@ -2413,8 +2413,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unlockPhone => 'Unlock';
 
   @override
-  String get youreOffline =>
-      'You\'re offline. Songs that aren\'t downloaded can\'t play until you connect to the internet; downloaded songs still play.';
+  String get youreOffline => 'You\'re offline';
 
   @override
   String get backOnline => 'Back online.';

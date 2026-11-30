@@ -2245,6 +2245,208 @@ class PlayerController extends ChangeNotifier {
 
   static const _musicPermission = MethodChannel('riflay/music_permission');
 
+  /// Whether a device-wide auto-scan of permitted music folders is currently running.
+  final autoScanning = ValueNotifier<bool>(false);
+
+  /// Scans all permitted music directories on this device (plus any registered watched folders),
+  /// imports every audio file found, and remembers discovered music folders in [FolderWatch].
+  Future<({int added, int scannedDirs, int foldersWithMusic})> autoScanDeviceMusic() async {
+    if (autoScanning.value) return (added: 0, scannedDirs: 0, foldersWithMusic: 0);
+    if (Host.isAndroid && await _musicPermission.invokeMethod<bool>('request') != true) {
+      throw const MusicPermissionDenied();
+    }
+    autoScanning.value = true;
+    try {
+      final watched = FolderWatch.instance.folders;
+      final scan = await inBackground(
+        () => _walkPermittedMusicDirs(
+          isAndroid: Host.isAndroid,
+          isIOS: Host.isIOS,
+          isWindows: Host.isWindows,
+          homeDir: Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'],
+          watchedFolders: watched,
+        ),
+      );
+      final tracks = [for (final path in scan.audioPaths) Track.fromUri(Uri.file(path))];
+      final cues = [for (final path in scan.cuePaths) File(path)];
+      final split = await _readCues(cues);
+      tracks.removeWhere((t) => split.covers.contains(t.path));
+      tracks.sort((a, b) => a.id.compareTo(b.id));
+      final added = await _addTracks([...tracks, ...split.tracks, ...await _readSacds(scan.isoPaths)]);
+
+      for (final dir in scan.foldersWithMusic) {
+        final alreadyCovered = FolderWatch.instance.folders.any((w) => p.equals(w, dir) || p.isWithin(w, dir));
+        if (!alreadyCovered) {
+          await FolderWatch.instance.remember(dir);
+        }
+      }
+      if (FolderWatch.instance.folders.isNotEmpty) {
+        unawaited(FolderWatch.instance.checkNow());
+      }
+      return (added: added, scannedDirs: scan.scannedDirs, foldersWithMusic: scan.foldersWithMusic.length);
+    } finally {
+      if (!_disposed) autoScanning.value = false;
+    }
+  }
+
+  static const _autoScanSkipDirs = <String>{
+    'android',
+    'dcim',
+    'pictures',
+    'movies',
+    'alarms',
+    'notifications',
+    'ringtones',
+    'lost.dir',
+    'cache',
+    'temp',
+    'tmp',
+    'node_modules',
+    '.git',
+    '.thumbnails',
+  };
+
+  /// Runs on a background isolate: discovers readable music roots and walks all permitted subdirectories.
+  static ({
+    List<String> audioPaths,
+    List<String> cuePaths,
+    List<String> isoPaths,
+    List<String> foldersWithMusic,
+    int scannedDirs,
+  })
+  _walkPermittedMusicDirs({
+    required bool isAndroid,
+    required bool isIOS,
+    required bool isWindows,
+    required String? homeDir,
+    required List<String> watchedFolders,
+  }) {
+    final candidates = <String>{};
+    final looseFiles = <String>[];
+
+    void addIfReadable(String path) {
+      try {
+        final d = Directory(path);
+        if (d.existsSync()) candidates.add(p.normalize(d.path));
+      } on FileSystemException {
+        // Not readable or permission denied — skip safely.
+      }
+    }
+
+    for (final w in watchedFolders) {
+      addIfReadable(w);
+    }
+
+    if (isAndroid) {
+      final storageRoots = <String>['/storage/emulated/0'];
+      try {
+        final storage = Directory('/storage');
+        if (storage.existsSync()) {
+          for (final e in storage.listSync(followLinks: false)) {
+            if (e is! Directory) continue;
+            final name = p.basename(e.path).toLowerCase();
+            if (name == 'emulated' || name == 'self' || name.startsWith('.')) continue;
+            storageRoots.add(p.normalize(e.path));
+          }
+        }
+      } on FileSystemException {
+        // Ignore if /storage cannot be listed directly.
+      }
+
+      for (final root in storageRoots) {
+        try {
+          final rootDir = Directory(root);
+          if (!rootDir.existsSync()) continue;
+          for (final entry in rootDir.listSync(followLinks: false)) {
+            final name = p.basename(entry.path);
+            if (name.startsWith('.')) continue;
+            if (entry is Directory) {
+              if (_autoScanSkipDirs.contains(name.toLowerCase())) continue;
+              candidates.add(p.normalize(entry.path));
+            } else if (entry is File && isLibraryFile(entry.path) && !isIgnoredPath(entry.path, root: root)) {
+              looseFiles.add(entry.path);
+            }
+          }
+        } on FileSystemException {
+          // Fallback to standard public Android music folders if root listing is restricted.
+          for (final sub in const ['Music', 'Download', 'Downloads', 'Audiobooks', 'Podcasts', 'Documents']) {
+            addIfReadable(p.join(root, sub));
+          }
+        }
+      }
+    } else if (!isIOS && homeDir != null && homeDir.isNotEmpty) {
+      addIfReadable(p.join(homeDir, 'Music'));
+      addIfReadable(p.join(homeDir, 'Downloads'));
+      if (isWindows) {
+        addIfReadable(p.join(homeDir, 'OneDrive', 'Music'));
+      }
+    }
+
+    // Deduplicate nested candidate folders so we don't walk the same subtree twice.
+    final sortedCandidates = candidates.toList()..sort((a, b) => a.length.compareTo(b.length));
+    final rootsToWalk = <String>[];
+    for (final c in sortedCandidates) {
+      if (rootsToWalk.any((parent) => p.equals(parent, c) || p.isWithin(parent, c))) continue;
+      rootsToWalk.add(c);
+    }
+
+    final audioPaths = <String>{};
+    final cuePaths = <String>{};
+    final isoPaths = <String>{};
+    final foldersWithMusic = <String>[];
+    var scannedDirs = 0;
+
+    void recordFile(String path) {
+      final lower = path.toLowerCase();
+      if (Track.isAudioPath(path)) {
+        audioPaths.add(path);
+      } else if (lower.endsWith('.cue')) {
+        cuePaths.add(path);
+      } else if (lower.endsWith('.iso')) {
+        isoPaths.add(path);
+      }
+    }
+
+    for (final f in looseFiles) {
+      recordFile(f);
+    }
+
+    for (final root in rootsToWalk) {
+      final pending = <Directory>[Directory(root)];
+      var foundHere = false;
+      while (pending.isNotEmpty) {
+        final dir = pending.removeLast();
+        List<FileSystemEntity> entries;
+        try {
+          entries = dir.listSync(followLinks: false);
+        } on FileSystemException {
+          continue;
+        }
+        scannedDirs++;
+        for (final e in entries) {
+          if (isIgnoredPath(e.path, root: root)) continue;
+          if (e is Directory) {
+            final name = p.basename(e.path).toLowerCase();
+            if (_autoScanSkipDirs.contains(name)) continue;
+            pending.add(e);
+          } else if (e is File && isLibraryFile(e.path)) {
+            recordFile(e.path);
+            foundHere = true;
+          }
+        }
+      }
+      if (foundHere) foldersWithMusic.add(root);
+    }
+
+    return (
+      audioPaths: audioPaths.toList(),
+      cuePaths: cuePaths.toList(),
+      isoPaths: isoPaths.toList(),
+      foldersWithMusic: foldersWithMusic,
+      scannedDirs: scannedDirs,
+    );
+  }
+
   final _addingFolders = <String>{};
 
   /// Adds every song, cue sheet and SACD image under [dir], rejecting registered folders. [asPlaylist] also
@@ -2807,6 +3009,9 @@ class PlayerController extends ChangeNotifier {
     final source = player.sequenceState.currentSource;
     karaoke.follow(playingStems: source is UriAudioSource && karaoke.isStems(source.uri)).ignore();
   }
+
+  /// Exposes a decodable PCM input (local file or stream) for audio-analysis features like live Chords.
+  PcmInput? pcmInputFor(Track t) => _karaokeInput(t)?.$1;
 
   /// What Karaoke decodes for [t]: the file or stream it plays from, and its slice of a cue sheet.
   (PcmInput, Duration?, Duration?)? _karaokeInput(Track t) {
@@ -3744,6 +3949,7 @@ class PlayerController extends ChangeNotifier {
     discord.dispose();
     libraryRevision.dispose();
     scanProgress.dispose();
+    autoScanning.dispose();
     _recentsTimer?.cancel();
     if (_recentsTimer != null) _storeRecents().ignore();
     _saveTimer?.cancel();

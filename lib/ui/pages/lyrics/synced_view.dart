@@ -21,6 +21,7 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
 
   // The chords over the lines, while Chords is on and once they are found.
   final _chords = ValueNotifier<ChordSheet?>(null);
+  final _chordsLoading = ValueNotifier<bool>(false);
 
   void _onPlayer() {
     if (_playing.value != _c.showsPlaying) _playing.value = _c.showsPlaying;
@@ -28,12 +29,17 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
 
   Future<void> _loadChords() async {
     if (!Chords.show.value) {
+      _chordsLoading.value = false;
       _chords.value = null;
       return;
     }
-    final sheet = await Chords.forTrack(widget.track, widget.lyrics);
+    _chordsLoading.value = true;
+    final sheet = await Chords.forTrack(widget.track, widget.lyrics, streamInput: _c.pcmInputFor(widget.track));
     // None found is an empty sheet, so the lyrics can say so.
-    if (mounted && Chords.show.value) _chords.value = sheet ?? const ChordSheet([], guessed: false);
+    if (mounted && Chords.show.value) {
+      _chordsLoading.value = false;
+      _chords.value = sheet ?? const ChordSheet([], guessed: false);
+    }
   }
 
   @override
@@ -52,6 +58,7 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
     _chordsChanged.removeListener(_loadChords);
     _playing.dispose();
     _chords.dispose();
+    _chordsLoading.dispose();
     super.dispose();
   }
 
@@ -64,6 +71,7 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
   Widget build(BuildContext context) => SyncedLyricsView(
     lyrics: widget.lyrics,
     chords: _chords,
+    chordsLoading: _chordsLoading,
     ticks: _ticks,
     smoothTicks: _ticks,
     playing: _playing,
@@ -102,6 +110,7 @@ class SyncedLyricsView extends StatefulWidget {
     super.key,
     required this.lyrics,
     this.chords,
+    this.chordsLoading,
     required this.ticks,
     required this.smoothTicks,
     this.playing,
@@ -115,6 +124,9 @@ class SyncedLyricsView extends StatefulWidget {
 
   /// The chords over the lines, when shown.
   final ValueListenable<ChordSheet?>? chords;
+
+  /// Whether chords are currently being analyzed from audio.
+  final ValueListenable<bool>? chordsLoading;
 
   /// A line was held (long-pressed, or right-clicked): its card to share.
   final ValueChanged<int>? onHold;
@@ -182,15 +194,24 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
       }
     });
     widget.chords?.addListener(_chordsArrived);
+    widget.chordsLoading?.addListener(_chordsArrived);
+    Chords.transpose.addListener(_chordsArrived);
   }
 
   void _chordsArrived() => setState(() {});
 
-  List<PlacedChord> chordsFor(int i) => widget.chords?.value?.lines.elementAtOrNull(i) ?? const [];
+  List<PlacedChord> chordsFor(int i) {
+    final raw = widget.chords?.value?.lines.elementAtOrNull(i) ?? const [];
+    final shift = Chords.transpose.value;
+    if (shift == 0 || raw.isEmpty) return raw;
+    return [for (final (at, name) in raw) (at, transposeChord(name, shift))];
+  }
 
   @override
   void dispose() {
     widget.chords?.removeListener(_chordsArrived);
+    widget.chordsLoading?.removeListener(_chordsArrived);
+    Chords.transpose.removeListener(_chordsArrived);
     _sub?.cancel();
     _showBack.dispose();
     _at.dispose();
@@ -388,14 +409,28 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                       child: Column(
                         crossAxisAlignment: _centred ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
                         children: [
-                          if (widget.chords?.value case final sheet? when sheet.guessed || sheet.isEmpty)
+                          if (widget.chordsLoading?.value == true)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 16),
-                              child: Text(
-                                sheet.isEmpty ? tr.chordsNotFound : tr.chordsGuessed,
-                                textAlign: _textAlign,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                              child: Row(
+                                mainAxisAlignment: _centred ? MainAxisAlignment.center : MainAxisAlignment.start,
+                                children: [
+                                  SizedBox.square(
+                                    dimension: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Analyzing chords...',
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                                  ),
+                                ],
                               ),
+                            )
+                          else if (widget.chords?.value case final sheet?)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: _ChordsControlBanner(sheet: sheet, centred: _centred),
                             ),
                           if (widget.lyrics.otherVersion)
                             Padding(
@@ -856,13 +891,23 @@ class _ChordRow extends StatelessWidget {
           children.add(
             Positioned(
               left: x,
-              child: Text(name, style: chordStyle),
+              child: GestureDetector(
+                onTap: () => _showChordDiagramSheet(context, name),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(name, style: chordStyle),
+                ),
+              ),
             ),
           );
-          next = x + label.width + 8;
+          next = x + label.width + 14;
           label.dispose();
         }
-        final height = (chordStyle.fontSize! * 1.2) * MediaQuery.textScalerOf(context).scale(1);
+        final height = (chordStyle.fontSize! * 1.2 + 4) * MediaQuery.textScalerOf(context).scale(1);
         words.dispose();
         return SizedBox(
           height: height,
@@ -872,4 +917,336 @@ class _ChordRow extends StatelessWidget {
       },
     );
   }
+}
+
+/// Compact transpose / capo / status bar shown above synced lyrics when Chords is enabled.
+class _ChordsControlBanner extends StatelessWidget {
+  const _ChordsControlBanner({required this.sheet, required this.centred});
+
+  final ChordSheet sheet;
+  final bool centred;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted);
+    if (sheet.isEmpty) {
+      return Text(tr.chordsNotFound, textAlign: centred ? TextAlign.center : TextAlign.start, style: muted);
+    }
+    final shift = Chords.transpose.value;
+    final capo = shift == 0 ? 0 : (12 - (shift % 12)) % 12;
+    final label = shift == 0 ? 'Key 0' : '${shift > 0 ? '+$shift' : '$shift'} st${capo > 0 ? ' · Capo $capo' : ''}';
+    return Wrap(
+      alignment: centred ? WrapAlignment.center : WrapAlignment.start,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: shift > -6 ? () => Chords.transpose.value = shift - 1 : null,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.remove_rounded,
+                    size: 15,
+                    color: shift > -6 ? AppColors.textPrimary : AppColors.textMuted,
+                  ),
+                ),
+              ),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: shift != 0 ? () => Chords.transpose.value = 0 : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: shift < 6 ? () => Chords.transpose.value = shift + 1 : null,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 15,
+                    color: shift < 6 ? AppColors.textPrimary : AppColors.textMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(sheet.guessed ? '${tr.chordsGuessed} · Tap chord for diagram' : 'Tap chord for diagram', style: muted),
+      ],
+    );
+  }
+}
+
+/// Interactive Guitar & Piano chord diagram bottom sheet when a user taps a chord badge.
+void _showChordDiagramSheet(BuildContext context, String chordName) {
+  final pitches = chordPitchClasses(chordName);
+  final notes = chordNoteNames(chordName);
+  final voicing = _guitarVoicingFor(chordName);
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) {
+      final cs = Theme.of(context).colorScheme;
+      final text = Theme.of(context).textTheme;
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                chordName,
+                style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: cs.primary),
+              ),
+              if (notes.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(notes.join('  •  '), style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  if (voicing != null)
+                    Column(
+                      children: [
+                        Text('Guitar', style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: 120,
+                          height: 132,
+                          child: CustomPaint(
+                            painter: _GuitarChordPainter(
+                              frets: voicing,
+                              accent: cs.primary,
+                              ink: cs.onSurface,
+                              muted: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (pitches.isNotEmpty)
+                    Column(
+                      children: [
+                        Text('Piano', style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: 168,
+                          height: 92,
+                          child: CustomPaint(
+                            painter: _PianoChordPainter(
+                              pitches: pitches.toSet(),
+                              accent: cs.primary,
+                              border: cs.outlineVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Standard guitar voicings (6 strings E A D G B e; -1 = muted, 0 = open, >0 = fret).
+List<int>? _guitarVoicingFor(String name) {
+  final base = name.split('/').first.trim();
+  const table = <String, List<int>>{
+    'C': [-1, 3, 2, 0, 1, 0],
+    'Cm': [-1, 3, 5, 5, 4, 3],
+    'C#': [-1, 4, 6, 6, 6, 4],
+    'Db': [-1, 4, 6, 6, 6, 4],
+    'C#m': [-1, 4, 6, 6, 5, 4],
+    'Dbm': [-1, 4, 6, 6, 5, 4],
+    'D': [-1, -1, 0, 2, 3, 2],
+    'Dm': [-1, -1, 0, 2, 3, 1],
+    'Eb': [-1, 6, 8, 8, 8, 6],
+    'D#': [-1, 6, 8, 8, 8, 6],
+    'Ebm': [-1, 6, 8, 8, 7, 6],
+    'D#m': [-1, 6, 8, 8, 7, 6],
+    'E': [0, 2, 2, 1, 0, 0],
+    'Em': [0, 2, 2, 0, 0, 0],
+    'F': [1, 3, 3, 2, 1, 1],
+    'Fm': [1, 3, 3, 1, 1, 1],
+    'F#': [2, 4, 4, 3, 2, 2],
+    'Gb': [2, 4, 4, 3, 2, 2],
+    'F#m': [2, 4, 4, 2, 2, 2],
+    'Gbm': [2, 4, 4, 2, 2, 2],
+    'G': [3, 2, 0, 0, 0, 3],
+    'Gm': [3, 5, 5, 3, 3, 3],
+    'Ab': [4, 6, 6, 5, 4, 4],
+    'G#': [4, 6, 6, 5, 4, 4],
+    'Abm': [4, 6, 6, 4, 4, 4],
+    'G#m': [4, 6, 6, 4, 4, 4],
+    'A': [-1, 0, 2, 2, 2, 0],
+    'Am': [-1, 0, 2, 2, 1, 0],
+    'Bb': [-1, 1, 3, 3, 3, 1],
+    'A#': [-1, 1, 3, 3, 3, 1],
+    'Bbm': [-1, 1, 3, 3, 2, 1],
+    'A#m': [-1, 1, 3, 3, 2, 1],
+    'B': [-1, 2, 4, 4, 4, 2],
+    'Bm': [-1, 2, 4, 4, 3, 2],
+  };
+  if (table[base] case final v?) return v;
+  // Fall back to major/minor triad shape for 7th/maj7/sus extensions.
+  final m = RegExp(r'^([A-G][#b]?)(m)?').firstMatch(base);
+  if (m == null) return null;
+  return table['${m.group(1)}${m.group(2) ?? ''}'];
+}
+
+class _GuitarChordPainter extends CustomPainter {
+  const _GuitarChordPainter({required this.frets, required this.accent, required this.ink, required this.muted});
+
+  final List<int> frets;
+  final Color accent;
+  final Color ink;
+  final Color muted;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pressed = frets.where((f) => f > 0);
+    final minFret = pressed.isEmpty ? 1 : pressed.reduce(math.min);
+    final maxFret = pressed.isEmpty ? 4 : pressed.reduce(math.max);
+    final startFret = maxFret <= 4 ? 1 : minFret;
+
+    const top = 20.0;
+    const left = 16.0;
+    final gridW = size.width - left - 8;
+    final gridH = size.height - top - 8;
+    final stringGap = gridW / 5;
+    final fretGap = gridH / 4;
+
+    final linePaint = Paint()
+      ..color = muted.withValues(alpha: 0.45)
+      ..strokeWidth = 1.2;
+
+    // Nut or fret indicator
+    if (startFret == 1) {
+      canvas.drawLine(
+        Offset(left, top),
+        Offset(left + gridW, top),
+        Paint()
+          ..color = ink
+          ..strokeWidth = 3.2,
+      );
+    } else {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '${startFret}fr',
+          style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(0, top + fretGap * 0.2));
+    }
+
+    for (var f = 0; f <= 4; f++) {
+      final y = top + f * fretGap;
+      canvas.drawLine(Offset(left, y), Offset(left + gridW, y), linePaint);
+    }
+    for (var s = 0; s < 6; s++) {
+      final x = left + s * stringGap;
+      canvas.drawLine(Offset(x, top), Offset(x, top + gridH), linePaint);
+      final fret = frets[s];
+      if (fret < 0) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '×',
+            style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(x - tp.width / 2, top - 16));
+      } else if (fret == 0) {
+        canvas.drawCircle(
+          Offset(x, top - 9),
+          4,
+          Paint()
+            ..color = ink
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5,
+        );
+      } else {
+        final rel = fret - startFret;
+        if (rel >= 0 && rel < 4) {
+          final cy = top + (rel + 0.5) * fretGap;
+          canvas.drawCircle(Offset(x, cy), 6.5, Paint()..color = accent);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GuitarChordPainter old) => old.frets != frets || old.accent != accent;
+}
+
+class _PianoChordPainter extends CustomPainter {
+  const _PianoChordPainter({required this.pitches, required this.accent, required this.border});
+
+  final Set<int> pitches;
+  final Color accent;
+  final Color border;
+
+  static const _whiteNotes = [0, 2, 4, 5, 7, 9, 11];
+  static const _blackOffsets = <(int note, double afterWhite)>[(1, 0.65), (3, 1.65), (6, 3.65), (8, 4.65), (10, 5.65)];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final whiteW = size.width / 7;
+    final stroke = Paint()
+      ..color = border
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+
+    for (var i = 0; i < 7; i++) {
+      final rect = RRect.fromRectAndCorners(
+        Rect.fromLTWH(i * whiteW, 0, whiteW - 1, size.height),
+        bottomLeft: const Radius.circular(5),
+        bottomRight: const Radius.circular(5),
+      );
+      final on = pitches.contains(_whiteNotes[i]);
+      canvas.drawRRect(rect, Paint()..color = on ? accent : Colors.white.withValues(alpha: 0.92));
+      canvas.drawRRect(rect, stroke);
+    }
+
+    final blackW = whiteW * 0.62;
+    final blackH = size.height * 0.6;
+    for (final (note, offset) in _blackOffsets) {
+      final rect = RRect.fromRectAndCorners(
+        Rect.fromLTWH(offset * whiteW, 0, blackW, blackH),
+        bottomLeft: const Radius.circular(4),
+        bottomRight: const Radius.circular(4),
+      );
+      final on = pitches.contains(note);
+      canvas.drawRRect(rect, Paint()..color = on ? accent : const Color(0xFF1A1A1E));
+      canvas.drawRRect(rect, stroke);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PianoChordPainter old) => old.pitches != pitches || old.accent != accent;
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'downloads_page.dart' show DownloadsSection;
 import 'home_page.dart' show openHomeArtist;
+import 'local_file_explorer.dart';
 import '../../models/track.dart';
 import '../../platform/features.dart';
 import '../../services/beta_features.dart';
@@ -16,6 +17,8 @@ import '../../services/play_history.dart';
 import '../../services/player_controller.dart';
 import '../../services/playlist_covers.dart';
 import '../../services/smart_playlists.dart';
+import '../../services/spotify_account.dart';
+import '../../services/spotify_library.dart';
 import '../../services/youtube_music_account.dart';
 import '../ytmusic_edit.dart';
 import '../playlist_cover_edit.dart';
@@ -98,10 +101,18 @@ class _LibraryListState extends State<LibraryList> {
   late final _search = TextEditingController(text: widget.initialQuery);
   late String _query = widget.initialQuery.trim().toLowerCase();
 
+  @override
+  void initState() {
+    super.initState();
+    unawaited(SpotifyAccount.instance.load().then((_) => SpotifyAccount.instance.refreshLibrary()));
+  }
+
   Future<void> _refreshLibrary(PlayerController c) async {
     final jobs = <Future<void>>[
       if (Features.localLibrary) FolderWatch.instance.checkNow().then<void>((_) {}, onError: (Object _) {}),
       if (c.ytMusic.isSignedIn) c.ytMusic.library(refresh: true).then<void>((_) {}, onError: (Object _) {}),
+      if (SpotifyAccount.instance.isSignedIn)
+        SpotifyAccount.instance.refreshLibrary(force: true).then<void>((_) {}, onError: (Object _) {}),
     ];
     if (jobs.isNotEmpty) {
       await Future.wait(jobs);
@@ -125,7 +136,9 @@ class _LibraryListState extends State<LibraryList> {
       // The music folders too: adding or forgetting one changes Local.
       listenable: Listenable.merge([
         c.libraryRevision,
+        c.autoScanning,
         c.ytMusic,
+        SpotifyAccount.instance,
         BetaFeatures.instance,
         PlayHistory.instance,
         FolderWatch.instance,
@@ -233,6 +246,39 @@ class _LibraryListState extends State<LibraryList> {
               online: true,
               location: Locations.remotePlaylist(p.id),
               onTap: () => openRemotePlaylist(context, p),
+              action: action,
+              grid: useGrid && !editing,
+            ),
+          ),
+        for (final sp in SpotifyAccount.instance.libraryNow?.playlists ?? const <SpotifyItem>[])
+          (
+            key: 'spotify:${sp.uri}',
+            title: sp.name,
+            online: true,
+            row: (action) => _SimpleRow(
+              collapsed: widget.collapsed,
+              art: sp.imageUrl != null && sp.imageUrl!.isNotEmpty
+                  ? Artwork(
+                      track: Track(
+                        id: 'spcover:${sp.uri}',
+                        uri: Uri.parse('https://open.spotify.com'),
+                        title: sp.name,
+                        artist: sp.subtitle ?? 'Spotify',
+                        artworkUrl: sp.imageUrl,
+                      ),
+                      size: useGrid && !editing ? null : 48,
+                    )
+                  : _IconArt(
+                      sp.kind == SpotifyItemKind.liked ? Icons.favorite_rounded : Icons.queue_music_rounded,
+                      grid: useGrid && !editing,
+                    ),
+              title: sp.name,
+              subtitle: (sp.count ?? 0) > 0
+                  ? '${tr.playlist} • Spotify • ${tr.songsCount(sp.count!)}'
+                  : '${tr.playlist} • Spotify',
+              online: true,
+              location: 'spotify:${sp.uri}',
+              onTap: () => openSpotifyCollection(context, SpotifyAccount.instance, sp),
               action: action,
               grid: useGrid && !editing,
             ),
@@ -796,9 +842,37 @@ class _LibraryListState extends State<LibraryList> {
             LibraryFilter.local => _TypeHeader(
               icon: _filterIcon(_filter),
               title: tr.onThisDevice,
-              count: folderRows.length,
-              noun: tr.musicFolders,
-              action: (icon: Icons.audio_file_outlined, label: tr.addSongs, onPressed: shell.addFiles),
+              count: c.library.where((t) => t.path != null && !t.isRemote).length,
+              noun: tr.songs,
+              action: (
+                icon: c.autoScanning.value ? Icons.sync_rounded : Icons.radar_rounded,
+                label: c.autoScanning.value ? 'Scanning...' : 'Auto scan',
+                onPressed: () {
+                  if (!c.autoScanning.value) runLocalAutoScan(context, c);
+                },
+              ),
+              shortcuts: [
+                if (shell.addFolder != null)
+                  (
+                    icon: Icons.create_new_folder_outlined,
+                    label: tr.addFolder,
+                    short: tr.addFolder,
+                    onPressed: shell.addFolder!,
+                  ),
+                (icon: Icons.audio_file_outlined, label: tr.addSongs, short: tr.addSongs, onPressed: shell.addFiles),
+                (
+                  icon: Icons.tune_rounded,
+                  label: tr.musicFolders,
+                  short: tr.musicFolders,
+                  onPressed: () {
+                    if (SettingsOptions.byId('keepLibrary') case final option?) {
+                      openSettingsOption(shell, option);
+                    } else {
+                      SettingsPlace.library.open(shell);
+                    }
+                  },
+                ),
+              ],
             ),
             LibraryFilter.downloaded => _TypeHeader(
               icon: _filterIcon(_filter),
@@ -994,6 +1068,14 @@ class _LibraryListState extends State<LibraryList> {
                               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                               sliver: SliverToBoxAdapter(child: top),
                             ),
+                          // Local tab: full File Explorer view (folders, breadcrumbs, files).
+                          if (_filter == LibraryFilter.local && !widget.collapsed)
+                            LocalFileExplorerSliver(
+                              player: c,
+                              query: _query,
+                              dense: widget.dense,
+                              bottomPadding: bottomPad,
+                            ),
                           // What the Downloads page held: the queue while it runs, the files, the missing ones.
                           if (_filter == LibraryFilter.downloaded && !widget.dense && _query.isEmpty)
                             const DownloadsSection(),
@@ -1008,23 +1090,20 @@ class _LibraryListState extends State<LibraryList> {
                           if (!searchSongs &&
                               count == 0 &&
                               _filter != LibraryFilter.downloaded &&
-                              (_query.isNotEmpty ||
-                                  _filter == LibraryFilter.local ||
-                                  ((widget.dense || widget.full) && prompts.isEmpty)))
+                              _filter != LibraryFilter.local &&
+                              (_query.isNotEmpty || ((widget.dense || widget.full) && prompts.isEmpty)))
                             SliverToBoxAdapter(
                               child: Padding(
                                 padding: const EdgeInsets.all(24),
                                 child: Text(
-                                  _query.isNotEmpty
-                                      ? tr.noLibraryMatches
-                                      : _filter == LibraryFilter.local
-                                      ? tr.localEmpty
-                                      : tr.libraryEmpty,
+                                  _query.isNotEmpty ? tr.noLibraryMatches : tr.libraryEmpty,
                                   style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
                                 ),
                               ),
                             ),
-                          if (sectioned) ...[
+                          if (_filter == LibraryFilter.local && !widget.collapsed)
+                            ...const []
+                          else if (sectioned) ...[
                             if (playlistSection.isNotEmpty) ...[
                               SliverToBoxAdapter(
                                 child: _SectionHeader(
@@ -1077,7 +1156,7 @@ class _LibraryListState extends State<LibraryList> {
                             SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
                           ] else if (count != 0)
                             rowsSliver(count, rowAt, bottom: bottomPad),
-                          if (prompts.isNotEmpty)
+                          if (prompts.isNotEmpty && _filter != LibraryFilter.local)
                             SliverPadding(
                               padding: EdgeInsets.fromLTRB(
                                 8,

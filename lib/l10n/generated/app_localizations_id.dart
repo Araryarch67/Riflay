@@ -2407,8 +2407,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get unlockPhone => 'Buka kunci';
 
   @override
-  String get youreOffline =>
-      'Kamu sedang offline. Lagu yang belum di-download tidak bisa diputar sampai tersambung ke internet; lagu yang sudah di-download tetap bisa.';
+  String get youreOffline => 'Kamu sedang offline';
 
   @override
   String get backOnline => 'Kembali online.';

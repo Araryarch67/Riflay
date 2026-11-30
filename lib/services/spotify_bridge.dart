@@ -36,16 +36,16 @@ class SpotifyBridge {
   final Directory? directory;
   final Future<String> Function({bool force}) _token;
 
-  static const _name = 'spotify_bridge.exe';
+  static String get _name => Host.isWindows ? 'spotify_bridge.exe' : 'spotify_bridge';
   static const _folder = 'spotify_bridge';
 
   static Future<String> _accountToken({bool force = false}) async =>
       (await SpotifyAccount.instance.auth(force: force)).accessToken;
 
-  /// Whether this build plays Spotify songs: Windows for now, with the bridge beside the app.
-  /// `RIFLAY_NO_SPOTIFY_PLAYBACK` leaves it out (the Spotify page then only imports).
+  /// Whether this build plays Spotify songs directly via librespot (`spotify_bridge` beside the app on desktop).
+  /// `RIFLAY_NO_SPOTIFY_PLAYBACK` leaves it out (Spotify tracks then stream via YouTube Music / Smart merge).
   static final bool supported = () {
-    if (!Host.isWindows || Host.environment.containsKey('RIFLAY_NO_SPOTIFY_PLAYBACK')) return false;
+    if (Host.isAndroid || Host.isIOS || Host.environment.containsKey('RIFLAY_NO_SPOTIFY_PLAYBACK')) return false;
     return File(p.join(File(Platform.resolvedExecutable).parent.path, _name)).existsSync();
   }();
 

@@ -36,6 +36,34 @@ class SpotifyAccount extends ChangeNotifier {
   Future<SpotifySession>? _refreshing;
   SpotifyLibraryClient? _client;
   Map<String, DateTime> _imported = {};
+  ({List<SpotifyItem> playlists, List<SpotifyItem> albums, List<SpotifyItem> artists})? _library;
+  Future<void>? _libraryLoading;
+
+  /// Cached Spotify library (Liked Songs, playlists, saved albums, followed artists) for Your Library.
+  ({List<SpotifyItem> playlists, List<SpotifyItem> albums, List<SpotifyItem> artists})? get libraryNow => _library;
+
+  /// Loads or refreshes the signed-in Spotify account's playlists, saved albums and followed artists.
+  Future<void> refreshLibrary({bool force = false}) {
+    if (!isSignedIn) return Future.value();
+    if (!force && _library != null) return Future.value();
+    return _libraryLoading ??= _fetchLibrary().whenComplete(() => _libraryLoading = null);
+  }
+
+  Future<void> _fetchLibrary() async {
+    try {
+      final c = client;
+      final results = await Future.wait([
+        c.playlists().catchError((Object _) => const <SpotifyItem>[]),
+        c.albums().catchError((Object _) => const <SpotifyItem>[]),
+        c.artists().catchError((Object _) => const <SpotifyItem>[]),
+      ]);
+      if (!isSignedIn) return;
+      _library = (playlists: results[0], albums: results[1], artists: results[2]);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Spotify library refresh failed: $e');
+    }
+  }
 
   /// True while signing in.
   bool busy = false;
@@ -132,6 +160,7 @@ class SpotifyAccount extends ChangeNotifier {
   Future<void> _adopt(SpotifySession session) async {
     _session = session;
     _name = null;
+    _library = null;
     _client?.close();
     _client = null;
     try {
@@ -140,6 +169,7 @@ class SpotifyAccount extends ChangeNotifier {
       debugPrint('Spotify: name not read: $e');
     }
     await _save();
+    unawaited(refreshLibrary(force: true));
   }
 
   /// Forgets the session, the Spotify cookies and what was imported.
@@ -147,6 +177,7 @@ class SpotifyAccount extends ChangeNotifier {
   Future<void> signOut({String? reason}) async {
     _session = null;
     _name = null;
+    _library = null;
     _imported = {};
     _client?.close();
     _client = null;

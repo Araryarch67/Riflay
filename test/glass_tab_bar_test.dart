@@ -470,6 +470,36 @@ void main() {
     expect(prefs.playerGlassControls, isFalse);
   });
 
+  for (final style in TabBarStyle.values.where((s) => s != TabBarStyle.glass)) {
+    testWidgets('${style.name}: drag indicator follows the finger and commits on release', (tester) async {
+      prefs.tabBar = style;
+      await show(tester, const Size(412, 915), playing: false);
+      final home = tester.getCenter(find.byTooltip('Home'));
+      final library = tester.getCenter(find.byTooltip('Library'));
+      final settings = tester.getCenter(find.byTooltip('Settings'));
+      final indicator = find.byKey(const ValueKey('tab-drag-indicator'));
+      final drag = await tester.startGesture(home);
+      await drag.moveTo(library);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(selectedTab('Home'), findsOneWidget, reason: 'page stays stable while scrubbing');
+      expect(indicator, findsOneWidget);
+      final x = tester.getCenter(indicator).dx;
+
+      await drag.moveTo(settings);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.getCenter(indicator).dx, greaterThan(x));
+      expect(selectedTab('Home'), findsOneWidget);
+
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(selectedTab('Settings'), findsOneWidget);
+      expect(indicator, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final style in [TabBarStyle.glass, TabBarStyle.capsule]) {
     testWidgets('${style.name}: a tab is picked by a tap, or by sliding a finger along the bar', (tester) async {
       prefs.tabBar = style;

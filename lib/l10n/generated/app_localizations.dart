@@ -4518,7 +4518,7 @@ abstract class AppLocalizations {
   /// No description provided for @youreOffline.
   ///
   /// In en, this message translates to:
-  /// **'You\'re offline. Songs that aren\'t downloaded can\'t play until you connect to the internet; downloaded songs still play.'**
+  /// **'You\'re offline'**
   String get youreOffline;
 
   /// No description provided for @backOnline.

@@ -25,6 +25,81 @@ class ChordSheet {
 
 const _names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
+const _pitchByName = <String, int>{
+  'C': 0,
+  'B#': 0,
+  'C#': 1,
+  'Db': 1,
+  'D': 2,
+  'D#': 3,
+  'Eb': 3,
+  'E': 4,
+  'Fb': 4,
+  'F': 5,
+  'E#': 5,
+  'F#': 6,
+  'Gb': 6,
+  'G': 7,
+  'G#': 8,
+  'Ab': 8,
+  'A': 9,
+  'A#': 10,
+  'Bb': 10,
+  'B': 11,
+  'Cb': 11,
+};
+
+final _chordRootRe = RegExp(r'^([A-G][#b]?)(.*)$');
+
+/// Transposes a chord symbol (including slash chords like `G/B`) by [semitones].
+String transposeChord(String name, int semitones) {
+  final shift = semitones % 12;
+  if (shift == 0 || name == 'N' || name.isEmpty) return name;
+  final slash = name.indexOf('/');
+  if (slash > 0) {
+    return '${transposeChord(name.substring(0, slash), shift)}/${transposeChord(name.substring(slash + 1), shift)}';
+  }
+  final m = _chordRootRe.firstMatch(name.trim());
+  if (m == null) return name;
+  final root = _pitchByName[m.group(1)!];
+  if (root == null) return name;
+  final next = (root + shift + 12) % 12;
+  return '${_names[next]}${m.group(2)!}';
+}
+
+/// Returns the pitch classes (0=C .. 11=B) belonging to [name], for piano/guitar diagrams.
+List<int> chordPitchClasses(String name) {
+  final base = name.split('/').first.trim();
+  final m = _chordRootRe.firstMatch(base);
+  if (m == null) return const [];
+  final root = _pitchByName[m.group(1)!];
+  if (root == null) return const [];
+  final q = m.group(2)!.toLowerCase();
+  final intervals = <int>[0];
+  if (q.startsWith('sus2')) {
+    intervals.addAll(const [2, 7]);
+  } else if (q.startsWith('sus4') || q.startsWith('sus')) {
+    intervals.addAll(const [5, 7]);
+  } else if (q.startsWith('dim')) {
+    intervals.addAll(const [3, 6]);
+  } else if (q.startsWith('aug') || q.startsWith('+')) {
+    intervals.addAll(const [4, 8]);
+  } else if (q.startsWith('m') && !q.startsWith('maj')) {
+    intervals.addAll(const [3, 7]);
+  } else {
+    intervals.addAll(const [4, 7]);
+  }
+  if (q.contains('maj7')) {
+    intervals.add(11);
+  } else if (q.contains('7')) {
+    intervals.add(q.startsWith('dim') ? 9 : 10);
+  }
+  return [for (final i in intervals) (root + i) % 12];
+}
+
+/// Human-readable note names for [name] (e.g. `['A', 'C', 'E']`).
+List<String> chordNoteNames(String name) => [for (final pc in chordPitchClasses(name)) _names[pc]];
+
 /// Guesses the chords of a song from its mono samples at [rate]: 24 major and minor triads, or none ("N") where it
 /// is quiet. Changes cost a little, so a chord holds unless the next one is clearly there.
 // shortcut: triads only (no 7ths, sus, slash chords), roughly 60-70% right on pop; a trained model is the upgrade.

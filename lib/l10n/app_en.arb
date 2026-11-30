@@ -1100,7 +1100,7 @@
   "lyricsOverLockScreen": "Lyrics over the lock screen",
   "lyricsOverLockScreenSubtitle": "When the screen goes off while a song plays, its lyrics show over the lock screen until you unlock. Needs \"Display over other apps\"; on Xiaomi also \"Show on lock screen\" in the app's permissions",
   "unlockPhone": "Unlock",
-  "youreOffline": "You're offline. Songs that aren't downloaded can't play until you connect to the internet; downloaded songs still play.",
+  "youreOffline": "You're offline",
   "backOnline": "Back online.",
   "poster": "Poster",
   "makePoster": "Make a poster",

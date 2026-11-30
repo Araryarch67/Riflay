@@ -703,13 +703,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     // A card's half-size at scale 1 on this poster, as parts of it (260 × 460 at unit 1; see _canvas).
     final ratio = _shape.ratio;
     final halfWide = 130 / 390 * math.min(1.0, 9 / 16 / ratio), halfTall = 230 / 390 * math.min(ratio, 9 / 16);
-    // A person filling the photo: the spread-out presets laid out across the clear band above them instead.
-    final outline = map.outline(posterAspect: ratio, photoAt: _photoAt, zoom: _photoZoom);
-    final band = outline.top < 0.5
-        ? preset.aboveHead(count, top: outline.top, headX: outline.headX, halfWide: halfWide, halfTall: halfTall)
-        : null;
-    return clearOfSubject(
-      band ?? poses,
+    // Keep every card at its full preset size even when a photo/cutout is present — only adjust placement around the subject.
+    final cleared = clearOfSubject(
+      poses,
       (at, scale) => map.covering(
         at,
         halfWide * scale,
@@ -721,6 +717,16 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       halfWide: halfWide,
       halfTall: halfTall,
     );
+    return [
+      for (var i = 0; i < cleared.length; i++)
+        (
+          at: cleared[i].at,
+          scale: math.max(cleared[i].scale, poses[i].scale),
+          tilt: cleared[i].tilt,
+          pitch: cleared[i].pitch,
+          yaw: cleared[i].yaw,
+        ),
+    ];
   }
 
   /// The presets' layouts as they would come out on this poster, for their previews; worked out again only when what
@@ -783,10 +789,19 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       _cutout = cut;
       _cutting = false;
     });
-    // The layout set again around the person now found, so no card starts hidden behind them.
+    // Map the subject cutout without shrinking any existing cards on the poster.
     if (cut != null) {
       await _mapSubject();
-      if (mounted && identical(_cutout, cut)) setState(() => _apply(_preset));
+      if (mounted && identical(_cutout, cut)) {
+        final items = _items.toList();
+        final prevScales = [for (final item in items) item.scale];
+        setState(() {
+          _apply(_preset);
+          for (var i = 0; i < items.length && i < prevScales.length; i++) {
+            if (items[i].scale < prevScales[i]) items[i].scale = prevScales[i];
+          }
+        });
+      }
     }
     if (cut == null && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.posterNoCutout)));
   }

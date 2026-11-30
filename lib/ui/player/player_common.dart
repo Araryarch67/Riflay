@@ -110,10 +110,19 @@ class _ArtistLinksState extends State<ArtistLinks> {
   Widget build(BuildContext context) {
     final track = widget.track;
     final links = _links(context, track);
-    if (!track.streams || !widget.showSource) return links;
-    // A streamed song shows where it streams from (YouTube Music, SoundCloud) before its artists.
+    if (!widget.showSource) return links;
     final c = PlayerScope.read(context);
     final size = (widget.style?.fontSize ?? 14) * 0.95;
+    if (!track.streams) {
+      return Row(
+        children: [
+          SourceMark(online: false, source: TrackSource.device, size: size),
+          const SizedBox(width: 6),
+          Flexible(child: links),
+        ],
+      );
+    }
+    // A streamed song shows where it streams from (YouTube Music, SoundCloud) before its artists.
     return Row(
       children: [
         // Smart merge: the sound is another source's, the song still this one's. One badge for both, as in rows.

@@ -22,9 +22,28 @@ import '../../services/language.dart';
 /// Builds the importer for a run. The default one writes to YouTube Music / Riflay.
 typedef SpotifyImporterBuilder = SpotifyImporter Function(BuildContext context, SpotifyLibraryClient client);
 
-/// "Spotify library": signs in to Spotify's web player and copies the chosen
-/// playlists, Liked Songs and albums into YouTube Music / Riflay. Artists are left
-/// out: following them needs edits to the YouTube Music account that aren't safe yet.
+/// Opens a Spotify playlist, Liked Songs, or album in [RemoteCollectionPage] so its songs can be played directly.
+void openSpotifyCollection(BuildContext context, SpotifyAccount account, SpotifyItem item) {
+  final client = account.client;
+  ShellScope.of(context).open(
+    RemoteCollectionPage(
+      title: item.name,
+      load: () async {
+        final list = await client.songs(item);
+        return Collection(
+          kind: item.kind == SpotifyItemKind.album ? CollectionKind.album : CollectionKind.remote,
+          title: item.name,
+          subtitle: [if (item.subtitle != null && item.subtitle!.isNotEmpty) item.subtitle!, 'Spotify'].join(' • '),
+          tracks: [for (final s in list.songs) ?s.native],
+        );
+      },
+    ),
+    location: 'spotify:${item.uri}',
+  );
+}
+
+/// "Spotify library": signs in to Spotify's web player so your Liked Songs, playlists,
+/// and saved albums can be browsed & played directly (or imported into YouTube Music / Riflay).
 class SpotifyPage extends StatefulWidget {
   const SpotifyPage({super.key, this.account, this.importerFor, this.youtubeSignedIn});
 
@@ -326,10 +345,7 @@ class _SpotifyPageState extends State<SpotifyPage> {
     final muted = text.bodySmall?.copyWith(color: AppColors.textSecondary);
     final state = _tabs[_tab]!;
     final youtube = _youtubeSignedIn;
-    final note = [
-      if (SpotifyBridge.supported) tr.spotifyTapToPlay,
-      youtube ? tr.playlistsGoToYt : tr.playlistsBecomeRiflay,
-    ].join(' ');
+    final importNote = youtube ? tr.playlistsGoToYt : tr.playlistsBecomeRiflay;
     return [
       SliverToBoxAdapter(
         child: Padding(
@@ -382,7 +398,19 @@ class _SpotifyPageState extends State<SpotifyPage> {
       SliverToBoxAdapter(
         child: Padding(
           padding: EdgeInsets.fromLTRB(pad, 0, pad, 8),
-          child: Text(note, style: muted),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                SpotifyBridge.supported
+                    ? tr.spotifyTapToPlay
+                    : '${tr.spotifyTapToPlay} (YouTube Music / Smart merge)',
+                style: muted,
+              ),
+              const SizedBox(height: 2),
+              Text(importNote, style: muted),
+            ],
+          ),
         ),
       ),
       if (state.loading || (state.items == null && state.error == null))
@@ -434,49 +462,20 @@ class _SpotifyPageState extends State<SpotifyPage> {
             ],
           );
     void pick(bool? v) => setState(() => v == true ? _selected.add(item.uri) : _selected.remove(item.uri));
-    // Where Riflay plays Spotify itself, a tap opens the songs and the tick alone picks what to copy.
-    if (SpotifyBridge.supported) {
-      return ListTile(
-        key: ValueKey(item.uri),
-        contentPadding: EdgeInsets.symmetric(horizontal: pad),
-        leading: _Cover(item),
-        title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: details,
-        trailing: Checkbox(value: _selected.contains(item.uri), onChanged: pick),
-        onTap: () => _open(item),
-      );
-    }
-    return CheckboxListTile(
+    // Tap opens and plays the Spotify collection directly on every platform; the checkbox picks what to import.
+    return ListTile(
       key: ValueKey(item.uri),
-      value: _selected.contains(item.uri),
-      onChanged: pick,
       contentPadding: EdgeInsets.symmetric(horizontal: pad),
-      controlAffinity: ListTileControlAffinity.trailing,
-      secondary: _Cover(item),
+      leading: _Cover(item),
       title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: details,
+      trailing: Checkbox(value: _selected.contains(item.uri), onChanged: pick),
+      onTap: () => _open(item),
     );
   }
 
   /// Opens [item]'s songs as a page that plays them from Spotify.
-  void _open(SpotifyItem item) {
-    final client = account.client;
-    ShellScope.of(context).open(
-      RemoteCollectionPage(
-        title: item.name,
-        load: () async {
-          final list = await client.songs(item);
-          return Collection(
-            kind: item.kind == SpotifyItemKind.album ? CollectionKind.album : CollectionKind.remote,
-            title: item.name,
-            subtitle: item.subtitle ?? 'Spotify',
-            tracks: [for (final s in list.songs) ?s.native],
-          );
-        },
-      ),
-      location: 'spotify:${item.uri}',
-    );
-  }
+  void _open(SpotifyItem item) => openSpotifyCollection(context, account, item);
 
   Widget _bottomBar(BuildContext context, double pad) {
     final chosen = _chosen;

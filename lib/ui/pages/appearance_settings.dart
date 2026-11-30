@@ -13,6 +13,7 @@ import '../../services/language.dart';
 import '../../services/system_fonts.dart';
 import '../theme.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/color_picker.dart';
 import '../widgets/menus.dart';
 import 'sound_settings.dart';
@@ -497,23 +498,187 @@ class _LauncherIconTileState extends State<_LauncherIconTile> {
   Widget build(BuildContext context) {
     final current = _current;
     if (current == null) return const SizedBox.shrink();
-    return SettingTile(
-      icon: Icons.apps_rounded,
-      title: Text(tr.appIcon),
-      subtitle: Text(tr.appIconSubtitle, style: settingsMuted(context)),
-      control: OptionPicker<AppIconStyle>(
-        value: current,
-        options: [
-          (AppIconStyle.original, tr.appIconOriginal),
-          (AppIconStyle.violet, tr.appIconViolet),
-          (AppIconStyle.midnight, tr.appIconMidnight),
-          (AppIconStyle.jade, tr.appIconJade),
-          (AppIconStyle.rose, tr.appIconRose),
-          (AppIconStyle.amber, tr.appIconAmber),
-          (AppIconStyle.plumPop, tr.appIconPlumPop),
-          (AppIconStyle.creamMix, tr.appIconCreamMix),
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final options = [
+      (AppIconStyle.original, tr.appIconOriginal),
+      (AppIconStyle.violet, tr.appIconViolet),
+      (AppIconStyle.midnight, tr.appIconMidnight),
+      (AppIconStyle.jade, tr.appIconJade),
+      (AppIconStyle.rose, tr.appIconRose),
+      (AppIconStyle.amber, tr.appIconAmber),
+      (AppIconStyle.plumPop, tr.appIconPlumPop),
+      (AppIconStyle.creamMix, tr.appIconCreamMix),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.apps_rounded, size: 22, color: cs.onSurfaceVariant),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr.appIcon, style: text.bodyLarge),
+                    const SizedBox(height: 2),
+                    Text(tr.appIconSubtitle, style: settingsMuted(context)),
+                  ],
+                ),
+              ),
+              if (_changing)
+                const Padding(
+                  padding: EdgeInsets.only(left: 8),
+                  child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 12,
+            children: [
+              for (final (style, label) in options)
+                _AppIconPreviewCard(
+                  style: style,
+                  label: label,
+                  selected: style == current,
+                  enabled: !_changing,
+                  onTap: () => _choose(style),
+                ),
+            ],
+          ),
         ],
-        onChanged: _changing ? null : _choose,
+      ),
+    );
+  }
+}
+
+class _AppIconPreviewCard extends StatelessWidget {
+  const _AppIconPreviewCard({
+    required this.style,
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final AppIconStyle style;
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final accent = LauncherLogo.accentFor(style, AppLogo.accent);
+
+    Widget preview() {
+      if (style == AppIconStyle.original) {
+        return Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(color: const Color(0xFF141218), borderRadius: BorderRadius.circular(15)),
+          alignment: Alignment.center,
+          child: const AppLogo(size: 34, chevronColor: AppLogo.accent),
+        );
+      }
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Image.asset(
+          'assets/icon/launcher/${style.name}.png',
+          width: 56,
+          height: 56,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(color: const Color(0xFF141218), borderRadius: BorderRadius.circular(15)),
+            alignment: Alignment.center,
+            child: LauncherLogo(style: style, size: 34),
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: enabled ? onTap : null,
+        child: AnimatedContainer(
+          duration: LayoutPrefs.dur(const Duration(milliseconds: 180)),
+          curve: Curves.easeOut,
+          width: 78,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? cs.primaryContainer.withValues(alpha: 0.45)
+                : cs.surfaceContainerHigh.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? cs.primary : cs.outlineVariant.withValues(alpha: 0.4),
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(15),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (selected ? accent : Colors.black).withValues(alpha: selected ? 0.35 : 0.22),
+                          blurRadius: selected ? 10 : 6,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: preview(),
+                  ),
+                  if (selected)
+                    Positioned(
+                      right: -4,
+                      bottom: -4,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: cs.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: cs.surface, width: 2),
+                        ),
+                        child: Icon(Icons.check_rounded, size: 12, color: cs.onPrimary),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: text.labelSmall?.copyWith(
+                  color: selected ? cs.primary : cs.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

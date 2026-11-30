@@ -1281,7 +1281,9 @@ class SourceMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = this.color ?? (online ? AppColors.textSecondary : AppColors.accent);
-    final mark = !online
+    final mark = source == TrackSource.device
+        ? AppLogo(size: size, monochromeColor: this.color)
+        : !online
         ? Icon(Icons.offline_pin_rounded, size: size, color: color)
         : source == TrackSource.soundcloud
         ? Icon(Icons.cloud_rounded, size: size, color: color)
@@ -1297,7 +1299,9 @@ class SourceMark extends StatelessWidget {
           );
     if (!tooltip) return mark;
     return Tooltip(
-      message: !online
+      message: source == TrackSource.device
+          ? tr.local
+          : !online
           ? tr.playsOfflineHere
           : source == TrackSource.soundcloud
           ? tr.streamsFromSoundcloud
@@ -1417,7 +1421,7 @@ class MergedSourceMark extends StatelessWidget {
     final ink = limited ? scheme.onErrorContainer : scheme.onSecondaryContainer;
     final join = ink.withValues(alpha: 0.7);
     final soundMark = sound == TrackSource.device
-        ? Icon(Icons.library_music_rounded, size: size, color: ink)
+        ? AppLogo(size: size, monochromeColor: ink)
         : SourceMark(online: true, source: sound, size: size, tooltip: false, color: ink);
     final joint = switch (state) {
       MergeMarkState.waiting => SizedBox.square(

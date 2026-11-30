@@ -11,6 +11,7 @@ import '../../services/language.dart';
 import '../../services/discord_presence.dart';
 import '../../services/lyrics.dart';
 import '../../services/player_controller.dart';
+import '../../services/spotify_account.dart';
 import '../../services/system_tray.dart';
 import '../navigation.dart';
 import '../shell_scope.dart';
@@ -592,11 +593,14 @@ class SettingsGroupPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PlayerScope.of(context);
     final shell = ShellScope.of(context);
+    if (group == SettingsGroup.accounts) {
+      unawaited(SpotifyAccount.instance.load());
+    }
     return _SettingsFrame(
       title: group.label,
       crumbs: [_settingsCrumb],
       child: ListenableBuilder(
-        listenable: Listenable.merge([c.ytMusic, BetaFeatures.instance]),
+        listenable: Listenable.merge([c.ytMusic, SpotifyAccount.instance, BetaFeatures.instance]),
         builder: (context, _) => SettingsCard(
           children: [
             for (final s in group.sections)
@@ -617,11 +621,26 @@ class SettingsGroupPage extends StatelessWidget {
                   onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
                 )
               else if (s == SettingsTopic.spotify)
-                // Spotify has its own page (sign-in and import); this opens the same one as the Library tab.
+                // Spotify account: shows signed-in user just like YouTube Music, opens full Spotify library & playback.
                 _SettingsRow(
                   icon: s.icon,
                   title: s.label,
-                  summary: s.summary,
+                  summary: SpotifyAccount.instance.isSignedIn
+                      ? (SpotifyAccount.instance.name != null
+                            ? tr.signedInAs(SpotifyAccount.instance.name!)
+                            : tr.signedInToSpotify)
+                      : s.summary,
+                  leading: CircleAvatar(
+                    radius: 20,
+                    backgroundColor: SpotifyAccount.instance.isSignedIn
+                        ? const Color(0xFF1DB954).withValues(alpha: 0.18)
+                        : AppColors.hover,
+                    child: Icon(
+                      Icons.graphic_eq_rounded,
+                      color: SpotifyAccount.instance.isSignedIn ? const Color(0xFF1DB954) : AppColors.textSecondary,
+                      size: 20,
+                    ),
+                  ),
                   onTap: () => shell.open(const SpotifyPage(), location: Locations.spotify),
                 )
               else

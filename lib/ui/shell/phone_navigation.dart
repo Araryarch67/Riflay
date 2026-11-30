@@ -789,69 +789,411 @@ _TabInfo _info(PhoneTab t) => _tabItems.firstWhere((i) => i.tab == t);
 /// Every tab this build shows, in order.
 Iterable<_TabInfo> get _shownTabs => _tabItems.where((i) => i.tab.available);
 
-/// One row of tabs drawn by [item], each as wide as the others, or with [wideSelected] the selected one twice as wide.
+/// One row of tabs with smooth horizontal drag-scrubbing and a sliding indicator matched to [style].
 Widget _tabRow(
+  TabBarStyle style,
   PhoneTab tab,
   ValueChanged<PhoneTab> onSelect,
-  Widget Function(_TabInfo info, bool selected) item, {
+  Widget Function(_TabInfo info, bool selected, bool showIndicator) item, {
   bool wideSelected = false,
-}) => _SwipeTabs(
-  tabs: [for (final i in _shownTabs) i.tab],
+  double? fixedSlotWidth,
+}) => _DraggableTabTrack(
+  style: style,
+  tabs: _shownTabs.toList(growable: false),
   tab: tab,
   onSelect: onSelect,
-  child: Material(
-    type: MaterialType.transparency,
-    child: Row(
-      children: [
-        for (final i in _shownTabs)
-          Expanded(
-            flex: wideSelected && tab == i.tab ? 2 : 1,
-            child: _TabButton(
-              info: i,
-              selected: tab == i.tab,
-              onTap: () => onSelect(i.tab),
-              child: item(i, tab == i.tab),
-            ),
-          ),
-      ],
-    ),
-  ),
+  itemBuilder: item,
+  wideSelected: wideSelected,
+  fixedSlotWidth: fixedSlotWidth,
 );
 
-/// A finger sliding along the bar picks the tab under it as it goes, as on iOS: one light tick a tab. The tabs
-/// count as equal widths here (the open one is wider on screen), so the tab under the finger doesn't jump as the
-/// open one widens. `RIFLAY_NO_TAB_SWIPE` leaves only the taps.
-class _SwipeTabs extends StatelessWidget {
-  const _SwipeTabs({required this.tabs, required this.tab, required this.onSelect, required this.child});
+/// Interactive horizontal drag-scrubbing and sliding indicator for every non-Liquid-Glass bottom bar style.
+/// Keeps the active page stable while scrubbing, ticks haptically on tab crossings, and commits on release.
+/// `RIFLAY_NO_TAB_SWIPE` leaves only taps.
+class _DraggableTabTrack extends StatefulWidget {
+  const _DraggableTabTrack({
+    required this.style,
+    required this.tabs,
+    required this.tab,
+    required this.onSelect,
+    required this.itemBuilder,
+    this.wideSelected = false,
+    this.fixedSlotWidth,
+  });
 
-  final List<PhoneTab> tabs;
+  final TabBarStyle style;
+  final List<_TabInfo> tabs;
   final PhoneTab tab;
   final ValueChanged<PhoneTab> onSelect;
-  final Widget child;
+  final Widget Function(_TabInfo info, bool active, bool showIndicator) itemBuilder;
+  final bool wideSelected;
+  final double? fixedSlotWidth;
+
+  @override
+  State<_DraggableTabTrack> createState() => _DraggableTabTrackState();
+}
+
+class _DraggableTabTrackState extends State<_DraggableTabTrack> {
+  double? _finger;
+  int? _target;
+  bool _settling = false;
+  Timer? _settleEnd;
+  Timer? _forget;
+  static const _snap = Duration(milliseconds: 170);
+
+  int? _picked;
+  int? _settleTo;
+
+  @override
+  void didUpdateWidget(_DraggableTabTrack old) {
+    super.didUpdateWidget(old);
+    final now = widget.tabs.indexWhere((info) => info.tab == widget.tab);
+    if (_picked != null && (now == _picked || old.tab != widget.tab)) _picked = null;
+  }
+
+  @override
+  void dispose() {
+    _settleEnd?.cancel();
+    _forget?.cancel();
+    super.dispose();
+  }
+
+  void _settle() {
+    _settleEnd?.cancel();
+    _settleEnd = Timer(_snap + const Duration(milliseconds: 32), () {
+      if (mounted && _settling) setState(() => _settling = false);
+    });
+  }
+
+  void _forgetPickLater(int index) {
+    _forget?.cancel();
+    _forget = Timer(const Duration(milliseconds: 800), () {
+      if (mounted && _picked == index && index < widget.tabs.length && widget.tabs[index].tab != widget.tab) {
+        setState(() => _picked = null);
+      }
+    });
+  }
+
+  void _tap(int index, int shown) {
+    final info = widget.tabs[index];
+    if (index == shown || !LayoutPrefs.moves) {
+      if (index != shown) {
+        setState(() => _picked = index);
+        _forgetPickLater(index);
+      }
+      widget.onSelect(info.tab);
+      return;
+    }
+    setState(() {
+      _picked = index;
+      _settling = true;
+      _settleTo = shown;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_settling) return;
+      setState(() => _settleTo = index);
+      _settle();
+    });
+    _forgetPickLater(index);
+    widget.onSelect(info.tab);
+  }
+
+  void _update(double x, List<double> edges) {
+    _settleEnd?.cancel();
+    var index = 0;
+    while (index < edges.length - 2 && x >= edges[index + 1]) {
+      index++;
+    }
+    if (_target != index) HapticFeedback.selectionClick();
+    setState(() {
+      _finger = x;
+      _target = index;
+      _settling = false;
+    });
+  }
+
+  void _finish({required bool commit}) {
+    final target = _target;
+    if (_finger == null) return;
+    final opens = commit && target != null && target < widget.tabs.length && widget.tabs[target].tab != widget.tab;
+    setState(() {
+      _finger = null;
+      _target = null;
+      _settling = LayoutPrefs.moves;
+      if (opens) _picked = target;
+      _settleTo = opens ? target : null;
+    });
+    if (_settling) _settle();
+    if (opens) {
+      _forgetPickLater(target);
+      widget.onSelect(widget.tabs[target].tab);
+    }
+  }
+
+  Widget _buildIndicator(
+    BuildContext context, {
+    required BoxConstraints box,
+    required List<double> edges,
+    required double slotWidth,
+    required double center,
+    required bool dragging,
+  }) {
+    final colors = AppColors.of(context);
+    final hideLabels = LayoutPrefs.instance.hidePhoneNavLabels;
+    final effectiveStyle = widget.style == TabBarStyle.text && hideLabels ? TabBarStyle.minimal : widget.style;
+
+    late final double w;
+    late final double h;
+    late final double top;
+    late final Widget visual;
+
+    switch (effectiveStyle) {
+      case TabBarStyle.material || TabBarStyle.floating:
+        w = (dragging ? 62.0 : 52.0).clamp(40.0, math.max(40.0, box.maxWidth)).toDouble();
+        h = dragging ? 32.0 : 28.0;
+        top = hideLabels
+            ? ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h))
+            : ((box.maxHeight - 44.0) / 2 - (dragging ? 2.0 : 0.0)).clamp(2.0, math.max(2.0, box.maxHeight - h));
+        visual = DecoratedBox(
+          key: const ValueKey('tab-drag-indicator'),
+          decoration: BoxDecoration(
+            color: colors.accent.withValues(alpha: dragging ? 0.22 : 0.16),
+            borderRadius: BorderRadius.circular(h / 2),
+            border: dragging ? Border.all(color: colors.accent.withValues(alpha: 0.28)) : null,
+          ),
+        );
+      case TabBarStyle.capsule:
+        w = (dragging ? 76.0 : 64.0).clamp(48.0, math.max(48.0, box.maxWidth)).toDouble();
+        h = dragging ? 46.0 : 44.0;
+        top = ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h));
+        visual = DecoratedBox(
+          key: const ValueKey('tab-drag-indicator'),
+          decoration: BoxDecoration(
+            color: colors.accent,
+            borderRadius: BorderRadius.circular(h / 2),
+            boxShadow: dragging && !LayoutPrefs.lightweight
+                ? [BoxShadow(color: colors.accent.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 2))]
+                : null,
+          ),
+        );
+      case TabBarStyle.dock:
+        final d = (dragging ? 46.0 : 42.0).clamp(32.0, math.max(32.0, box.maxHeight)).toDouble();
+        w = d;
+        h = d;
+        top = ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h));
+        visual = DecoratedBox(
+          key: const ValueKey('tab-drag-indicator'),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.accent,
+            boxShadow: dragging && !LayoutPrefs.lightweight
+                ? [BoxShadow(color: colors.accent.withValues(alpha: 0.32), blurRadius: 12, offset: const Offset(0, 2))]
+                : null,
+          ),
+        );
+      case TabBarStyle.underline:
+        w = (dragging ? math.max(44.0, slotWidth * 0.78) : 28.0).clamp(24.0, math.max(24.0, box.maxWidth)).toDouble();
+        h = box.maxHeight;
+        top = 0.0;
+        visual = Stack(
+          key: const ValueKey('tab-drag-indicator'),
+          alignment: Alignment.topCenter,
+          children: [
+            if (dragging)
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.accent.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(LayoutPrefs.radius(14)),
+                    ),
+                  ),
+                ),
+              ),
+            Container(
+              width: dragging ? 36 : 28,
+              height: dragging ? 3.5 : 3,
+              decoration: BoxDecoration(
+                color: colors.accent,
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
+              ),
+            ),
+          ],
+        );
+      case TabBarStyle.minimal:
+        w = (dragging ? 48.0 : 24.0).clamp(20.0, math.max(20.0, box.maxWidth)).toDouble();
+        h = box.maxHeight;
+        top = 0.0;
+        visual = Stack(
+          key: const ValueKey('tab-drag-indicator'),
+          alignment: Alignment.center,
+          children: [
+            if (dragging)
+              Positioned(
+                top: 6,
+                bottom: 14,
+                left: 2,
+                right: 2,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+            Positioned(
+              bottom: 7,
+              child: Container(
+                width: dragging ? 16 : 6,
+                height: 5,
+                decoration: BoxDecoration(color: colors.accent, borderRadius: BorderRadius.circular(3)),
+              ),
+            ),
+          ],
+        );
+      case TabBarStyle.text:
+        w = (slotWidth * (dragging ? 0.92 : 0.78)).clamp(44.0, math.max(44.0, box.maxWidth)).toDouble();
+        h = dragging ? 36.0 : 32.0;
+        top = ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h));
+        visual = DecoratedBox(
+          key: const ValueKey('tab-drag-indicator'),
+          decoration: BoxDecoration(
+            color: colors.accent.withValues(alpha: dragging ? 0.18 : 0.10),
+            borderRadius: BorderRadius.circular(h / 2),
+            border: dragging ? Border.all(color: colors.accent.withValues(alpha: 0.25)) : null,
+          ),
+        );
+      case TabBarStyle.classic || TabBarStyle.glass:
+        w = (slotWidth * (dragging ? 0.92 : 0.80)).clamp(48.0, math.max(48.0, box.maxWidth)).toDouble();
+        h = (box.maxHeight - (dragging ? 6.0 : 10.0)).clamp(32.0, box.maxHeight).toDouble();
+        top = ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h));
+        visual = DecoratedBox(
+          key: const ValueKey('tab-drag-indicator'),
+          decoration: BoxDecoration(
+            color: colors.accent.withValues(alpha: dragging ? 0.16 : 0.10),
+            borderRadius: BorderRadius.circular(LayoutPrefs.radius(14)),
+            border: dragging ? Border.all(color: colors.accent.withValues(alpha: 0.22)) : null,
+          ),
+        );
+    }
+
+    final left = (center - w / 2).clamp(0.0, (box.maxWidth - w).clamp(0.0, double.infinity));
+    return AnimatedPositioned(
+      duration: dragging ? Duration.zero : _snap,
+      curve: Curves.easeOutCubic,
+      left: left,
+      top: top,
+      width: w,
+      height: h,
+      onEnd: () {
+        if (_settling && _finger == null) setState(() => _settling = false);
+      },
+      child: IgnorePointer(child: visual),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (DebugSwitches.noTabSwipe || tabs.length < 2) return child;
-    return LayoutBuilder(
+    final child = LayoutBuilder(
       builder: (context, box) {
-        var current = tab;
-        void at(Offset local) {
-          if (box.maxWidth <= 0) return;
-          final i = (local.dx / box.maxWidth * tabs.length).floor().clamp(0, tabs.length - 1);
-          if (tabs[i] == current) return;
-          current = tabs[i];
-          HapticFeedback.selectionClick();
-          onSelect(current);
+        final selected = widget.tabs.indexWhere((info) => info.tab == widget.tab);
+        final shown = _picked ?? selected;
+        final edges = <double>[0];
+        if (widget.fixedSlotWidth != null) {
+          for (var i = 0; i < widget.tabs.length; i++) {
+            edges.add(edges.last + widget.fixedSlotWidth!);
+          }
+        } else if (widget.wideSelected) {
+          final totalFlex = widget.tabs.length + (shown >= 0 ? 1 : 0);
+          final flexUnit = totalFlex > 0 ? box.maxWidth / totalFlex : 0.0;
+          for (var i = 0; i < widget.tabs.length; i++) {
+            edges.add(edges.last + flexUnit * (i == shown ? 2 : 1));
+          }
+        } else {
+          final unit = widget.tabs.isEmpty ? 0.0 : box.maxWidth / widget.tabs.length;
+          for (var i = 0; i < widget.tabs.length; i++) {
+            edges.add(edges.last + unit);
+          }
         }
+
+        final finger = _finger;
+        final moving = finger != null || _settling;
+        final dragEnabled = !DebugSwitches.noTabSwipe && widget.tabs.length > 1;
+        final at = _settling ? (_settleTo ?? shown) : shown;
+        final safeAt = at.clamp(0, math.max(0, widget.tabs.length - 1)).toInt();
+        final slotWidth = edges.length > safeAt + 1 ? edges[safeAt + 1] - edges[safeAt] : box.maxWidth;
+        final center = finger ?? (at < 0 || edges.length <= at + 1 ? slotWidth / 2 : (edges[at] + edges[at + 1]) / 2);
+        final activeIndex = finger != null ? (_target ?? shown) : shown;
 
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onHorizontalDragStart: (d) => current = tab,
-          onHorizontalDragUpdate: (d) => at(d.localPosition),
-          child: child,
+          onHorizontalDragStart: !dragEnabled ? null : (details) => _update(details.localPosition.dx, edges),
+          onHorizontalDragUpdate: !dragEnabled ? null : (details) => _update(details.localPosition.dx, edges),
+          onHorizontalDragEnd: !dragEnabled ? null : (_) => _finish(commit: true),
+          onHorizontalDragCancel: !dragEnabled ? null : () => _finish(commit: false),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (moving)
+                  _buildIndicator(
+                    context,
+                    box: box,
+                    edges: edges,
+                    slotWidth: slotWidth,
+                    center: center,
+                    dragging: finger != null,
+                  ),
+                Row(
+                  mainAxisSize: widget.fixedSlotWidth != null ? MainAxisSize.min : MainAxisSize.max,
+                  children: [
+                    for (final (i, info) in widget.tabs.indexed)
+                      if (widget.fixedSlotWidth != null)
+                        SizedBox(
+                          width: widget.fixedSlotWidth,
+                          height: box.maxHeight,
+                          child: _TabButton(
+                            info: info,
+                            selected: i == selected,
+                            onTap: () => _tap(i, shown),
+                            child: AnimatedScale(
+                              scale: finger != null && i == _target ? 1.12 : 1.0,
+                              duration: LayoutPrefs.dur(const Duration(milliseconds: 115)),
+                              curve: Curves.easeOut,
+                              child: widget.itemBuilder(info, i == activeIndex, !moving),
+                            ),
+                          ),
+                        )
+                      else
+                        Expanded(
+                          flex: widget.wideSelected && i == shown ? 2 : 1,
+                          child: _TabButton(
+                            info: info,
+                            selected: i == selected,
+                            onTap: () => _tap(i, shown),
+                            child: AnimatedScale(
+                              scale: finger != null && i == _target ? 1.12 : 1.0,
+                              duration: LayoutPrefs.dur(const Duration(milliseconds: 115)),
+                              curve: Curves.easeOut,
+                              child: widget.itemBuilder(info, i == activeIndex, !moving),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
+
+    if (widget.fixedSlotWidth != null) {
+      return SizedBox(width: widget.fixedSlotWidth! * widget.tabs.length, height: 48, child: child);
+    }
+    return child;
   }
 }
 
@@ -1111,9 +1453,9 @@ class _DockedBar extends StatelessWidget {
     final colors = AppColors.of(context);
     final inset = MediaQuery.paddingOf(context);
     final height = switch (style) {
-      TabBarStyle.material => 66.0,
-      TabBarStyle.minimal || TabBarStyle.text => 52.0,
-      _ => 58.0,
+      TabBarStyle.material => 62.0,
+      TabBarStyle.minimal || TabBarStyle.text => 50.0,
+      _ => 56.0,
     };
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1124,16 +1466,25 @@ class _DockedBar extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(inset.left, 0, inset.right, inset.bottom),
         child: SizedBox(
           height: height,
-          child: _tabRow(tab, onSelect, (i, selected) {
+          child: _tabRow(style, tab, onSelect, (i, selected, showIndicator) {
             return switch (style) {
-              TabBarStyle.material => _IconOverLabel(info: i, selected: selected, pill: true),
-              TabBarStyle.underline => _Underlined(info: i, selected: selected),
-              TabBarStyle.minimal => _IconAndDot(info: i, selected: selected),
-              TabBarStyle.text when LayoutPrefs.instance.hidePhoneNavLabels => _IconAndDot(info: i, selected: selected),
+              TabBarStyle.material => _IconOverLabel(
+                info: i,
+                selected: selected,
+                pill: true,
+                showIndicator: showIndicator,
+              ),
+              TabBarStyle.underline => _Underlined(info: i, selected: selected, showIndicator: showIndicator),
+              TabBarStyle.minimal => _IconAndDot(info: i, selected: selected, showIndicator: showIndicator),
+              TabBarStyle.text when LayoutPrefs.instance.hidePhoneNavLabels => _IconAndDot(
+                info: i,
+                selected: selected,
+                showIndicator: showIndicator,
+              ),
               TabBarStyle.text => Center(
                 child: _TabLabel(info: i, selected: selected, accent: true),
               ),
-              _ => _IconOverLabel(info: i, selected: selected),
+              _ => _IconOverLabel(info: i, selected: selected, showIndicator: showIndicator),
             };
           }),
         ),
@@ -1158,15 +1509,19 @@ class _FloatingBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final capsule = style == TabBarStyle.capsule;
-    final radius = LayoutPrefs.corner(capsule ? 32 : 22);
+    final radius = LayoutPrefs.corner(capsule ? 28 : 22);
     final bar = SizedBox(
-      height: capsule ? 60 : 64,
-      child: _tabRow(
-        tab,
-        onSelect,
-        (i, selected) =>
-            capsule ? _Capsule(info: i, selected: selected) : _IconOverLabel(info: i, selected: selected, pill: true),
-        wideSelected: capsule,
+      height: capsule ? 56 : 60,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: capsule ? 4 : 6),
+        child: _tabRow(
+          style,
+          tab,
+          onSelect,
+          (i, selected, showIndicator) => capsule
+              ? _Capsule(info: i, selected: selected, showIndicator: showIndicator)
+              : _IconOverLabel(info: i, selected: selected, pill: true, showIndicator: showIndicator),
+        ),
       ),
     );
     if (LayoutPrefs.instance.playerGlassControls && !LayoutPrefs.lightweight) {
@@ -1198,42 +1553,27 @@ class _DockBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return _RaisedSurface(
-      radius: LayoutPrefs.corner(30),
+      radius: LayoutPrefs.corner(29),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final i in _shownTabs)
-                SizedBox.square(
-                  dimension: 52,
-                  child: _TabButton(
-                    info: i,
-                    selected: tab == i.tab,
-                    onTap: () => onSelect(i.tab),
-                    child: Center(
-                      child: AnimatedContainer(
-                        duration: LayoutPrefs.dur(const Duration(milliseconds: 200)),
-                        curve: Curves.easeOut,
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: tab == i.tab ? colors.accent : colors.accent.withValues(alpha: 0),
-                        ),
-                        child: _TabIcon(
-                          info: i,
-                          selected: tab == i.tab,
-                          color: tab == i.tab ? colors.onAccent : colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+        child: _tabRow(
+          TabBarStyle.dock,
+          tab,
+          onSelect,
+          fixedSlotWidth: 48,
+          (i, selected, showIndicator) => Center(
+            child: AnimatedContainer(
+              duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
+              curve: Curves.easeOut,
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected && showIndicator ? colors.accent : colors.accent.withValues(alpha: 0),
+              ),
+              child: _TabIcon(info: i, selected: selected, color: selected ? colors.onAccent : colors.textSecondary),
+            ),
           ),
         ),
       ),
@@ -1327,11 +1667,12 @@ Widget _icon(BuildContext context, _TabInfo info, bool selected) {
 
 /// Classic, Material and Floating: an icon over its name; with [pill], an accent wash behind the selected icon.
 class _IconOverLabel extends StatelessWidget {
-  const _IconOverLabel({required this.info, required this.selected, this.pill = false});
+  const _IconOverLabel({required this.info, required this.selected, this.pill = false, this.showIndicator = true});
 
   final _TabInfo info;
   final bool selected;
   final bool pill;
+  final bool showIndicator;
 
   @override
   Widget build(BuildContext context) {
@@ -1342,21 +1683,21 @@ class _IconOverLabel extends StatelessWidget {
       children: [
         if (pill)
           AnimatedContainer(
-            duration: LayoutPrefs.dur(const Duration(milliseconds: 200)),
+            duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
             curve: Curves.easeOut,
-            width: 56,
-            height: 30,
+            width: 52,
+            height: 28,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: colors.accent.withValues(alpha: selected ? 0.16 : 0),
-              borderRadius: BorderRadius.circular(15),
+              color: colors.accent.withValues(alpha: selected && showIndicator ? 0.16 : 0),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: icon,
           )
         else
           icon,
         if (!LayoutPrefs.instance.hidePhoneNavLabels) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           _TabLabel(info: info, selected: selected),
         ],
       ],
@@ -1366,10 +1707,11 @@ class _IconOverLabel extends StatelessWidget {
 
 /// Underline: the name, with a short accent line along the bar's top edge over the selected tab.
 class _Underlined extends StatelessWidget {
-  const _Underlined({required this.info, required this.selected});
+  const _Underlined({required this.info, required this.selected, this.showIndicator = true});
 
   final _TabInfo info;
   final bool selected;
+  final bool showIndicator;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -1377,9 +1719,9 @@ class _Underlined extends StatelessWidget {
       Align(
         alignment: Alignment.topCenter,
         child: AnimatedContainer(
-          duration: LayoutPrefs.dur(const Duration(milliseconds: 200)),
+          duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
           curve: Curves.easeOut,
-          width: selected ? 28 : 0,
+          width: selected && showIndicator ? 28 : 0,
           height: 3,
           decoration: BoxDecoration(
             color: AppColors.of(context).accent,
@@ -1393,7 +1735,7 @@ class _Underlined extends StatelessWidget {
           children: [
             _icon(context, info, selected),
             if (!LayoutPrefs.instance.hidePhoneNavLabels) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               _TabLabel(info: info, selected: selected),
             ],
           ],
@@ -1405,18 +1747,22 @@ class _Underlined extends StatelessWidget {
 
 /// Minimal: the icon alone, a dot under the selected one.
 class _IconAndDot extends StatelessWidget {
-  const _IconAndDot({required this.info, required this.selected});
+  const _IconAndDot({required this.info, required this.selected, this.showIndicator = true});
 
   final _TabInfo info;
   final bool selected;
+  final bool showIndicator;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       _icon(context, info, selected),
-      const SizedBox(height: 5),
-      _Dot(on: selected),
+      const SizedBox(height: 3),
+      Opacity(
+        opacity: showIndicator ? 1 : 0,
+        child: _Dot(on: selected),
+      ),
     ],
   );
 }
@@ -1480,10 +1826,11 @@ class _GlassButtonFace extends StatelessWidget {
 }
 
 class _Capsule extends StatelessWidget {
-  const _Capsule({required this.info, required this.selected});
+  const _Capsule({required this.info, required this.selected, this.showIndicator = true});
 
   final _TabInfo info;
   final bool selected;
+  final bool showIndicator;
 
   @override
   Widget build(BuildContext context) {
@@ -1491,19 +1838,17 @@ class _Capsule extends StatelessWidget {
     final ink = colors.onAccent;
     return Center(
       child: AnimatedContainer(
-        duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+        duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
         curve: Curves.easeOut,
-        height: 48,
-        padding: EdgeInsets.symmetric(horizontal: selected ? 20 : 0),
+        width: 64,
+        height: 44,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? colors.accent : Colors.transparent,
-          borderRadius: BorderRadius.circular(24),
+          color: selected && showIndicator ? colors.accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(22),
         ),
         // Icons only, a size up: the open tab's name beside its icon crowded the bar. Its name stays its tooltip.
-        child: Center(
-          widthFactor: 1,
-          child: _TabIcon(info: info, selected: selected, color: selected ? ink : colors.textSecondary, size: 28),
-        ),
+        child: _TabIcon(info: info, selected: selected, color: selected ? ink : colors.textSecondary, size: 26),
       ),
     );
   }

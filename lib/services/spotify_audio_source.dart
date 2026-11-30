@@ -52,7 +52,8 @@ class SpotifyAudioSource extends StreamAudioSource {
 
   @override
   Future<StreamAudioResponse> request([int? start, int? end]) async {
-    if (_instead == null && (fallback == null || _served || failuresInARow < 2)) {
+    final canUseBridge = !identical(bridge, SpotifyBridge.instance) || SpotifyBridge.supported;
+    if (_instead == null && canUseBridge && (fallback == null || _served || failuresInARow < 2)) {
       try {
         final response = await _fromSpotify(start, end);
         _served = true;
