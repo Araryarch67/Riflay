@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/track.dart';
 import '../player_controller.dart';
+import 'guess_game.dart';
 import 'internet.dart';
 import 'lan.dart';
 import 'protocol.dart';
@@ -118,6 +119,337 @@ class ListenTogether extends ChangeNotifier {
   final _events = StreamController<String>.broadcast();
   final _chat = <RoomChat>[];
   int _chatSerial = 0;
+
+  // Music Quiz ("Tebak Lagu") state.
+  GuessGameState _game = const GuessGameState();
+  final _peerPools = <ListenPeer, List<SharedTrack>>{};
+  List<SharedTrack> _gameQueue = const [];
+  SharedTrack? _currentSecret;
+  Timer? _gameClipTimer;
+  Timer? _gamePhaseTimer;
+  int _gameClipSeq = 0;
+
+  /// Current Music Quiz state for this room.
+  GuessGameState get game => _game;
+
+  /// Total number of unique shareable songs contributed by everyone in the room.
+  int get gamePoolCount => _combinedGamePool().length;
+
+  List<SharedTrack> _sampleLocalPool({int limit = 40}) {
+    final seen = <String>{};
+    final all = <SharedTrack>[];
+    void addAll(Iterable<Track> tracks) {
+      for (final t in tracks) {
+        final s = SharedTrack.of(t);
+        if (s != null && seen.add(s.videoId)) all.add(s);
+      }
+    }
+
+    addAll(player.library);
+    addAll(player.recentlyPlayed);
+    addAll(player.queue);
+    if (player.ytMusic.libraryNow case final online?) {
+      addAll(online.liked);
+    }
+    if (all.length <= limit) return all;
+    all.shuffle(Random.secure());
+    return all.take(limit).toList();
+  }
+
+  /// Combines tracks fairly from the Host and every Guest in the room (interleaved so no single library dominates).
+  List<SharedTrack> _combinedGamePool() {
+    final buckets = <List<SharedTrack>>[
+      _sampleLocalPool(limit: 50)..shuffle(Random.secure()),
+      for (final list in _peerPools.values)
+        if (list.isNotEmpty) (List<SharedTrack>.of(list)..shuffle(Random.secure())),
+    ];
+    final seen = <String>{};
+    final out = <SharedTrack>[];
+    var added = true;
+    var idx = 0;
+    while (added) {
+      added = false;
+      for (final b in buckets) {
+        if (idx < b.length) {
+          added = true;
+          final t = b[idx];
+          if (seen.add(t.videoId)) out.add(t);
+        }
+      }
+      idx++;
+    }
+    return out;
+  }
+
+  void _broadcastGame() {
+    notifyListeners();
+    if (_role != ListenRole.host) return;
+    final encoded = GameStateMsg(_game.toJson()).encode();
+    for (final e in _peers.entries) {
+      if (e.value != null) e.key.send(encoded);
+    }
+  }
+
+  void _cancelGameTimers() {
+    _gameClipTimer?.cancel();
+    _gamePhaseTimer?.cancel();
+    _gameClipTimer = _gamePhaseTimer = null;
+  }
+
+  /// Host: starts a new Music Quiz ("Tebak Lagu"), pausing normal Listen Together playback first.
+  /// Returns false if nobody in the room has any shareable songs in their library.
+  Future<bool> startGuessGame({required int totalRounds, required int guessSeconds}) async {
+    if (_role != ListenRole.host) return false;
+    final pool = _combinedGamePool();
+    if (pool.isEmpty) return false;
+
+    _cancelGameTimers();
+    // Pause any ongoing Listen Together music immediately before entering game mode.
+    if (player.isPlaying) await player.pause();
+
+    pool.shuffle(Random.secure());
+    final rounds = totalRounds.clamp(1, pool.length);
+    _gameQueue = pool.take(rounds).toList();
+
+    // Alphabetically sorted autocomplete catalog from everyone's libraries (never reveals round order).
+    final catalogMap = <String, ({String title, String artist})>{};
+    for (final t in pool.take(150)) {
+      catalogMap[t.title.toLowerCase()] = (title: t.title, artist: t.artist);
+    }
+    final catalog = catalogMap.values.toList()..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+
+    final scores = <String, int>{(_ownName ?? tr.theHost): 0, for (final name in _guestNames) name: 0};
+
+    _game = GuessGameState(
+      phase: GuessGamePhase.playingClip,
+      round: 0,
+      totalRounds: rounds,
+      guessSeconds: guessSeconds.clamp(5, 60),
+      scores: scores,
+      catalog: catalog,
+    );
+    await _startRound(1);
+    return true;
+  }
+
+  /// Host: ends the Music Quiz and returns the room to normal Listen Together mode.
+  Future<void> stopGuessGame() async {
+    if (_role != ListenRole.host) return;
+    _cancelGameTimers();
+    _currentSecret = null;
+    _gameQueue = const [];
+    if (player.isPlaying) await player.pause();
+    _game = const GuessGameState();
+    _broadcastGame();
+  }
+
+  Future<void> _startRound(int roundNumber) async {
+    if (_role != ListenRole.host) return;
+    if (roundNumber > _gameQueue.length) {
+      _cancelGameTimers();
+      _currentSecret = null;
+      if (player.isPlaying) await player.pause();
+      _game = GuessGameState(
+        phase: GuessGamePhase.finished,
+        round: _game.totalRounds,
+        totalRounds: _game.totalRounds,
+        guessSeconds: _game.guessSeconds,
+        scores: _game.scores,
+      );
+      _broadcastGame();
+      return;
+    }
+    _currentSecret = _gameQueue[roundNumber - 1];
+    await _playStage(round: roundNumber, stage: 0, guesses: const []);
+  }
+
+  Future<void> _playStage({required int round, required int stage, required List<GuessEntry> guesses}) async {
+    final secret = _currentSecret;
+    if (_role != ListenRole.host || secret == null) return;
+    _cancelGameTimers();
+
+    final clipSec = GuessGameState.stageDurationsSec[stage.clamp(0, GuessGameState.stageDurationsSec.length - 1)];
+    final now = _now();
+    final isFull = clipSec == 0;
+    final phase = isFull ? GuessGamePhase.guessing : GuessGamePhase.playingClip;
+    final endsAt = isFull ? now + _game.guessSeconds * 1000 : now + clipSec * 1000;
+
+    _game = GuessGameState(
+      phase: phase,
+      round: round,
+      totalRounds: _game.totalRounds,
+      guessSeconds: _game.guessSeconds,
+      stage: stage,
+      stageEndsAtMs: endsAt,
+      clipVideoId: secret.videoId,
+      clipStartedAtMs: now,
+      scores: _game.scores,
+      recentGuesses: guesses,
+      catalog: _game.catalog,
+    );
+    _broadcastGame();
+    unawaited(_playMysteryClip(secret.videoId, clipSec));
+
+    if (isFull) {
+      _gamePhaseTimer = Timer(Duration(seconds: _game.guessSeconds), () {
+        if (_role == ListenRole.host && _game.active && _game.round == round && _game.stage == stage) {
+          unawaited(_revealRound(winner: null, points: 0));
+        }
+      });
+    } else {
+      // Wait for clip duration + slight buffer for stream start, then pause and start guessing countdown.
+      _gameClipTimer = Timer(Duration(milliseconds: clipSec * 1000 + 600), () {
+        if (_role != ListenRole.host || !_game.active || _game.round != round || _game.stage != stage) return;
+        unawaited(player.pause());
+        final guessEnd = _now() + _game.guessSeconds * 1000;
+        _game = GuessGameState(
+          phase: GuessGamePhase.guessing,
+          round: round,
+          totalRounds: _game.totalRounds,
+          guessSeconds: _game.guessSeconds,
+          stage: stage,
+          stageEndsAtMs: guessEnd,
+          clipVideoId: secret.videoId,
+          scores: _game.scores,
+          recentGuesses: _game.recentGuesses,
+          catalog: _game.catalog,
+        );
+        _broadcastGame();
+        _gamePhaseTimer = Timer(Duration(seconds: _game.guessSeconds), () {
+          if (_role == ListenRole.host && _game.active && _game.round == round && _game.stage == stage) {
+            unawaited(nextGameClue());
+          }
+        });
+      });
+    }
+  }
+
+  /// Plays [videoId] with a hidden title/artist so neither Host nor Guests get spoiled by the player UI.
+  Future<void> _playMysteryClip(String videoId, int clipSec) async {
+    final seq = ++_gameClipSeq;
+    try {
+      final hidden = Track.youtube(videoId: videoId, title: '???', artist: 'Tebak Lagu');
+      if (player.currentTrack?.videoId != videoId) {
+        await player.playList([hidden], 0, from: 'Tebak Lagu');
+      } else {
+        await player.player.seek(Duration.zero);
+        if (!player.isPlaying) unawaited(player.play());
+      }
+      if (_role == ListenRole.guest && clipSec > 0) {
+        _gameClipTimer?.cancel();
+        _gameClipTimer = Timer(Duration(milliseconds: clipSec * 1000 + 600), () {
+          if (seq == _gameClipSeq && _game.active) unawaited(player.pause());
+        });
+      }
+    } catch (e) {
+      debugPrint('Listen together game clip: $e');
+    }
+  }
+
+  /// Host: replays the current stage's clip without advancing stage.
+  Future<void> replayGameClip() async {
+    if (_role != ListenRole.host || !_game.active) return;
+    if (_game.phase != GuessGamePhase.guessing && _game.phase != GuessGamePhase.playingClip) return;
+    await _playStage(round: _game.round, stage: _game.stage, guesses: _game.recentGuesses);
+  }
+
+  /// Host: skips straight to the next duration stage (1s -> 10s -> 30s -> Full), or reveals if already on Full.
+  Future<void> nextGameClue() async {
+    if (_role != ListenRole.host || !_game.active) return;
+    if (_game.phase != GuessGamePhase.guessing && _game.phase != GuessGamePhase.playingClip) return;
+    if (_game.stage + 1 < GuessGameState.stageDurationsSec.length) {
+      await _playStage(round: _game.round, stage: _game.stage + 1, guesses: _game.recentGuesses);
+    } else {
+      await _revealRound(winner: null, points: 0);
+    }
+  }
+
+  /// Host or Guest: submits a song title guess for the current round.
+  void submitGameGuess(String text) {
+    final clean = text.trim();
+    if (_role == ListenRole.none || !_game.active || clean.isEmpty || clean.length > 200) return;
+    if (_game.phase != GuessGamePhase.playingClip && _game.phase != GuessGamePhase.guessing) return;
+    if (_role == ListenRole.host) {
+      _handleGuess(_ownName ?? tr.theHost, clean);
+    } else {
+      _conn?.send(GameGuessSend(clean).encode());
+    }
+  }
+
+  void _handleGuess(String playerName, String text) {
+    final secret = _currentSecret;
+    if (_role != ListenRole.host || secret == null) return;
+    if (_game.phase != GuessGamePhase.playingClip && _game.phase != GuessGamePhase.guessing) return;
+    final correct = matchesSongTitle(text, secret.title);
+    final updatedGuesses = [..._game.recentGuesses, GuessEntry(name: playerName, text: text, correct: correct)];
+    final trimmedGuesses = updatedGuesses.length > 8
+        ? updatedGuesses.sublist(updatedGuesses.length - 8)
+        : updatedGuesses;
+
+    if (correct) {
+      final totalMs = _game.guessSeconds * 1000;
+      final remainingMs = _game.stageEndsAtMs == null ? totalMs : (_game.stageEndsAtMs! - _now()).clamp(0, totalMs);
+      final frac = _game.phase == GuessGamePhase.playingClip ? 1.0 : remainingMs / max(1, totalMs);
+      final pts = GuessGameState.pointsFor(stage: _game.stage, remainingFraction: frac);
+      final scores = Map<String, int>.of(_game.scores);
+      scores[playerName] = (scores[playerName] ?? 0) + pts;
+      _game = GuessGameState(
+        phase: _game.phase,
+        round: _game.round,
+        totalRounds: _game.totalRounds,
+        guessSeconds: _game.guessSeconds,
+        stage: _game.stage,
+        stageEndsAtMs: _game.stageEndsAtMs,
+        clipVideoId: _game.clipVideoId,
+        scores: scores,
+        recentGuesses: trimmedGuesses,
+        catalog: _game.catalog,
+      );
+      unawaited(_revealRound(winner: playerName, points: pts));
+    } else {
+      _game = GuessGameState(
+        phase: _game.phase,
+        round: _game.round,
+        totalRounds: _game.totalRounds,
+        guessSeconds: _game.guessSeconds,
+        stage: _game.stage,
+        stageEndsAtMs: _game.stageEndsAtMs,
+        clipVideoId: _game.clipVideoId,
+        scores: _game.scores,
+        recentGuesses: trimmedGuesses,
+        catalog: _game.catalog,
+      );
+      _broadcastGame();
+    }
+  }
+
+  Future<void> _revealRound({required String? winner, required int points}) async {
+    final secret = _currentSecret;
+    if (_role != ListenRole.host || secret == null) return;
+    _cancelGameTimers();
+    if (player.isPlaying) await player.pause();
+    final round = _game.round;
+    _game = GuessGameState(
+      phase: GuessGamePhase.reveal,
+      round: round,
+      totalRounds: _game.totalRounds,
+      guessSeconds: _game.guessSeconds,
+      stage: _game.stage,
+      stageEndsAtMs: _now() + 5000,
+      revealTrack: secret,
+      roundWinner: winner,
+      roundPoints: points,
+      scores: _game.scores,
+      recentGuesses: _game.recentGuesses,
+      catalog: _game.catalog,
+    );
+    _broadcastGame();
+    _gamePhaseTimer = Timer(const Duration(seconds: 5), () {
+      if (_role == ListenRole.host && _game.phase == GuessGamePhase.reveal && _game.round == round) {
+        unawaited(_startRound(round + 1));
+      }
+    });
+  }
 
   /// Recent messages in this room, cleared when leaving it.
   List<RoomChat> get chat => List.unmodifiable(_chat);
@@ -300,6 +632,7 @@ class ListenTogether extends ChangeNotifier {
     if (!_peers.containsKey(peer)) return;
     final name = _peers.remove(peer);
     _chatSenders.remove(peer);
+    _peerPools.remove(peer);
     if (name == null || _role != ListenRole.host) return;
     _emit(tr.nameLeft(name));
     _sendGuests();
@@ -328,6 +661,7 @@ class ListenTogether extends ChangeNotifier {
         for (final message in _chat.skip(_chat.length > 50 ? _chat.length - 50 : 0)) {
           peer.send(message.encode());
         }
+        if (_game.active) peer.send(GameStateMsg(_game.toJson()).encode());
         _emit('${_peers[peer]} joined');
         _sendGuests();
       case Ping():
@@ -342,6 +676,14 @@ class ListenTogether extends ChangeNotifier {
       case ChatSend(:final text):
         final name = _peers[peer];
         if (name != null) _publishChat(name, text, _chatSenders[peer]);
+      case GameGuessSend(:final text):
+        final name = _peers[peer];
+        if (name != null) _handleGuess(name, text);
+      case GamePoolShare(:final tracks):
+        if (_peers[peer] != null) {
+          _peerPools[peer] = tracks;
+          notifyListeners();
+        }
       case SeekRequest(:final positionMs, :final videoId):
         if (_peers[peer] == null || !_seekingAllowed || player.currentTrack?.videoId != videoId) return;
         final duration = player.player.duration?.inMilliseconds ?? player.currentTrack?.duration?.inMilliseconds;
@@ -434,7 +776,7 @@ class ListenTogether extends ChangeNotifier {
   }
 
   void _broadcastState() {
-    if (_role != ListenRole.host || _peers.isEmpty) return;
+    if (_role != ListenRole.host || _peers.isEmpty || _game.active) return;
     final text = _currentState().encode();
     for (final e in _peers.entries) {
       if (e.value != null) e.key.send(text);
@@ -493,6 +835,9 @@ class ListenTogether extends ChangeNotifier {
       player.holdAutoplay = true;
       _hostName = w.hostName;
       _listeners = w.guests;
+      // Share a sample of this guest's library so Music Quiz pulls fairly from everyone in the room.
+      final sample = _sampleLocalPool(limit: 40);
+      if (sample.isNotEmpty) conn.send(GamePoolShare(sample).encode());
       _suggestionsAllowed = w.suggestionsAllowed;
       _seekingAllowed = w.seekingAllowed;
       _joinLink = over == ListenMode.internet ? internetJoinLink(normalized!) : lanJoinLink(_code!);
@@ -546,8 +891,32 @@ class ListenTogether extends ChangeNotifier {
         _clock.add(pingAtMs: message.pingAtMs, hostAtMs: message.hostAtMs, pongReceivedAtMs: _now());
       case PlaybackState():
         if (_role != ListenRole.guest && _welcome == null) return;
+        if (_game.active) return;
         _pending = message;
         if (_role == ListenRole.guest && !_applying) unawaited(_applyPending());
+      case GameStateMsg(:final state):
+        if (_role != ListenRole.guest && _welcome == null) return;
+        final prev = _game;
+        final next = GuessGameState.fromJson(state);
+        _game = next;
+        notifyListeners();
+        if (next.active && !prev.active && player.isPlaying) {
+          unawaited(player.pause());
+        }
+        final newClip =
+            next.clipVideoId != null &&
+            next.clipStartedAtMs != null &&
+            next.clipStartedAtMs != prev.clipStartedAtMs &&
+            (next.phase == GuessGamePhase.playingClip ||
+                (next.phase == GuessGamePhase.guessing && next.clipDurationSec == 0));
+        if (newClip) {
+          unawaited(_playMysteryClip(next.clipVideoId!, next.clipDurationSec));
+        } else if (next.phase == GuessGamePhase.reveal ||
+            next.phase == GuessGamePhase.finished ||
+            next.phase == GuessGamePhase.idle) {
+          _gameClipTimer?.cancel();
+          if (player.isPlaying) unawaited(player.pause());
+        }
       case Bye():
         final host = _hostName ?? tr.theHostCap;
         _emit(tr.hostEndedSession(host));
@@ -627,7 +996,7 @@ class ListenTogether extends ChangeNotifier {
         final expected = _hostTrack?.videoId;
         final previous = _lastVideoId;
         _lastVideoId = id;
-        if (_applying || id == expected) return;
+        if (_applying || _game.active || id == expected) return;
         // The song ended and the player moved on (autoplay): the host's next state corrects it.
         if (_nearEnd && previous != null) {
           _foreignCheck?.cancel();
@@ -684,6 +1053,11 @@ class ListenTogether extends ChangeNotifier {
     final wasGuest = _role == ListenRole.guest;
     _role = ListenRole.none;
     _chat.clear();
+    _cancelGameTimers();
+    _game = const GuessGameState();
+    _currentSecret = null;
+    _gameQueue = const [];
+    _peerPools.clear();
     player.holdAutoplay = false;
     _mode = null;
     _tick?.cancel();

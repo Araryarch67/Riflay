@@ -128,6 +128,19 @@ class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStat
       _busy = false;
       _outcome = outcome;
     });
+    if (outcome.tracks.isNotEmpty) {
+      unawaited(c.playList(_withAutoplayFollowUp(outcome.tracks, pool), 0, from: tr.musicGacha));
+    }
+  }
+
+  /// Appends shuffled follow-up songs from [pool] after the drawn gacha [tracks] so playback continues automatically.
+  List<Track> _withAutoplayFollowUp(List<Track> tracks, List<Track> pool) {
+    final chosenIds = {for (final t in tracks) t.id};
+    final rest = [
+      for (final t in pool)
+        if (!chosenIds.contains(t.id)) t,
+    ]..shuffle(_random);
+    return [...tracks, ...rest.take(25)];
   }
 
   @override
@@ -554,12 +567,13 @@ class _ResultCard extends StatelessWidget {
             ],
             if (tracks.isNotEmpty) ...[
               const SizedBox(height: 8),
-              for (final t in tracks.take(5))
+              for (final (i, t) in tracks.take(5).indexed)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Artwork(track: t, size: 44),
                   title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () => c.playList(tracks, i, from: tr.musicGacha),
                 ),
               if (tracks.length > 5)
                 Text('+${tracks.length - 5}', style: text.bodySmall?.copyWith(color: AppColors.textMuted)),

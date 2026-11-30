@@ -136,6 +136,18 @@ sealed class ListenMessage {
             ),
           _ => null,
         },
+        'game-guess' => switch (json['text']) {
+          final String value when value.trim().isNotEmpty && value.length <= 200 => GameGuessSend(value),
+          _ => null,
+        },
+        'game-pool' => switch (json['tracks']) {
+          final List raw => GamePoolShare([for (final t in raw.take(60)) ?SharedTrack.fromJson(t)]),
+          _ => null,
+        },
+        'game-state' => switch (json['state']) {
+          final Map<String, dynamic> state => GameStateMsg(state),
+          _ => null,
+        },
         'bye' => Bye(reason: json['reason'] as String?),
         _ => null,
       };
@@ -289,6 +301,38 @@ class Suggest extends ListenMessage {
 
   @override
   Map<String, dynamic> body() => {'track': track.toJson(), 'from': from};
+}
+
+/// A guest's guess for the active Music Quiz round.
+class GameGuessSend extends ListenMessage {
+  const GameGuessSend(this.text);
+  final String text;
+  @override
+  String get type => 'game-guess';
+  @override
+  Map<String, dynamic> body() => {'text': text};
+}
+
+/// A guest's sample of shareable library tracks so the Music Quiz draws fairly from everyone in the room.
+class GamePoolShare extends ListenMessage {
+  const GamePoolShare(this.tracks);
+  final List<SharedTrack> tracks;
+  @override
+  String get type => 'game-pool';
+  @override
+  Map<String, dynamic> body() => {
+    'tracks': [for (final t in tracks) t.toJson()],
+  };
+}
+
+/// Host → everyone: authoritative Music Quiz state snapshot.
+class GameStateMsg extends ListenMessage {
+  const GameStateMsg(this.state);
+  final Map<String, dynamic> state;
+  @override
+  String get type => 'game-state';
+  @override
+  Map<String, dynamic> body() => {'state': state};
 }
 
 /// Host → everyone: who is listening now.
