@@ -56,16 +56,28 @@ class SharedTrack {
     'artworkUrl': ?artworkUrl,
   };
 
+  static final _validVideoId = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+  static String? _safeArtworkUrl(Object? raw) {
+    if (raw is! String || raw.length > 512) return null;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return raw;
+  }
+
   static SharedTrack? fromJson(Object? json) {
     if (json is! Map<String, dynamic>) return null;
     final id = json['videoId'], title = json['title'], artist = json['artist'];
     if (id is! String || title is! String || artist is! String) return null;
+    if (!_validVideoId.hasMatch(id)) return null;
+    final rawDur = json['durationMs'];
+    final durationMs = rawDur is int && rawDur > 0 && rawDur <= 86400000 ? rawDur : null;
     return SharedTrack(
       videoId: id,
-      title: title,
-      artist: artist,
-      durationMs: json['durationMs'] as int?,
-      artworkUrl: json['artworkUrl'] as String?,
+      title: title.length > 200 ? title.substring(0, 200) : title,
+      artist: artist.length > 150 ? artist.substring(0, 150) : artist,
+      durationMs: durationMs,
+      artworkUrl: _safeArtworkUrl(json['artworkUrl']),
     );
   }
 

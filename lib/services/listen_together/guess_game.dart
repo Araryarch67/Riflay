@@ -70,6 +70,9 @@ class GuessGameState {
   final List<({String title, String artist})> catalog;
 
   bool get active => phase != GuessGamePhase.idle;
+
+  /// True while the secret song's cover, title and artist must stay hidden from all player UI surfaces.
+  bool get hidingTrack => phase == GuessGamePhase.playingClip || phase == GuessGamePhase.guessing;
   int get clipDurationSec => stageDurationsSec[stage.clamp(0, stageDurationsSec.length - 1)];
 
   /// Sorted leaderboard entries (highest score first, then alphabetical).

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../models/track.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
+import '../../services/listen_together/listen_together.dart';
 import '../../services/player_controller.dart';
 import '../../services/video_mode.dart';
 import '../shell_scope.dart';
@@ -39,11 +40,59 @@ class NowPlayingSidePanel extends StatelessWidget {
     final c = PlayerScope.read(context);
     final shell = ShellScope.of(context);
     final text = Theme.of(context).textTheme;
+    final session = ListenTogether.of(c);
     // The song, where it plays from, what is next and the library: a play / pause
     // or a buffering change leaves this whole list alone.
-    return PlayerSelect<({Track? track, String? from, Track? next, int library})>(
-      select: (c) => (track: c.currentTrack, from: c.playingFrom, next: c.nextTrack, library: c.libraryRevision.value),
-      builder: (context, now, _) => _panel(context, c, shell, text, now.track, now.from, now.next),
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) {
+        if (session.game.hidingTrack) {
+          final cs = Theme.of(context).colorScheme;
+          return ColoredBox(
+            color: LayoutPrefs.instance.coverGlass ? Colors.transparent : AppColors.panel,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Card.filled(
+                  margin: EdgeInsets.zero,
+                  color: cs.surfaceContainerLow,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 36,
+                          backgroundColor: cs.primaryContainer,
+                          foregroundColor: cs.onPrimaryContainer,
+                          child: const Icon(Icons.quiz_rounded, size: 36),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Tebak Lagu',
+                          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Cover & judul disembunyikan sampai ronde dibuka.',
+                          style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+        return PlayerSelect<({Track? track, String? from, Track? next, int library})>(
+          select: (c) => (track: c.currentTrack, from: c.playingFrom, next: c.nextTrack, library: c.libraryRevision.value),
+          builder: (context, now, _) => _panel(context, c, shell, text, now.track, now.from, now.next),
+        );
+      },
     );
   }
 

@@ -29,6 +29,7 @@ import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/track_row.dart' show TrackRow;
+import 'blend_playlist_page.dart';
 import 'listening_stats_page.dart';
 import 'settings_index.dart';
 import 'settings_page.dart';
@@ -480,6 +481,16 @@ class _LibraryListState extends State<LibraryList> {
             onTap: () => shell.open(const ListeningStatsPage(), location: Locations.stats),
             grid: useGrid,
           ),
+        if (matches('Blend Playlist', 'Gabung playlist via kode'))
+          _SimpleRow(
+            collapsed: widget.collapsed,
+            art: _IconArt(Icons.join_inner_rounded, grid: useGrid),
+            title: 'Blend Playlist',
+            subtitle: 'Gabung playlist via kode',
+            location: 'blend',
+            onTap: () => shell.open(const BlendPlaylistPage(), location: 'blend'),
+            grid: useGrid,
+          ),
       ],
     ];
     final onlineArtistRows = <Widget>[
@@ -638,6 +649,11 @@ class _LibraryListState extends State<LibraryList> {
         if (c.library.isNotEmpty)
           item(Icons.playlist_add_rounded, tr.addAllToPlaylist, () => addToPlaylist(context, c.allSongs.tracks)),
         const Divider(height: 16),
+        item(
+          Icons.join_inner_rounded,
+          'Blend Playlist',
+          () => shell.open(const BlendPlaylistPage(), location: 'blend'),
+        ),
         item(Icons.label_outline_rounded, 'Song Tags', () => shell.open(const SongTagsPage(), location: 'tags')),
         item(Icons.add_rounded, tr.newPlaylist, () => createPlaylist(context)),
         if (Features.playlistImport)
@@ -1143,8 +1159,8 @@ class _LibraryListState extends State<LibraryList> {
                               SliverToBoxAdapter(child: _SectionHeader(title: tr.playlists)),
                               rowsSliver(downloadRows.length, (context, i) => downloadRows[i], bottom: 0),
                             ],
-                            if (local.where((col) => col.kind == CollectionKind.artist).toList()
-                                case final dlArtists when dlArtists.isNotEmpty) ...[
+                            if (local.where((col) => col.kind == CollectionKind.artist).toList() case final dlArtists
+                                when dlArtists.isNotEmpty) ...[
                               SliverToBoxAdapter(child: _SectionHeader(title: tr.artists)),
                               if (!widget.dense)
                                 carousel(
@@ -1159,8 +1175,8 @@ class _LibraryListState extends State<LibraryList> {
                                   bottom: 0,
                                 ),
                             ],
-                            if (local.where((col) => col.kind == CollectionKind.album).toList()
-                                case final dlAlbums when dlAlbums.isNotEmpty) ...[
+                            if (local.where((col) => col.kind == CollectionKind.album).toList() case final dlAlbums
+                                when dlAlbums.isNotEmpty) ...[
                               SliverToBoxAdapter(child: _SectionHeader(title: tr.albums)),
                               if (!widget.dense)
                                 carousel(

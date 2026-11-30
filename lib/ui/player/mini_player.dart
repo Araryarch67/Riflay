@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/track.dart';
 import '../../services/layout_prefs.dart';
+import '../../services/listen_together/listen_together.dart';
 import '../../services/player_controller.dart';
 import '../widgets/controls.dart';
 import '../theme.dart';
@@ -171,17 +172,23 @@ class _MiniPlayerDragState extends State<_MiniPlayerDrag> {
   }
 }
 
+final _hiddenMiniTrack = Track(id: 'tebak-lagu-hidden', uri: Uri(), title: '???', artist: 'Tebak Lagu');
+
 class _MiniPlayerState extends State<MiniPlayer> with _SongSwipe {
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
+    final session = ListenTogether.of(c);
     // Only the song decides what the bar is; play / pause have their own listener below.
-    return PlayerSelect<Track?>(
-      select: (c) => c.currentTrack,
-      builder: (context, track, _) {
-        if (track == null) return const SizedBox.shrink();
-        return _bar(context, c, track);
-      },
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => PlayerSelect<Track?>(
+        select: (c) => c.currentTrack,
+        builder: (context, track, _) {
+          if (track == null) return const SizedBox.shrink();
+          return _bar(context, c, session.game.hidingTrack ? _hiddenMiniTrack : track);
+        },
+      ),
     );
   }
 
@@ -293,8 +300,15 @@ class _GlassMiniPlayerState extends State<GlassMiniPlayer> with _SongSwipe {
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
+    final session = ListenTogether.of(c);
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => _buildGlass(context, c, session.game.hidingTrack ? _hiddenMiniTrack : widget.track),
+    );
+  }
+
+  Widget _buildGlass(BuildContext context, PlayerController c, Track track) {
     final text = Theme.of(context).textTheme;
-    final track = widget.track;
     final compact = widget.compact;
     final foreground = switch (LayoutPrefs.instance.miniGlassTint) {
       GlassTint.theme => AppColors.of(context).textPrimary,

@@ -1,0 +1,984 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../../models/track.dart';
+import '../../services/blend_session.dart';
+import '../../services/player_controller.dart';
+import '../../services/youtube_music_account.dart';
+import '../shell_scope.dart';
+import '../widgets/page_scaffold.dart';
+import '../widgets/track_row.dart';
+import '../ytmusic_edit.dart' show createPlaylist;
+import 'listen_qr.dart';
+
+enum _BlendSetupMode { create, join }
+
+enum _BlendResultTab { blend, partner, shared }
+
+/// A selectable local or YouTube Music playlist source to share in a Blend.
+class _BlendSource {
+  const _BlendSource({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.tracks,
+    this.remotePlaylist,
+  });
+
+  final String id;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final List<Track>? tracks;
+  final RemotePlaylist? remotePlaylist;
+}
+
+/// Standalone Material 3 page to exchange playlists via a 10-character code (or QR)
+/// so two friends can access each other's playlists and create a Blended playlist.
+class BlendPlaylistPage extends StatefulWidget {
+  const BlendPlaylistPage({super.key, this.initialCode});
+
+  final String? initialCode;
+
+  @override
+  State<BlendPlaylistPage> createState() => _BlendPlaylistPageState();
+}
+
+class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
+  final _session = BlendSession();
+  final _nameController = TextEditingController();
+  final _codeController = TextEditingController();
+
+  late _BlendSetupMode _setupMode = widget.initialCode != null ? _BlendSetupMode.join : _BlendSetupMode.create;
+  _BlendResultTab _resultTab = _BlendResultTab.blend;
+  String? _selectedSourceId;
+  bool _loadingTracks = false;
+  bool _nameInitialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialCode != null) {
+      _codeController.text = widget.initialCode!;
+    }
+  }
+
+  @override
+  void dispose() {
+    _session.dispose();
+    _nameController.dispose();
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  List<_BlendSource> _availableSources(PlayerController c) {
+    final sources = <_BlendSource>[];
+    final online = c.ytMusic.libraryNow;
+
+    // 1. Liked Music from YouTube Music
+    if (online != null && online.liked.isNotEmpty) {
+      sources.add(
+        _BlendSource(
+          id: 'yt:liked',
+          title: 'Liked Music',
+          subtitle: '${online.liked.length} lagu • YouTube Music',
+          icon: Icons.favorite_rounded,
+          tracks: online.liked,
+        ),
+      );
+    }
+
+    // 2. Riflay playlists that contain at least 1 online/shareable track
+    for (final pl in c.playlists) {
+      final shareableCount = pl.tracks.where((t) => t.videoId != null).length;
+      if (shareableCount == 0) continue;
+      sources.add(
+        _BlendSource(
+          id: 'riflay:${pl.id}',
+          title: pl.name,
+          subtitle: '$shareableCount lagu online • Playlist Riflay',
+          icon: Icons.queue_music_rounded,
+          tracks: pl.tracks,
+        ),
+      );
+    }
+
+    // 3. YouTube Music playlists
+    if (online != null) {
+      for (final pl in online.playlists) {
+        sources.add(
+          _BlendSource(
+            id: 'yt:pl:${pl.id}',
+            title: pl.title,
+            subtitle: pl.count > 0 ? '${pl.count} lagu • YouTube Music' : 'Playlist YouTube Music',
+            icon: Icons.cloud_queue_rounded,
+            remotePlaylist: pl,
+          ),
+        );
+      }
+    }
+
+    // 4. All shareable tracks in Library (fallback / full library option)
+    final allShareable = [
+      for (final t in c.library)
+        if (t.videoId != null) t,
+    ];
+    if (allShareable.isNotEmpty) {
+      sources.add(
+        _BlendSource(
+          id: 'library:all',
+          title: 'Semua Lagu Online',
+          subtitle: '${allShareable.length} lagu • Library Riflay',
+          icon: Icons.library_music_rounded,
+          tracks: allShareable,
+        ),
+      );
+    }
+
+    return sources;
+  }
+
+  Future<List<Track>> _resolveTracks(PlayerController c, _BlendSource source) async {
+    if (source.tracks != null) return source.tracks!;
+    if (source.remotePlaylist != null) {
+      return c.ytMusic.collectionTracks(source.remotePlaylist!);
+    }
+    return const [];
+  }
+
+  Future<void> _startHost(PlayerController c, _BlendSource source) async {
+    setState(() => _loadingTracks = true);
+    try {
+      final tracks = await _resolveTracks(c, source);
+      if (!mounted) return;
+      setState(() => _loadingTracks = false);
+      await _session.hostBlend(userName: _nameController.text, playlistName: source.title, tracks: tracks);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingTracks = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal memuat lagu playlist: ${YoutubeMusicAccount.describe(e)}')));
+    }
+  }
+
+  Future<void> _startJoin(PlayerController c, _BlendSource source) async {
+    final code = _codeController.text.trim();
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Masukkan kode Blend dari temanmu terlebih dahulu.')));
+      return;
+    }
+    setState(() => _loadingTracks = true);
+    try {
+      final tracks = await _resolveTracks(c, source);
+      if (!mounted) return;
+      setState(() => _loadingTracks = false);
+      await _session.joinBlend(
+        codeInput: code,
+        userName: _nameController.text,
+        playlistName: source.title,
+        tracks: tracks,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingTracks = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal memuat lagu playlist: ${YoutubeMusicAccount.describe(e)}')));
+    }
+  }
+
+  Future<void> _scanQr() async {
+    final scanned = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ListenQrScanner(parse: blendCodeFromQr, invalidMessage: () => 'QR ini bukan kode Blend Playlist Riflay.'),
+      ),
+    );
+    if (scanned != null && mounted) {
+      setState(() {
+        _setupMode = _BlendSetupMode.join;
+        _codeController.text = scanned;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PlayerScope.read(context);
+    if (!_nameInitialized) {
+      _nameInitialized = true;
+      final accountName = c.ytMusic.accountName?.trim();
+      if (accountName != null && accountName.isNotEmpty) {
+        _nameController.text = accountName;
+      }
+    }
+
+    final pad = ShellScope.of(context).compact ? 16.0 : 24.0;
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([_session, c.libraryRevision, c.ytMusic]),
+      builder: (context, _) {
+        final sources = _availableSources(c);
+        final selected = sources.where((s) => s.id == _selectedSourceId).firstOrNull ?? sources.firstOrNull;
+        if (selected != null && _selectedSourceId != selected.id) {
+          _selectedSourceId = selected.id;
+        }
+
+        return PageScaffold(
+          title: 'Blend Playlist',
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, 28),
+                child: switch (_session.phase) {
+                  BlendPhase.ready => _buildResultView(context, c, _session.result!),
+                  BlendPhase.waitingForPartner => _buildWaitingHostView(context),
+                  BlendPhase.connecting || BlendPhase.exchanging => _buildProgressView(context),
+                  BlendPhase.idle || BlendPhase.error => _buildSetupView(context, c, sources, selected),
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSetupView(BuildContext context, PlayerController c, List<_BlendSource> sources, _BlendSource? selected) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Hero explanation card (flat M3 primaryContainer)
+        Card.filled(
+          margin: EdgeInsets.zero,
+          color: cs.primaryContainer,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: cs.onPrimaryContainer.withValues(alpha: 0.12),
+                  foregroundColor: cs.onPrimaryContainer,
+                  child: const Icon(Icons.join_inner_rounded, size: 24),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Blend Playlist via Kode',
+                        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.onPrimaryContainer),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Bagikan kode ke temanmu untuk saling mengakses playlist dan menggabungkannya jadi satu Blend.',
+                        style: text.bodySmall?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: 0.85)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // Error banner if any
+        if (_session.phase == BlendPhase.error && _session.error != null) ...[
+          Card.filled(
+            margin: EdgeInsets.zero,
+            color: cs.errorContainer,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Icon(Icons.error_outline_rounded, color: cs.onErrorContainer, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _session.error!,
+                      style: text.bodySmall?.copyWith(color: cs.onErrorContainer, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        // Mode switcher: Buat Kode vs Masukkan Kode
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<_BlendSetupMode>(
+            segments: const [
+              ButtonSegment(
+                value: _BlendSetupMode.create,
+                icon: Icon(Icons.qr_code_2_rounded),
+                label: Text('Buat Kode'),
+              ),
+              ButtonSegment(value: _BlendSetupMode.join, icon: Icon(Icons.pin_rounded), label: Text('Masukkan Kode')),
+            ],
+            selected: {_setupMode},
+            onSelectionChanged: (s) => setState(() => _setupMode = s.first),
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // Display name input
+        Text('Nama Kamu', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _nameController,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(
+            hintText: 'Contoh: Ararya',
+            prefixIcon: const Icon(Icons.person_outline_rounded),
+            filled: true,
+            fillColor: cs.surfaceContainerHigh,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // Playlist source picker
+        Text('Pilih Playlist untuk Dibagikan', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        if (sources.isEmpty)
+          Card.filled(
+            margin: EdgeInsets.zero,
+            color: cs.surfaceContainerLow,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline_rounded, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Belum ada lagu online (YouTube Music) di library atau playlist-mu. Tambahkan lagu online atau masuk ke YouTube Music dulu.',
+                      style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          Card.filled(
+            margin: EdgeInsets.zero,
+            color: cs.surfaceContainerLow,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < sources.length; i++) ...[
+                  if (i > 0) Divider(height: 1, indent: 60, color: cs.outlineVariant.withValues(alpha: 0.4)),
+                  _SourceTile(
+                    source: sources[i],
+                    selected: selected?.id == sources[i].id,
+                    onTap: () => setState(() => _selectedSourceId = sources[i].id),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: 20),
+
+        // Mode-specific action area
+        if (_setupMode == _BlendSetupMode.create)
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: (selected == null || _loadingTracks) ? null : () => _startHost(c, selected),
+              icon: _loadingTracks
+                  ? SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
+                    )
+                  : const Icon(Icons.qr_code_rounded),
+              label: Text(_loadingTracks ? 'Menyiapkan playlist…' : 'Buat Kode Blend'),
+            ),
+          )
+        else ...[
+          Text('Kode Blend dari Teman', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _codeController,
+                  textCapitalization: TextCapitalization.characters,
+                  style: text.titleMedium?.copyWith(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.4,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'ABCDE-FGHJK',
+                    prefixIcon: const Icon(Icons.key_rounded),
+                    filled: true,
+                    fillColor: cs.surfaceContainerHigh,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              IconButton.filledTonal(
+                tooltip: 'Scan QR Blend',
+                onPressed: _scanQr,
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(52, 52),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: (selected == null || _loadingTracks) ? null : () => _startJoin(c, selected),
+              icon: _loadingTracks
+                  ? SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
+                    )
+                  : const Icon(Icons.join_inner_rounded),
+              label: Text(_loadingTracks ? 'Menyiapkan playlist…' : 'Hubungkan & Blend'),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildWaitingHostView(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final code = _session.formattedCode ?? '';
+    final payload = _session.qrPayload ?? code;
+
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      color: cs.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            Text('Bagikan Kode Blend', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text(
+              'Minta temanmu membuka Blend Playlist lalu masukkan kode ini atau scan QR di bawah.',
+              textAlign: TextAlign.center,
+              style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+              child: QrImageView(data: payload, size: 184, backgroundColor: Colors.white),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(16)),
+              child: SelectableText(
+                code,
+                style: text.headlineSmall?.copyWith(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 2,
+                  color: cs.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            ClipRRect(borderRadius: BorderRadius.circular(999), child: const LinearProgressIndicator(minHeight: 5)),
+            const SizedBox(height: 10),
+            Text(
+              'Menunggu teman terhubung… (terenkripsi end-to-end)',
+              style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: code));
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(const SnackBar(content: Text('Kode Blend disalin ke clipboard')));
+                  },
+                  icon: const Icon(Icons.copy_rounded),
+                  label: const Text('Salin Kode'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _session.reset,
+                  icon: const Icon(Icons.close_rounded),
+                  label: const Text('Batalkan'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProgressView(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final message = switch (_session.phase) {
+      BlendPhase.exchanging => 'Bertukar playlist dengan temanmu…',
+      _ => 'Menghubungkan ke kode Blend…',
+    };
+
+    return Card.filled(
+      margin: EdgeInsets.zero,
+      color: cs.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+        child: Column(
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 20),
+            Text(message, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(
+              'Semua lagu dikirim terenkripsi AES-256.',
+              style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: _session.reset,
+              icon: const Icon(Icons.close_rounded),
+              label: const Text('Batalkan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResultView(BuildContext context, PlayerController c, BlendResult res) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Flat M3 Hero Match Card
+        Card.filled(
+          margin: EdgeInsets.zero,
+          color: cs.primaryContainer,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: cs.onPrimaryContainer.withValues(alpha: 0.14),
+                      foregroundColor: cs.onPrimaryContainer,
+                      child: const Icon(Icons.join_inner_rounded, size: 26),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '${res.matchPercent}% Taste Match',
+                                style: text.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: cs.onPrimaryContainer,
+                                ),
+                              ),
+                              _StatPill(label: res.matchLabel, bg: cs.onPrimaryContainer, fg: cs.primaryContainer),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${res.myName} (${res.myPlaylistName}) × ${res.partnerName} (${res.partnerPlaylistName})',
+                            style: text.bodySmall?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: 0.85)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _StatPill(
+                      label: '${res.blendTracks.length} lagu Blend',
+                      bg: cs.onPrimaryContainer.withValues(alpha: 0.12),
+                      fg: cs.onPrimaryContainer,
+                    ),
+                    _StatPill(
+                      label: '${res.sharedTracks.length} lagu sama',
+                      bg: cs.onPrimaryContainer.withValues(alpha: 0.12),
+                      fg: cs.onPrimaryContainer,
+                    ),
+                    _StatPill(
+                      label: '${res.sharedArtists.length} artis sama',
+                      bg: cs.onPrimaryContainer.withValues(alpha: 0.12),
+                      fg: cs.onPrimaryContainer,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: cs.onPrimaryContainer,
+                        foregroundColor: cs.primaryContainer,
+                      ),
+                      onPressed: res.blendTracks.isEmpty
+                          ? null
+                          : () => c.playList(res.blendTracks, 0, from: res.defaultBlendName),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Putar Blend'),
+                    ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: cs.onPrimaryContainer,
+                        side: BorderSide(color: cs.onPrimaryContainer.withValues(alpha: 0.4)),
+                      ),
+                      onPressed: res.blendTracks.isEmpty
+                          ? null
+                          : () => createPlaylist(context, tracks: res.blendTracks),
+                      icon: const Icon(Icons.playlist_add_rounded),
+                      label: const Text('Simpan Blend'),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: cs.onPrimaryContainer),
+                      onPressed: _session.reset,
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Blend Baru'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // View switcher: Blend / Playlist Teman / Lagu Sama
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<_BlendResultTab>(
+            segments: [
+              ButtonSegment(value: _BlendResultTab.blend, label: Text('Blend (${res.blendTracks.length})')),
+              ButtonSegment(
+                value: _BlendResultTab.partner,
+                label: Text('${res.partnerName} (${res.partnerTracks.length})'),
+              ),
+              ButtonSegment(value: _BlendResultTab.shared, label: Text('Sama (${res.sharedTracks.length})')),
+            ],
+            selected: {_resultTab},
+            onSelectionChanged: (s) => setState(() => _resultTab = s.first),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        if (_resultTab == _BlendResultTab.blend) ...[
+          // Live Blend Mode switcher + Remix Flow button
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final (mode, label, icon) in [
+                          (BlendMode.smart, 'Smart Blend', Icons.auto_awesome_rounded),
+                          (BlendMode.harmony, 'Selera Sama', Icons.favorite_outline_rounded),
+                          (BlendMode.discovery, 'Eksplorasi', Icons.explore_outlined),
+                        ]) ...[
+                          ChoiceChip(
+                            avatar: Icon(icon, size: 16),
+                            label: Text(label),
+                            selected: res.mode == mode,
+                            onSelected: (_) => _session.setMode(mode),
+                            showCheckmark: false,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: 'Acak ulang urutan flow',
+                  onPressed: _session.remixFlow,
+                  icon: const Icon(Icons.shuffle_rounded, size: 18),
+                ),
+              ],
+            ),
+          ),
+          for (var i = 0; i < res.entries.length; i++)
+            _BlendEntryTile(
+              entry: res.entries[i],
+              index: i + 1,
+              myName: res.myName,
+              partnerName: res.partnerName,
+              onTap: () => c.playList(res.blendTracks, i, from: res.defaultBlendName),
+            ),
+        ] else if (_resultTab == _BlendResultTab.partner) ...[
+          Card.filled(
+            margin: const EdgeInsets.only(bottom: 12),
+            color: cs.surfaceContainerLow,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(res.partnerPlaylistName, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                        Text(
+                          'Playlist dari ${res.partnerName} • ${res.partnerTracks.length} lagu',
+                          style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: res.partnerTracks.isEmpty
+                        ? null
+                        : () => c.playList(res.partnerTracks, 0, from: res.partnerPlaylistName),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: const Text('Putar'),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    tooltip: 'Simpan playlist ${res.partnerName}',
+                    onPressed: res.partnerTracks.isEmpty
+                        ? null
+                        : () => createPlaylist(context, tracks: res.partnerTracks),
+                    icon: const Icon(Icons.playlist_add_rounded, size: 20),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          for (var i = 0; i < res.partnerTracks.length; i++)
+            TrackRow(
+              track: res.partnerTracks[i],
+              index: i + 1,
+              onTap: () => c.playList(res.partnerTracks, i, from: res.partnerPlaylistName),
+            ),
+        ] else ...[
+          if (res.sharedArtists.isNotEmpty) ...[
+            Text('Artis yang Sama', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final artist in res.sharedArtists)
+                  Chip(
+                    avatar: const Icon(Icons.person_rounded, size: 16),
+                    label: Text(artist),
+                    side: BorderSide.none,
+                    backgroundColor: cs.secondaryContainer,
+                    labelStyle: text.labelMedium?.copyWith(color: cs.onSecondaryContainer),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+          ],
+          Text('Lagu yang Sama', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          if (res.sharedTracks.isEmpty)
+            Card.filled(
+              margin: EdgeInsets.zero,
+              color: cs.surfaceContainerLow,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Text(
+                  'Belum ada judul lagu yang persis sama — tapi semua lagu kalian sudah digabung di tab Blend!',
+                  style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ),
+            )
+          else
+            for (var i = 0; i < res.sharedTracks.length; i++)
+              TrackRow(
+                track: res.sharedTracks[i],
+                index: i + 1,
+                onTap: () => c.playList(res.sharedTracks, i, from: 'Lagu Sama'),
+              ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SourceTile extends StatelessWidget {
+  const _SourceTile({required this.source, required this.selected, required this.onTap});
+
+  final _BlendSource source;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
+              foregroundColor: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+              child: Icon(source.icon, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    source.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodyMedium?.copyWith(
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                  Text(
+                    source.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              color: selected ? cs.primary : cs.onSurfaceVariant,
+              size: 20,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatPill extends StatelessWidget {
+  const _StatPill({required this.label, required this.bg, required this.fg});
+
+  final String label;
+  final Color bg;
+  final Color fg;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+    child: Text(
+      label,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg, fontWeight: FontWeight.w700),
+    ),
+  );
+}
+
+class _BlendEntryTile extends StatelessWidget {
+  const _BlendEntryTile({
+    required this.entry,
+    required this.index,
+    required this.myName,
+    required this.partnerName,
+    required this.onTap,
+  });
+
+  final BlendTrackEntry entry;
+  final int index;
+  final String myName;
+  final String partnerName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final (String label, Color bg, Color fg) = switch (entry.owner) {
+      BlendOwner.both => ('Kalian berdua', cs.primaryContainer, cs.onPrimaryContainer),
+      BlendOwner.mine when entry.isMutualArtist => (
+        'Artis bersama • $myName',
+        cs.tertiaryContainer,
+        cs.onTertiaryContainer,
+      ),
+      BlendOwner.partner when entry.isMutualArtist => (
+        'Artis bersama • $partnerName',
+        cs.tertiaryContainer,
+        cs.onTertiaryContainer,
+      ),
+      BlendOwner.mine => (myName, cs.surfaceContainerHigh, cs.onSurfaceVariant),
+      BlendOwner.partner => (partnerName, cs.secondaryContainer, cs.onSecondaryContainer),
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TrackRow(track: entry.track, index: index, onTap: onTap),
+        Padding(
+          padding: const EdgeInsets.only(left: 56, bottom: 6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: fg, fontWeight: FontWeight.w600, fontSize: 10.5),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

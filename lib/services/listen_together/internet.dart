@@ -52,6 +52,12 @@ const internetCodeLength = 10;
 /// Messages older or newer than this (against our clock) are dropped as replays.
 const internetMaxSkew = Duration(minutes: 2);
 
+/// Maximum encrypted payload size accepted from a public broker before AES-GCM decryption (anti-DoS).
+const maxInternetCiphertextBytes = 128 * 1024;
+
+/// PBKDF2 iteration count for stretched room keys (e.g. Blend codes).
+const internetPbkdf2Iterations = 15000;
+
 /// The host re-announces the room this often, so the retained presence never goes stale.
 const internetPresenceEvery = Duration(seconds: 60);
 
@@ -137,6 +143,27 @@ class InternetRoomKeys {
     return InternetRoomKeys._(room, key, '$base/$room');
   }
 
+  /// Stretched key derivation using PBKDF2-HMAC-SHA256 ([iterations] rounds) so short human-typed codes
+  /// are dramatically harder to brute-force offline even if traffic on a public broker is recorded.
+  factory InternetRoomKeys.fromStretchedSecret(
+    List<int> secret, {
+    required String label,
+    required String base,
+    int iterations = internetPbkdf2Iterations,
+  }) {
+    final pbkdf2 = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
+      ..init(Pbkdf2Parameters(Uint8List.fromList(utf8.encode('$label/pbkdf2')), iterations, 64));
+    final derived = pbkdf2.process(Uint8List.fromList(secret));
+    final key = Uint8List.fromList(derived.sublist(0, 32));
+    final room = crypto.sha256
+        .convert([...utf8.encode('$label/topic/'), ...derived.sublist(32, 64)])
+        .bytes
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join()
+        .substring(0, 32);
+    return InternetRoomKeys._(room, key, '$base/$room');
+  }
+
   /// 32 hex characters, the random-looking part of every topic.
   final String room;
 
@@ -164,6 +191,34 @@ class InternetRoomKeys {
 /// One decrypted payload.
 typedef InternetPayload = ({String message, String? id});
 
+/// Tracks recently seen AES-GCM nonces per topic so replayed packets captured on a public broker
+/// are rejected even within [internetMaxSkew].
+class InternetReplayGuard {
+  InternetReplayGuard({this.maxEntries = 2048});
+
+  final int maxEntries;
+  final _seen = <String, int>{};
+
+  /// Returns true if this `(topic, nonce)` is fresh and records it; false if it was already seen.
+  bool accept(String topic, Uint8List nonce, {int? nowMs}) {
+    final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    final cutoff = now - (internetMaxSkew.inMilliseconds * 2);
+    if (_seen.length >= maxEntries) {
+      _seen.removeWhere((_, seenAt) => seenAt < cutoff);
+      while (_seen.length >= maxEntries) {
+        _seen.remove(_seen.keys.first);
+      }
+    }
+    final key = '$topic:${base64Url.encode(nonce)}';
+    final previous = _seen[key];
+    if (previous != null && previous >= cutoff) return false;
+    _seen[key] = now;
+    return true;
+  }
+
+  void clear() => _seen.clear();
+}
+
 abstract final class InternetCrypto {
   static const nonceLength = 12;
 
@@ -178,20 +233,20 @@ abstract final class InternetCrypto {
     return Uint8List.fromList([...nonce, ...cipher.process(Uint8List.fromList(plain))]);
   }
 
-  /// Null for anything that isn't ours, was altered, is for another topic, or is stale.
-  static InternetPayload? decrypt(Uint8List key, String topic, Uint8List data, {int? nowMs}) {
-    if (data.length < nonceLength + 16) return null;
+  /// Null for anything that isn't ours, exceeds [maxInternetCiphertextBytes], was altered, is for another topic,
+  /// is stale, or is a replayed nonce (when [replayGuard] is supplied).
+  static InternetPayload? decrypt(
+    Uint8List key,
+    String topic,
+    Uint8List data, {
+    int? nowMs,
+    InternetReplayGuard? replayGuard,
+  }) {
+    if (data.length < nonceLength + 16 || data.length > maxInternetCiphertextBytes) return null;
     try {
+      final nonce = Uint8List.sublistView(data, 0, nonceLength);
       final cipher = GCMBlockCipher(AESEngine())
-        ..init(
-          false,
-          AEADParameters(
-            KeyParameter(key),
-            128,
-            Uint8List.sublistView(data, 0, nonceLength),
-            Uint8List.fromList(utf8.encode(topic)),
-          ),
-        );
+        ..init(false, AEADParameters(KeyParameter(key), 128, nonce, Uint8List.fromList(utf8.encode(topic))));
       final plain = cipher.process(Uint8List.sublistView(data, nonceLength));
       final json = jsonDecode(utf8.decode(plain));
       if (json is! Map<String, dynamic>) return null;
@@ -199,6 +254,7 @@ abstract final class InternetCrypto {
       if (ts is! int || m is! String || (id != null && id is! String)) return null;
       final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
       if ((now - ts).abs() > internetMaxSkew.inMilliseconds) return null;
+      if (replayGuard != null && !replayGuard.accept(topic, nonce, nowMs: now)) return null;
       return (message: m, id: id as String?);
     } catch (_) {
       // Wrong key, tampered, malformed: all the same to us.
@@ -338,6 +394,7 @@ class InternetHostTransport implements ListenHostTransport {
 
   final _peers = StreamController<ListenPeer>.broadcast();
   final _open = <String, _InternetPeer>{};
+  final _replayGuard = InternetReplayGuard();
   InternetLink? _link;
   InternetRoomKeys? _keys;
   String? _code;
@@ -396,7 +453,7 @@ class InternetHostTransport implements ListenHostTransport {
     final keys = _keys!;
     final id = keys.guestOf(event.$1);
     if (id == null || event.$2.isEmpty) return;
-    final payload = InternetCrypto.decrypt(keys.key, event.$1, event.$2);
+    final payload = InternetCrypto.decrypt(keys.key, event.$1, event.$2, replayGuard: _replayGuard);
     if (payload == null || payload.id != id) return;
     var peer = _open[id];
     if (peer == null) {
@@ -443,6 +500,7 @@ class InternetGuestConnection implements ListenGuestConnection {
   final InternetRoomKeys _keys;
   final String _peerId;
   final _in = StreamController<String>();
+  final _replayGuard = InternetReplayGuard();
   StreamSubscription<(String, Uint8List)>? _sub;
 
   @override
@@ -503,7 +561,7 @@ class InternetGuestConnection implements ListenGuestConnection {
       return;
     }
     if (event.$1 != _keys.toGuestTopic(_peerId)) return;
-    final payload = InternetCrypto.decrypt(_keys.key, event.$1, event.$2);
+    final payload = InternetCrypto.decrypt(_keys.key, event.$1, event.$2, replayGuard: _replayGuard);
     if (payload == null || payload.id != _peerId || _in.isClosed) return;
     _in.add(payload.message);
   }

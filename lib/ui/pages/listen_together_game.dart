@@ -751,10 +751,18 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage> with Ti
                         hintText: 'Tebak judul lagu...',
                         filled: true,
                         fillColor: cs.surfaceContainerHigh,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(999),
                           borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: BorderSide(color: cs.primary, width: 1.5),
                         ),
                       ),
                     ),
@@ -832,77 +840,100 @@ class _MysteryVinylCard extends StatelessWidget {
     final maxPoints =
         GuessGameState.stageBasePoints[stageIndex.clamp(0, 3)] + GuessGameState.stageSpeedBonus[stageIndex.clamp(0, 3)];
 
-    return Card.filled(
-      margin: EdgeInsets.zero,
-      color: cs.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Column(
-          children: [
-            SizedBox(
-              width: 176,
-              height: 176,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  CustomPaint(
-                    size: const Size.square(176),
-                    painter: _CountdownRingPainter(
-                      progress: progress,
-                      color: ringColor,
-                      track: cs.surfaceContainerHighest,
-                    ),
-                  ),
-                  RotationTransition(
-                    turns: vinyl,
-                    child: Container(
-                      width: 142,
-                      height: 142,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: cs.surfaceContainerHigh,
-                        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5), width: 1.5),
+    return SizedBox(
+      width: double.infinity,
+      child: Card.filled(
+        margin: EdgeInsets.zero,
+        color: cs.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(
+            children: [
+              SizedBox(
+                width: 168,
+                height: 168,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CustomPaint(
+                      size: const Size.square(168),
+                      painter: _CountdownRingPainter(
+                        progress: progress,
+                        color: ringColor,
+                        track: cs.surfaceContainerHighest,
                       ),
-                      alignment: Alignment.center,
+                    ),
+                    // Only the outer vinyl grooves rotate; the center badge stays upright!
+                    RotationTransition(
+                      turns: vinyl,
                       child: Container(
-                        width: 96,
-                        height: 96,
+                        width: 136,
+                        height: 136,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.35), width: 1),
+                          color: cs.surfaceContainerHigh,
+                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.45), width: 1.5),
                         ),
                         alignment: Alignment.center,
                         child: Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: ringColor),
-                          alignment: Alignment.center,
-                          child: playing
-                              ? AnimatedBuilder(
-                                  animation: pulse,
-                                  builder: (_, _) => _MiniEqBars(phase: pulse.value, color: cs.onPrimary),
-                                )
-                              : Icon(Icons.question_mark_rounded, size: 28, color: cs.onPrimary),
+                          width: 94,
+                          height: 94,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.3), width: 1),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: ringColor),
+                      alignment: Alignment.center,
+                      child: playing
+                          ? AnimatedBuilder(
+                              animation: pulse,
+                              builder: (_, _) => _MiniEqBars(phase: pulse.value, color: cs.onPrimary),
+                            )
+                          : Icon(Icons.question_mark_rounded, size: 28, color: cs.onPrimary),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              playing
-                  ? (clipDurationSec == 0
-                        ? 'Memutar full lagu... (${remainingSec}d)'
-                        : 'Mendengarkan klip ${clipDurationSec}s...')
-                  : 'Waktunya menebak! (${remainingSec}d)',
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: urgent ? cs.error : cs.onSurface),
-            ),
-            const SizedBox(height: 4),
-            Text('Hingga +$maxPoints poin di tahap ini', style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-          ],
+              const SizedBox(height: 18),
+              Text(
+                playing
+                    ? (clipDurationSec == 0
+                          ? 'Memutar full lagu (${remainingSec}d)'
+                          : 'Mendengarkan klip ${clipDurationSec}s…')
+                    : 'Waktunya menebak! (${remainingSec}d)',
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: urgent ? cs.error : cs.onSurface),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: cs.secondaryContainer,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Hingga +$maxPoints poin',
+                  style: text.labelMedium?.copyWith(color: cs.onSecondaryContainer, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: progress.clamp(0.0, 1.0),
+                  minHeight: 5,
+                  color: ringColor,
+                  backgroundColor: cs.surfaceContainerHighest,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -990,11 +1021,13 @@ class _RevealCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return Card.filled(
-      margin: EdgeInsets.zero,
-      color: winner != null ? cs.primaryContainer.withValues(alpha: 0.7) : cs.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
-      child: Padding(
+    return SizedBox(
+      width: double.infinity,
+      child: Card.filled(
+        margin: EdgeInsets.zero,
+        color: winner != null ? cs.primaryContainer.withValues(alpha: 0.7) : cs.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
+        child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
@@ -1058,6 +1091,7 @@ class _RevealCard extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -1099,14 +1133,30 @@ class _LeaderboardCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      SizedBox(
-                        width: 26,
-                        child: Text(switch (i) {
-                          0 => '🥇',
-                          1 => '🥈',
-                          2 => '🥉',
-                          _ => '#${i + 1}',
-                        }, style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+                      Container(
+                        width: 24,
+                        height: 24,
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i == 0
+                              ? cs.primaryContainer
+                              : i == 1
+                              ? cs.secondaryContainer
+                              : cs.surfaceContainerHighest,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '${i + 1}',
+                          style: text.labelSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: i == 0
+                                ? cs.onPrimaryContainer
+                                : i == 1
+                                ? cs.onSecondaryContainer
+                                : cs.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                       Expanded(
                         child: Text(

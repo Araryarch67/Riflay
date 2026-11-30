@@ -7,7 +7,13 @@ import 'package:riflay/services/listen_together/lan.dart';
 import 'package:riflay/services/listen_together/listen_together.dart';
 import 'package:riflay/services/listen_together/protocol.dart';
 
-const song = SharedTrack(videoId: 'abc', title: 'Song', artist: 'Artist', durationMs: 1000, artworkUrl: 'u');
+const song = SharedTrack(
+  videoId: 'abc',
+  title: 'Song',
+  artist: 'Artist',
+  durationMs: 1000,
+  artworkUrl: 'https://example.com/u.jpg',
+);
 
 void main() {
   group('protocol', () {

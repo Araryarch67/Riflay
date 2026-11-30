@@ -37,21 +37,31 @@ class DesktopPlayerBar extends StatelessWidget {
   @visibleForTesting
   static int builds = 0;
 
+  static final _hiddenGameTrack = Track(
+    id: 'tebak-lagu-hidden',
+    uri: Uri(),
+    title: '???',
+    artist: 'Tebak Lagu',
+  );
+
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: LayoutPrefs.instance,
-    builder: (context, _) => PlayerSelect<({Track? track, int library})>(
-      select: (c) => (track: c.currentTrack, library: c.libraryRevision.value),
-      builder: (context, now, _) {
-        builds++;
-        final style = LayoutPrefs.instance.desktopBar;
-        return LayoutBuilder(
-          builder: (context, box) {
-            final availableWidth = box.maxWidth;
-            final compact = style == DesktopBarStyle.compact;
-            final minimal = style == DesktopBarStyle.minimal;
-            if (style == DesktopBarStyle.dock) return _dock(context, now.track, availableWidth);
-            final track = now.track;
+  Widget build(BuildContext context) {
+    final session = ListenTogether.of(PlayerScope.read(context));
+    return ListenableBuilder(
+      listenable: Listenable.merge([LayoutPrefs.instance, session]),
+      builder: (context, _) => PlayerSelect<({Track? track, int library})>(
+        select: (c) => (track: c.currentTrack, library: c.libraryRevision.value),
+        builder: (context, now, _) {
+          builds++;
+          final style = LayoutPrefs.instance.desktopBar;
+          final effectiveTrack = session.game.hidingTrack ? _hiddenGameTrack : now.track;
+          return LayoutBuilder(
+            builder: (context, box) {
+              final availableWidth = box.maxWidth;
+              final compact = style == DesktopBarStyle.compact;
+              final minimal = style == DesktopBarStyle.minimal;
+              if (style == DesktopBarStyle.dock) return _dock(context, effectiveTrack, availableWidth);
+              final track = effectiveTrack;
             final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
             final barHeight = compact
                 ? math.max(68.0, 36 * textScale + 30)
@@ -121,6 +131,7 @@ class DesktopPlayerBar extends StatelessWidget {
       },
     ),
   );
+  }
 
   /// Dock: the song on a card at the left with its like button, the transport in the middle, the other buttons
   /// grouped on a pill at the right, and the progress as a thin line along the top.
