@@ -96,25 +96,117 @@ class PlayerMoreSheet extends StatelessWidget {
       open();
     });
 
-    Widget group(String title, List<Widget> tiles) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-          child: Text(
-            title.toUpperCase(),
-            style: text.labelSmall?.copyWith(letterSpacing: 1.2, color: AppColors.textSecondary),
-          ),
-        ),
-        ...tiles,
-      ],
+    final cs = Theme.of(context).colorScheme;
+
+    Widget sectionLabel(String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+      child: Text(
+        title.toUpperCase(),
+        style: text.labelSmall?.copyWith(letterSpacing: 1.1, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+      ),
     );
 
-    Widget tile(IconData icon, String label, VoidCallback onTap, {String? subtitle, bool on = false}) => ListTile(
-      leading: Icon(icon, color: on ? AppColors.accent : null),
-      title: Text(label),
-      subtitle: subtitle == null ? null : Text(subtitle),
-      onTap: onTap,
+    /// Material 3 rounded square tile for the 3-column quick-action grids.
+    Widget gridTile(IconData icon, String label, VoidCallback onTap, {String? subtitle, bool on = false}) {
+      final bg = on ? cs.primaryContainer : cs.surfaceContainerHigh;
+      final fg = on ? cs.onPrimaryContainer : cs.onSurface;
+      return Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 22, color: fg),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: text.labelMedium?.copyWith(
+                    color: fg,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                    height: 1.15,
+                  ),
+                ),
+                if (subtitle != null && subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: text.labelSmall?.copyWith(
+                      fontSize: 10,
+                      color: fg.withValues(alpha: 0.72),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    /// Arranges [items] into neat 3-column M3 rows so all features stay visible without long scrolling.
+    Widget tileGrid(List<Widget> items) {
+      if (items.isEmpty) return const SizedBox.shrink();
+      const cols = 3;
+      final rows = <Widget>[];
+      for (var i = 0; i < items.length; i += cols) {
+        final slice = items.sublist(i, (i + cols).clamp(0, items.length));
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(bottom: i + cols < items.length ? 8 : 0),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var j = 0; j < cols; j++) ...[
+                    if (j > 0) const SizedBox(width: 8),
+                    Expanded(child: j < slice.length ? slice[j] : const SizedBox.shrink()),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: rows),
+      );
+    }
+
+    /// Rounded M3 pill row for standalone full-width actions (e.g. Download with MV).
+    Widget pillRow(IconData icon, String label, VoidCallback onTap, {String? subtitle, bool on = false}) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Material(
+        color: on ? cs.primaryContainer : cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          title: Text(
+            label,
+            style: text.titleSmall?.copyWith(
+              color: on ? cs.onPrimaryContainer : cs.onSurface,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          trailing: Icon(icon, size: 20, color: on ? cs.onPrimaryContainer : cs.onSurfaceVariant),
+          onTap: onTap,
+        ),
+      ),
     );
 
     final sleep = c.sleep;
@@ -126,10 +218,10 @@ class PlayerMoreSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 4, 4),
+              padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
               child: Row(
                 children: [
-                  Artwork(track: track, size: 48, radius: 4, flower: true),
+                  Artwork(track: track, size: 48, radius: 10, flower: true),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -165,24 +257,19 @@ class PlayerMoreSheet extends StatelessWidget {
                 ],
               ),
             ),
-            if (openPlayer != null)
-              group(tr.sectionPlayer, [
-                tile(Icons.queue_music_rounded, tr.queue, then((_) => shell.openQueue())),
-                tile(Icons.lyrics_outlined, tr.lyrics, then((_) => shell.openLyrics())),
-                tile(Icons.close_rounded, tr.closePlayer, then((_) => c.closePlayer())),
+            if (openPlayer != null) ...[
+              sectionLabel(tr.sectionPlayer),
+              tileGrid([
+                gridTile(Icons.queue_music_rounded, tr.queue, then((_) => shell.openQueue())),
+                gridTile(Icons.lyrics_outlined, tr.lyrics, then((_) => shell.openLyrics())),
+                gridTile(Icons.close_rounded, tr.closePlayer, then((_) => c.closePlayer())),
               ]),
-            group(tr.sectionSong, [
-              tile(Icons.content_copy_rounded, tr.copySongTitle, then((host) => copySongTitle(host, track))),
-              if (track.isRemote && Features.smartMerge && !c.casting)
-                tile(Icons.swap_horiz_rounded, tr.audioSource, then((host) => showAudioSourcePicker(host, track))),
-              tile(Icons.share_outlined, tr.share, then((host) => shareTrack(host, track))),
-              tile(Icons.playlist_add_rounded, tr.addToPlaylist, then((host) => addToPlaylist(host, [track]))),
-              if (track.isRemote && Features.saveToDevice)
-                tile(
-                  Icons.download_rounded,
-                  tr.saveToDevice,
-                  then((host) => TrackMenuButton.saveToDevice(host, track)),
-                ),
+            ],
+            sectionLabel(tr.sectionSong),
+            tileGrid([
+              gridTile(Icons.playlist_add_rounded, tr.addToPlaylist, then((host) => addToPlaylist(host, [track]))),
+              gridTile(Icons.share_outlined, tr.share, then((host) => shareTrack(host, track))),
+              gridTile(Icons.content_copy_rounded, tr.copySongTitle, then((host) => copySongTitle(host, track))),
               if (track.isRemote && Features.downloads)
                 ListenableBuilder(
                   listenable: c.youtube,
@@ -190,7 +277,7 @@ class PlayerMoreSheet extends StatelessWidget {
                     final job = c.youtube.jobFor(track.videoId!);
                     final done = c.downloadedCopy(track) != null || job?.status == DownloadStatus.done;
                     final busy = job != null && job.isActive;
-                    return tile(
+                    return gridTile(
                       done ? Icons.download_done_rounded : Icons.download_rounded,
                       done ? tr.downloaded : (busy ? tr.stopDownload : tr.download),
                       done
@@ -198,49 +285,58 @@ class PlayerMoreSheet extends StatelessWidget {
                           : busy
                           ? () => c.youtube.cancel(job)
                           : then((host) => TrackMenuButton.download(host, c, [track])),
-                      on: done,
+                      on: done || busy,
                       subtitle: done ? tr.playsOffline : (busy ? tr.downloading : null),
                     );
                   },
                 ),
-              // "Download with MV": only for a song with a music video, while it isn't downloaded or downloading.
-              if (track.isRemote && Features.downloads && Features.videoMode)
-                ListenableBuilder(
-                  listenable: Listenable.merge([c.youtube, video]),
-                  builder: (context, _) {
-                    video.lookUp(track);
-                    final job = c.youtube.jobFor(track.videoId!);
-                    if (!TrackMenuButton.offersMvDownload(c, track) ||
-                        (job != null && (job.isActive || job.status == DownloadStatus.done))) {
-                      return const SizedBox.shrink();
-                    }
-                    return tile(
-                      Icons.video_library_outlined,
-                      tr.downloadWithMv,
-                      then((host) => TrackMenuButton.download(host, c, [track], withVideo: true)),
-                    );
-                  },
+              if (track.isRemote && Features.smartMerge && !c.casting)
+                gridTile(Icons.swap_horiz_rounded, tr.audioSource, then((host) => showAudioSourcePicker(host, track))),
+              if (track.isRemote && Features.saveToDevice)
+                gridTile(
+                  Icons.save_alt_rounded,
+                  tr.saveToDevice,
+                  then((host) => TrackMenuButton.saveToDevice(host, track)),
                 ),
-              // The cover and the music video of the song, when it has one.
+            ]),
+            // "Download with MV": only for a song with a music video, while it isn't downloaded or downloading.
+            if (track.isRemote && Features.downloads && Features.videoMode)
               ListenableBuilder(
-                listenable: video,
+                listenable: Listenable.merge([c.youtube, video]),
                 builder: (context, _) {
                   video.lookUp(track);
-                  if (video.videoOf(track) == null) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: VideoModeSwitch(track: track),
-                    ),
+                  final job = c.youtube.jobFor(track.videoId!);
+                  if (!TrackMenuButton.offersMvDownload(c, track) ||
+                      (job != null && (job.isActive || job.status == DownloadStatus.done))) {
+                    return const SizedBox.shrink();
+                  }
+                  return pillRow(
+                    Icons.video_library_outlined,
+                    tr.downloadWithMv,
+                    then((host) => TrackMenuButton.download(host, c, [track], withVideo: true)),
                   );
                 },
               ),
-            ]),
-            group(tr.sectionListen, [
+            // The cover and the music video of the song, when it has one.
+            ListenableBuilder(
+              listenable: video,
+              builder: (context, _) {
+                video.lookUp(track);
+                if (video.videoOf(track) == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: VideoModeSwitch(track: track),
+                  ),
+                );
+              },
+            ),
+            sectionLabel(tr.sectionListen),
+            tileGrid([
               ListenableBuilder(
                 listenable: sleep,
-                builder: (context, _) => tile(
+                builder: (context, _) => gridTile(
                   sleep.active ? Icons.bedtime_rounded : Icons.bedtime_outlined,
                   tr.sleepTimer,
                   then(showSleepTimer),
@@ -248,12 +344,11 @@ class PlayerMoreSheet extends StatelessWidget {
                   subtitle: sleep.active ? SleepTimerLabel.of(sleep) : null,
                 ),
               ),
-              tile(Icons.alarm_rounded, tr.musicAlarmTitle, then(showMusicAlarmSheet)),
-              if (Features.miniPlayer) tile(Icons.subtitles_outlined, tr.floatingLyricsTitle, then(openFloatingLyrics)),
+              gridTile(Icons.alarm_rounded, tr.musicAlarmTitle, then(showMusicAlarmSheet)),
               if (!kIsWeb)
                 ListenableBuilder(
                   listenable: c.karaoke,
-                  builder: (context, _) => tile(
+                  builder: (context, _) => gridTile(
                     Icons.mic_rounded,
                     tr.karaoke,
                     then(showKaraoke),
@@ -266,33 +361,36 @@ class PlayerMoreSheet extends StatelessWidget {
                   listenable: c.cast,
                   builder: (context, _) {
                     final target = c.cast.target;
-                    return tile(
+                    return gridTile(
                       target == null ? Icons.cast_rounded : Icons.cast_connected_rounded,
                       tr.playOnDevice,
                       then(showCastPicker),
                       on: target != null,
-                      subtitle: target == null ? null : tr.playingOn(target.name),
+                      subtitle: target?.name,
                     );
                   },
                 ),
               if (Features.listenTogether)
-                tile(
+                gridTile(
                   Icons.group_outlined,
                   tr.listenTogether,
                   then((host) => openListenTogether(host, closePlayer: closePlayer)),
                 ),
-              tile(Icons.directions_car_rounded, tr.carModeTitle, then(openCarMode)),
+              gridTile(Icons.directions_car_rounded, tr.carModeTitle, then(openCarMode)),
+              if (Features.miniPlayer)
+                gridTile(Icons.subtitles_outlined, tr.floatingLyricsTitle, then(openFloatingLyrics)),
             ]),
-            if (AudioEngine.supported)
-              group(tr.sectionSound, [
-                tile(Icons.equalizer_rounded, tr.equalizer, page(() => shell.open(const EqualizerPage()))),
-                tile(Icons.graphic_eq_rounded, tr.signalPath, then(showSignalPath)),
+            if (AudioEngine.supported) ...[
+              sectionLabel(tr.sectionSound),
+              tileGrid([
+                gridTile(Icons.equalizer_rounded, tr.equalizer, page(() => shell.open(const EqualizerPage()))),
+                gridTile(Icons.graphic_eq_rounded, tr.signalPath, then(showSignalPath)),
                 ListenableBuilder(
                   listenable: c.audio,
                   builder: (context, _) {
                     final a = c.audio;
                     final changed = a.effectiveTempo != 1 || a.effectivePitch != 0;
-                    return tile(
+                    return gridTile(
                       Icons.speed_rounded,
                       tr.tempoPitch,
                       then(showTempoPitch),
@@ -303,7 +401,7 @@ class PlayerMoreSheet extends StatelessWidget {
                 ),
                 ListenableBuilder(
                   listenable: c.abLoop,
-                  builder: (context, _) => tile(
+                  builder: (context, _) => gridTile(
                     Icons.repeat_rounded,
                     tr.abLoopTitle,
                     then(showAbLoopSheet),
@@ -313,16 +411,17 @@ class PlayerMoreSheet extends StatelessWidget {
                 ),
                 ListenableBuilder(
                   listenable: SpokenWord.instance,
-                  builder: (_, _) => tile(
+                  builder: (_, _) => gridTile(
                     Icons.menu_book_rounded,
                     tr.audiobook,
                     then(showAudiobook),
                     on: SpokenWord.instance.isBook(track.id),
                   ),
                 ),
-                tile(Icons.query_stats_rounded, tr.detailStats, then(showDetailStats)),
+                gridTile(Icons.query_stats_rounded, tr.detailStats, then(showDetailStats)),
               ]),
-            const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 14),
           ],
         ),
       ),
