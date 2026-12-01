@@ -362,7 +362,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     unawaited(
       SupportPrompt.checkAtStart(() async {
         final context = _navigator.currentContext;
-        if (!mounted || context == null) return;
+        if (!mounted || context == null || widget.controller.showsPlaying) return;
         await SupportPrompt.show(context);
       }),
     );
