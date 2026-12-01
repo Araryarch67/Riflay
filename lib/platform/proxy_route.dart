@@ -107,6 +107,7 @@ const _exactHosts = {
   'api.megalobiz.com': ProxiedService.lyrics,
   'api.lyrics.ovh': ProxiedService.lyrics,
   'translate.googleapis.com': ProxiedService.lyrics,
+  'ichi.moe': ProxiedService.lyrics,
 };
 
 /// The service [host] belongs to, or null when the proxy does not forward to it.

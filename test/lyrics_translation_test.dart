@@ -62,7 +62,8 @@ void main() {
       to: 'id',
       client: MockClient((req) async {
         if (req.url.host == 'translate.googleapis.com') return http.Response('<html><title>Sorry...</title>', 200);
-        // The gateway's occasional 502 gets one retry.
+        if (req.url.host == 'ichi.moe') return http.Response('', 503);
+        // The gateway's occasional 502 gets a retry.
         if (unisonCalls++ == 0) return http.Response('error code: 502', 502);
         expect(jsonDecode(req.body), {
           'lines': ['黒猫は危険なstreet sign'],
@@ -82,6 +83,41 @@ void main() {
     expect(unisonCalls, 2);
     expect(extras.single.translation, 'Kucing hitam adalah rambu jalan yang berbahaya');
     expect(extras.single.romanized, isNull);
+  });
+
+  test('ichi.moe fills Japanese Kanji romaji when Google is rate-limited (429)', () async {
+    final extras = await LyricsTranslation.of(
+      ['夜に駆ける Tonight'],
+      to: 'id',
+      client: MockClient((req) async {
+        if (req.url.host == 'translate.googleapis.com') return http.Response('rate limited', 429);
+        if (req.url.host == 'unison.betterlyrics.org') {
+          return json({
+            'detectedLang': 'ja',
+            'lines': [
+              {'translation': 'Berlari di malam hari Tonight', 'romanization': null, 'needsTranslation': true},
+            ],
+          });
+        }
+        if (req.url.host == 'ichi.moe') {
+          return http.Response.bytes(
+            utf8.encode(
+              '<h2 class="query-text-full">'
+              '<span class="query-text query-word" data-part="0">夜に駆ける</span>'
+              '<span class="query-text query-misc" data-part="1"> Tonight</span>'
+              '</h2>'
+              '<span class="ds-text" data-part="0" data-pick="0">'
+              '<span class="ds-word">yoru</span> <span class="ds-word">ni</span> <span class="ds-word">kakeru</span>'
+              '</span>',
+            ),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      }),
+    );
+    expect(extras.single.translation, 'Berlari di malam hari Tonight');
+    expect(extras.single.romanized, 'yoru ni kakeru Tonight');
   });
 
   test('throws when neither service answers, and asks again next time', () async {
