@@ -309,6 +309,8 @@ FILE "album.wav" WAVE
       );
       await a.applyPreset('Bass boost');
       expect(a.eqActive, isTrue);
+      expect(a.preamp, 0, reason: 'autoHeadroom defaults to off so volume stays at 0.0 dB');
+      await a.setAutoHeadroom(true);
       expect(a.preamp, closeTo(-7.14, 0.01), reason: 'the +6 and +5 dB bands overlap: +7.1 dB at 32 Hz');
       expect(a.filterChain, startsWith('@preamp:lavfi=[volume=volume=-7.14dB],@eq:lavfi=[equalizer=f=31.00'));
       expect(a.filterChain, isNot(contains('f=1000.00')), reason: 'flat bands are left out');
@@ -708,9 +710,13 @@ FILE "album.wav" WAVE
   group('manual headroom', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    test('auto by default, override replaces it, survives preset change and restart', () async {
+    test('auto off by default (0 dB), override replaces it, survives preset change and restart', () async {
       final a = AudioEngine();
       await a.applyPreset('Pop');
+      expect(a.autoHeadroom, isFalse);
+      expect(a.preamp, 0);
+
+      await a.setAutoHeadroom(true);
       final auto = a.preamp;
       expect(auto, lessThan(-5));
 
@@ -722,6 +728,7 @@ FILE "album.wav" WAVE
 
       final b = AudioEngine();
       await b.load();
+      expect(b.autoHeadroom, isTrue);
       expect(b.preampOverride, -12);
 
       await b.setPreampOverride(null);

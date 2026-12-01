@@ -1112,6 +1112,7 @@ class AudioEngine extends ChangeNotifier {
       leveling = VolumeLeveling.values.asNameMap()[j['leveling']] ?? leveling;
       buffer = BufferSize.values.asNameMap()[j['buffer']] ?? buffer;
       eqEnabled = j['eqEnabled'] as bool? ?? eqEnabled;
+      autoHeadroom = j['autoHeadroom'] as bool? ?? false;
       preampOverride = (j['preampOverride'] as num?)?.toDouble().clamp(-20.0, 0.0);
       eqPreset = j['eqPreset'] as String? ?? eqPreset;
       eqProfile = j['eqProfile'] as String?;
@@ -1213,6 +1214,7 @@ class AudioEngine extends ChangeNotifier {
       'leveling': leveling.name,
       'buffer': buffer.name,
       'eqEnabled': eqEnabled,
+      'autoHeadroom': autoHeadroom,
       'preampOverride': preampOverride,
       'eqPreset': eqPreset,
       'eqProfile': eqProfile,
@@ -1646,17 +1648,17 @@ class AudioEngine extends ChangeNotifier {
   bool get convolutionActive => convolution && impulsePath != null && !bitPerfect;
   VolumeLeveling get effectiveLeveling => bitPerfect ? VolumeLeveling.off : leveling;
 
-  /// Lowered so boosted bands can't clip: the curve's loudest point ends at
-  /// 0 dB. Neighbouring bands overlap, so that point is above the loudest band
-  /// when boosts sit side by side (Bass boost's +6 and +5 dB make +7.1 at 32 Hz).
-  ///
-  /// [preampOverride] replaces the automatic value (even when the curve is
-  /// flat, so manual headroom still works); it outlives preset and profile
-  /// changes on purpose, only "Auto" (null) clears it.
+  /// Whether the equalizer automatically lowers preamp to keep boosted bands
+  /// from clipping. Off by default so music stays at 0.0 dB alongside other apps.
+  bool autoHeadroom = false;
+
+  /// Lowered so boosted bands can't clip when [autoHeadroom] is on, or lowered
+  /// manually via [preampOverride]. When [autoHeadroom] is off and no manual
+  /// override is set, stays at 0.0 dB.
   double get preamp {
     if (!eqEnabled || abBypass || bitPerfect) return 0;
     if (preampOverride != null) return preampOverride!;
-    if (!eqActive) return 0;
+    if (!autoHeadroom || !eqActive) return 0;
     if (!identical(_peakOf, bands)) {
       _peakOf = bands;
       _peak = peakGain(bands);
@@ -1665,6 +1667,11 @@ class AudioEngine extends ChangeNotifier {
   }
 
   double? preampOverride;
+
+  Future<void> setAutoHeadroom(bool v) => _set(() {
+    autoHeadroom = v;
+    if (v) preampOverride = null;
+  });
 
   Future<void> setPreampOverride(double? db) => _set(() => preampOverride = db?.clamp(-20.0, 0.0));
 

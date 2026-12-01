@@ -174,10 +174,22 @@ class EqualizerPanel extends StatelessWidget {
                     ],
                   ),
                 ),
-                // The headroom by hand, available whenever the equalizer is on (even on a flat curve).
-                if (on && !audio.abBypass)
+                // Headroom controls: Auto headroom toggle (default OFF → stays at 0.0 dB) + manual slider.
+                if (on && !audio.abBypass) ...[
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    title: Text('${tr.fxEqHeadroom} (${tr.eqHeadroomAuto})'),
+                    subtitle: Text(
+                      audio.autoHeadroom
+                          ? tr.eqHeadroom(audio.preamp.toStringAsFixed(1))
+                          : 'Nonaktif (tetap 0.0 dB agar volume setara aplikasi lain)',
+                      style: muted,
+                    ),
+                    value: audio.autoHeadroom,
+                    onChanged: audio.setAutoHeadroom,
+                  ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 8, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -195,7 +207,7 @@ class EqualizerPanel extends StatelessWidget {
                             ),
                             TextButton(
                               onPressed: audio.preampOverride == null ? null : () => audio.setPreampOverride(null),
-                              child: Text(tr.eqHeadroomAuto),
+                              child: Text(audio.autoHeadroom ? tr.eqHeadroomAuto : '0 dB'),
                             ),
                           ],
                         ),
@@ -203,6 +215,7 @@ class EqualizerPanel extends StatelessWidget {
                       ],
                     ),
                   ),
+                ],
               ],
             ),
           ),

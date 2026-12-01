@@ -57,6 +57,7 @@ void main() {
     test('the equalizer sends its audible bands and the headroom mpv would use', () {
       final a = AudioEngine()
         ..eqEnabled = true
+        ..autoHeadroom = true
         ..bands = const [EqBand(32, 6), EqBand(1000, 0), EqBand(16000, -3, q: 2)];
       final fx = a.webEffectsNow;
       expect(fx.eq.map((b) => b.frequency), [32, 16000]);

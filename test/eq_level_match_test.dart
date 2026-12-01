@@ -36,6 +36,7 @@ void main() {
   test('B bypasses the equalizer with the matching trim, and any change to the curve ends it', () async {
     final a = AudioEngine()
       ..eqEnabled = true
+      ..autoHeadroom = true
       ..bands = _bass;
     await a.setAbBypass(true);
     expect(a.abBypass, isTrue);
@@ -54,6 +55,7 @@ void main() {
     final c = PlayerController();
     final audio = c.audio
       ..eqEnabled = true
+      ..autoHeadroom = true
       ..bands = _bass;
     await tester.pumpWidget(
       PlayerScope(
