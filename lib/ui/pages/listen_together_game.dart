@@ -625,39 +625,57 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
       key: ValueKey('round-${game.round}-${isReveal ? 'reveal' : 'play'}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Stage progression pills: 1s -> 10s -> 30s -> Full
-        Row(
-          children: [
-            for (var i = 0; i < GuessGameState.stageDurationsSec.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Expanded(
-                child: AnimatedContainer(
-                  duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: i == game.stage
-                        ? cs.primary
-                        : i < game.stage
-                        ? cs.secondaryContainer
-                        : cs.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    GuessGameState.stageDurationsSec[i] == 0 ? 'Full' : '${GuessGameState.stageDurationsSec[i]}s',
-                    style: text.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+        // Unified M3 Expressive stage capsule: 1s → 10s → 30s → Full
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHigh.withValues(alpha: 0.85),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.25)),
+          ),
+          child: Row(
+            children: [
+              for (var i = 0; i < GuessGameState.stageDurationsSec.length; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    decoration: BoxDecoration(
                       color: i == game.stage
-                          ? cs.onPrimary
+                          ? cs.primary
                           : i < game.stage
-                          ? cs.onSecondaryContainer
-                          : cs.onSurfaceVariant,
+                          ? cs.primaryContainer.withValues(alpha: 0.5)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    alignment: Alignment.center,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (i < game.stage) ...[
+                          Icon(Icons.check_rounded, size: 14, color: cs.onPrimaryContainer),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          GuessGameState.stageDurationsSec[i] == 0 ? 'Full' : '${GuessGameState.stageDurationsSec[i]}s',
+                          style: text.labelLarge?.copyWith(
+                            fontWeight: i == game.stage ? FontWeight.w800 : FontWeight.w600,
+                            color: i == game.stage
+                                ? cs.onPrimary
+                                : i < game.stage
+                                ? cs.onPrimaryContainer
+                                : cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
         const SizedBox(height: 16),
 
@@ -665,7 +683,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
         AnimatedSwitcher(
           duration: LayoutPrefs.dur(const Duration(milliseconds: 380)),
           transitionBuilder: (child, anim) => ScaleTransition(
-            scale: Tween(begin: 0.90, end: 1.0).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)),
+            scale: Tween(begin: 0.92, end: 1.0).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutBack)),
             child: FadeTransition(opacity: anim, child: child),
           ),
           child: isReveal
@@ -685,36 +703,38 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                   remainingSec: remainingSec,
                   clipDurationSec: game.clipDurationSec,
                   stageIndex: game.stage,
+                  actions: isHost
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FilledButton.tonalIcon(
+                              onPressed: () => widget.session.replayGameClip(),
+                              icon: const Icon(Icons.replay_rounded, size: 18),
+                              label: const Text('Ulang Klip'),
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                                shape: const StadiumBorder(),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            FilledButton.icon(
+                              onPressed: () => widget.session.nextGameClue(),
+                              icon: const Icon(Icons.skip_next_rounded, size: 18),
+                              label: Text(
+                                game.stage + 1 < GuessGameState.stageDurationsSec.length
+                                    ? 'Clue ${GuessGameState.stageDurationsSec[game.stage + 1] == 0 ? 'Full' : '${GuessGameState.stageDurationsSec[game.stage + 1]}s'}'
+                                    : 'Buka Jawaban',
+                              ),
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                shape: const StadiumBorder(),
+                              ),
+                            ),
+                          ],
+                        )
+                      : null,
                 ),
         ),
-
-        // Host controls during round
-        if (isHost && !isReveal) ...[
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => widget.session.replayGameClip(),
-                  icon: const Icon(Icons.replay_rounded, size: 18),
-                  label: const Text('Ulang Klip'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: () => widget.session.nextGameClue(),
-                  icon: const Icon(Icons.skip_next_rounded, size: 18),
-                  label: Text(
-                    game.stage + 1 < GuessGameState.stageDurationsSec.length
-                        ? 'Clue ${GuessGameState.stageDurationsSec[game.stage + 1] == 0 ? 'Full' : '${GuessGameState.stageDurationsSec[game.stage + 1]}s'}'
-                        : 'Buka Jawaban',
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
 
         // Live guesses feed
         if (game.recentGuesses.isNotEmpty) ...[
@@ -1213,6 +1233,7 @@ class _MysteryVinylCard extends StatelessWidget {
     required this.remainingSec,
     required this.clipDurationSec,
     required this.stageIndex,
+    this.actions,
   });
 
   final AnimationController vinyl;
@@ -1222,6 +1243,7 @@ class _MysteryVinylCard extends StatelessWidget {
   final int remainingSec;
   final int clipDurationSec;
   final int stageIndex;
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context) {
@@ -1232,97 +1254,214 @@ class _MysteryVinylCard extends StatelessWidget {
     final maxPoints =
         GuessGameState.stageBasePoints[stageIndex.clamp(0, 3)] + GuessGameState.stageSpeedBonus[stageIndex.clamp(0, 3)];
 
-    return SizedBox(
+    return Container(
       width: double.infinity,
-      child: Card.filled(
-        margin: EdgeInsets.zero,
-        color: cs.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-          child: Column(
-            children: [
-              SizedBox(
-                width: 168,
-                height: 168,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CustomPaint(
-                      size: const Size.square(168),
-                      painter: _CountdownRingPainter(
-                        progress: progress,
-                        color: ringColor,
-                        track: cs.surfaceContainerHighest,
-                      ),
-                    ),
-                    // Only the outer vinyl grooves rotate; the center badge stays upright!
-                    RotationTransition(
-                      turns: vinyl,
-                      child: Container(
-                        width: 136,
-                        height: 136,
+      decoration: BoxDecoration(
+        borderRadius: LayoutPrefs.corner(32),
+        color: cs.surfaceContainerLow.withValues(alpha: 0.92),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.28)),
+        gradient: RadialGradient(
+          center: const Alignment(0, -0.15),
+          radius: 0.85,
+          colors: [
+            ringColor.withValues(alpha: playing ? 0.18 : 0.11),
+            cs.surfaceContainerLow.withValues(alpha: 0.92),
+          ],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+        child: Column(
+          children: [
+            // Top HUD row: Live status pill + Max points badge
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: urgent
+                        ? cs.errorContainer
+                        : playing
+                        ? cs.primaryContainer
+                        : cs.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: cs.surfaceContainerHigh,
-                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.45), width: 1.5),
+                          color: urgent
+                              ? cs.error
+                              : playing
+                              ? cs.primary
+                              : cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        playing
+                            ? (clipDurationSec == 0 ? 'Full Lagu' : 'Klip ${clipDurationSec}s')
+                            : 'Waktunya Menebak',
+                        style: text.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: urgent
+                              ? cs.onErrorContainer
+                              : playing
+                              ? cs.onPrimaryContainer
+                              : cs.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: cs.secondaryContainer.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.bolt_rounded, size: 15, color: cs.onSecondaryContainer),
+                      const SizedBox(width: 3),
+                      Text(
+                        '+$maxPoints pts',
+                        style: text.labelMedium?.copyWith(
+                          color: cs.onSecondaryContainer,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            // Vinyl centerpiece with ambient pulse halo & smooth countdown arc
+            SizedBox(
+              width: 188,
+              height: 188,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (playing)
+                    AnimatedBuilder(
+                      animation: pulse,
+                      builder: (_, _) {
+                        final s = 0.94 + 0.1 * math.sin(pulse.value * math.pi * 2);
+                        return Transform.scale(
+                          scale: s,
+                          child: Container(
+                            width: 174,
+                            height: 174,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: ringColor.withValues(alpha: 0.12),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  CustomPaint(
+                    size: const Size.square(182),
+                    painter: _CountdownRingPainter(
+                      progress: progress,
+                      color: ringColor,
+                      track: cs.surfaceContainerHighest.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  RotationTransition(
+                    turns: vinyl,
+                    child: Container(
+                      width: 146,
+                      height: 146,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: SweepGradient(
+                          colors: [
+                            cs.surfaceContainerHighest,
+                            cs.surfaceContainerHigh,
+                            cs.surfaceContainerHighest,
+                            cs.surfaceContainerHigh,
+                            cs.surfaceContainerHighest,
+                          ],
+                        ),
+                        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.5), width: 1.5),
+                      ),
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: 112,
+                        height: 112,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.32), width: 1),
                         ),
                         alignment: Alignment.center,
                         child: Container(
-                          width: 94,
-                          height: 94,
+                          width: 82,
+                          height: 82,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.3), width: 1),
+                            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.24), width: 1),
                           ),
                         ),
                       ),
                     ),
-                    Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: ringColor),
-                      alignment: Alignment.center,
-                      child: playing
-                          ? AnimatedBuilder(
-                              animation: pulse,
-                              builder: (_, _) => _MiniEqBars(phase: pulse.value, color: cs.onPrimary),
-                            )
-                          : Icon(Icons.question_mark_rounded, size: 28, color: cs.onPrimary),
+                  ),
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: ringColor,
+                      boxShadow: [
+                        BoxShadow(
+                          color: ringColor.withValues(alpha: 0.35),
+                          blurRadius: 16,
+                          spreadRadius: 1,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                    alignment: Alignment.center,
+                    child: playing
+                        ? AnimatedBuilder(
+                            animation: pulse,
+                            builder: (_, _) => _MiniEqBars(phase: pulse.value, color: cs.onPrimary),
+                          )
+                        : Icon(Icons.question_mark_rounded, size: 30, color: cs.onPrimary),
+                  ),
+                ],
               ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              '${remainingSec}d',
+              style: text.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w900,
+                color: urgent ? cs.error : cs.onSurface,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                height: 1.0,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              playing
+                  ? 'Dengarkan baik-baik…'
+                  : 'Ketik judul atau nama artis di bawah',
+              style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            ),
+            if (actions != null) ...[
               const SizedBox(height: 18),
-              Text(
-                playing
-                    ? (clipDurationSec == 0
-                          ? 'Memutar full lagu (${remainingSec}d)'
-                          : 'Mendengarkan klip ${clipDurationSec}s…')
-                    : 'Waktunya menebak! (${remainingSec}d)',
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: urgent ? cs.error : cs.onSurface),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(999)),
-                child: Text(
-                  'Hingga +$maxPoints poin',
-                  style: text.labelMedium?.copyWith(color: cs.onSecondaryContainer, fontWeight: FontWeight.w700),
-                ),
-              ),
-              const SizedBox(height: 14),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: progress.clamp(0.0, 1.0),
-                  minHeight: 5,
-                  color: ringColor,
-                  backgroundColor: cs.surfaceContainerHighest,
-                ),
-              ),
+              actions!,
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -1498,104 +1637,127 @@ class _LeaderboardCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final topScore = math.max(1, entries.first.value);
 
-    return Card.filled(
-      margin: EdgeInsets.zero,
-      color: cs.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(22)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.leaderboard_rounded, size: 18, color: cs.primary),
-                const SizedBox(width: 8),
-                Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            for (final (i, entry) in entries.indexed) ...[
-              if (i > 0) const SizedBox(height: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow.withValues(alpha: 0.9),
+        borderRadius: LayoutPrefs.corner(26),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.25)),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.emoji_events_rounded, size: 16, color: cs.onPrimaryContainer),
+              ),
+              const SizedBox(width: 10),
+              Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${entries.length} pemain',
+                  style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final (i, entry) in entries.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: LayoutPrefs.corner(16),
+              child: Stack(
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 24,
-                        height: 24,
-                        margin: const EdgeInsets.only(right: 10),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i == 0
-                              ? cs.primaryContainer
-                              : i == 1
-                              ? cs.secondaryContainer
-                              : cs.surfaceContainerHighest,
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          '${i + 1}',
-                          style: text.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: i == 0
-                                ? cs.onPrimaryContainer
-                                : i == 1
-                                ? cs.onSecondaryContainer
-                                : cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          entry.key,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodyMedium?.copyWith(fontWeight: i == 0 ? FontWeight.w700 : FontWeight.w500),
-                        ),
-                      ),
-                      TweenAnimationBuilder<int>(
-                        tween: IntTween(begin: 0, end: entry.value),
-                        duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
-                        builder: (_, val, _) => Text(
-                          '$val pts',
-                          style: text.labelLarge?.copyWith(
-                            color: i == 0 ? cs.primary : cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
+                  Positioned.fill(
+                    child: ColoredBox(color: cs.surfaceContainerHigh.withValues(alpha: 0.75)),
                   ),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: SizedBox(
-                      height: 6,
-                      width: double.infinity,
-                      child: Stack(
-                        children: [
-                          ColoredBox(color: cs.surfaceContainerHighest, child: const SizedBox.expand()),
-                          AnimatedFractionallySizedBox(
-                            duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
-                            curve: Curves.easeOutCubic,
-                            alignment: Alignment.centerLeft,
-                            widthFactor: (entry.value / topScore).clamp(entry.value > 0 ? 0.06 : 0.0, 1.0),
-                            child: ColoredBox(
-                              color: i == 0 ? cs.primary : cs.secondary,
-                              child: const SizedBox.expand(),
+                  Positioned.fill(
+                    child: AnimatedFractionallySizedBox(
+                      duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.centerLeft,
+                      widthFactor: (entry.value / topScore).clamp(entry.value > 0 ? 0.08 : 0.0, 1.0),
+                      child: ColoredBox(
+                        color: (i == 0 ? cs.primary : cs.secondary).withValues(alpha: 0.16),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          margin: const EdgeInsets.only(right: 10),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i == 0
+                                ? cs.primary
+                                : i == 1
+                                ? cs.secondaryContainer
+                                : cs.surfaceContainerHighest,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '${i + 1}',
+                            style: text.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: i == 0
+                                  ? cs.onPrimary
+                                  : i == 1
+                                  ? cs.onSecondaryContainer
+                                  : cs.onSurfaceVariant,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            entry.key,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyMedium?.copyWith(fontWeight: i == 0 ? FontWeight.w700 : FontWeight.w600),
+                          ),
+                        ),
+                        TweenAnimationBuilder<int>(
+                          tween: IntTween(begin: 0, end: entry.value),
+                          duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
+                          builder: (_, val, _) => Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: i == 0 ? cs.primaryContainer : cs.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '$val pts',
+                              style: text.labelMedium?.copyWith(
+                                color: i == 0 ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
