@@ -360,11 +360,19 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
       }),
     );
     unawaited(
-      SupportPrompt.checkAtStart(() async {
-        final context = _navigator.currentContext;
-        if (!mounted || context == null || widget.controller.showsPlaying) return;
-        await SupportPrompt.show(context);
-      }),
+      SupportPrompt.checkAtStart(
+        () async {
+          final context = _navigator.currentContext;
+          if (!mounted || context == null || widget.controller.showsPlaying) return;
+          await SupportPrompt.show(context);
+        },
+        isIdleAndAllowed: () {
+          final context = _navigator.currentContext;
+          if (!mounted || context == null || widget.controller.showsPlaying) return false;
+          final route = ModalRoute.of(context);
+          return route == null || route.isCurrent;
+        },
+      ),
     );
   }
 
