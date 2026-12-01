@@ -1650,11 +1650,13 @@ class AudioEngine extends ChangeNotifier {
   /// 0 dB. Neighbouring bands overlap, so that point is above the loudest band
   /// when boosts sit side by side (Bass boost's +6 and +5 dB make +7.1 at 32 Hz).
   ///
-  /// [preampOverride] replaces the automatic value; it outlives preset and
-  /// profile changes on purpose, only "Auto" (null) clears it.
+  /// [preampOverride] replaces the automatic value (even when the curve is
+  /// flat, so manual headroom still works); it outlives preset and profile
+  /// changes on purpose, only "Auto" (null) clears it.
   double get preamp {
-    if (!eqActive) return 0;
+    if (!eqEnabled || abBypass || bitPerfect) return 0;
     if (preampOverride != null) return preampOverride!;
+    if (!eqActive) return 0;
     if (!identical(_peakOf, bands)) {
       _peakOf = bands;
       _peak = peakGain(bands);
@@ -1781,10 +1783,9 @@ class AudioEngine extends ChangeNotifier {
         ),
       // The equalizer's A/B side with it bypassed gets a gain of its own to match the other's loudness.
       if (abBypass && abTrim < 0) '@abtrim:lavfi=[volume=volume=${n(abTrim)}dB]',
-      if (eqActive) ...[
-        if (preamp < 0) '@preamp:lavfi=[volume=volume=${n(preamp)}dB]',
+      if (preamp < 0) '@preamp:lavfi=[volume=volume=${n(preamp)}dB]',
+      if (eqActive)
         '@eq:lavfi=[${bands.where((b) => b.gain.abs() > 0.05).map((b) => 'equalizer=f=${n(b.frequency)}:t=q:w=${n(b.q)}:g=${n(b.gain)}').join(',')}]',
-      ],
       if (pluginsActive) _lavfi('plugins', 'ladspa=file=${graphPath(pluginBridge!)}:plugin=riflay_carla'),
       if (virtualSpeakersActive) _virtualSpeakersChain,
       if (crossfeedActive)

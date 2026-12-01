@@ -174,8 +174,8 @@ class EqualizerPanel extends StatelessWidget {
                     ],
                   ),
                 ),
-                // The headroom by hand, only while the curve is in use: a flat curve has no filter to lower.
-                if (audio.eqActive)
+                // The headroom by hand, available whenever the equalizer is on (even on a flat curve).
+                if (on && !audio.abBypass)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
                     child: Column(

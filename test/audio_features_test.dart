@@ -727,6 +727,23 @@ FILE "album.wav" WAVE
       await b.setPreampOverride(null);
       expect(b.preamp, closeTo(-AudioEngine.peakGain(b.bands), 1e-9));
     });
+
+    test('applies even on a flat EQ curve when EQ is enabled', () async {
+      final a = AudioEngine();
+      await a.applyPreset('Flat');
+      await a.setEqEnabled(true);
+      expect(a.eqActive, isFalse);
+      expect(a.preamp, 0);
+
+      await a.setPreampOverride(-4.5);
+      expect(a.preamp, -4.5);
+      expect(a.filterChain, contains('@preamp:lavfi=[volume=volume=-4.50dB]'));
+      expect(a.filterChain, isNot(contains('@eq:')));
+
+      await a.setEqEnabled(false);
+      expect(a.preamp, 0);
+      expect(a.filterChain, isNot(contains('@preamp:')));
+    });
   });
 
   group('tag editor', () {

@@ -163,7 +163,16 @@ class DspSettings extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.equalizer_rounded),
                 title: Text(tr.equalizer),
-                subtitle: Text(lockedNote(audio.eqActive ? eqPresetLabel(audio.eqPreset) : tr.off), style: muted),
+                subtitle: Text(
+                  lockedNote(
+                    audio.eqActive
+                        ? eqPresetLabel(audio.eqPreset)
+                        : audio.preamp < 0
+                        ? '${eqPresetLabel(audio.eqPreset)} (${audio.preamp.toStringAsFixed(1)} dB)'
+                        : tr.off,
+                  ),
+                  style: muted,
+                ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => shell.open(const EqualizerPage()),
               ),
