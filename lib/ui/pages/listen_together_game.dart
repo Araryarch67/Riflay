@@ -90,6 +90,8 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
   bool _selectedSkipSilence = true;
   GuessSongSource _selectedSource = GuessSongSource.trulyRandom;
   String? _selectedHostPlaylistId;
+  int? _myBattleCount;
+  bool _loadingBattlePlaylist = false;
   int _selectedPoolLimit = 0; // 0 = Semua / Tanpa Batas
   GuessAnswerMode _selectedAnswerMode = GuessAnswerMode.typing;
   bool _starting = false;
@@ -491,12 +493,16 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                         ),
                     ],
                   ),
-                  if (_selectedSource == GuessSongSource.hostOnly && session.player.playlists.isNotEmpty) ...[
+                  if (_selectedSource == GuessSongSource.hostOnly ||
+                      _selectedSource == GuessSongSource.roomCombined) ...[
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String?>(
                       initialValue: _selectedHostPlaylistId,
+                      isExpanded: true,
                       decoration: InputDecoration(
-                        labelText: 'Pilih Playlist Host',
+                        labelText: _selectedSource == GuessSongSource.roomCombined
+                            ? 'Playlist Host untuk Campur Room'
+                            : 'Pilih Playlist Host',
                         isDense: true,
                         filled: true,
                         fillColor: cs.surfaceContainerHigh,
@@ -522,8 +528,32 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                               ),
                             ),
                       ],
-                      onChanged: (v) => setState(() => _selectedHostPlaylistId = v),
+                      onChanged: (v) async {
+                        setState(() {
+                          _selectedHostPlaylistId = v;
+                          _loadingBattlePlaylist = true;
+                        });
+                        final count = await session.setMyBattlePlaylist(v);
+                        if (mounted) {
+                          setState(() {
+                            _myBattleCount = count;
+                            _loadingBattlePlaylist = false;
+                          });
+                        }
+                      },
                     ),
+                    if (_loadingBattlePlaylist || _myBattleCount != null || session.friendsPoolCount > 0) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        _loadingBattlePlaylist
+                            ? 'Memuat lagu playlist…'
+                            : [
+                                if (_myBattleCount != null) 'Host: $_myBattleCount lagu siap',
+                                if (session.friendsPoolCount > 0) 'Teman: ${session.friendsPoolCount} lagu terkumpul',
+                              ].join(' · '),
+                        style: text.labelSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w600),
+                      ),
+                    ],
                   ],
                   const SizedBox(height: 16),
                   Text('Mode Jawaban', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
@@ -617,21 +647,102 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
             color: cs.surfaceContainerLow,
             shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(24)),
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(20),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.hourglass_top_rounded, size: 36, color: cs.primary),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Menunggu Host memulai game...',
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                    textAlign: TextAlign.center,
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(Icons.queue_music_rounded, size: 22, color: cs.onPrimaryContainer),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Playlist Kamu untuk Battle',
+                              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              'Pilih playlist yang mau kamu bawa saat Host memulai game',
+                              style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Library lagumu sudah dibagikan ke pool acak room ini!',
-                    style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                    textAlign: TextAlign.center,
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String?>(
+                    initialValue: _selectedHostPlaylistId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: 'Playlist Battle Kamu',
+                      isDense: true,
+                      filled: true,
+                      fillColor: cs.surfaceContainerHigh,
+                      border: OutlineInputBorder(
+                        borderRadius: LayoutPrefs.corner(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('Semua Playlist & Library Kamu')),
+                      for (final p in session.player.playlists)
+                        DropdownMenuItem<String?>(
+                          value: p.id,
+                          child: Text('${p.name} (${p.tracks.length})', overflow: TextOverflow.ellipsis),
+                        ),
+                      if (session.player.ytMusic.libraryNow case final online?)
+                        for (final pl in online.playlists)
+                          DropdownMenuItem<String?>(
+                            value: pl.id,
+                            child: Text(
+                              'YT · ${pl.title}${pl.count > 0 ? ' (${pl.count})' : ''}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                    ],
+                    onChanged: (v) async {
+                      setState(() {
+                        _selectedHostPlaylistId = v;
+                        _loadingBattlePlaylist = true;
+                      });
+                      final count = await session.setMyBattlePlaylist(v);
+                      if (mounted) {
+                        setState(() {
+                          _myBattleCount = count;
+                          _loadingBattlePlaylist = false;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (_loadingBattlePlaylist)
+                        const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      else
+                        Icon(Icons.hourglass_top_rounded, size: 16, color: cs.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _loadingBattlePlaylist
+                              ? 'Mengirim playlist battle ke Host…'
+                              : _myBattleCount != null
+                              ? '$_myBattleCount lagu terkirim · Menunggu Host memulai…'
+                              : 'Menunggu Host memulai game…',
+                          style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

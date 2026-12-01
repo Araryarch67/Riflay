@@ -38,9 +38,23 @@ class NowPlayingSettings extends StatelessWidget {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Header(tr.presets, hint: 'A whole look in one tap. Every part below can still be changed on its own'),
+          _Header(tr.presets, hint: 'Pisahkan gaya Media Player (Now Playing) dengan preset tampilan seluruh aplikasi'),
           SettingsCard(
             children: [
+              ListTile(
+                leading: const Icon(Icons.play_circle_outline_rounded),
+                title: const Text('Media Player Presets'),
+                subtitle: Text(
+                  mobilePlayerPresetName() == null
+                      ? '8 gaya (Mochy Flagship, Vinyl Studio, Waveform Pro, OLED…)'
+                      : tr.matchesPreset('${mobilePlayerPresetName()}'),
+                  style: muted,
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 0))),
+              ),
               ListTile(
                 leading: const Icon(Icons.auto_awesome_mosaic_rounded),
                 title: Text(tr.presets),
@@ -49,8 +63,9 @@ class NowPlayingSettings extends StatelessWidget {
                   style: muted,
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () =>
-                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage())),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 1))),
               ),
             ],
           ),

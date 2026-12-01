@@ -228,13 +228,22 @@ class ListenTogether extends ChangeNotifier {
     return all.take(limit).toList();
   }
 
-  /// Combines tracks fairly from the Host and every Guest in the room (interleaved so no single library dominates).
-  List<SharedTrack> _combinedGamePool({int limit = 0}) {
-    final buckets = <List<SharedTrack>>[
-      _sampleLocalPool(limit: limit)..shuffle(Random.secure()),
-      for (final list in _peerPools.values)
-        if (list.isNotEmpty) (List<SharedTrack>.of(list)..shuffle(Random.secure())),
-    ];
+  String? _myBattlePlaylistId;
+  String? get myBattlePlaylistId => _myBattlePlaylistId;
+
+  /// Lets ANY member (Host or Guest) choose which local or YouTube Music playlist they bring to Tebak Lagu battle.
+  /// Guests immediately push their chosen playlist tracks to the Host via [GamePoolShare].
+  Future<int> setMyBattlePlaylist(String? playlistId) async {
+    _myBattlePlaylistId = playlistId;
+    final pool = await _hostPool(playlistId: playlistId, limit: 200);
+    if (_role == ListenRole.guest) {
+      _conn?.send(GamePoolShare(pool).encode());
+    }
+    notifyListeners();
+    return pool.length;
+  }
+
+  List<SharedTrack> _interleaveBuckets(List<List<SharedTrack>> buckets, {int limit = 0}) {
     final seen = <String>{};
     final out = <SharedTrack>[];
     var added = true;
@@ -252,6 +261,27 @@ class ListenTogether extends ChangeNotifier {
     }
     if (limit > 0 && out.length > limit) return out.take(limit).toList();
     return out;
+  }
+
+  /// Combines tracks fairly from the Host and every Guest in the room (sync snapshot for UI counts & blend).
+  List<SharedTrack> _combinedGamePool({int limit = 0}) {
+    final buckets = <List<SharedTrack>>[
+      _sampleLocalPool(limit: limit)..shuffle(Random.secure()),
+      for (final list in _peerPools.values)
+        if (list.isNotEmpty) (List<SharedTrack>.of(list)..shuffle(Random.secure())),
+    ];
+    return _interleaveBuckets(buckets, limit: limit);
+  }
+
+  /// Async version of [_combinedGamePool] that also resolves Host's chosen YouTube Music battle playlist.
+  Future<List<SharedTrack>> _combinedGamePoolAsync({int limit = 0}) async {
+    final hostList = await _hostPool(playlistId: _myBattlePlaylistId, limit: limit);
+    final buckets = <List<SharedTrack>>[
+      if (hostList.isNotEmpty) (List<SharedTrack>.of(hostList)..shuffle(Random.secure())),
+      for (final list in _peerPools.values)
+        if (list.isNotEmpty) (List<SharedTrack>.of(list)..shuffle(Random.secure())),
+    ];
+    return _interleaveBuckets(buckets, limit: limit);
   }
 
   void _broadcastGame() {
@@ -439,9 +469,9 @@ class ListenTogether extends ChangeNotifier {
     if (_role != ListenRole.host) return false;
     final List<SharedTrack> rawPool = switch (source) {
       GuessSongSource.trulyRandom => await _fetchTrulyRandomPool(targetCount: totalRounds, poolLimit: poolLimit),
-      GuessSongSource.hostOnly => await _hostPool(playlistId: hostPlaylistId, limit: poolLimit),
+      GuessSongSource.hostOnly => await _hostPool(playlistId: hostPlaylistId ?? _myBattlePlaylistId, limit: poolLimit),
       GuessSongSource.friendsOnly => _friendsOnlyPool(),
-      GuessSongSource.roomCombined => _combinedGamePool(limit: poolLimit),
+      GuessSongSource.roomCombined => await _combinedGamePoolAsync(limit: poolLimit),
     };
     if (rawPool.isEmpty) return false;
 

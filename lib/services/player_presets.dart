@@ -54,6 +54,7 @@ class PlayerPreset {
     this.visualizer = false,
     this.visualizerStyle = VisualizerStyle.pulse,
     this.videoSwitch = true,
+    this.playerOnly = false,
     this.custom = false,
   });
 
@@ -215,6 +216,9 @@ class PlayerPreset {
   /// The Song / Video switch at the top of Now Playing: shown by every preset.
   final bool videoSwitch;
 
+  /// Only restyles the Now Playing media player, leaving Home / TabBar / Album / Mini player untouched.
+  final bool playerOnly;
+
   /// Made by the user ([CustomPresets]), rather than one of Riflay's own.
   final bool custom;
 
@@ -325,6 +329,201 @@ class PlayerPreset {
 
   static const all = [classic, stacked, liquidStacked, kawaii, liquidKawaii];
 
+  // Mobile Media Player-only presets (inspired by Mochy Music & modern audiophile players).
+  // Applying these only restyles Now Playing without overwriting Home, Tab Bar, or Album layout.
+
+  static const mochyFlagship = PlayerPreset(
+    name: 'Mochy Flagship',
+    note: 'Full-bleed blurred artwork, glass Pill play button, thick bar & chips dock',
+    playerOnly: true,
+    cover: PlayerCover.background,
+    background: NowPlayingBackground.blurredCover,
+    header: PlayerHeader.centered,
+    titleActions: TitleActions.boxed,
+    progressBar: ProgressBarStyle.thick,
+    progressShape: ProgressBarShape.pill,
+    transport: PlayerTransport.pill,
+    volume: true,
+    volumeSlider: VolumeSliderShape.pill,
+    glassControls: true,
+    glassTransport: true,
+    glassSeekBar: false,
+    glassVolume: false,
+    bottomRow: PlayerBottomRow.chips,
+    lyrics: LyricsLayout.bottomCard,
+    badge: QualityBadgePlace.timeRow,
+  );
+
+  static const mochyGlass = PlayerPreset(
+    name: 'Mochy Glass',
+    note: 'Floating square cover over blurred backdrop with full Liquid Glass controls & wavy bar',
+    playerOnly: true,
+    cover: PlayerCover.square,
+    background: NowPlayingBackground.blurredCover,
+    header: PlayerHeader.playingFrom,
+    titleActions: TitleActions.plain,
+    progressBar: ProgressBarStyle.thin,
+    progressShape: ProgressBarShape.wavy,
+    timeLeft: true,
+    transport: PlayerTransport.plain,
+    volume: false,
+    glassControls: true,
+    glassTransport: true,
+    glassSeekBar: true,
+    glassVolume: true,
+    bottomRow: PlayerBottomRow.minimal,
+    lyrics: LyricsLayout.topHeader,
+    badge: QualityBadgePlace.timeRow,
+  );
+
+  static const mochyMinimal = PlayerPreset(
+    name: 'Mochy Minimal',
+    note: 'Clean square artwork, flat thin seek line, plain icons & focused 3-line lyrics',
+    playerOnly: true,
+    cover: PlayerCover.square,
+    background: NowPlayingBackground.color,
+    header: PlayerHeader.centered,
+    titleActions: TitleActions.plain,
+    progressBar: ProgressBarStyle.thin,
+    progressShape: ProgressBarShape.thin,
+    timeLeft: true,
+    transport: PlayerTransport.plain,
+    volume: false,
+    glassControls: false,
+    glassTransport: false,
+    glassSeekBar: false,
+    glassVolume: false,
+    bottomRow: PlayerBottomRow.minimal,
+    lyrics: LyricsLayout.topHeader,
+    lyricsLines: LyricsLines.focused,
+    badge: QualityBadgePlace.timeRow,
+  );
+
+  static const vinylStudio = PlayerPreset(
+    name: 'Vinyl Studio',
+    note: 'Spinning vinyl deck with machined S-curve tonearm, blurred backdrop & wavy seek bar',
+    playerOnly: true,
+    cover: PlayerCover.vinyl,
+    background: NowPlayingBackground.blurredCover,
+    header: PlayerHeader.playingFrom,
+    titleActions: TitleActions.classic,
+    progressBar: ProgressBarStyle.thin,
+    progressShape: ProgressBarShape.wavy,
+    timeLeft: true,
+    transport: PlayerTransport.classic,
+    volume: true,
+    volumeSlider: VolumeSliderShape.pill,
+    glassControls: false,
+    glassTransport: false,
+    glassSeekBar: false,
+    glassVolume: false,
+    bottomRow: PlayerBottomRow.chips,
+    lyrics: LyricsLayout.classic,
+    badge: QualityBadgePlace.timeRow,
+  );
+
+  static const waveformPro = PlayerPreset(
+    name: 'Waveform Pro',
+    note: 'Live audio waveform seek bar, pulsing cover visualizer & boxed audiophile controls',
+    playerOnly: true,
+    cover: PlayerCover.square,
+    background: NowPlayingBackground.color,
+    header: PlayerHeader.centered,
+    titleActions: TitleActions.boxed,
+    progressBar: ProgressBarStyle.thick,
+    progressShape: ProgressBarShape.waveform,
+    transport: PlayerTransport.pill,
+    volume: true,
+    volumeSlider: VolumeSliderShape.pill,
+    glassControls: false,
+    glassTransport: false,
+    glassSeekBar: false,
+    glassVolume: false,
+    bottomRow: PlayerBottomRow.chips,
+    lyrics: LyricsLayout.bottomCard,
+    badge: QualityBadgePlace.timeRow,
+    visualizer: true,
+    visualizerStyle: VisualizerStyle.pulse,
+  );
+
+  static const oledBlack = PlayerPreset(
+    name: 'OLED Black',
+    note: 'Pure #000000 AMOLED canvas, crisp square cover, straight bar & minimal dock',
+    playerOnly: true,
+    cover: PlayerCover.square,
+    background: NowPlayingBackground.black,
+    header: PlayerHeader.classic,
+    titleActions: TitleActions.plain,
+    progressBar: ProgressBarStyle.thin,
+    progressShape: ProgressBarShape.straight,
+    timeLeft: true,
+    transport: PlayerTransport.plain,
+    volume: false,
+    glassControls: false,
+    glassTransport: false,
+    glassSeekBar: false,
+    glassVolume: false,
+    bottomRow: PlayerBottomRow.minimal,
+    lyrics: LyricsLayout.topHeader,
+    lyricsLines: LyricsLines.focused,
+    badge: QualityBadgePlace.timeRow,
+  );
+
+  static const cinemaMv = PlayerPreset(
+    name: 'Cinema MV',
+    note: 'Music video live canvas with frosted Liquid Glass controls & top-header lyrics',
+    playerOnly: true,
+    cover: PlayerCover.background,
+    background: NowPlayingBackground.video,
+    header: PlayerHeader.playingFrom,
+    titleActions: TitleActions.plain,
+    progressBar: ProgressBarStyle.thin,
+    progressShape: ProgressBarShape.wavy,
+    timeLeft: true,
+    transport: PlayerTransport.plain,
+    volume: false,
+    glassControls: true,
+    glassTransport: false,
+    glassSeekBar: false,
+    glassVolume: false,
+    bottomRow: PlayerBottomRow.minimal,
+    lyrics: LyricsLayout.topHeader,
+    badge: QualityBadgePlace.timeRow,
+  );
+
+  static const deskClock = PlayerPreset(
+    name: 'Desk Clock',
+    note: 'Ambient desk clock centerpiece over blurred artwork for bedside & desk playback',
+    playerOnly: true,
+    cover: PlayerCover.clock,
+    background: NowPlayingBackground.blurredCover,
+    header: PlayerHeader.centered,
+    titleActions: TitleActions.plain,
+    progressBar: ProgressBarStyle.thin,
+    progressShape: ProgressBarShape.thin,
+    timeLeft: false,
+    transport: PlayerTransport.plain,
+    volume: false,
+    glassControls: false,
+    glassTransport: false,
+    glassSeekBar: false,
+    glassVolume: false,
+    bottomRow: PlayerBottomRow.minimal,
+    lyrics: LyricsLayout.classic,
+    badge: QualityBadgePlace.timeRow,
+  );
+
+  static const mobilePlayerPresets = [
+    mochyFlagship,
+    mochyGlass,
+    mochyMinimal,
+    vinylStudio,
+    waveformPro,
+    oledBlack,
+    cinemaMv,
+    deskClock,
+  ];
+
   /// The settings that would change if this preset were applied to [p].
   int changesTo(LayoutPrefs p) {
     var n = 0;
@@ -346,18 +545,22 @@ class PlayerPreset {
     if (glassVolume != null) differ(p.glassVolume, glassVolume!);
     differ(p.bottomRow, volume && bottomRow == PlayerBottomRow.minimal ? PlayerBottomRow.classic : bottomRow);
     differ(p.lyricsLayout, lyrics);
-    if (Features.desktopLayout && lyricsBackground != null) differ(p.desktopLyricsBackground, lyricsBackground!);
-    differ(p.miniPlayer, mini);
-    differ(p.albumHeader, album);
-    differ(p.playingRow, playingRow);
+    if (!playerOnly) {
+      if (Features.desktopLayout && lyricsBackground != null) differ(p.desktopLyricsBackground, lyricsBackground!);
+      differ(p.miniPlayer, mini);
+      differ(p.albumHeader, album);
+      differ(p.playingRow, playingRow);
+    }
     differ(p.qualityBadgePlace, badge);
     differ(p.lyricsLines, lyricsLines);
     differ(p.volumeSlider, volumeSlider);
     differ(p.showVideoSwitch, videoSwitch);
     if (background != null) differ(Appearance.instance.nowPlaying, background!);
-    if (tabBar != null) differ(p.tabBar, tabBar!);
-    if (homeStyle != null) differ(p.homeStyle, homeStyle!);
-    if (showHomeToolbar != null) differ(p.showHomeToolbar, showHomeToolbar!);
+    if (!playerOnly) {
+      if (tabBar != null) differ(p.tabBar, tabBar!);
+      if (homeStyle != null) differ(p.homeStyle, homeStyle!);
+      if (showHomeToolbar != null) differ(p.showHomeToolbar, showHomeToolbar!);
+    }
     if (Features.audioVisualizer) {
       differ(p.visualizer, visualizer);
       // The style only shows while it is on.
@@ -386,23 +589,36 @@ class PlayerPreset {
       if (glassVolume != null) p.glassVolume = glassVolume!;
       p.bottomRow = bottomRow;
       p.lyricsLayout = lyrics;
-      if (lyricsBackground != null) p.desktopLyricsBackground = lyricsBackground!;
-      p.miniPlayer = mini;
-      p.albumHeader = album;
-      p.playingRow = playingRow;
+      if (!playerOnly) {
+        if (lyricsBackground != null) p.desktopLyricsBackground = lyricsBackground!;
+        p.miniPlayer = mini;
+        p.albumHeader = album;
+        p.playingRow = playingRow;
+      }
       p.qualityBadgePlace = badge;
       p.lyricsLines = lyricsLines;
       p.volumeSlider = volumeSlider;
       p.showVideoSwitch = videoSwitch;
-      if (tabBar != null) p.tabBar = tabBar!;
-      if (homeStyle != null) p.homeStyle = homeStyle!;
-      if (showHomeToolbar != null) p.showHomeToolbar = showHomeToolbar!;
+      if (!playerOnly) {
+        if (tabBar != null) p.tabBar = tabBar!;
+        if (homeStyle != null) p.homeStyle = homeStyle!;
+        if (showHomeToolbar != null) p.showHomeToolbar = showHomeToolbar!;
+      }
       p.visualizer = visualizer;
       if (visualizer) p.visualizerStyle = visualizerStyle;
       p.fitVisualizerStyle();
     });
     if (background != null) await Appearance.instance.setNowPlaying(background!);
   }
+}
+
+/// The name of the mobile Media Player-only preset the current player settings match, or null.
+String? mobilePlayerPresetName([LayoutPrefs? prefs]) {
+  final p = prefs ?? LayoutPrefs.instance;
+  for (final preset in PlayerPreset.mobilePlayerPresets) {
+    if (preset.matches(p)) return preset.name;
+  }
+  return null;
 }
 
 /// The name of the preset the current settings match, or null for a custom mix.

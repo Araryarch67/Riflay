@@ -9,10 +9,20 @@ import '../theme.dart';
 import '../../services/language.dart';
 import '../widgets/app_dialog.dart';
 
-/// Settings › Look & feel › Now Playing › Presets: a whole look in one tap. A preset only
-/// sets the individual player settings, so it is the same as setting them one by one.
-class PlayerPresetsPage extends StatelessWidget {
-  const PlayerPresetsPage({super.key});
+/// Settings › Look & feel › Now Playing › Presets: separated into Media Player Presets (Now Playing only,
+/// inspired by Mochy & audiophile players) and App & Theme Presets (whole app look).
+class PlayerPresetsPage extends StatefulWidget {
+  const PlayerPresetsPage({super.key, this.initialTab = 0});
+
+  /// 0 = Media Player Presets, 1 = App & Theme Presets.
+  final int initialTab;
+
+  @override
+  State<PlayerPresetsPage> createState() => _PlayerPresetsPageState();
+}
+
+class _PlayerPresetsPageState extends State<PlayerPresetsPage> {
+  late int _tab = widget.initialTab.clamp(0, 1);
 
   @override
   Widget build(BuildContext context) {
@@ -20,11 +30,12 @@ class PlayerPresetsPage extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: RiflayAppBar(title: Text(tr.playerPresets)),
+      appBar: RiflayAppBar(title: Text(_tab == 0 ? 'Media Player Presets' : tr.playerPresets)),
       body: ListenableBuilder(
         listenable: Listenable.merge([p, Appearance.instance, CustomPresets.instance]),
         builder: (context, _) {
-          final current = playerPresetName(p);
+          final currentApp = playerPresetName(p);
+          final currentMobile = mobilePlayerPresetName(p);
           final own = CustomPresets.instance.presets;
           Widget heading(String label) => Padding(
             padding: const EdgeInsets.only(top: 8, bottom: 8),
@@ -34,31 +45,63 @@ class PlayerPresetsPage extends StatelessWidget {
             // Clears the phone's floating player and tab bar, so the last preset scrolls out from under them.
             padding: EdgeInsets.fromLTRB(16, 16, 16, 32 + MediaQuery.paddingOf(context).bottom),
             children: [
-              Text(
-                current == null ? tr.presetsCustomMix : tr.presetsMatch(current),
-                style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+              SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: 0,
+                    icon: Icon(Icons.play_circle_outline_rounded, size: 18),
+                    label: Text('Media Player'),
+                  ),
+                  ButtonSegment(
+                    value: 1,
+                    icon: Icon(Icons.auto_awesome_mosaic_rounded, size: 18),
+                    label: Text('App & Tema'),
+                  ),
+                ],
+                selected: {_tab},
+                onSelectionChanged: (s) => setState(() => _tab = s.first),
               ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FilledButton.tonalIcon(
-                  onPressed: () => savePresetFromCurrent(context),
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(tr.saveAsPreset),
+              const SizedBox(height: 14),
+              if (_tab == 0) ...[
+                Text(
+                  currentMobile != null
+                      ? 'Aktif: $currentMobile (hanya mengubah tampilan Now Playing)'
+                      : 'Pilih gaya Media Player (Now Playing) tanpa mengubah Home atau Tab Bar',
+                  style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
                 ),
-              ),
-              const SizedBox(height: 12),
-              if (own.isNotEmpty) ...[
-                heading(tr.yourPresets),
-                for (final preset in own) ...[
-                  _PresetCard(preset: preset, current: preset.name == current),
+                const SizedBox(height: 14),
+                for (final preset in PlayerPreset.mobilePlayerPresets) ...[
+                  _PresetCard(preset: preset, current: preset.name == currentMobile),
                   const SizedBox(height: 12),
                 ],
-                heading(tr.riflayPresets),
-              ],
-              for (final preset in PlayerPreset.all) ...[
-                _PresetCard(preset: preset, current: preset.name == current),
+              ] else ...[
+                Text(
+                  currentApp == null ? tr.presetsCustomMix : tr.presetsMatch(currentApp),
+                  style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                ),
                 const SizedBox(height: 12),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => savePresetFromCurrent(context),
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(tr.saveAsPreset),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (own.isNotEmpty) ...[
+                  heading(tr.yourPresets),
+                  for (final preset in own) ...[
+                    _PresetCard(preset: preset, current: preset.name == currentApp),
+                    const SizedBox(height: 12),
+                  ],
+                  heading(tr.riflayPresets),
+                ],
+                for (final preset in PlayerPreset.all) ...[
+                  _PresetCard(preset: preset, current: preset.name == currentApp),
+                  const SizedBox(height: 12),
+                ],
               ],
             ],
           );

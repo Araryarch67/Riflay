@@ -674,12 +674,14 @@ abstract final class LyricsService {
         for (final hit in (await web.searchSongs(query)).take(8)) {
           if (hit.videoId == upload.videoId) continue; // asked already
           final name = norm(cleanTitle(hit.title));
-          if (name.isEmpty || !norm(title).contains(name)) continue;
+          final normUpload = norm(title);
+          if (name.isEmpty || (name.length < 3 && name != normUpload) || !normUpload.contains(name)) continue;
           final artist = norm(hit.artist.split(', ').first);
-          final named = artist.isNotEmpty && words.contains(artist);
+          final named = artist.isNotEmpty && artist.length >= 2 && words.contains(artist);
           final a = upload.duration, b = hit.duration;
           final sameLength = a != null && b != null && (a - b).abs() <= const Duration(seconds: 3);
-          if (!named && !sameLength) continue;
+          // Require the artist to match, OR exact title + matching length, so MVs without lyrics never match random songs.
+          if (!named && !(name == normUpload && sameLength)) continue;
           final song = Track.youtube(
             videoId: hit.videoId,
             title: hit.title,
@@ -912,26 +914,49 @@ abstract final class LyricsService {
       }
     }
 
-    // Otherwise search and pick the closest length, preferring synced lyrics.
+    // Otherwise search and pick the closest length ONLY among results that actually match title & artist.
     final res = await http.get(
       Uri.https('lrclib.net', '/api/search', {'q': '$artist $title'.trim()}),
       headers: _headers,
     );
     if (res.statusCode != 200) throw HttpException('lrclib ${res.statusCode}');
+    final wantTitle = norm(title);
+    final wantArtist = norm(artist);
+    final wantAll = norm('$title $artist');
+    bool matchesTrack(Map<String, dynamic> r) {
+      final rTitle = norm(cleanTitle(r['trackName'] as String? ?? ''));
+      final rArtist = norm(r['artistName'] as String? ?? '');
+      if (rTitle.isEmpty || wantTitle.isEmpty) return false;
+      final titleOk = rTitle == wantTitle ||
+          (rTitle.length >= 4 && wantTitle.contains(rTitle) && rTitle.length * 10 >= wantTitle.length * 6) ||
+          (wantTitle.length >= 4 && rTitle.contains(wantTitle) && wantTitle.length * 10 >= rTitle.length * 6);
+      if (!titleOk) return false;
+      if (wantArtist.isNotEmpty && rArtist.isNotEmpty) {
+        final primaryArtist = norm(artist.split(RegExp(r'[,&]|feat\.?|ft\.?', caseSensitive: false)).first);
+        final rPrimary = norm((r['artistName'] as String).split(RegExp(r'[,&]|feat\.?|ft\.?', caseSensitive: false)).first);
+        final artistOk = rArtist.contains(wantArtist) ||
+            wantArtist.contains(rArtist) ||
+            (primaryArtist.length >= 2 && (rArtist.contains(primaryArtist) || wantAll.contains(rPrimary))) ||
+            (rPrimary.length >= 2 && wantAll.contains(rPrimary));
+        if (!artistOk) return false;
+      }
+      final d = (r['duration'] as num?)?.toDouble();
+      if (seconds != null && d != null && (d - seconds).abs() > 12) return false;
+      return true;
+    }
+
     final results = [
       for (final r in (jsonDecode(utf8.decode(res.bodyBytes)) as List).cast<Map<String, dynamic>>())
-        if (!_flickering(r)) r,
+        if (!_flickering(r) && matchesTrack(r)) r,
     ];
     if (results.isEmpty) return null;
     double score(Map<String, dynamic> r) {
       final d = (r['duration'] as num?)?.toDouble();
-      final off = seconds == null || d == null ? 10.0 : (d - seconds).abs();
+      final off = seconds == null || d == null ? 5.0 : (d - seconds).abs();
       return off + (r['syncedLyrics'] == null ? 15 : 0);
     }
 
     final best = [...results]..sort((a, b) => score(a).compareTo(score(b)));
-    // Way off in length is a different recording (or a different song).
-    if (seconds != null && score(best.first) > 30) return null;
     return _fromJson(best.first);
   }
 
