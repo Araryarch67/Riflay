@@ -412,6 +412,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   bool _livePoster = true;
   double? _liveCapturePhase;
   bool _makingGif = false;
+  double? _gifProgress;
+  String _gifStatus = '';
   PosterPreset _preset = PosterPreset.scatter;
 
   /// "Riflay" at the foot of the poster; off on request.
@@ -922,7 +924,11 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       await Future<void>.delayed(_pickFade);
       await WidgetsBinding.instance.endOfFrame;
     }
-    setState(() => _makingGif = true);
+    setState(() {
+      _makingGif = true;
+      _gifProgress = 0;
+      _gifStatus = 'Menyiapkan Live Poster…';
+    });
     try {
       final width = _poster.currentContext?.size?.width ?? 360;
       final ratio = (540 / width).clamp(1.0, 2.0);
@@ -930,9 +936,19 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       final frames = <(Uint8List, int)>[];
       for (var i = 0; i < count; i++) {
         if (!mounted) throw StateError('Closed');
-        setState(() => _liveCapturePhase = (i / count) * math.pi * 2);
+        setState(() {
+          _liveCapturePhase = (i / count) * math.pi * 2;
+          _gifProgress = (i + 1) / (count + 4);
+          _gifStatus = 'Merender frame ${i + 1}/$count…';
+        });
         await WidgetsBinding.instance.endOfFrame;
         frames.add((await renderCard(_poster, pixelRatio: ratio), 10));
+      }
+      if (mounted) {
+        setState(() {
+          _gifProgress = null;
+          _gifStatus = 'Mengemas Live GIF…';
+        });
       }
       return await LiveGif.encode(frames, maxWidth: 540);
     } finally {
@@ -940,6 +956,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
         setState(() {
           _liveCapturePhase = null;
           _makingGif = false;
+          _gifProgress = null;
+          _gifStatus = '';
         });
       }
     }
@@ -966,6 +984,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       context: context,
       showDragHandle: true,
       useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       constraints: const BoxConstraints(maxWidth: 480),
       builder: (ctx) {
         final scheme = Theme.of(ctx).colorScheme;
@@ -977,16 +996,17 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               required IconData icon,
               required String title,
               required String subtitle,
+              required String badge,
               required VoidCallback onTap,
             }) {
               return Expanded(
                 child: Material(
                   color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(22),
                     side: BorderSide(
-                      color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.45),
-                      width: selected ? 1.5 : 1,
+                      color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.4),
+                      width: selected ? 1.8 : 1,
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -999,13 +1019,41 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                         children: [
                           Row(
                             children: [
-                              Icon(icon, size: 22, color: selected ? scheme.onPrimaryContainer : scheme.onSurface),
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? scheme.primary.withValues(alpha: 0.16)
+                                      : scheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  icon,
+                                  size: 20,
+                                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                                ),
+                              ),
                               const Spacer(),
                               if (selected)
-                                Icon(Icons.check_circle_rounded, size: 18, color: scheme.primary),
+                                Icon(Icons.check_circle_rounded, size: 20, color: scheme.primary)
+                              else
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: scheme.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    badge,
+                                    style: text.labelSmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 12),
                           Text(
                             title,
                             style: text.titleSmall?.copyWith(
@@ -1018,7 +1066,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                             subtitle,
                             style: text.bodySmall?.copyWith(
                               color: (selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant)
-                                  .withValues(alpha: 0.8),
+                                  .withValues(alpha: 0.85),
                             ),
                           ),
                         ],
@@ -1030,38 +1078,59 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
             }
 
             return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Export Poster', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${_shape.label} · ${_shape.pixelsWide} px',
-                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(Icons.ios_share_rounded, size: 20, color: scheme.onPrimaryContainer),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Export Poster', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                            Text(
+                              '${_shape.label} · ${_shape.pixelsWide} px · Pilih format & aksi',
+                              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   Row(
                     children: [
                       formatCard(
                         selected: !asGif,
                         icon: Icons.image_outlined,
-                        title: 'Gambar (PNG)',
-                        subtitle: 'Statis · HD ${_shape.pixelsWide}px',
+                        title: 'Gambar PNG',
+                        subtitle: 'Statis · Resolusi HD',
+                        badge: 'PNG',
                         onTap: () => setModalState(() => asGif = false),
                       ),
                       const SizedBox(width: 10),
                       formatCard(
                         selected: asGif,
-                        icon: Icons.gif_box_outlined,
-                        title: 'Live Poster (GIF)',
-                        subtitle: 'Animasi · Loop halus',
+                        icon: Icons.motion_photos_on_rounded,
+                        title: 'Live Poster',
+                        subtitle: 'Animasi · Loop GIF',
+                        badge: 'GIF',
                         onTap: () => setModalState(() => asGif = true),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   Row(
                     children: [
                       Expanded(
@@ -1069,7 +1138,10 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           onPressed: () => Navigator.pop(ctx, (gif: asGif, share: false)),
                           icon: const Icon(Icons.download_rounded),
                           label: Text(tr.save),
-                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: const StadiumBorder(),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -1078,7 +1150,10 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           onPressed: () => Navigator.pop(ctx, (gif: asGif, share: true)),
                           icon: const Icon(Icons.ios_share_rounded),
                           label: Text(tr.share),
-                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: const StadiumBorder(),
+                          ),
                         ),
                       ),
                     ],
@@ -1124,23 +1199,38 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           backgroundColor: scheme.surface,
           title: Text(tr.poster),
           actions: [
-            IconButton(
-              tooltip: _livePoster ? 'Live Poster: ON' : 'Live Poster: OFF',
-              onPressed: _makingGif ? null : () => setState(() => _livePoster = !_livePoster),
-              icon: Icon(
-                _livePoster ? Icons.motion_photos_on_rounded : Icons.motion_photos_off_rounded,
-                color: _livePoster ? scheme.primary : null,
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: FilterChip(
+                selected: _livePoster,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                avatar: Icon(
+                  _livePoster ? Icons.motion_photos_on_rounded : Icons.motion_photos_off_rounded,
+                  size: 16,
+                  color: _livePoster ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                ),
+                label: const Text('Live'),
+                selectedColor: scheme.primaryContainer,
+                side: BorderSide(
+                  color: _livePoster ? scheme.primary.withValues(alpha: 0.45) : scheme.outlineVariant,
+                ),
+                shape: const StadiumBorder(),
+                onSelected: _makingGif ? null : (v) => setState(() => _livePoster = v),
               ),
             ),
             IconButton(
               tooltip: tr.undo,
+              visualDensity: VisualDensity.compact,
               onPressed: _undo.isEmpty ? null : _undoLast,
-              icon: const Icon(Icons.undo_rounded),
+              icon: const Icon(Icons.undo_rounded, size: 20),
             ),
             IconButton(
               tooltip: tr.redo,
+              visualDensity: VisualDensity.compact,
               onPressed: _redo.isEmpty ? null : _redoLast,
-              icon: const Icon(Icons.redo_rounded),
+              icon: const Icon(Icons.redo_rounded, size: 20),
             ),
             Padding(
               padding: const EdgeInsets.only(right: 10, left: 2),
@@ -1148,23 +1238,25 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 onPressed: _items.isEmpty || _makingGif ? null : _openExportSheet,
                 icon: _makingGif
                     ? const SizedBox.square(
-                        dimension: 16,
+                        dimension: 15,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.ios_share_rounded, size: 18),
+                    : const Icon(Icons.ios_share_rounded, size: 17),
                 label: const Text('Export'),
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                   minimumSize: const Size(0, 36),
                 ),
               ),
             ),
           ],
         ),
-        body: SafeArea(
-          // A wide window gets a picture editor's layout: the steps down the side, the poster as big as it can be,
-          // and the settings in a panel at full height; a phone, the poster over its panel and the steps' tabs.
-          child: LayoutBuilder(
+        body: Stack(
+          children: [
+            SafeArea(
+              // A wide window gets a picture editor's layout: the steps down the side, the poster as big as it can be,
+              // and the settings in a panel at full height; a phone, the poster over its panel and the steps' tabs.
+              child: LayoutBuilder(
             builder: (context, box) {
               final wide = _wide = box.maxWidth >= 840;
               final panel = AnimatedSwitcher(
@@ -1275,6 +1367,44 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               );
             },
           ),
+        ),
+            if (_makingGif)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: scheme.scrim.withValues(alpha: 0.35),
+                  child: Center(
+                    child: Material(
+                      color: scheme.surfaceContainerHigh,
+                      elevation: 6,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 260),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.motion_photos_on_rounded, color: scheme.primary, size: 28),
+                              const SizedBox(height: 10),
+                              Text(
+                                _gifStatus.isEmpty ? 'Merender Live Poster…' : _gifStatus,
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 12),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(99),
+                                child: LinearProgressIndicator(value: _gifProgress, minHeight: 6),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
