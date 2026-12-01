@@ -409,7 +409,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
 
   /// The look a new card gets: the last one picked.
   PosterCardStyle _style = PosterCardStyle.light;
-  bool _livePoster = true;
+  bool _livePoster = false;
   double? _liveCapturePhase;
   bool _makingGif = false;
   double? _gifProgress;
