@@ -185,26 +185,30 @@ class PlayerMoreSheet extends StatelessWidget {
       );
     }
 
-    /// Rounded M3 grouped card containing clean list rows separated by subtle hairline dividers,
-    /// matching Material 3 Expressive bottom sheets (trailing icons, compact vertical density).
+    /// Material 3 Expressive segmented list: each row is its own separate surface separated by a small gap,
+    /// with large outer corners (20) on the first/last item and subtle inner corners (6) between items.
     Widget groupedCard(List<Widget> rows) {
       if (rows.isEmpty) return const SizedBox.shrink();
-      final dividerColor = cs.outlineVariant.withValues(alpha: 0.28);
+      const outer = Radius.circular(20);
+      const inner = Radius.circular(6);
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Material(
-          color: cs.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(20),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0) Divider(height: 1, thickness: 0.7, indent: 16, endIndent: 16, color: dividerColor),
-                rows[i],
-              ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const SizedBox(height: 3),
+              Material(
+                color: cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.vertical(
+                  top: i == 0 ? outer : inner,
+                  bottom: i == rows.length - 1 ? outer : inner,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: rows[i],
+              ),
             ],
-          ),
+          ],
         ),
       );
     }
