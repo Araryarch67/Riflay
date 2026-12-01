@@ -18,7 +18,7 @@ import 'frosted.dart';
 /// it moves: it is read again only when the song, the player or a sound setting changes (a read and a rebuild
 /// every second kept an idle window drawing).
 class _SignalPathBuilder extends StatefulWidget {
-  const _SignalPathBuilder({required this.builder, this.shows});
+  const _SignalPathBuilder({required this.builder, this.shows, this.initialPath});
 
   final Widget Function(BuildContext context, SignalPath? path) builder;
 
@@ -26,6 +26,9 @@ class _SignalPathBuilder extends StatefulWidget {
   /// [_refresh] (a whole frame of the window each second, for an Opus song's bitrate going 122, 127, 128 kbps).
   /// Null: every read.
   final Object? Function(SignalPath path)? shows;
+
+  /// Optional already-resolved path so sheets don't flash empty on first frame.
+  final SignalPath? initialPath;
 
   @override
   State<_SignalPathBuilder> createState() => _SignalPathBuilderState();
@@ -49,6 +52,7 @@ class _SignalPathBuilderState extends State<_SignalPathBuilder> {
   @override
   void initState() {
     super.initState();
+    _path = widget.initialPath;
     _poll();
     _controller.addListener(_changed);
     _controller.audio.addListener(_changed);
@@ -290,25 +294,31 @@ class QualityBadge extends StatelessWidget {
   }
 }
 
-Future<void> showSignalPath(BuildContext context) {
+Future<void> showSignalPath(BuildContext context) async {
   final c = PlayerScope.read(context);
+  if (c.currentTrack == null) return;
+  final path = await c.audio.signalPath();
+  if (path == null || !context.mounted) return;
   return showAppSheet<void>(
     context: context,
     backgroundColor: AppColors.elevated,
     showDragHandle: true,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => PlayerScope(controller: c, child: const _SignalPathSheet()),
+    builder: (_) => PlayerScope(controller: c, child: _SignalPathSheet(initialPath: path)),
   );
 }
 
 class _SignalPathSheet extends StatelessWidget {
-  const _SignalPathSheet();
+  const _SignalPathSheet({this.initialPath});
+
+  final SignalPath? initialPath;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return _SignalPathBuilder(
+      initialPath: initialPath,
       builder: (context, p) {
         if (p == null) {
           return Padding(padding: EdgeInsets.all(32), child: Text(tr.statsNothingPlaying));

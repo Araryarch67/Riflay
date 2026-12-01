@@ -368,12 +368,19 @@ class DspSettings extends StatelessWidget {
                     label: '${audio.convolutionGain.toStringAsFixed(1)} dB',
                     onChanged: locked || !audio.convolution ? null : audio.setConvolutionGain,
                   ),
-                ListTile(
-                  leading: const Icon(Icons.account_tree_outlined),
-                  title: Text(tr.signalPath),
-                  subtitle: Text(tr.signalPathSubtitle),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => showSignalPath(context),
+                ListenableBuilder(
+                  listenable: c,
+                  builder: (context, _) {
+                    final hasTrack = c.currentTrack != null;
+                    return ListTile(
+                      leading: const Icon(Icons.account_tree_outlined),
+                      title: Text(tr.signalPath),
+                      subtitle: Text(hasTrack ? tr.signalPathSubtitle : tr.statsNothingPlaying),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      enabled: hasTrack,
+                      onTap: hasTrack ? () => showSignalPath(context) : null,
+                    );
+                  },
                 ),
               ],
             ],
@@ -649,12 +656,19 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
                 options: [for (final b in BufferSize.values) (b, '${b.label} (${(b.seconds * 1000).round()} ms)')],
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.account_tree_outlined),
-              title: Text(tr.signalPath),
-              subtitle: Text(tr.signalPathSubtitleExact, style: muted),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => showSignalPath(context),
+            ListenableBuilder(
+              listenable: PlayerScope.read(context),
+              builder: (context, _) {
+                final hasTrack = PlayerScope.read(context).currentTrack != null;
+                return ListTile(
+                  leading: const Icon(Icons.account_tree_outlined),
+                  title: Text(tr.signalPath),
+                  subtitle: Text(hasTrack ? tr.signalPathSubtitleExact : tr.statsNothingPlaying, style: muted),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  enabled: hasTrack,
+                  onTap: hasTrack ? () => showSignalPath(context) : null,
+                );
+              },
             ),
             if (AudioAnalysis.supported) ...[
               ListTile(
