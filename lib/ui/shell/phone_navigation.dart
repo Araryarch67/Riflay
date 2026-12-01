@@ -1458,36 +1458,53 @@ class _DockedBar extends StatelessWidget {
       TabBarStyle.minimal || TabBarStyle.text => 50.0,
       _ => 56.0,
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.solidBackground,
-        border: Border(top: BorderSide(color: colors.divider)),
+    final barContent = Padding(
+      padding: EdgeInsets.fromLTRB(inset.left, 0, inset.right, inset.bottom),
+      child: SizedBox(
+        height: height,
+        child: _tabRow(style, tab, onSelect, (i, selected, showIndicator) {
+          return switch (style) {
+            TabBarStyle.material => _IconOverLabel(
+              info: i,
+              selected: selected,
+              pill: true,
+              showIndicator: showIndicator,
+            ),
+            TabBarStyle.underline => _Underlined(info: i, selected: selected, showIndicator: showIndicator),
+            TabBarStyle.minimal => _IconAndDot(info: i, selected: selected, showIndicator: showIndicator),
+            TabBarStyle.text when LayoutPrefs.instance.hidePhoneNavLabels => _IconAndDot(
+              info: i,
+              selected: selected,
+              showIndicator: showIndicator,
+            ),
+            TabBarStyle.text => Center(
+              child: _TabLabel(info: i, selected: selected, accent: true),
+            ),
+            _ => _IconOverLabel(info: i, selected: selected, showIndicator: showIndicator),
+          };
+        }),
       ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(inset.left, 0, inset.right, inset.bottom),
-        child: SizedBox(
-          height: height,
-          child: _tabRow(style, tab, onSelect, (i, selected, showIndicator) {
-            return switch (style) {
-              TabBarStyle.material => _IconOverLabel(
-                info: i,
-                selected: selected,
-                pill: true,
-                showIndicator: showIndicator,
-              ),
-              TabBarStyle.underline => _Underlined(info: i, selected: selected, showIndicator: showIndicator),
-              TabBarStyle.minimal => _IconAndDot(info: i, selected: selected, showIndicator: showIndicator),
-              TabBarStyle.text when LayoutPrefs.instance.hidePhoneNavLabels => _IconAndDot(
-                info: i,
-                selected: selected,
-                showIndicator: showIndicator,
-              ),
-              TabBarStyle.text => Center(
-                child: _TabLabel(info: i, selected: selected, accent: true),
-              ),
-              _ => _IconOverLabel(info: i, selected: selected, showIndicator: showIndicator),
-            };
-          }),
+    );
+    if (LayoutPrefs.lightweight) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.solidBackground,
+          border: Border(top: BorderSide(color: colors.divider)),
+        ),
+        child: barContent,
+      );
+    }
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.solidBackground.withValues(alpha: colors.light ? 0.72 : 0.66),
+            border: Border(
+              top: BorderSide(color: Colors.white.withValues(alpha: colors.light ? 0.55 : 0.14), width: 0.75),
+            ),
+          ),
+          child: barContent,
         ),
       ),
     );
@@ -1525,7 +1542,8 @@ class _FloatingBar extends StatelessWidget {
         ),
       ),
     );
-    if (LayoutPrefs.instance.playerGlassControls && !LayoutPrefs.lightweight) {
+    // Lightweight Liquid Glass baseline for all floating/capsule bottom bars unless Lightweight mode is on.
+    if (!LayoutPrefs.lightweight) {
       final colors = AppColors.of(context);
       if (DebugSwitches.noGlassRenderer) {
         return _LiquidGlass(shape: _PillShape(radius.topLeft.x), colors: colors, child: bar);
@@ -1555,32 +1573,46 @@ class _DockBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return _RaisedSurface(
-      radius: LayoutPrefs.corner(29),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-        child: _tabRow(
-          TabBarStyle.dock,
-          tab,
-          onSelect,
-          fixedSlotWidth: 48,
-          (i, selected, showIndicator) => Center(
-            child: AnimatedContainer(
-              duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
-              curve: Curves.easeOut,
-              width: 42,
-              height: 42,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected && showIndicator ? colors.accent : colors.accent.withValues(alpha: 0),
-              ),
-              child: _TabIcon(info: i, selected: selected, color: selected ? colors.onAccent : colors.textSecondary),
+    final radius = LayoutPrefs.corner(29);
+    final inner = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      child: _tabRow(
+        TabBarStyle.dock,
+        tab,
+        onSelect,
+        fixedSlotWidth: 48,
+        (i, selected, showIndicator) => Center(
+          child: AnimatedContainer(
+            duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
+            curve: Curves.easeOut,
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: selected && showIndicator ? colors.accent : colors.accent.withValues(alpha: 0),
             ),
+            child: _TabIcon(info: i, selected: selected, color: selected ? colors.onAccent : colors.textSecondary),
           ),
         ),
       ),
     );
+    if (!LayoutPrefs.lightweight) {
+      if (DebugSwitches.noGlassRenderer) {
+        return _LiquidGlass(shape: _PillShape(radius.topLeft.x), colors: colors, child: inner);
+      }
+      return ClipRect(
+        child: LiquidGlassLayer(
+          settings: riflayGlass(brightness: colors.light ? Brightness.light : Brightness.dark, frost: glassFrost()),
+          child: LiquidGlass(
+            appearance: riflayGlassAppearance(themeIsLight: colors.light),
+            shape: LiquidRoundedSuperellipse(borderRadius: radius.topLeft.x),
+            child: Material(type: MaterialType.transparency, child: inner),
+          ),
+        ),
+      );
+    }
+    return _RaisedSurface(radius: radius, child: inner);
   }
 }
 

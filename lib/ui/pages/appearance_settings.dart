@@ -218,7 +218,20 @@ class AppearanceSettings extends StatelessWidget {
             value: look.glass,
             onChanged: look.setGlass,
           ),
-          if (look.glass)
+          if (Features.desktopLayout)
+            SwitchListTile(
+              secondary: const Icon(Icons.view_sidebar_outlined),
+              title: const Text('Kaca sampul (Mode Rails)'),
+              subtitle: Text(
+                LayoutPrefs.instance.coverGlass
+                    ? 'Aktif (mode Rails / transparansi sampul) — matikan jika ingin latar solid'
+                    : 'Latar sampul transparan di belakang panel',
+                style: muted,
+              ),
+              value: LayoutPrefs.instance.coverGlass,
+              onChanged: LayoutPrefs.instance.setCoverGlass,
+            ),
+          if (look.glass || LayoutPrefs.instance.coverGlass)
             _SliderTile(
               icon: Icons.lens_blur_rounded,
               title: tr.blurStrength,
@@ -232,7 +245,9 @@ class AppearanceSettings extends StatelessWidget {
             _SliderTile(
               icon: Icons.layers_outlined,
               title: tr.componentOpacity,
-              subtitle: tr.componentOpacitySubtitle,
+              subtitle: LayoutPrefs.instance.coverGlass && look.componentOpacity >= 0.99
+                  ? 'Mode Rails memakai kaca transparan — geser untuk mengatur tingkat transparansi panel'
+                  : tr.componentOpacitySubtitle,
               value: look.componentOpacity,
               min: 0.3,
               max: 1,

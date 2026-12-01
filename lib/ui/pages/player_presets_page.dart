@@ -322,34 +322,134 @@ class PresetSchematic extends StatelessWidget {
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(r)),
     );
     Widget gap(double w) => SizedBox(width: w);
-    final background = preset.cover == PlayerCover.background;
-    // The cover: a rounded square, a flower (a rounder blob) or no frame, fading into the page.
-    final cover = background
-        ? SizedBox(
-            height: 62,
-            // Out past the drawing's padding, edge to edge.
-            child: OverflowBox(
-              minWidth: 96,
-              maxWidth: 96,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [art, art.withValues(alpha: 0)],
-                  ),
-                ),
+    // Distinct miniature cover schematics so every preset is visually unmistakable at a glance.
+    final Widget cover = switch (preset.cover) {
+      PlayerCover.background => SizedBox(
+        height: 62,
+        child: OverflowBox(
+          minWidth: 96,
+          maxWidth: 96,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [art, art.withValues(alpha: 0)],
               ),
             ),
-          )
-        : Container(
-            height: 52,
-            margin: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: art,
-              borderRadius: BorderRadius.circular(preset.cover == PlayerCover.flower ? 22 : 6),
+          ),
+        ),
+      ),
+      PlayerCover.vinyl => SizedBox(
+        height: 54,
+        child: Center(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF141518),
+                  border: Border.all(color: soft, width: 1.5),
+                ),
+                alignment: Alignment.center,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: art),
+                ),
+              ),
+              Positioned(
+                right: 12,
+                top: 4,
+                child: Transform.rotate(
+                  angle: 0.35,
+                  child: Container(width: 2.5, height: 34, color: line),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      PlayerCover.cassette => Container(
+        height: 46,
+        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: const Color(0xFF23262D),
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: soft),
+        ),
+        child: Column(
+          children: [
+            Container(height: 10, decoration: BoxDecoration(color: art, borderRadius: BorderRadius.circular(2))),
+            const Spacer(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: line, width: 2))),
+                Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: line, width: 2))),
+              ],
             ),
-          );
+          ],
+        ),
+      ),
+      PlayerCover.cd => Container(
+        height: 52,
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: soft),
+          color: Colors.white.withValues(alpha: 0.05),
+        ),
+        alignment: Alignment.center,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: SweepGradient(colors: [art, const Color(0x88A8E6FF), const Color(0x88FF9EEB), art]),
+          ),
+          alignment: Alignment.center,
+          child: Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.palette.background),
+          ),
+        ),
+      ),
+      PlayerCover.polaroid => SizedBox(
+        height: 54,
+        child: Center(
+          child: Transform.rotate(
+            angle: -0.07,
+            child: Container(
+              width: 44,
+              height: 50,
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+              decoration: BoxDecoration(color: const Color(0xFFF2EFE8), borderRadius: BorderRadius.circular(2)),
+              child: Container(color: art),
+            ),
+          ),
+        ),
+      ),
+      PlayerCover.clock => SizedBox(
+        height: 52,
+        child: Center(
+          child: Text('12:30', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: line)),
+        ),
+      ),
+      _ => Container(
+        height: 52,
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: art,
+          borderRadius: BorderRadius.circular(preset.cover == PlayerCover.flower ? 22 : 6),
+        ),
+      ),
+    };
     final seek = switch (preset.progressShape) {
       ProgressBarShape.pill => Row(
         children: [
@@ -358,6 +458,13 @@ class PresetSchematic extends StatelessWidget {
           bar(2, 12, c.textPrimary, r: 1),
           gap(2),
           Expanded(child: bar(double.infinity, 6, soft, r: 3)),
+        ],
+      ),
+      ProgressBarShape.waveform => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (final h in const [4.0, 9.0, 6.0, 11.0, 8.0, 12.0, 5.0, 9.0, 7.0, 4.0, 8.0, 5.0])
+            bar(3, h, h > 8 ? c.textPrimary : soft, r: 1.5),
         ],
       ),
       ProgressBarShape.thin => bar(double.infinity, 2, soft, r: 1),

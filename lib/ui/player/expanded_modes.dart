@@ -727,6 +727,363 @@ class _ArmPainter extends CustomPainter {
   bool shouldRepaint(_ArmPainter old) => false;
 }
 
+/// Animated dual-reel retro cassette deck with live track label & metallic shell.
+class CassetteDeck extends StatefulWidget {
+  const CassetteDeck({super.key, required this.track, required this.size});
+
+  final Track? track;
+  final double size;
+
+  @override
+  State<CassetteDeck> createState() => _CassetteDeckState();
+}
+
+class _CassetteDeckState extends State<CassetteDeck> with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 5));
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PlayerSelect<bool>(
+      select: (c) => c.showsPlaying,
+      builder: (context, playing, _) {
+        if (playing) {
+          if (!_spin.isAnimating) _spin.repeat();
+        } else {
+          if (_spin.isAnimating) _spin.stop();
+        }
+        final w = widget.size;
+        final h = w * 0.64;
+        final cs = Theme.of(context).colorScheme;
+        return Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(w * 0.06),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF2E323A), Color(0xFF1A1D22), Color(0xFF121418)],
+            ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 1.2),
+            boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 28, offset: Offset(0, 14))],
+          ),
+          padding: EdgeInsets.all(w * 0.055),
+          child: Column(
+            children: [
+              // Upper label sticker with track artwork tint + title
+              Expanded(
+                flex: 6,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(w * 0.03),
+                    color: cs.primaryContainer.withValues(alpha: 0.92),
+                  ),
+                  padding: EdgeInsets.symmetric(horizontal: w * 0.04, vertical: w * 0.025),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'SIDE A · C-90',
+                            style: TextStyle(
+                              fontSize: (w * 0.032).clamp(8.0, 12.0),
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.1,
+                              color: cs.onPrimaryContainer.withValues(alpha: 0.72),
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            'HI-FI',
+                            style: TextStyle(
+                              fontSize: (w * 0.032).clamp(8.0, 12.0),
+                              fontWeight: FontWeight.w900,
+                              color: cs.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.track?.title ?? 'Riflay Mixtape',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: (w * 0.048).clamp(11.0, 17.0),
+                          fontWeight: FontWeight.w800,
+                          color: cs.onPrimaryContainer,
+                        ),
+                      ),
+                      const Spacer(),
+                      // Tape window with dual spinning reels
+                      Container(
+                        height: h * 0.30,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF14161A),
+                          borderRadius: BorderRadius.circular(w * 0.025),
+                          border: Border.all(color: Colors.black.withValues(alpha: 0.4)),
+                        ),
+                        padding: EdgeInsets.symmetric(horizontal: w * 0.07),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _TapeReel(turns: _spin, size: h * 0.21),
+                            Expanded(
+                              child: Container(
+                                height: h * 0.08,
+                                margin: EdgeInsets.symmetric(horizontal: w * 0.03),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF282420),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            ),
+                            _TapeReel(turns: _spin, size: h * 0.21),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SizedBox(height: h * 0.06),
+              // Bottom trapezoidal tape-head bridge
+              Container(
+                width: w * 0.58,
+                height: h * 0.14,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF23262C),
+                  borderRadius: BorderRadius.circular(w * 0.02),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (var i = 0; i < 4; i++)
+                      Container(
+                        width: w * 0.035,
+                        height: w * 0.035,
+                        decoration: const BoxDecoration(color: Color(0xFF0D0E10), shape: BoxShape.circle),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TapeReel extends StatelessWidget {
+  const _TapeReel({required this.turns, required this.size});
+
+  final Animation<double> turns;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: turns,
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xFFE5E7EC),
+        border: Border.all(color: const Color(0xFF3E424A), width: size * 0.16),
+      ),
+      alignment: Alignment.center,
+      child: Container(
+        width: size * 0.34,
+        height: size * 0.34,
+        decoration: const BoxDecoration(color: Color(0xFF14161A), shape: BoxShape.circle),
+      ),
+    ),
+  );
+}
+
+/// Spinning iridescent optical CD inside a translucent jewel case frame.
+class CdDiscDeck extends StatefulWidget {
+  const CdDiscDeck({super.key, required this.track, required this.size});
+
+  final Track? track;
+  final double size;
+
+  @override
+  State<CdDiscDeck> createState() => _CdDiscDeckState();
+}
+
+class _CdDiscDeckState extends State<CdDiscDeck> with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 7));
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PlayerSelect<bool>(
+      select: (c) => c.showsPlaying,
+      builder: (context, playing, _) {
+        if (playing) {
+          if (!_spin.isAnimating) _spin.repeat();
+        } else {
+          if (_spin.isAnimating) _spin.stop();
+        }
+        final d = widget.size * 0.92;
+        return Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.size * 0.05),
+            color: Colors.white.withValues(alpha: 0.08),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 1.2),
+            boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 30, offset: Offset(0, 14))],
+          ),
+          child: Row(
+            children: [
+              // Jewel case left ribbed spine
+              Container(
+                width: widget.size * 0.08,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.horizontal(left: Radius.circular(widget.size * 0.05)),
+                  border: Border(right: BorderSide(color: Colors.white.withValues(alpha: 0.14))),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: RotationTransition(
+                    turns: _spin,
+                    child: SizedBox.square(
+                      dimension: d * 0.90,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          ClipOval(child: Artwork(track: widget.track, size: d * 0.90, radius: 0)),
+                          // Iridescent optical disc sheen overlay
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: SweepGradient(
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.0),
+                                  const Color(0x55A8E6FF),
+                                  const Color(0x44FF9EEB),
+                                  const Color(0x44FFF3A1),
+                                  Colors.white.withValues(alpha: 0.0),
+                                  const Color(0x44B4FFCE),
+                                  Colors.white.withValues(alpha: 0.0),
+                                ],
+                              ),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.4),
+                            ),
+                            child: const SizedBox.expand(),
+                          ),
+                          // Inner mirror ring + transparent hub
+                          Container(
+                            width: d * 0.28,
+                            height: d * 0.28,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.28),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 1.5),
+                            ),
+                            alignment: Alignment.center,
+                            child: Container(
+                              width: d * 0.13,
+                              height: d * 0.13,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: const Color(0xFF14161A),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.4), width: 1.2),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Gently tilted Polaroid instant-photo frame with warm paper border and track caption.
+class PolaroidFrame extends StatelessWidget {
+  const PolaroidFrame({super.key, required this.track, required this.size});
+
+  final Track? track;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = size * 0.86;
+    final h = size * 0.96;
+    return Transform.rotate(
+      angle: -0.035,
+      child: Container(
+        width: w,
+        height: h,
+        padding: EdgeInsets.fromLTRB(w * 0.065, w * 0.065, w * 0.065, w * 0.14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF6F3EC),
+          borderRadius: BorderRadius.circular(w * 0.025),
+          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 28, offset: Offset(0, 14))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: Artwork(track: track, size: w * 0.87, radius: 0),
+              ),
+            ),
+            SizedBox(height: w * 0.055),
+            Text(
+              track?.title ?? 'Now Playing',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: const Color(0xFF1E1E22),
+                fontSize: (w * 0.056).clamp(11.0, 17.0),
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+              ),
+            ),
+            Text(
+              track?.artist ?? 'Riflay',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: const Color(0xFF5A5B62),
+                fontSize: (w * 0.042).clamp(9.0, 13.0),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // Visualizer --------------------------------------------------------------------------------------------------------
 
 /// The music's spectrum across the space, mirrored up and down from the middle, in the cover's colour; the song

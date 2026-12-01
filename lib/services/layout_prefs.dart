@@ -396,6 +396,15 @@ enum PlayerCover {
   /// The cover as a record's label, turning while the song plays, a tone arm on it.
   vinyl,
 
+  /// Animated dual-reel retro cassette tape with the track printed on its label.
+  cassette,
+
+  /// Spinning iridescent optical CD inside a jewel case frame.
+  cd,
+
+  /// Tilted Polaroid instant-photo frame with song title caption.
+  polaroid,
+
   /// A desk clock where the cover was.
   clock;
 
@@ -405,6 +414,9 @@ enum PlayerCover {
     flower => tr.shapeFlower,
     background => tr.coverBackground,
     vinyl => tr.modeVinyl,
+    cassette => 'Cassette',
+    cd => 'CD Disc',
+    polaroid => 'Polaroid',
     clock => tr.modeAmbient,
   };
 }

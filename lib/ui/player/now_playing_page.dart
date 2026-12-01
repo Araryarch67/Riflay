@@ -27,7 +27,7 @@ import 'more_sheet.dart';
 import 'player_common.dart' show ArtistLinks;
 import 'player_glass.dart';
 import 'player_parts.dart';
-import 'expanded_modes.dart' show DeskClock, VinylDeck;
+import 'expanded_modes.dart' show CassetteDeck, CdDiscDeck, DeskClock, PolaroidFrame, VinylDeck;
 import 'player_styles_page.dart';
 import 'video_full_view.dart';
 
@@ -316,6 +316,18 @@ class NowPlayingPage extends StatelessWidget {
                                       child: Center(
                                         child: VinylDeck(track: track, size: size / VinylDeck.armRoom),
                                       ),
+                                    ),
+                                    PlayerCover.cassette => SizedBox.square(
+                                      dimension: size,
+                                      child: Center(child: CassetteDeck(track: track, size: size)),
+                                    ),
+                                    PlayerCover.cd => SizedBox.square(
+                                      dimension: size,
+                                      child: Center(child: CdDiscDeck(track: track, size: size)),
+                                    ),
+                                    PlayerCover.polaroid => SizedBox.square(
+                                      dimension: size,
+                                      child: Center(child: PolaroidFrame(track: track, size: size)),
                                     ),
                                     PlayerCover.clock => SizedBox.square(
                                       dimension: size,

@@ -37,7 +37,11 @@ import 'download_settings.dart';
 import 'music_sources_settings.dart';
 import 'privacy_settings.dart';
 import 'scrobble_settings.dart';
+import '../../services/appearance.dart';
+import '../../services/player_presets.dart';
+import 'equalizer_page.dart';
 import 'sound_settings.dart';
+import '../widgets/visual_setting_card.dart';
 import 'spotify_page.dart';
 import 'youtube_music_page.dart';
 import '../widgets/app_dialog.dart';
@@ -476,64 +480,97 @@ class _SettingsGroups extends StatelessWidget {
       ],
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        section(tr.settingsGroupGeneral, [
-          for (final g in SettingsGroup.values)
-            if (g.sections.isNotEmpty)
+    final c = PlayerScope.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([c.audio, Appearance.instance, LayoutPrefs.instance, c.ytMusic]),
+      builder: (context, _) {
+        final audio = c.audio;
+        final soundStatus = audio.bitPerfect
+            ? 'BIT-PERFECT'
+            : audio.eqEnabled
+            ? '${eqPresetLabel(audio.eqPreset)} · ${audio.preamp.toStringAsFixed(1)} DB'
+            : audio.crossfeedActive
+            ? 'CROSSFEED'
+            : 'HI-FI ENGINE';
+        final lookStatus = mobilePlayerPresetName() ?? Appearance.instance.theme.label;
+        final libStatus = '${c.library.length} LAGU · ${c.playlists.length} PLAYLIST';
+        final accStatus = c.ytMusic.isSignedIn ? (c.ytMusic.accountName ?? 'YOUTUBE MUSIC') : 'SYNC & AKUN';
+
+        (String, VisualCardArt, bool) groupMeta(SettingsGroup g) => switch (g) {
+          SettingsGroup.sound => (soundStatus, VisualCardArt.eqSliders, audio.eqEnabled || audio.bitPerfect),
+          SettingsGroup.look => (lookStatus, VisualCardArt.palette, true),
+          SettingsGroup.library => (libStatus, VisualCardArt.downloads, c.library.isNotEmpty),
+          SettingsGroup.accounts => (accStatus, VisualCardArt.cloudSync, c.ytMusic.isSignedIn),
+        };
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+              child: Text(tr.settingsGroupGeneral, style: labelStyle),
+            ),
+            for (final (i, g) in SettingsGroup.values.where((g) => g.sections.isNotEmpty).indexed) ...[
+              if (i > 0) const SizedBox(height: 10),
+              () {
+                final (status, art, active) = groupMeta(g);
+                return VisualSettingCard(
+                  title: g.label,
+                  status: status,
+                  art: art,
+                  active: active,
+                  compact: i >= 2,
+                  onTap: () => shell.open(SettingsGroupPage(group: g), location: g.location),
+                );
+              }(),
+            ],
+            const SizedBox(height: 22),
+            section(tr.settingsGroupDevices, [
               _SettingsRow(
-                icon: g.icon,
-                title: g.label,
-                summary: g.summary,
-                onTap: () => shell.open(SettingsGroupPage(group: g), location: g.location),
+                icon: Icons.group_outlined,
+                title: tr.listenTogether,
+                summary: tr.listenTogetherSummary,
+                onTap: () => shell.open(const ListenTogetherPage(), location: Locations.listen),
               ),
-        ]),
-        const SizedBox(height: 20),
-        section(tr.settingsGroupDevices, [
-          _SettingsRow(
-            icon: Icons.group_outlined,
-            title: tr.listenTogether,
-            summary: tr.listenTogetherSummary,
-            onTap: () => shell.open(const ListenTogetherPage(), location: Locations.listen),
-          ),
-          _SettingsRow(
-            icon: Icons.settings_remote_rounded,
-            title: tr.connectTitle,
-            summary: tr.connectSummary,
-            onTap: () => shell.open(const ConnectPage(), location: Locations.settingsTopic('connect')),
-          ),
-          _SettingsRow(
-            icon: Icons.directions_car_rounded,
-            title: tr.androidAutoTitle,
-            summary: tr.androidAutoSummary,
-            onTap: () => shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
-          ),
-          if (hasKeyboardShortcuts)
-            _SettingsRow(
-              icon: Icons.keyboard_outlined,
-              title: tr.keyboardShortcuts,
-              summary: tr.keyboardShortcutsSummary,
-              onTap: () => showShortcutsDialog(context),
-            ),
-        ]),
-        const SizedBox(height: 20),
-        section(tr.settingsGroupSystem, [
-          if (!Host.isWeb)
-            _SettingsRow(
-              icon: Icons.battery_saver_outlined,
-              title: tr.settingsPower,
-              summary: SystemTray.offered ? tr.settingsPowerSummaryTray : tr.settingsPowerSummary,
-              onTap: () => shell.open(const SettingsPowerPage(), location: Locations.settingsTopic('power')),
-            ),
-          _SettingsRow(
-            icon: Icons.info_outline_rounded,
-            title: tr.about,
-            summary: tr.aboutSummary,
-            onTap: () => shell.open(const SettingsAboutPage(), location: Locations.settingsTopic('about')),
-          ),
-        ]),
-      ],
+              _SettingsRow(
+                icon: Icons.settings_remote_rounded,
+                title: tr.connectTitle,
+                summary: tr.connectSummary,
+                onTap: () => shell.open(const ConnectPage(), location: Locations.settingsTopic('connect')),
+              ),
+              _SettingsRow(
+                icon: Icons.directions_car_rounded,
+                title: tr.androidAutoTitle,
+                summary: tr.androidAutoSummary,
+                onTap: () => shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
+              ),
+              if (hasKeyboardShortcuts)
+                _SettingsRow(
+                  icon: Icons.keyboard_outlined,
+                  title: tr.keyboardShortcuts,
+                  summary: tr.keyboardShortcutsSummary,
+                  onTap: () => showShortcutsDialog(context),
+                ),
+            ]),
+            const SizedBox(height: 20),
+            section(tr.settingsGroupSystem, [
+              if (!Host.isWeb)
+                _SettingsRow(
+                  icon: Icons.battery_saver_outlined,
+                  title: tr.settingsPower,
+                  summary: SystemTray.offered ? tr.settingsPowerSummaryTray : tr.settingsPowerSummary,
+                  onTap: () => shell.open(const SettingsPowerPage(), location: Locations.settingsTopic('power')),
+                ),
+              _SettingsRow(
+                icon: Icons.info_outline_rounded,
+                title: tr.about,
+                summary: tr.aboutSummary,
+                onTap: () => shell.open(const SettingsAboutPage(), location: Locations.settingsTopic('about')),
+              ),
+            ]),
+          ],
+        );
+      },
     );
   }
 }
@@ -603,8 +640,112 @@ class SettingsGroupPage extends StatelessWidget {
       title: group.label,
       crumbs: [_settingsCrumb],
       child: ListenableBuilder(
-        listenable: Listenable.merge([c.ytMusic, SpotifyAccount.instance, BetaFeatures.instance]),
-        builder: (context, _) => SettingsCard(
+        listenable: Listenable.merge([
+          c.ytMusic,
+          c.audio,
+          Appearance.instance,
+          LayoutPrefs.instance,
+          SpotifyAccount.instance,
+          BetaFeatures.instance,
+        ]),
+        builder: (context, _) {
+          // Expressive M3 Visual Hub for Sound & Look & Feel groups
+          if (group == SettingsGroup.sound) {
+            final audio = c.audio;
+            final activeFx = <String>[
+              if (audio.crossfeedActive) 'CROSSFEED',
+              if (audio.virtualSpeakersActive) 'VIRTUAL',
+              if (audio.monoActive) 'MONO',
+              if (audio.convolutionActive) 'ROOM EQ',
+            ];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (AudioEngine.supported || AudioEngine.webEffects) ...[
+                  VisualSettingCard(
+                    title: tr.equalizer,
+                    status: audio.eqEnabled
+                        ? '${eqPresetLabel(audio.eqPreset)} · ${audio.preamp.toStringAsFixed(1)} DB'
+                        : 'OFF',
+                    art: VisualCardArt.eqSliders,
+                    active: audio.eqEnabled && !audio.bitPerfect,
+                    onTap: () => shell.open(const EqualizerPage()),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                for (final s in group.sections) ...[
+                  () {
+                    final (status, art, active, compact) = switch (s) {
+                      SettingsTopic.dsp => (
+                        activeFx.isEmpty ? 'DSP & SPATIAL' : activeFx.join(', '),
+                        VisualCardArt.fxOutline,
+                        activeFx.isNotEmpty || audio.eqEnabled,
+                        false,
+                      ),
+                      SettingsTopic.advanced => (
+                        audio.bitPerfect ? 'BIT-PERFECT' : 'HI-FI · AUTO',
+                        VisualCardArt.soundwave,
+                        audio.bitPerfect,
+                        true,
+                      ),
+                      SettingsTopic.playback => (
+                        audio.crossfade ? 'CROSSFADE ${audio.crossfadeSeconds}S' : 'GAPLESS · AUTO',
+                        VisualCardArt.crossfade,
+                        audio.crossfade,
+                        true,
+                      ),
+                      _ => (s.summary, VisualCardArt.playback, false, true),
+                    };
+                    return VisualSettingCard(
+                      title: s.label,
+                      status: status,
+                      art: art,
+                      active: active,
+                      compact: compact,
+                      onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
+                    );
+                  }(),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            );
+          }
+
+          if (group == SettingsGroup.look) {
+            final npPreset = mobilePlayerPresetName() ?? playerPresetName() ?? 'CUSTOM';
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, s) in group.sections.indexed) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  () {
+                    final (status, art, active, compact) = switch (s) {
+                      SettingsTopic.nowPlaying => (npPreset, VisualCardArt.playerPhone, true, false),
+                      SettingsTopic.appearance => (
+                        Appearance.instance.theme.label,
+                        VisualCardArt.palette,
+                        true,
+                        false,
+                      ),
+                      SettingsTopic.lyrics => ('SYNCED & TRANSLATION', VisualCardArt.soundwave, false, true),
+                      SettingsTopic.layout => ('TABS · HOME · RAIL', VisualCardArt.crossfade, false, true),
+                      _ => (s.summary, VisualCardArt.playback, false, true),
+                    };
+                    return VisualSettingCard(
+                      title: s.label,
+                      status: status,
+                      art: art,
+                      active: active,
+                      compact: compact,
+                      onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
+                    );
+                  }(),
+                ],
+              ],
+            );
+          }
+
+          return SettingsCard(
           children: [
             for (final s in group.sections)
               if (s == SettingsTopic.account)
@@ -653,8 +794,9 @@ class SettingsGroupPage extends StatelessWidget {
                   summary: s.summary,
                   onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
                 ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }
