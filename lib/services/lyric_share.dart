@@ -172,25 +172,32 @@ abstract final class LyricVideo {
 
   static bool get supported => Host.isAndroid || ((Host.isWindows || Host.isLinux || Host.isMacOS) && Ffmpeg.available);
 
-  /// The ffmpeg arguments that make [out]: the frames listed in [list] (a concat file), audio from [audio] (a
-  /// path, or `pipe:0`) from [start] for [length].
+  /// The ffmpeg arguments that make [out]: the frames listed in [list] (a concat file), optional audio from [audio]
+  /// (a path, or `pipe:0`) from [start] for [length].
   static List<String> arguments({
     required String list,
-    required String audio,
+    String? audio,
     required Duration start,
     required Duration length,
     required String out,
+    bool stillImage = true,
   }) => [
     '-hide_banner', '-loglevel', 'error', '-y', //
     '-f', 'concat', '-safe', '0', '-i', list,
-    if (start > Duration.zero) ...['-ss', _seconds(start)],
-    '-t', _seconds(length),
-    '-i', audio,
-    '-map', '0:v:0', '-map', '1:a:0',
+    if (audio != null) ...[
+      if (start > Duration.zero) ...['-ss', _seconds(start)],
+      '-t', _seconds(length),
+      '-i', audio,
+      '-map', '0:v:0', '-map', '1:a:0',
+    ] else ...[
+      '-map', '0:v:0',
+    ],
     // fps in the filter (not -r) keeps each frame's duration, the last one's too.
-    '-vf', 'fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p',
-    '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'stillimage', '-crf', '20',
-    '-c:a', 'aac', '-b:a', '192k',
+    '-vf', 'fps=24,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p',
+    '-c:v', 'libx264', '-preset', 'veryfast',
+    if (stillImage) ...['-tune', 'stillimage'],
+    '-crf', '18',
+    if (audio != null) ...['-c:a', 'aac', '-b:a', '192k'],
     '-t', _seconds(length), '-movflags', '+faststart', out,
   ];
 
@@ -207,7 +214,7 @@ abstract final class LyricVideo {
 
   static String _seconds(Duration d) => (d.inMicroseconds / 1e6).toStringAsFixed(3);
 
-  /// Writes the video to [out]: [frames] (PNGs, each held for its duration) over the song's audio from [path] or
+  /// Writes the video to [out]: [frames] (PNGs, each held for its duration) over optional song audio from [path] or
   /// [source] (a stream), from [start] for [length].
   static Future<void> encode({
     required List<(Uint8List, Duration)> frames,
@@ -217,15 +224,28 @@ abstract final class LyricVideo {
     required Duration length,
     required String out,
   }) async {
-    assert((path == null) != (source == null), 'a path or a source');
+    assert(path == null || source == null, 'pass at most one of path or source');
     final work = await Directory.systemTemp.createTemp('riflay-lyric-video');
     try {
       final names = <(String, Duration)>[];
       final framePaths = <String>[];
+      // Deduplicate identical byte references (e.g. looped Live Poster frames) so disk writes stay tiny & fast.
+      final written = <Uint8List, (String, String)>{};
+      var uniqueIdx = 0;
       for (var i = 0; i < frames.length; i++) {
-        final name = 'f$i.png';
-        final full = p.join(work.path, name);
-        await File(full).writeAsBytes(frames[i].$1);
+        final bytes = frames[i].$1;
+        final cached = written[bytes];
+        final String name;
+        final String full;
+        if (cached != null) {
+          name = cached.$1;
+          full = cached.$2;
+        } else {
+          name = 'f${uniqueIdx++}.png';
+          full = p.join(work.path, name);
+          await File(full).writeAsBytes(bytes);
+          written[bytes] = (name, full);
+        }
         names.add((name, frames[i].$2));
         framePaths.add(full);
       }
@@ -244,7 +264,7 @@ abstract final class LyricVideo {
         await _androidEncoder.invokeMethod<String>('encode', {
           'frames': framePaths,
           'durationsMs': [for (final (_, d) in frames) d.inMilliseconds],
-          'audioPath': audioPath,
+          'audioPath': ?audioPath,
           'startMs': start.inMilliseconds,
           'lengthMs': length.inMilliseconds,
           'outPath': out,
@@ -254,9 +274,17 @@ abstract final class LyricVideo {
       final ffmpeg = await Ffmpeg.executable();
       final list = p.join(work.path, 'frames.txt');
       await File(list).writeAsString(concatList(names));
+      final hasAudio = path != null || source != null;
       final process = await Process.start(
         ffmpeg,
-        arguments(list: list, audio: path ?? 'pipe:0', start: start, length: length, out: out),
+        arguments(
+          list: list,
+          audio: hasAudio ? (path ?? 'pipe:0') : null,
+          start: start,
+          length: length,
+          out: out,
+          stillImage: written.length <= 4,
+        ),
       );
       final errors = process.stderr.transform(const SystemEncoding().decoder).join();
       if (source != null) {

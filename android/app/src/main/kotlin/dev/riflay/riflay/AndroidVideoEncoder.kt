@@ -39,7 +39,7 @@ class AndroidVideoEncoder(messenger: BinaryMessenger) {
             val outPath = call.argument<String>("outPath")
 
             if (frames.isNullOrEmpty() || durationsMs == null || frames.size != durationsMs.size ||
-                audioPath.isNullOrEmpty() || outPath.isNullOrEmpty() || lengthMs <= 0L
+                outPath.isNullOrEmpty() || lengthMs <= 0L
             ) {
                 result.error("bad-args", "Missing or invalid encode arguments", null)
                 return@setMethodCallHandler
@@ -50,7 +50,7 @@ class AndroidVideoEncoder(messenger: BinaryMessenger) {
                     encodeMp4(
                         framePaths = frames,
                         durationsMs = durationsMs.map { it.toLong() },
-                        audioPath = audioPath,
+                        audioPath = audioPath?.takeIf { it.isNotEmpty() },
                         startUs = startMs * 1000L,
                         lengthUs = lengthMs * 1000L,
                         outPath = outPath,
@@ -67,39 +67,44 @@ class AndroidVideoEncoder(messenger: BinaryMessenger) {
     private fun encodeMp4(
         framePaths: List<String>,
         durationsMs: List<Long>,
-        audioPath: String,
+        audioPath: String?,
         startUs: Long,
         lengthUs: Long,
         outPath: String,
     ) {
         val firstBmp = BitmapFactory.decodeFile(framePaths.first())
             ?: throw IllegalStateException("Could not decode first frame")
-        val maxDim = 720
+        val maxDim = 1920
         val scale = min(1.0, maxDim.toDouble() / maxOf(firstBmp.width, firstBmp.height).toDouble())
         val width = ((firstBmp.width * scale).toInt() and 1.inv()).coerceAtLeast(16)
         val height = ((firstBmp.height * scale).toInt() and 1.inv()).coerceAtLeast(16)
         firstBmp.recycle()
 
-        val fps = 15
+        val fps = 24
         val frameStepUs = 1_000_000L / fps
 
-        // Prepare audio source (direct AAC passthrough or transcode to AAC).
-        val extractor = MediaExtractor()
-        extractor.setDataSource(audioPath)
+        // Prepare optional audio source (direct AAC passthrough or transcode to AAC).
+        val extractor: MediaExtractor? = if (audioPath != null && File(audioPath).exists()) {
+            MediaExtractor().apply { setDataSource(audioPath) }
+        } else {
+            null
+        }
         var audioTrackIdx = -1
         var audioFormat: MediaFormat? = null
-        for (i in 0 until extractor.trackCount) {
-            val fmt = extractor.getTrackFormat(i)
-            val mime = fmt.getString(MediaFormat.KEY_MIME) ?: ""
-            if (mime.startsWith("audio/")) {
-                audioTrackIdx = i
-                audioFormat = fmt
-                break
+        if (extractor != null) {
+            for (i in 0 until extractor.trackCount) {
+                val fmt = extractor.getTrackFormat(i)
+                val mime = fmt.getString(MediaFormat.KEY_MIME) ?: ""
+                if (mime.startsWith("audio/")) {
+                    audioTrackIdx = i
+                    audioFormat = fmt
+                    break
+                }
             }
         }
         val audioMime = audioFormat?.getString(MediaFormat.KEY_MIME) ?: ""
-        val passthroughAudio = audioTrackIdx >= 0 && audioMime == MediaFormat.MIMETYPE_AUDIO_AAC
-        val transcodedAudio = if (audioTrackIdx >= 0 && !passthroughAudio && audioFormat != null) {
+        val passthroughAudio = extractor != null && audioTrackIdx >= 0 && audioMime == MediaFormat.MIMETYPE_AUDIO_AAC
+        val transcodedAudio = if (extractor != null && audioTrackIdx >= 0 && !passthroughAudio && audioFormat != null) {
             transcodeAudioToAac(extractor, audioTrackIdx, audioFormat, startUs, lengthUs)
         } else {
             null
@@ -107,7 +112,7 @@ class AndroidVideoEncoder(messenger: BinaryMessenger) {
 
         val videoFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            setInteger(MediaFormat.KEY_BIT_RATE, 2_800_000)
+            setInteger(MediaFormat.KEY_BIT_RATE, 8_000_000)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
@@ -198,7 +203,7 @@ class AndroidVideoEncoder(messenger: BinaryMessenger) {
 
             // Mux audio track now that muxer is started.
             if (muxerStarted && audioMuxTrack >= 0) {
-                if (passthroughAudio) {
+                if (passthroughAudio && extractor != null) {
                     extractor.selectTrack(audioTrackIdx)
                     extractor.seekTo(startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
                     val sampleBuf = ByteBuffer.allocate(256 * 1024)
@@ -240,7 +245,7 @@ class AndroidVideoEncoder(messenger: BinaryMessenger) {
             try { encoder.release() } catch (_: Throwable) {}
             try { if (muxerStarted) muxer.stop() } catch (_: Throwable) {}
             try { muxer.release() } catch (_: Throwable) {}
-            try { extractor.release() } catch (_: Throwable) {}
+            try { extractor?.release() } catch (_: Throwable) {}
         }
     }
 

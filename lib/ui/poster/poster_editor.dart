@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
@@ -7,12 +8,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/track.dart';
 import '../../services/language.dart';
-import '../../services/live_gif.dart';
 import '../../services/layout_prefs.dart';
+import '../../services/lyric_share.dart';
+import '../../services/youtube_audio_source.dart';
 import '../../platform/background.dart';
 import '../../services/subject_cutout.dart';
 import '../card_export.dart';
@@ -355,7 +359,7 @@ class _Knob {
 }
 
 /// The steps a poster is made in, one tab each.
-enum _Step { photo, songs, layout, decor, layers, canvas }
+enum _Step { photo, songs, sound, layout, decor, layers, canvas }
 
 class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderStateMixin {
   final _poster = GlobalKey();
@@ -414,6 +418,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   bool _makingGif = false;
   double? _gifProgress;
   String _gifStatus = '';
+  Track? _backsoundTrack;
+  Duration _backsoundStart = Duration.zero;
+  int _videoDurationSec = 15;
   PosterPreset _preset = PosterPreset.scatter;
 
   /// "Riflay" at the foot of the poster; off on request.
@@ -670,6 +677,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
         PosterItem(t, at: const Offset(0.5, 0.5), progress: 0.2 + _random.nextDouble() * 0.6),
       );
     }
+    _backsoundTrack = widget.songs.firstOrNull;
     _apply(PosterPreset.scatter);
     unawaited(_checkDraft());
     SubjectCutout.picked().then((m) {
@@ -914,44 +922,128 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   });
 
   String get _fileName => 'Riflay Poster ${DateTime.now().millisecondsSinceEpoch}.png';
-  String get _gifFileName => 'Riflay Live Poster ${DateTime.now().millisecondsSinceEpoch}.gif';
+  String get _mp4FileName => 'Riflay Story ${DateTime.now().millisecondsSinceEpoch}.mp4';
 
-  /// Captures a 20-frame seamless looping GIF of the Live Poster (works on all platforms).
-  Future<Uint8List> _renderGif() async {
+  /// Renders a crisp 1080p HD MP4 ready for Instagram Stories, with optional Backsound audio.
+  Future<void> _exportMp4({required bool share}) async {
+    if (_items.isEmpty || _makingGif) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (!LyricVideo.supported) {
+      messenger.showSnackBar(const SnackBar(content: Text('Export video MP4 tidak didukung di platform ini.')));
+      return;
+    }
     if (_play.isAnimating) setState(_play.stop);
     if (_selected != null) {
       setState(() => _selected = null);
       await Future<void>.delayed(_pickFade);
       await WidgetsBinding.instance.endOfFrame;
     }
+    if (!mounted) return;
     setState(() {
       _makingGif = true;
       _gifProgress = 0;
-      _gifStatus = 'Menyiapkan Live Poster…';
+      _gifStatus = 'Menyiapkan video HD…';
     });
+    File? tempOut;
     try {
       final width = _poster.currentContext?.size?.width ?? 360;
-      final ratio = (540 / width).clamp(1.0, 2.0);
-      const count = 20;
-      final frames = <(Uint8List, int)>[];
-      for (var i = 0; i < count; i++) {
-        if (!mounted) throw StateError('Closed');
+      final targetWidth = math.min(_shape.pixelsWide, 1080);
+      final ratio = (targetWidth / width).clamp(2.0, 6.0);
+      final totalDuration = Duration(seconds: _videoDurationSec);
+      final frames = <(Uint8List, Duration)>[];
+
+      if (_livePoster) {
+        // Capture 1 seamless 24-frame 3D loop (2.4s) at Full HD, then repeat references across totalDuration.
+        const count = 24;
+        const frameDur = Duration(milliseconds: 100);
+        final loopFrames = <Uint8List>[];
+        for (var i = 0; i < count; i++) {
+          if (!mounted) throw StateError('Closed');
+          setState(() {
+            _liveCapturePhase = (i / count) * math.pi * 2;
+            _gifProgress = (i + 1) / (count + 6);
+            _gifStatus = 'Merender frame HD ${i + 1}/$count…';
+          });
+          await WidgetsBinding.instance.endOfFrame;
+          loopFrames.add(await renderCard(_poster, pixelRatio: ratio));
+        }
+        var elapsed = Duration.zero;
+        var idx = 0;
+        while (elapsed < totalDuration) {
+          final remaining = totalDuration - elapsed;
+          final d = remaining < frameDur ? remaining : frameDur;
+          frames.add((loopFrames[idx % loopFrames.length], d));
+          elapsed += d;
+          idx++;
+        }
+      } else {
+        // Static poster (or motion end state) at crisp 1080p HD — single capture, instant!
         setState(() {
-          _liveCapturePhase = (i / count) * math.pi * 2;
-          _gifProgress = (i + 1) / (count + 4);
-          _gifStatus = 'Merender frame ${i + 1}/$count…';
+          _gifProgress = 0.35;
+          _gifStatus = 'Mengambil gambar Full HD…';
         });
         await WidgetsBinding.instance.endOfFrame;
-        frames.add((await renderCard(_poster, pixelRatio: ratio), 10));
+        final still = await renderCard(_poster, pixelRatio: ratio);
+        frames.add((still, totalDuration));
       }
+
+      if (!mounted) throw StateError('Closed');
+      setState(() {
+        _gifProgress = null;
+        _gifStatus = _backsoundTrack != null ? 'Menggabungkan audio & video MP4…' : 'Mengemas video MP4 HD…';
+      });
+
+      final c = PlayerScope.read(context);
+      final t = _backsoundTrack;
+      String? audioPath;
+      YoutubeAudioSource? audioSource;
+      var audioStart = _backsoundStart;
+      if (t != null) {
+        final local = t.path != null && t.extensionId == null ? t : c.downloadedCopy(t);
+        audioPath = local?.path;
+        if (audioPath == null && t.videoId != null) {
+          audioSource = YoutubeAudioSource(t.videoId!, yt: c.youtube.client, aac: true);
+        }
+        if (local != null) audioStart += local.start ?? Duration.zero;
+      }
+
+      final dir = Directory(p.join((await getTemporaryDirectory()).path, 'shared'))..createSync(recursive: true);
+      final outPath = p.join(dir.path, _mp4FileName);
+      tempOut = File(outPath);
+
+      await LyricVideo.encode(
+        frames: frames,
+        path: audioPath,
+        source: audioSource,
+        start: audioStart,
+        length: totalDuration,
+        out: outPath,
+      );
+
+      if (!mounted) return;
+      if (share) {
+        final shared = await shareFile(
+          context,
+          outPath,
+          caption: tr.posterCaption,
+          subject: 'Riflay Story',
+          mime: 'video/mp4',
+        );
+        if (!shared && mounted) {
+          await saveVideoFile(context, outPath, _mp4FileName);
+        }
+      } else {
+        await saveVideoFile(context, outPath, _mp4FileName);
+      }
+    } catch (e) {
+      debugPrint('Poster MP4 export failed: $e');
       if (mounted) {
-        setState(() {
-          _gifProgress = null;
-          _gifStatus = 'Mengemas Live GIF…';
-        });
+        messenger.showSnackBar(SnackBar(content: Text('Gagal membuat video MP4: $e')));
       }
-      return await LiveGif.encode(frames, maxWidth: 540);
     } finally {
+      if (!share && tempOut != null) {
+        tempOut.delete().ignore();
+      }
       if (mounted) {
         setState(() {
           _liveCapturePhase = null;
@@ -974,13 +1066,13 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       await WidgetsBinding.instance.endOfFrame;
     }
     final width = _poster.currentContext?.size?.width ?? 360;
-    return renderCard(_poster, pixelRatio: _shape.pixelsWide / width);
+    return renderCard(_poster, pixelRatio: (_shape.pixelsWide / width).clamp(2.0, 6.0));
   }
 
   Future<void> _openExportSheet() async {
     if (_items.isEmpty || _makingGif) return;
-    var asGif = _livePoster;
-    final action = await showModalBottomSheet<({bool gif, bool share})>(
+    var asVideo = _livePoster || _backsoundTrack != null;
+    final action = await showModalBottomSheet<({bool video, bool share, bool pickSound})>(
       context: context,
       showDragHandle: true,
       useSafeArea: true,
@@ -1064,6 +1156,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           const SizedBox(height: 2),
                           Text(
                             subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: text.bodySmall?.copyWith(
                               color: (selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant)
                                   .withValues(alpha: 0.85),
@@ -1076,6 +1170,10 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 ),
               );
             }
+
+            final soundLabel = _backsoundTrack == null
+                ? 'Tanpa backsound · $_videoDurationSec dtk'
+                : '🎵 ${_backsoundTrack!.title}';
 
             return Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
@@ -1100,7 +1198,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           children: [
                             Text('Export Poster', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                             Text(
-                              '${_shape.label} · ${_shape.pixelsWide} px · Pilih format & aksi',
+                              '${_shape.label} · ${_shape.pixelsWide} px · Siap Story IG',
                               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ],
@@ -1108,34 +1206,65 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
                       formatCard(
-                        selected: !asGif,
+                        selected: !asVideo,
                         icon: Icons.image_outlined,
                         title: 'Gambar PNG',
-                        subtitle: 'Statis · Resolusi HD',
+                        subtitle: 'Statis · Full HD',
                         badge: 'PNG',
-                        onTap: () => setModalState(() => asGif = false),
+                        onTap: () => setModalState(() => asVideo = false),
                       ),
                       const SizedBox(width: 10),
                       formatCard(
-                        selected: asGif,
-                        icon: Icons.motion_photos_on_rounded,
-                        title: 'Live Poster',
-                        subtitle: 'Animasi · Loop GIF',
-                        badge: 'GIF',
-                        onTap: () => setModalState(() => asGif = true),
+                        selected: asVideo,
+                        icon: Icons.movie_creation_outlined,
+                        title: 'Video MP4',
+                        subtitle: soundLabel,
+                        badge: 'HD MP4',
+                        onTap: () => setModalState(() => asVideo = true),
                       ),
                     ],
                   ),
+                  if (asVideo) ...[
+                    const SizedBox(height: 10),
+                    Material(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(14),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => Navigator.pop(ctx, (video: true, share: false, pickSound: true)),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          child: Row(
+                            children: [
+                              Icon(Icons.music_note_rounded, size: 18, color: scheme.primary),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _backsoundTrack == null
+                                      ? 'Tambahkan Backsound untuk Story'
+                                      : 'Backsound: ${_backsoundTrack!.title} · $_videoDurationSec dtk',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              Text('Atur', style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   Row(
                     children: [
                       Expanded(
                         child: FilledButton.tonalIcon(
-                          onPressed: () => Navigator.pop(ctx, (gif: asGif, share: false)),
+                          onPressed: () => Navigator.pop(ctx, (video: asVideo, share: false, pickSound: false)),
                           icon: const Icon(Icons.download_rounded),
                           label: Text(tr.save),
                           style: FilledButton.styleFrom(
@@ -1147,7 +1276,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       const SizedBox(width: 10),
                       Expanded(
                         child: FilledButton.icon(
-                          onPressed: () => Navigator.pop(ctx, (gif: asGif, share: true)),
+                          onPressed: () => Navigator.pop(ctx, (video: asVideo, share: true, pickSound: false)),
                           icon: const Icon(Icons.ios_share_rounded),
                           label: Text(tr.share),
                           style: FilledButton.styleFrom(
@@ -1166,12 +1295,15 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       },
     );
     if (action == null || !mounted) return;
-    if (action.gif) {
-      if (action.share) {
-        await shareCard(context, _renderGif, _gifFileName, caption: tr.posterCaption, subject: 'Riflay Live Poster');
-      } else {
-        await saveCard(context, _renderGif, _gifFileName);
-      }
+    if (action.pickSound) {
+      setState(() {
+        _step = _Step.sound;
+        _selected = null;
+      });
+      return;
+    }
+    if (action.video) {
+      await _exportMp4(share: action.share);
     } else {
       if (action.share) {
         await shareCard(context, _render, _fileName, caption: tr.posterCaption, subject: 'Riflay');
@@ -1330,6 +1462,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                                             switch (_step) {
                                               _Step.photo => tr.posterPhoto,
                                               _Step.songs => tr.posterSongs,
+                                              _Step.sound => 'Backsound',
                                               _Step.layout => tr.posterLayout,
                                               _Step.decor => tr.posterDecor,
                                               _Step.layers => tr.posterLayers,
@@ -1528,6 +1661,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     destinations: [
       NavigationRailDestination(icon: const Icon(Icons.image_outlined), label: Text(tr.posterPhoto)),
       NavigationRailDestination(icon: const Icon(Icons.library_music_outlined), label: Text(tr.posterSongs)),
+      const NavigationRailDestination(icon: Icon(Icons.music_note_rounded), label: Text('Audio')),
       NavigationRailDestination(icon: const Icon(Icons.auto_awesome_mosaic_outlined), label: Text(tr.posterLayout)),
       NavigationRailDestination(icon: const Icon(Icons.auto_awesome_outlined), label: Text(tr.posterDecor)),
       NavigationRailDestination(icon: const Icon(Icons.layers_outlined), label: Text(tr.posterLayers)),
@@ -2198,21 +2332,64 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
 
   // The steps ----------------------------------------------------------------------------------------------------
 
-  /// The steps, in the order a poster is made: big, labelled, one at a time.
-  Widget _stepTabs() => NavigationBar(
-    height: 64,
-    selectedIndex: _step.index,
-    onDestinationSelected: (i) => setState(() => _step = _Step.values[i]),
-    labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-    destinations: [
-      NavigationDestination(icon: const Icon(Icons.image_outlined), label: tr.posterPhoto),
-      NavigationDestination(icon: const Icon(Icons.library_music_outlined), label: tr.posterSongs),
-      NavigationDestination(icon: const Icon(Icons.auto_awesome_mosaic_outlined), label: tr.posterLayout),
-      NavigationDestination(icon: const Icon(Icons.auto_awesome_outlined), label: tr.posterDecor),
-      NavigationDestination(icon: const Icon(Icons.layers_outlined), label: tr.posterLayers),
-      NavigationDestination(icon: const Icon(Icons.aspect_ratio_rounded), label: tr.posterCanvas),
-    ],
-  );
+  /// The steps, in the order a poster is made: horizontally scrollable M3 pill tabs so 7 steps stay crisp on phones.
+  Widget _stepTabs() {
+    final scheme = Theme.of(context).colorScheme;
+    final items = <(_Step, IconData, String)>[
+      (_Step.photo, Icons.image_outlined, tr.posterPhoto),
+      (_Step.songs, Icons.library_music_outlined, tr.posterSongs),
+      (_Step.sound, Icons.music_note_rounded, 'Audio'),
+      (_Step.layout, Icons.auto_awesome_mosaic_outlined, tr.posterLayout),
+      (_Step.decor, Icons.auto_awesome_outlined, tr.posterDecor),
+      (_Step.layers, Icons.layers_outlined, tr.posterLayers),
+      (_Step.canvas, Icons.aspect_ratio_rounded, tr.posterCanvas),
+    ];
+    return Material(
+      color: scheme.surfaceContainer,
+      child: SizedBox(
+        height: 62,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 6),
+          itemBuilder: (context, i) {
+            final (step, icon, label) = items[i];
+            final active = _step == step;
+            return Material(
+              color: active ? scheme.secondaryContainer : Colors.transparent,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() => _step = step),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 19,
+                        color: active ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                          color: active ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 
   Widget _stepPanel() => Padding(
     key: ValueKey(_step),
@@ -2220,12 +2397,172 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     child: switch (_step) {
       _Step.photo => _photoStep(),
       _Step.songs => _songsStep(),
+      _Step.sound => _soundStep(),
       _Step.layout => _layoutStep(),
       _Step.decor => _decorStep(),
       _Step.layers => _layersStep(),
       _Step.canvas => _canvasStep(),
     },
   );
+
+  String _mmss(Duration d) {
+    final s = d.inSeconds.clamp(0, 36000);
+    final m = s ~/ 60;
+    final rem = s % 60;
+    return '$m:${rem.toString().padLeft(2, '0')}';
+  }
+
+  Widget _soundStep() {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final track = _backsoundTrack;
+    final trackDur = track?.duration ?? const Duration(minutes: 3);
+    final maxStartSec = math.max(0, trackDur.inSeconds - _videoDurationSec);
+    final clampedStartSec = _backsoundStart.inSeconds.clamp(0, maxStartSec);
+    if (clampedStartSec != _backsoundStart.inSeconds) {
+      _backsoundStart = Duration(seconds: clampedStartSec);
+    }
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 12),
+      children: [
+        // Selected Backsound card
+        Material(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                if (track != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Artwork(track: track, size: 42),
+                  )
+                else
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(Icons.music_off_rounded, color: scheme.onSurfaceVariant, size: 20),
+                  ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        track?.title ?? 'Tanpa Backsound',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        track != null
+                            ? (track.artist.isEmpty ? 'Audio MP4 Story' : track.artist)
+                            : 'Pilih lagu untuk video MP4 IG Story',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  onPressed: () async {
+                    final picked = await _pickSong();
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _backsoundTrack = picked;
+                        _backsoundStart = Duration.zero;
+                      });
+                    }
+                  },
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                    minimumSize: const Size(0, 34),
+                  ),
+                  child: Text(track == null ? 'Pilih' : 'Ganti'),
+                ),
+                if (track != null) ...[
+                  const SizedBox(width: 4),
+                  IconButton(
+                    tooltip: 'Hapus backsound',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() => _backsoundTrack = null),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (_items.length > 1) ...[
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final item in _items) ...[
+                  ChoiceChip(
+                    selected: track?.id == item.track.id,
+                    label: Text(item.track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onSelected: (_) => setState(() {
+                      _backsoundTrack = item.track;
+                      _backsoundStart = Duration.zero;
+                    }),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Text('Durasi MP4', style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+            const Spacer(),
+            for (final sec in const [5, 10, 15, 30]) ...[
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: ChoiceChip(
+                  selected: _videoDurationSec == sec,
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
+                  label: Text('${sec}d'),
+                  onSelected: (_) => setState(() => _videoDurationSec = sec),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (track != null && maxStartSec > 0) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text('Potongan audio', style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Text(
+                '${_mmss(_backsoundStart)} → ${_mmss(_backsoundStart + Duration(seconds: _videoDurationSec))}',
+                style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          Slider(
+            value: clampedStartSec.toDouble(),
+            min: 0,
+            max: maxStartSec.toDouble(),
+            onChanged: (v) => setState(() => _backsoundStart = Duration(seconds: v.round())),
+          ),
+        ],
+      ],
+    );
+  }
 
   Widget _liveLabel(String text) {
     final scheme = Theme.of(context).colorScheme;

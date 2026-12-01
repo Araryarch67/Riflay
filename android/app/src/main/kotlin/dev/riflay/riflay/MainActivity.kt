@@ -80,17 +80,34 @@ class MainActivity : AudioServiceActivity() {
         PlayerWidget.attach(applicationContext, flutterEngine)
         // Share: Android's own share sheet (messaging apps, Nearby Share…) with the song's name and link.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "riflay/gallery").setMethodCallHandler { call, result ->
-            if (call.method != "saveImage") return@setMethodCallHandler result.notImplemented()
-            val bytes = call.argument<ByteArray>("bytes")
-            val name = call.argument<String>("name")
-            if (bytes == null || name.isNullOrBlank()) {
-                return@setMethodCallHandler result.error("bad-args", "bytes and name are required", null)
-            }
-            try {
-                val savedName = saveImageToGallery(bytes, name)
-                result.success(savedName)
-            } catch (e: Exception) {
-                result.error("save-failed", e.message, null)
+            when (call.method) {
+                "saveImage" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val name = call.argument<String>("name")
+                    if (bytes == null || name.isNullOrBlank()) {
+                        return@setMethodCallHandler result.error("bad-args", "bytes and name are required", null)
+                    }
+                    try {
+                        val savedName = saveImageToGallery(bytes, name)
+                        result.success(savedName)
+                    } catch (e: Exception) {
+                        result.error("save-failed", e.message, null)
+                    }
+                }
+                "saveVideo" -> {
+                    val path = call.argument<String>("path")
+                    val name = call.argument<String>("name")
+                    if (path.isNullOrBlank() || name.isNullOrBlank()) {
+                        return@setMethodCallHandler result.error("bad-args", "path and name are required", null)
+                    }
+                    try {
+                        val savedName = saveVideoToGallery(java.io.File(path), name)
+                        result.success(savedName)
+                    } catch (e: Exception) {
+                        result.error("save-failed", e.message, null)
+                    }
+                }
+                else -> result.notImplemented()
             }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "riflay/share").setMethodCallHandler { call, result ->
@@ -243,6 +260,39 @@ class MainActivity : AudioServiceActivity() {
         file.writeBytes(bytes)
         MediaScannerConnection.scanFile(applicationContext, arrayOf(file.absolutePath), arrayOf(mimeType), null)
         return "Pictures/Riflay/$fileName"
+    }
+
+    private fun saveVideoToGallery(source: java.io.File, fileName: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Riflay")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val resolver = applicationContext.contentResolver
+            val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("MediaStore video insert returned null")
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    source.inputStream().use { it.copyTo(out) }
+                } ?: throw IllegalStateException("Could not open MediaStore video stream")
+                values.clear()
+                values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            return "Movies/Riflay/$fileName"
+        }
+        @Suppress("DEPRECATION")
+        val movies = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
+        val dir = java.io.File(movies, "Riflay").apply { mkdirs() }
+        val file = java.io.File(dir, fileName)
+        source.copyTo(file, overwrite = true)
+        MediaScannerConnection.scanFile(applicationContext, arrayOf(file.absolutePath), arrayOf("video/mp4"), null)
+        return "Movies/Riflay/$fileName"
     }
 
     // The activity is recreated when see-through turns on or off: a search's lock goes with the old one.

@@ -91,6 +91,39 @@ String _mimeFor(String fileName) {
   return 'image/png';
 }
 
+/// Saves an already-encoded MP4 video file to the device's Gallery (`Movies/Riflay` on Android via MediaStore,
+/// `Videos/Riflay` or `Pictures/Riflay` on desktop).
+Future<String?> saveVideoFile(
+  BuildContext context,
+  String filePath,
+  String fileName, {
+  bool quiet = false,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    if (Host.isAndroid) {
+      try {
+        final saved = await _galleryChannel.invokeMethod<String>('saveVideo', {'path': filePath, 'name': fileName});
+        if (saved != null && saved.isNotEmpty) {
+          if (!quiet) messenger.showSnackBar(SnackBar(content: Text(tr.savedFile(saved))));
+          return saved;
+        }
+      } on MissingPluginException {
+        // Fallback for unit/widget tests without Android native channel.
+      }
+    }
+    final dir = await _preferredSaveDir();
+    final dest = File(p.join(dir.path, fileName));
+    await File(filePath).copy(dest.path);
+    if (!quiet) messenger.showSnackBar(SnackBar(content: Text(tr.savedFile(p.basename(dest.path)))));
+    return p.basename(dest.path);
+  } catch (e) {
+    debugPrint('Saving a video failed: $e');
+    messenger.showSnackBar(SnackBar(content: Text(tr.couldntSaveImage)));
+    return null;
+  }
+}
+
 /// Opens the Android system share sheet for an existing file (such as an encoded MP4 video).
 Future<bool> shareFile(
   BuildContext context,
