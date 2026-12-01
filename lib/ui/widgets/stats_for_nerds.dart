@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart' show UriAudioSource;
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/track.dart';
@@ -159,23 +160,30 @@ class _DetailStatsSheetState extends State<_DetailStatsSheet> {
   String? _reportFor;
   bool _measuring = false;
 
-  void _measure(Track track) {
-    if (_reportFor == track.id) return;
-    _reportFor = track.id;
+  void _measure(Track track, {String? mergedPath}) {
+    final effectivePath = mergedPath ?? AudioAnalysis.fileOf(track);
+    final reportKey = '${track.id}|${effectivePath ?? ''}';
+    if (_reportFor == reportKey) return;
+    _reportFor = reportKey;
     _report = null;
     _measuring = false;
-    if ((AudioAnalysis.fileOf(track) == null && track.videoId == null) || !AudioAnalysis.supported) return;
+    if ((effectivePath == null && track.videoId == null) || !AudioAnalysis.supported) return;
     _measuring = true;
+    // When Smart Merge plays a local lossless file for a YouTube Music song, measure that
+    // actual local file instead of the lossy YouTube stream so the spectrogram reflects the real audio.
+    final target = effectivePath != null && AudioAnalysis.fileOf(track) == null
+        ? track.copyWith(uri: Uri.file(effectivePath))
+        : track;
     // A stream is fetched once more to be measured, where prefetching is allowed (not on mobile data).
-    AudioAnalysis.of(track, spectrogram: true, streams: true)
+    AudioAnalysis.of(target, spectrogram: true, streams: true)
         .then((r) {
-          if (mounted && _reportFor == track.id) {
+          if (mounted && _reportFor == reportKey) {
             _report = r;
             _refresh();
           }
         }, onError: (Object e) => debugPrint('Measuring ${track.title}: $e'))
         .whenComplete(() {
-          if (mounted && _reportFor == track.id) {
+          if (mounted && _reportFor == reportKey) {
             _measuring = false;
             _refresh();
           }
@@ -258,7 +266,9 @@ class _DetailStatsSheetState extends State<_DetailStatsSheet> {
     final c = PlayerScope.read(context);
     final trackId = c.currentTrack?.id;
     try {
-      if (c.currentTrack case final t?) _measure(t);
+      final source = c.player.sequenceState.currentSource;
+      final mergedPath = source is UriAudioSource && source.uri.isScheme('file') ? source.uri.toFilePath() : null;
+      if (c.currentTrack case final t?) _measure(t, mergedPath: mergedPath);
       final audio = c.audio;
       final path = await audio.signalPath();
       if (!mounted || c.currentTrack?.id != trackId) return;
