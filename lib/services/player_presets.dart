@@ -329,11 +329,11 @@ class PlayerPreset {
 
   static const all = [classic, stacked, liquidStacked, kawaii, liquidKawaii];
 
-  // Mobile Media Player-only presets (inspired by Mochy Music & modern audiophile players).
-  // Applying these only restyles Now Playing without overwriting Home, Tab Bar, or Album layout.
+  // Mobile Media Player-only presets: applying these only restyles Now Playing
+  // without overwriting Home, Tab Bar, or Album layout.
 
-  static const mochyFlagship = PlayerPreset(
-    name: 'Mochy Flagship',
+  static const aurora = PlayerPreset(
+    name: 'Aurora',
     note: 'Full-bleed blurred artwork, glass Pill play button, thick bar & chips dock',
     playerOnly: true,
     cover: PlayerCover.background,
@@ -354,8 +354,8 @@ class PlayerPreset {
     badge: QualityBadgePlace.timeRow,
   );
 
-  static const mochyGlass = PlayerPreset(
-    name: 'Mochy Glass',
+  static const prism = PlayerPreset(
+    name: 'Prism',
     note: 'Floating square cover over blurred backdrop with full Liquid Glass controls & wavy bar',
     playerOnly: true,
     cover: PlayerCover.square,
@@ -376,8 +376,8 @@ class PlayerPreset {
     badge: QualityBadgePlace.timeRow,
   );
 
-  static const mochyMinimal = PlayerPreset(
-    name: 'Mochy Minimal',
+  static const zen = PlayerPreset(
+    name: 'Zen',
     note: 'Clean square artwork, flat thin seek line, plain icons & focused 3-line lyrics',
     playerOnly: true,
     cover: PlayerCover.square,
@@ -514,9 +514,9 @@ class PlayerPreset {
   );
 
   static const mobilePlayerPresets = [
-    mochyFlagship,
-    mochyGlass,
-    mochyMinimal,
+    aurora,
+    prism,
+    zen,
     vinylStudio,
     waveformPro,
     oledBlack,
