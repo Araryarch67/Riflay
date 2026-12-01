@@ -32,21 +32,22 @@ static void my_application_activate(GApplication* application) {
   // intro and the app both draw their own chrome, including resize handles.
   GtkStyleContext* style = gtk_widget_get_style_context(GTK_WIDGET(window));
   gtk_style_context_add_class(style, "riflay-window");
+  GdkScreen* screen = gtk_window_get_screen(window);
   g_autoptr(GtkCssProvider) chrome = gtk_css_provider_new();
   gtk_css_provider_load_from_data(
       chrome,
       "window.riflay-window, window.riflay-window decoration {"
-      "  background: transparent; border: none; box-shadow: none;"
+      "  background: transparent; border: none; box-shadow: none; margin: 0;"
       "}", -1, nullptr);
-  gtk_style_context_add_provider(style, GTK_STYLE_PROVIDER(chrome),
-                                 GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  gtk_style_context_add_provider_for_screen(
+      screen, GTK_STYLE_PROVIDER(chrome),
+      GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 
   gtk_window_set_default_size(window, 1280, 800);
 
   // An alpha channel, so Settings › Appearance › Window opacity can let the
   // desktop show through (and a compositor blur it). The app paints its own
   // background, opaque unless that setting is below 100%.
-  GdkScreen* screen = gtk_window_get_screen(window);
   GdkVisual* rgba = gdk_screen_get_rgba_visual(screen);
   if (rgba != nullptr && gdk_screen_is_composited(screen)) {
     gtk_widget_set_visual(GTK_WIDGET(window), rgba);

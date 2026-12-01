@@ -178,10 +178,10 @@ Future<void> _showWindow(Size? size) async {
   if (!hasNativeWindow) return;
   const minimum = Size(320, 420);
   final appSize = size ?? const Size(1280, 820);
-  // On Windows the intro uses a small, frameless window. On Linux it uses the
+  // On Windows and macOS the intro uses a small, frameless window. On Linux it uses the
   // app's own window so the compositor can keep the same mapped surface.
   final splash = SplashWindow.wanted;
-  final smallSplash = splash && Host.isWindows;
+  final smallSplash = splash && (Host.isWindows || Host.isMacOS);
   await windowManager.waitUntilReadyToShow(
     WindowOptions(
       title: appName,

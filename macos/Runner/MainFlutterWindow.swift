@@ -115,6 +115,28 @@ class MainFlutterWindow: NSWindow {
   // Behind the Flutter view; shown only while Settings > Appearance > Window opacity is below 100%.
   private let blur = NSVisualEffectView()
   private var globalHotkeys: MacGlobalHotkeys?
+  private var seeThrough = false
+  private var inSplash = false
+  private var savedStyleMask: NSWindow.StyleMask?
+
+  private func applyWindowAppearance(flutterViewController: FlutterViewController?) {
+    if inSplash {
+      isOpaque = false
+      backgroundColor = .clear
+      flutterViewController?.backgroundColor = .clear
+      blur.isHidden = true
+      hasShadow = false
+      level = .floating
+    } else {
+      level = .normal
+      hasShadow = true
+      isOpaque = !seeThrough
+      backgroundColor = seeThrough ? .clear : .windowBackgroundColor
+      flutterViewController?.backgroundColor = seeThrough ? .clear : .windowBackgroundColor
+      blur.isHidden = !seeThrough
+    }
+    invalidateShadow()
+  }
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -135,15 +157,38 @@ class MainFlutterWindow: NSWindow {
     // Opaque windows are cheaper, so the window turns see-through only when asked.
     FlutterMethodChannel(name: "riflay/window", binaryMessenger: flutterViewController.engine.binaryMessenger)
       .setMethodCallHandler { [weak self, weak flutterViewController] call, result in
-        guard call.method == "setSeeThrough", let on = call.arguments as? Bool else {
-          return result(FlutterMethodNotImplemented)
+        guard let self = self else { return result(nil) }
+        switch call.method {
+        case "setSeeThrough":
+          guard let on = call.arguments as? Bool else {
+            return result(FlutterMethodNotImplemented)
+          }
+          self.seeThrough = on
+          self.applyWindowAppearance(flutterViewController: flutterViewController)
+          result(nil)
+        case "setSplash":
+          guard let on = call.arguments as? Bool else {
+            return result(FlutterMethodNotImplemented)
+          }
+          if on && !self.inSplash {
+            self.savedStyleMask = self.styleMask
+            self.inSplash = true
+            self.styleMask = [.borderless]
+            self.titleVisibility = .hidden
+            self.titlebarAppearsTransparent = true
+          } else if !on && self.inSplash {
+            self.inSplash = false
+            if let mask = self.savedStyleMask {
+              self.styleMask = mask
+            }
+            self.titleVisibility = .hidden
+            self.titlebarAppearsTransparent = true
+          }
+          self.applyWindowAppearance(flutterViewController: flutterViewController)
+          result(nil)
+        default:
+          result(FlutterMethodNotImplemented)
         }
-        self?.isOpaque = !on
-        self?.backgroundColor = on ? .clear : .windowBackgroundColor
-        flutterViewController?.backgroundColor = on ? .clear : .windowBackgroundColor
-        self?.blur.isHidden = !on
-        self?.invalidateShadow()
-        result(nil)
       }
 
     globalHotkeys = MacGlobalHotkeys(messenger: flutterViewController.engine.binaryMessenger)
