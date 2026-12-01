@@ -199,8 +199,99 @@ class AppUpdates {
           headers: {'Accept': 'application/vnd.github+json', 'User-Agent': 'Riflay/$appVersion'},
         )
         .timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) throw StateError('Release check returned ${response.statusCode}');
-    return AppRelease.parse(jsonDecode(response.body) as Map<String, dynamic>);
+    if (response.statusCode == 200) {
+      return AppRelease.parse(jsonDecode(response.body) as Map<String, dynamic>);
+    }
+    if (response.statusCode == 403 || response.statusCode == 429) {
+      return _checkViaWeb();
+    }
+    throw StateError('Release check returned ${response.statusCode}');
+  }
+
+  /// Rate-limit-free fallback when unauthenticated `api.github.com` returns 403/429 (60 req/hr shared per IP).
+  /// Resolves the latest stable tag via GitHub's web redirect and reads verified SHA-256 digests from the release's
+  /// `SHA256SUMS` asset on GitHub's download CDN.
+  Future<AppRelease> _checkViaWeb() async {
+    final latestReq = http.Request('GET', Uri.parse('${AppRelease.repository}/releases/latest'))
+      ..followRedirects = false
+      ..headers['User-Agent'] = 'Riflay/$appVersion';
+    final latestRes = await _client.send(latestReq).timeout(const Duration(seconds: 20));
+    await latestRes.stream.drain<void>();
+    final location = latestRes.headers['location'] ?? latestRes.request?.url.toString() ?? '';
+    final tagMatch = RegExp(
+      '^${RegExp.escape(AppRelease.repository)}/releases/tag/(v\\d+\\.\\d+\\.\\d+)\$',
+    ).firstMatch(location);
+    if (tagMatch == null) {
+      throw StateError('Could not resolve latest release tag (HTTP ${latestRes.statusCode})');
+    }
+    final tag = tagMatch.group(1)!;
+    final page = Uri.parse('${AppRelease.repository}/releases/tag/$tag');
+
+    final assets = <UpdateAsset>[];
+    if (android || windowsInstaller) {
+      final sumNames = [
+        'SHA256SUMS',
+        if (android) 'SHA256SUMS-android',
+        if (windowsInstaller) 'SHA256SUMS-windows',
+      ];
+      final digests = <String, String>{};
+      for (final sumFile in sumNames) {
+        final sumRes = await _client
+            .get(
+              Uri.parse('${AppRelease.repository}/releases/download/$tag/$sumFile'),
+              headers: {'User-Agent': 'Riflay/$appVersion'},
+            )
+            .timeout(const Duration(seconds: 20));
+        if (sumRes.statusCode != 200) continue;
+        for (final line in LineSplitter.split(sumRes.body)) {
+          final m = RegExp(r'^([a-fA-F0-9]{64})\s+\*?(\S+)$').firstMatch(line.trim());
+          if (m == null) continue;
+          final digest = m.group(1)!.toLowerCase();
+          final name = m.group(2)!;
+          if (name == AppRelease.windowsInstallerName ||
+              RegExp(r'^Riflay-android(?:-arm64|-arm32|-x86_64)?\.apk$').hasMatch(name)) {
+            digests[name] = digest;
+          }
+        }
+        if (digests.isNotEmpty) break;
+      }
+
+      final wantedName = _pickPreferredAssetName(digests.keys);
+      if (wantedName != null) {
+        final url = Uri.parse('${AppRelease.repository}/releases/download/$tag/$wantedName');
+        final headRes = await _client
+            .head(url, headers: {'User-Agent': 'Riflay/$appVersion'})
+            .timeout(const Duration(seconds: 20));
+        final length = int.tryParse(headRes.headers['content-length'] ?? '');
+        if (headRes.statusCode == 200 && length != null && length > 0 && length <= 512 * 1024 * 1024) {
+          assets.add(UpdateAsset(wantedName, url, length, digests[wantedName]!));
+        }
+      }
+    }
+    return AppRelease(tag.substring(1), page, List.unmodifiable(assets));
+  }
+
+  String? _pickPreferredAssetName(Iterable<String> available) {
+    final names = available.toSet();
+    if (android) {
+      for (final abi in _abis) {
+        final suffix = switch (abi) {
+          'arm64-v8a' => 'arm64',
+          'armeabi-v7a' => 'arm32',
+          'x86_64' => 'x86_64',
+          _ => null,
+        };
+        if (suffix != null && names.contains('Riflay-android-$suffix.apk')) {
+          return 'Riflay-android-$suffix.apk';
+        }
+      }
+      if (names.contains('Riflay-android.apk')) return 'Riflay-android.apk';
+      return null;
+    }
+    if (windowsInstaller && names.contains(AppRelease.windowsInstallerName)) {
+      return AppRelease.windowsInstallerName;
+    }
+    return null;
   }
 
   UpdateAsset? assetFor(AppRelease release) => android

@@ -255,4 +255,45 @@ void main() {
     expect(folder.listSync().map((f) => p.normalize(f.path)), [p.normalize(other.path)]);
     expect(await AppUpdates(android: false, cacheDirectory: () async => temp).cleanUp(), 0);
   });
+
+  test('falls back to GitHub web redirect and SHA256SUMS when api.github.com is rate-limited (403)', () async {
+    final payload = [10, 20, 30, 40];
+    final digest = sha256.convert(payload).toString();
+    final folder = Directory.systemTemp.createTempSync('riflay-fallback-');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final client = MockClient((request) async {
+      if (request.url.host == 'api.github.com') {
+        return http.Response('{"message":"API rate limit exceeded"}', 403);
+      }
+      if (request.url.toString() == '${AppRelease.repository}/releases/latest') {
+        return http.Response('', 302, headers: {'location': '${AppRelease.repository}/releases/tag/v2.1.3'});
+      }
+      if (request.url.toString() == '${AppRelease.repository}/releases/download/v2.1.3/SHA256SUMS') {
+        return http.Response('$digest  Riflay-android-x86_64.apk\n$digest  Riflay-android-arm64.apk\n', 200);
+      }
+      if (request.method == 'HEAD' &&
+          request.url.toString() == '${AppRelease.repository}/releases/download/v2.1.3/Riflay-android-x86_64.apk') {
+        return http.Response('', 200, headers: {'content-length': '${payload.length}'});
+      }
+      if (request.method == 'GET' &&
+          request.url.toString() == '${AppRelease.repository}/releases/download/v2.1.3/Riflay-android-x86_64.apk') {
+        return http.Response.bytes(payload, 200);
+      }
+      return http.Response('not found', 404);
+    });
+    final updates = AppUpdates(android: true, client: client, cacheDirectory: () async => folder);
+    addTearDown(updates.dispose);
+
+    final release = await updates.check();
+    expect(release.version, '2.1.3');
+    expect(release.url.toString(), '${AppRelease.repository}/releases/tag/v2.1.3');
+    final asset = updates.assetFor(release);
+    expect(asset, isNotNull);
+    expect(asset!.name, 'Riflay-android-x86_64.apk');
+    expect(asset.sha256Digest, digest);
+    expect(asset.bytes, payload.length);
+
+    final downloaded = await updates.download(release, (_) {});
+    expect(File(downloaded).readAsBytesSync(), payload);
+  });
 }
