@@ -42,7 +42,7 @@ Future<String?> saveCard(
   try {
     final bytes = await render();
     if (BrowserFiles.available) {
-      BrowserFiles.save(bytes, fileName, mime: 'image/png');
+      BrowserFiles.save(bytes, fileName, mime: _mimeFor(fileName));
       if (!quiet) messenger.showSnackBar(SnackBar(content: Text(tr.savedFile(fileName))));
       return fileName;
     }

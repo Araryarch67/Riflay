@@ -207,10 +207,17 @@ class MainActivity : AudioServiceActivity() {
     }
 
     private fun saveImageToGallery(bytes: ByteArray, fileName: String): String {
+        val lower = fileName.lowercase()
+        val mimeType = when {
+            lower.endsWith(".gif") -> "image/gif"
+            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
+            lower.endsWith(".webp") -> "image/webp"
+            else -> "image/png"
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.MIME_TYPE, mimeType)
                 put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Riflay")
                 put(MediaStore.Images.Media.IS_PENDING, 1)
             }
@@ -234,7 +241,7 @@ class MainActivity : AudioServiceActivity() {
         val dir = java.io.File(pictures, "Riflay").apply { mkdirs() }
         val file = java.io.File(dir, fileName)
         file.writeBytes(bytes)
-        MediaScannerConnection.scanFile(applicationContext, arrayOf(file.absolutePath), arrayOf("image/png"), null)
+        MediaScannerConnection.scanFile(applicationContext, arrayOf(file.absolutePath), arrayOf(mimeType), null)
         return "Pictures/Riflay/$fileName"
     }
 

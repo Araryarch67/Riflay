@@ -959,6 +959,153 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     return renderCard(_poster, pixelRatio: _shape.pixelsWide / width);
   }
 
+  Future<void> _openExportSheet() async {
+    if (_items.isEmpty || _makingGif) return;
+    var asGif = _livePoster;
+    final action = await showModalBottomSheet<({bool gif, bool share})>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 480),
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        final text = Theme.of(ctx).textTheme;
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            Widget formatCard({
+              required bool selected,
+              required IconData icon,
+              required String title,
+              required String subtitle,
+              required VoidCallback onTap,
+            }) {
+              return Expanded(
+                child: Material(
+                  color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                      color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.45),
+                      width: selected ? 1.5 : 1,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(icon, size: 22, color: selected ? scheme.onPrimaryContainer : scheme.onSurface),
+                              const Spacer(),
+                              if (selected)
+                                Icon(Icons.check_circle_rounded, size: 18, color: scheme.primary),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            title,
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: text.bodySmall?.copyWith(
+                              color: (selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant)
+                                  .withValues(alpha: 0.8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Export Poster', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${_shape.label} · ${_shape.pixelsWide} px',
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      formatCard(
+                        selected: !asGif,
+                        icon: Icons.image_outlined,
+                        title: 'Gambar (PNG)',
+                        subtitle: 'Statis · HD ${_shape.pixelsWide}px',
+                        onTap: () => setModalState(() => asGif = false),
+                      ),
+                      const SizedBox(width: 10),
+                      formatCard(
+                        selected: asGif,
+                        icon: Icons.gif_box_outlined,
+                        title: 'Live Poster (GIF)',
+                        subtitle: 'Animasi · Loop halus',
+                        onTap: () => setModalState(() => asGif = true),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          onPressed: () => Navigator.pop(ctx, (gif: asGif, share: false)),
+                          icon: const Icon(Icons.download_rounded),
+                          label: Text(tr.save),
+                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => Navigator.pop(ctx, (gif: asGif, share: true)),
+                          icon: const Icon(Icons.ios_share_rounded),
+                          label: Text(tr.share),
+                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (action == null || !mounted) return;
+    if (action.gif) {
+      if (action.share) {
+        await shareCard(context, _renderGif, _gifFileName, caption: tr.posterCaption, subject: 'Riflay Live Poster');
+      } else {
+        await saveCard(context, _renderGif, _gifFileName);
+      }
+    } else {
+      if (action.share) {
+        await shareCard(context, _render, _fileName, caption: tr.posterCaption, subject: 'Riflay');
+      } else {
+        await saveCard(context, _render, _fileName);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -985,16 +1132,6 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 color: _livePoster ? scheme.primary : null,
               ),
             ),
-            if (_livePoster)
-              IconButton(
-                tooltip: 'Share Live GIF',
-                onPressed: _items.isEmpty || _makingGif
-                    ? null
-                    : () => shareCard(context, _renderGif, _gifFileName, caption: tr.posterCaption, subject: 'Riflay Live Poster'),
-                icon: _makingGif
-                    ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.gif_box_outlined),
-              ),
             IconButton(
               tooltip: tr.undo,
               onPressed: _undo.isEmpty ? null : _undoLast,
@@ -1005,20 +1142,21 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               onPressed: _redo.isEmpty ? null : _redoLast,
               icon: const Icon(Icons.redo_rounded),
             ),
-            IconButton(
-              tooltip: tr.save,
-              onPressed: _items.isEmpty ? null : () => saveCard(context, _render, _fileName),
-              icon: const Icon(Icons.download_rounded),
-            ),
             Padding(
-              padding: const EdgeInsets.only(right: 8),
-              // An icon, filled: a label pushed the title off a phone's bar.
-              child: IconButton.filled(
-                tooltip: tr.share,
-                onPressed: _items.isEmpty
-                    ? null
-                    : () => shareCard(context, _render, _fileName, caption: tr.posterCaption, subject: 'Riflay'),
-                icon: const Icon(Icons.ios_share_rounded),
+              padding: const EdgeInsets.only(right: 10, left: 2),
+              child: FilledButton.icon(
+                onPressed: _items.isEmpty || _makingGif ? null : _openExportSheet,
+                icon: _makingGif
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.ios_share_rounded, size: 18),
+                label: const Text('Export'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                  minimumSize: const Size(0, 36),
+                ),
               ),
             ),
           ],
