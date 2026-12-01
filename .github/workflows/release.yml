@@ -241,6 +241,8 @@ jobs:
         # Carla is a zip to unpack anywhere; the app looks in Downloads, Program Files... The test plays a tone
         # through the app's bridge and Carla's own gain plugin and measures -6 dB.
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $zip = "$env:RUNNER_TEMP\carla.zip"
           python tool/download_release_asset.py https://github.com/falkTX/Carla/releases/download/v2.5.10/Carla-2.5.10-win64.zip $zip --sha256 56264cd860b3e6e7b29221fb1e46d7d8a288fb001500f830bcd739ec7b115650
