@@ -598,7 +598,14 @@ abstract final class LyricsService {
       // refuses, and then rests for a while without being asked).
       if (BetaFeatures.instance.isOn(BetaFeature.musixmatch)) found.add(await attempt(() => MoreLyrics.musixmatch(t)));
       if (wordTimed() case final l?) return l;
-      if (timed() == null) found.add(await attempt(() => MoreLyrics.megalobiz(t)));
+      if (timed() == null) {
+        found.addAll(
+          await Future.wait([
+            attempt(() => MoreLyrics.lrcApi(t)),
+            attempt(() => MoreLyrics.megalobiz(t)),
+          ]),
+        );
+      }
       return timed();
     }
 

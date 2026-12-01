@@ -105,6 +105,7 @@ const _exactHosts = {
   'apic-desktop.musixmatch.com': ProxiedService.lyrics,
   'genius.com': ProxiedService.lyrics,
   'api.megalobiz.com': ProxiedService.lyrics,
+  'api.lrc.cx': ProxiedService.lyrics,
   'api.lyrics.ovh': ProxiedService.lyrics,
   'translate.googleapis.com': ProxiedService.lyrics,
   'ichi.moe': ProxiedService.lyrics,

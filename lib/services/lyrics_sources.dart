@@ -601,4 +601,26 @@ abstract final class MoreLyrics {
     }
     return null;
   }
+
+  /// LrcApi (`api.lrc.cx`): free open-source synced LRC aggregator (global, J-Pop, K-Pop, Indo).
+  static Future<Lyrics?> lrcApi(Track track, {http.Client? client}) async {
+    final want = _ask(track);
+    if (want == null) return null;
+    final c = client ?? _http;
+    final res = await c
+        .get(
+          Uri.https('api.lrc.cx', '/lyrics', {
+            'title': want.title,
+            'artist': want.artist,
+            if (track.album != null && track.album!.trim().isNotEmpty) 'album': track.album!.trim(),
+          }),
+          headers: const {'User-Agent': 'Riflay (https://github.com/Araryarch67/Riflay)'},
+        )
+        .timeout(const Duration(seconds: 8));
+    if (res.statusCode == 404) return null;
+    if (res.statusCode != 200) _fail('LrcApi', res);
+    final raw = utf8.decode(res.bodyBytes, allowMalformed: true).trim();
+    if (raw.isEmpty || raw.startsWith('<')) return null;
+    return _lines(raw, want.title, 'LrcApi');
+  }
 }
