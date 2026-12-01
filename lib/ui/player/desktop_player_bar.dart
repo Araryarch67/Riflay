@@ -10,17 +10,22 @@ import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/listen_together/listen_together.dart';
 import '../../services/player_controller.dart';
+import '../../services/spoken_word.dart';
 import '../cast_picker.dart';
 import '../navigation.dart';
+import '../pages/equalizer_page.dart';
 import '../pages/listen_together_page.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
+import '../widgets/ab_loop_sheet.dart';
+import '../widgets/audiobook_sheet.dart';
 import '../widgets/controls.dart';
 import '../widgets/audio_source_picker.dart';
-import '../widgets/menus.dart';
 import '../widgets/karaoke_sheet.dart';
+import '../widgets/signal_path.dart';
 import '../widgets/sleep_timer_button.dart';
 import '../widgets/stats_for_nerds.dart';
+import '../widgets/tempo_pitch.dart';
 import '../widgets/track_row.dart';
 import '../ytmusic_edit.dart' show LikeButton;
 import 'full_screen_player.dart';
@@ -473,7 +478,6 @@ class _MoreMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
-    final hasTrack = track != null;
     final session = ListenTogether.of(c);
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -489,114 +493,436 @@ class _MoreMenu extends StatelessWidget {
       builder: (context, _) {
         final expanded = fullScreenPlayer.value, full = windowFullScreen.value;
         final sleeping = c.sleep.active, device = c.cast.target, together = listenStatusLabel(session);
-        PopupMenuItem<VoidCallback> item(IconData icon, String label, VoidCallback? onTap, {bool on = false}) =>
-            PopupMenuItem(
-              value: onTap,
-              enabled: onTap != null,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: MenuRow(
-                      leading: Icon(icon, color: on ? AppColors.accent : null),
-                      title: Text(label),
-                    ),
-                  ),
-                  if (on) Icon(Icons.check_rounded, size: 18, color: AppColors.accent),
-                ],
-              ),
-            );
-        final downloadable = track != null && track!.isRemote && c.downloadedCopy(track!) == null;
-        final downloading = downloadable && (c.youtube.jobFor(track!.videoId!)?.isActive ?? false);
-        return PopupMenuButton<VoidCallback>(
-          // Over the whole window, so a click anywhere closes it.
-          useRootNavigator: true,
+        final active = expanded || full || sleeping || device != null || together != null || c.karaoke.enabled;
+        return IconButton(
           tooltip: tr.moreOptions,
           icon: Icon(
             Icons.more_horiz_rounded,
             size: 22,
-            color: expanded || full || sleeping || device != null || together != null ? AppColors.accent : null,
+            color: active ? AppColors.accent : null,
           ),
-          onSelected: (open) => open(),
-          itemBuilder: (_) => [
-            item(
-              Icons.content_copy_rounded,
-              tr.copySongTitle,
-              track == null ? null : () => copySongTitle(context, track!),
+          onPressed: () => _openPopover(context),
+        );
+      },
+    );
+  }
+
+  void _openPopover(BuildContext host) {
+    final box = host.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(host, rootOverlay: true).context.findRenderObject() as RenderBox?;
+    final screen = overlay?.size ?? MediaQuery.sizeOf(host);
+    final anchor = box != null ? box.localToGlobal(Offset.zero) & box.size : Rect.fromLTWH(screen.width - 48, screen.height - 64, 40, 40);
+    final shell = ShellScope.of(host);
+    final c = PlayerScope.read(host);
+
+    const maxW = 480.0;
+    final popW = math.min(maxW, screen.width - 32);
+    final right = math.max(16.0, screen.width - anchor.right);
+    final bottom = math.max(16.0, screen.height - anchor.top + 10);
+
+    showGeneralDialog<void>(
+      context: host,
+      useRootNavigator: true,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(host).modalBarrierDismissLabel,
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 160),
+      pageBuilder: (dialogCtx, _, _) => Stack(
+        children: [
+          Positioned(
+            right: right,
+            bottom: bottom,
+            width: popW,
+            child: PlayerScope(
+              controller: c,
+              child: shell.wrap(
+                DesktopMorePopover(
+                  host: host,
+                  track: track,
+                  sidePanelOpen: sidePanelOpen,
+                  onToggleSidePanel: onToggleSidePanel,
+                  onClose: () => Navigator.of(dialogCtx).pop(),
+                ),
+              ),
             ),
-            if (track != null && track!.isRemote && Features.smartMerge && !c.casting)
-              item(Icons.swap_horiz_rounded, tr.audioSource, () => showAudioSourcePicker(context, track!)),
-            item(
-              Icons.lyrics_outlined,
-              tr.lyrics,
-              hasTrack
-                  ? (expanded ? () => toggleExpandedPanel(ExpandedPanel.lyrics) : ShellScope.of(context).toggleLyrics)
-                  : null,
-              on: expanded
-                  ? expandedPlayerPanel.value == ExpandedPanel.lyrics
-                  : ShellScope.of(context).history?.location == Locations.lyrics,
+          ),
+        ],
+      ),
+      transitionBuilder: (_, anim, _, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween(begin: 0.94, end: 1.0).animate(curved),
+            alignment: Alignment.bottomRight,
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Floating Material 3 Expressive Control Center popover for the desktop player bar's ⋯ button:
+/// 4 quick view toggles on top and two side-by-side segmented M3 columns (Listen & Sound) below,
+/// so every desktop feature stays visible in one glance without scrolling or hidden submenus.
+class DesktopMorePopover extends StatelessWidget {
+  const DesktopMorePopover({
+    super.key,
+    required this.host,
+    required this.track,
+    required this.sidePanelOpen,
+    required this.onToggleSidePanel,
+    required this.onClose,
+  });
+
+  final BuildContext host;
+  final Track? track;
+  final bool sidePanelOpen;
+  final VoidCallback? onToggleSidePanel;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PlayerScope.read(context);
+    final session = ListenTogether.of(c);
+    final shell = ShellScope.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final hasTrack = track != null;
+
+    VoidCallback run(VoidCallback act) => () {
+      onClose();
+      if (host.mounted) act();
+    };
+
+    Widget quickTile(IconData icon, String label, VoidCallback? onTap, {bool on = false}) {
+      final enabled = onTap != null;
+      final bg = on ? cs.primaryContainer : cs.surfaceContainerHigh;
+      final fg = !enabled
+          ? cs.onSurface.withValues(alpha: 0.35)
+          : (on ? cs.onPrimaryContainer : cs.onSurface);
+      return Expanded(
+        child: Material(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 20, color: fg),
+                  const SizedBox(height: 5),
+                  Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: text.labelSmall?.copyWith(
+                      color: fg,
+                      height: 1.15,
+                      fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const PopupMenuDivider(),
-            item(
-              sleeping ? Icons.bedtime_rounded : Icons.bedtime_outlined,
-              sleeping ? tr.sleepTimerWith(SleepTimerLabel.of(c.sleep)) : tr.sleepTimer,
-              () => showSleepTimer(context),
-              on: sleeping,
-            ),
-            if (!kIsWeb)
-              item(
-                Icons.mic_rounded,
-                karaokeStatus(c.karaoke) ?? tr.karaoke,
-                () => showKaraoke(context),
-                on: c.karaoke.enabled,
+          ),
+        ),
+      );
+    }
+
+    Widget sectionTitle(String title) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+      child: Text(
+        title.toUpperCase(),
+        style: text.labelSmall?.copyWith(
+          letterSpacing: 1.0,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+
+    Widget segRow(IconData icon, String label, VoidCallback? onTap, {String? subtitle, bool on = false}) {
+      final enabled = onTap != null;
+      final fg = !enabled
+          ? cs.onSurface.withValues(alpha: 0.35)
+          : (on ? cs.primary : cs.onSurface);
+      final ic = !enabled
+          ? cs.onSurfaceVariant.withValues(alpha: 0.35)
+          : (on ? cs.primary : cs.onSurfaceVariant);
+      return InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: ic),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(
+                        fontSize: 12.5,
+                        color: fg,
+                        fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(
+                          fontSize: 10.5,
+                          color: on ? cs.primary.withValues(alpha: 0.85) : AppColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            if (Features.casting)
-              item(
-                device == null ? Icons.cast_rounded : Icons.cast_connected_rounded,
-                device == null ? tr.playOnDevice : tr.playingOn(device.name),
-                () => showCastPicker(context),
-                on: device != null,
-              ),
-            if (Features.listenTogether)
-              item(
-                Icons.group_outlined,
-                together ?? tr.listenTogether,
-                () => openListenTogether(context),
-                on: together != null,
-              ),
-            if (downloadable && Features.downloads)
-              item(
-                downloading ? Icons.downloading_rounded : Icons.download_rounded,
-                downloading ? tr.downloading : tr.download,
-                () => TrackMenuButton.download(context, c, [track!]),
-              ),
-            const PopupMenuDivider(),
-            if (onToggleSidePanel case final toggle?)
-              item(
-                Icons.view_sidebar_outlined,
-                sidePanelOpen ? tr.hideNowPlayingView : tr.nowPlayingView,
-                toggle,
-                on: sidePanelOpen,
-              ),
-            if (hasTrack || expanded)
-              item(
-                expanded ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded,
-                expanded ? tr.closeExpandedPlayer : tr.expandedPlayer,
-                () => showExpandedPlayer(!expanded),
-                on: expanded,
-              ),
-            if (hasTrack || full)
-              item(
-                full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-                full ? tr.exitFullScreen : tr.fullScreen,
-                () => setFullScreenPlayer(!full),
-                on: full,
-              ),
-            if (hasTrack && AudioEngine.supported) ...[
-              const PopupMenuDivider(),
-              for (final e in NowPlayingCover.menuItems())
-                PopupMenuItem(onTap: () => NowPlayingCover.handle(context, e.value), child: e.child),
+              if (on) Icon(Icons.check_rounded, size: 15, color: cs.primary),
             ],
+          ),
+        ),
+      );
+    }
+
+    Widget segmentedGroup(List<Widget> rows) {
+      if (rows.isEmpty) return const SizedBox.shrink();
+      const outer = Radius.circular(16);
+      const inner = Radius.circular(5);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 3),
+            Material(
+              color: cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.vertical(
+                top: i == 0 ? outer : inner,
+                bottom: i == rows.length - 1 ? outer : inner,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: rows[i],
+            ),
           ],
+        ],
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        fullScreenPlayer,
+        expandedPlayerPanel,
+        windowFullScreen,
+        c.sleep,
+        c.cast,
+        c.karaoke,
+        c.audio,
+        c.abLoop,
+        SpokenWord.instance,
+        session,
+        c.youtube,
+        ?shell.history,
+      ]),
+      builder: (context, _) {
+        final expanded = fullScreenPlayer.value, full = windowFullScreen.value;
+        final sleeping = c.sleep.active, device = c.cast.target, together = listenStatusLabel(session);
+        final lyricsOn = expanded
+            ? expandedPlayerPanel.value == ExpandedPanel.lyrics
+            : shell.history?.location == Locations.lyrics;
+        final downloadable = hasTrack && track!.isRemote && c.downloadedCopy(track!) == null;
+        final downloading = downloadable && (c.youtube.jobFor(track!.videoId!)?.isActive ?? false);
+
+        final listenRows = <Widget>[
+          segRow(
+            Icons.content_copy_rounded,
+            tr.copySongTitle,
+            hasTrack ? run(() => copySongTitle(host, track!)) : null,
+          ),
+          if (hasTrack && track!.isRemote && Features.smartMerge && !c.casting)
+            segRow(Icons.swap_horiz_rounded, tr.audioSource, run(() => showAudioSourcePicker(host, track!))),
+          if (downloadable && Features.downloads)
+            segRow(
+              downloading ? Icons.downloading_rounded : Icons.download_rounded,
+              downloading ? tr.downloading : tr.download,
+              run(() => TrackMenuButton.download(host, c, [track!])),
+              on: downloading,
+            ),
+          segRow(
+            sleeping ? Icons.bedtime_rounded : Icons.bedtime_outlined,
+            tr.sleepTimer,
+            run(() => showSleepTimer(host)),
+            on: sleeping,
+            subtitle: sleeping ? SleepTimerLabel.of(c.sleep) : null,
+          ),
+          if (!kIsWeb)
+            segRow(
+              Icons.mic_rounded,
+              tr.karaoke,
+              run(() => showKaraoke(host)),
+              on: c.karaoke.enabled,
+              subtitle: karaokeStatus(c.karaoke),
+            ),
+          if (Features.casting)
+            segRow(
+              device == null ? Icons.cast_rounded : Icons.cast_connected_rounded,
+              tr.playOnDevice,
+              run(() => showCastPicker(host)),
+              on: device != null,
+              subtitle: device?.name,
+            ),
+          if (Features.listenTogether)
+            segRow(
+              Icons.group_outlined,
+              tr.listenTogether,
+              run(() => openListenTogether(host)),
+              on: together != null,
+              subtitle: together,
+            ),
+        ];
+
+        final tempoChanged = c.audio.effectiveTempo != 1 || c.audio.effectivePitch != 0;
+        final soundRows = <Widget>[
+          if (AudioEngine.supported) ...[
+            segRow(Icons.equalizer_rounded, tr.equalizer, run(() => shell.open(const EqualizerPage()))),
+            segRow(
+              Icons.speed_rounded,
+              tr.tempoPitch,
+              hasTrack ? run(() => showTempoPitch(host)) : null,
+              on: tempoChanged,
+              subtitle: tempoChanged ? tempoPitchLabel(c.audio) : null,
+            ),
+            segRow(
+              Icons.repeat_rounded,
+              tr.abLoopTitle,
+              hasTrack ? run(() => showAbLoopSheet(host)) : null,
+              on: c.abLoop.active || c.abLoop.hasA,
+              subtitle: abLoopLabel(c.abLoop),
+            ),
+            segRow(
+              Icons.graphic_eq_rounded,
+              tr.signalPath,
+              hasTrack ? run(() => showSignalPath(host)) : null,
+            ),
+            segRow(
+              Icons.query_stats_rounded,
+              tr.detailStats,
+              hasTrack ? run(() => showDetailStats(host)) : null,
+            ),
+            segRow(
+              Icons.menu_book_rounded,
+              tr.audiobook,
+              hasTrack ? run(() => showAudiobook(host)) : null,
+              on: hasTrack && SpokenWord.instance.isBook(track!.id),
+            ),
+          ],
+        ];
+
+        return Material(
+          color: AppColors.elevated,
+          elevation: 14,
+          shadowColor: Colors.black.withValues(alpha: 0.55),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.25)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Quick View toggles (top row)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      quickTile(
+                        Icons.lyrics_outlined,
+                        tr.lyrics,
+                        hasTrack
+                            ? run(
+                                expanded
+                                    ? () => toggleExpandedPanel(ExpandedPanel.lyrics)
+                                    : shell.toggleLyrics,
+                              )
+                            : null,
+                        on: lyricsOn,
+                      ),
+                      if (onToggleSidePanel != null) ...[
+                        const SizedBox(width: 8),
+                        quickTile(
+                          Icons.view_sidebar_outlined,
+                          tr.nowPlayingView,
+                          run(onToggleSidePanel!),
+                          on: sidePanelOpen,
+                        ),
+                      ],
+                      const SizedBox(width: 8),
+                      quickTile(
+                        expanded ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded,
+                        tr.expandedPlayer,
+                        (hasTrack || expanded) ? run(() => showExpandedPlayer(!expanded)) : null,
+                        on: expanded,
+                      ),
+                      const SizedBox(width: 8),
+                      quickTile(
+                        full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                        tr.fullScreen,
+                        (hasTrack || full) ? run(() => setFullScreenPlayer(!full)) : null,
+                        on: full,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                // Two side-by-side M3 Expressive segmented columns
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          sectionTitle(tr.sectionListen),
+                          segmentedGroup(listenRows),
+                        ],
+                      ),
+                    ),
+                    if (soundRows.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            sectionTitle(tr.sectionSound),
+                            segmentedGroup(soundRows),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
         );
       },
     );

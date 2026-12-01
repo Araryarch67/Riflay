@@ -33,13 +33,13 @@ LiquidGlassSettings riflayGlass({required Brightness brightness, double frost = 
 /// through it; what makes it liquid is the edge bending the page, splitting its colours along the rim, and the
 /// glint, not a blur. [dragging]: the lens under a finger bends a little more.
 LiquidGlassSettings riflayClearGlass({bool dragging = false}) =>
-    LiquidGlassSettings.ios27Clear(tintAmount: 0.1, frost: dragging ? 0.3 : 0.6).copyWith(
-      // Bent and lit enough to read as liquid, not so much the page behind turns into a funhouse mirror.
-      refractionHeight: dragging ? 28 : 22,
-      refractionAmount: dragging ? 120 : 85,
-      dispersion: dragging ? 0.3 : 0.18,
-      highlight: 0.6,
-      contourStrength: 0.5,
+    LiquidGlassSettings.ios27Clear(tintAmount: 0.16, frost: dragging ? 1.5 : 4.0).copyWith(
+      // Subtle liquid edge refraction and rim glint without stretching/doubling list text behind the pill.
+      refractionHeight: dragging ? 18 : 14,
+      refractionAmount: dragging ? 64 : 36,
+      dispersion: dragging ? 0.16 : 0.08,
+      highlight: 0.55,
+      contourStrength: 0.45,
     );
 
 /// Whether the bottom bar's glass reads light: Settings › Bottom bar Liquid Glass tint, or the theme's.

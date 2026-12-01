@@ -442,8 +442,9 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
                   child: MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.3,
                     child: LayoutBuilder(
-                      builder: (context, box) =>
-                          _layer(context, Stack(children: _parts(context, box.maxWidth, height, track))),
+                      builder: (context, box) => ClipRect(
+                        child: _layer(context, Stack(children: _parts(context, box.maxWidth, height, track))),
+                      ),
                     ),
                   ),
                 ),
@@ -1529,12 +1530,14 @@ class _FloatingBar extends StatelessWidget {
       if (DebugSwitches.noGlassRenderer) {
         return _LiquidGlass(shape: _PillShape(radius.topLeft.x), colors: colors, child: bar);
       }
-      return LiquidGlassLayer(
-        settings: riflayGlass(brightness: colors.light ? Brightness.light : Brightness.dark, frost: glassFrost()),
-        child: LiquidGlass(
-          appearance: riflayGlassAppearance(themeIsLight: colors.light),
-          shape: LiquidRoundedSuperellipse(borderRadius: radius.topLeft.x),
-          child: Material(type: MaterialType.transparency, child: bar),
+      return ClipRect(
+        child: LiquidGlassLayer(
+          settings: riflayGlass(brightness: colors.light ? Brightness.light : Brightness.dark, frost: glassFrost()),
+          child: LiquidGlass(
+            appearance: riflayGlassAppearance(themeIsLight: colors.light),
+            shape: LiquidRoundedSuperellipse(borderRadius: radius.topLeft.x),
+            child: Material(type: MaterialType.transparency, child: bar),
+          ),
         ),
       );
     }
