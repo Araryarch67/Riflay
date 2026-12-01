@@ -84,6 +84,36 @@ Future<Directory> _preferredSaveDir() async {
   return await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
 }
 
+String _mimeFor(String fileName) {
+  final lower = fileName.toLowerCase();
+  if (lower.endsWith('.mp4')) return 'video/mp4';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  return 'image/png';
+}
+
+/// Opens the Android system share sheet for an existing file (such as an encoded MP4 video).
+Future<bool> shareFile(
+  BuildContext context,
+  String filePath, {
+  required String caption,
+  required String subject,
+  String? mime,
+}) async {
+  if (!Host.isAndroid) return false;
+  try {
+    final shown = await const MethodChannel('riflay/share').invokeMethod<bool>('share', {
+      'text': caption,
+      'subject': subject,
+      'file': filePath,
+      'mime': mime ?? _mimeFor(filePath),
+    });
+    return shown ?? false;
+  } catch (e) {
+    debugPrint('Sharing file failed: $e');
+    return false;
+  }
+}
+
 /// The phone's share sheet with a card and a caption. A computer has none: the card is saved and the caption
 /// copied, to paste beside it.
 Future<void> shareCard(
@@ -102,7 +132,7 @@ Future<void> shareCard(
       final file = File(p.join(dir.path, fileName));
       await file.writeAsBytes(bytes, flush: true);
       final shown = await const MethodChannel('riflay/share')
-          .invokeMethod<bool>('share', {'text': caption, 'subject': subject, 'file': file.path, 'mime': 'image/png'});
+          .invokeMethod<bool>('share', {'text': caption, 'subject': subject, 'file': file.path, 'mime': _mimeFor(fileName)});
       if (shown ?? false) return;
     } catch (e) {
       debugPrint('Sharing a card failed: $e');

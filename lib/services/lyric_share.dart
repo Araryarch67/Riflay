@@ -2,8 +2,8 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart' show StreamAudioSource;
 import 'package:path/path.dart' as p;
 
@@ -165,10 +165,12 @@ LyricVideoPlan? planLyricVideo(
   return LyricVideoPlan(start, length, steps);
 }
 
-/// Lyric videos: still frames of the card, each held for its time, over the song's audio, put together by ffmpeg.
-/// Computers only: phones have no ffmpeg (Android and iOS would need their own video encoders).
+/// Lyric videos: still frames of the card, each held for its time, over the song's audio.
+/// Desktop uses ffmpeg; Android uses the native MediaCodec + MediaMuxer encoder (`AndroidVideoEncoder.kt`).
 abstract final class LyricVideo {
-  static bool get supported => (Host.isWindows || Host.isLinux || Host.isMacOS) && Ffmpeg.available;
+  static const _androidEncoder = MethodChannel('riflay/video_encoder');
+
+  static bool get supported => Host.isAndroid || ((Host.isWindows || Host.isLinux || Host.isMacOS) && Ffmpeg.available);
 
   /// The ffmpeg arguments that make [out]: the frames listed in [list] (a concat file), audio from [audio] (a
   /// path, or `pipe:0`) from [start] for [length].
@@ -216,15 +218,40 @@ abstract final class LyricVideo {
     required String out,
   }) async {
     assert((path == null) != (source == null), 'a path or a source');
-    final ffmpeg = await Ffmpeg.executable();
     final work = await Directory.systemTemp.createTemp('riflay-lyric-video');
     try {
       final names = <(String, Duration)>[];
+      final framePaths = <String>[];
       for (var i = 0; i < frames.length; i++) {
         final name = 'f$i.png';
-        await File(p.join(work.path, name)).writeAsBytes(frames[i].$1);
+        final full = p.join(work.path, name);
+        await File(full).writeAsBytes(frames[i].$1);
         names.add((name, frames[i].$2));
+        framePaths.add(full);
       }
+      if (Host.isAndroid) {
+        var audioPath = path;
+        if (audioPath == null && source != null) {
+          audioPath = p.join(work.path, 'audio.m4a');
+          final req = await source.request();
+          final sink = File(audioPath).openWrite();
+          try {
+            await sink.addStream(req.stream);
+          } finally {
+            await sink.close();
+          }
+        }
+        await _androidEncoder.invokeMethod<String>('encode', {
+          'frames': framePaths,
+          'durationsMs': [for (final (_, d) in frames) d.inMilliseconds],
+          'audioPath': audioPath,
+          'startMs': start.inMilliseconds,
+          'lengthMs': length.inMilliseconds,
+          'outPath': out,
+        });
+        return;
+      }
+      final ffmpeg = await Ffmpeg.executable();
       final list = p.join(work.path, 'frames.txt');
       await File(list).writeAsString(concatList(names));
       final process = await Process.start(

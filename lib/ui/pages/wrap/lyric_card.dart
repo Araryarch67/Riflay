@@ -114,7 +114,9 @@ class _LyricCardPageState extends State<LyricCardPage> {
         frames.add((await _render(), durations[i]));
       }
       if (mounted) setState(() => _lit = null);
-      final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+      final dir = Host.isAndroid
+          ? (Directory(p.join((await getTemporaryDirectory()).path, 'shared'))..createSync(recursive: true))
+          : (await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory());
       final out = p.join(dir.path, _fileName('mp4'));
       await LyricVideo.encode(
         frames: frames,
@@ -124,6 +126,10 @@ class _LyricCardPageState extends State<LyricCardPage> {
         length: plan.length,
         out: out,
       );
+      if (Host.isAndroid && mounted) {
+        final shared = await shareFile(context, out, caption: _caption, subject: 'Riflay Lyrics', mime: 'video/mp4');
+        if (shared) return;
+      }
       messenger.showSnackBar(SnackBar(content: Text(tr.savedFile(p.basename(out)))));
     } catch (e) {
       debugPrint('Making a lyric video failed: $e');
