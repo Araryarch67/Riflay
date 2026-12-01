@@ -313,7 +313,7 @@ class PlayHistory extends ChangeNotifier {
 
   /// Keeps one play of [t]. [at] is for tests; it defaults to now.
   void record(Track t, Duration heard, {DateTime? at}) {
-    if (!_enabled) return;
+    if (!_enabled || (t.title == '???' && t.artist == 'Tebak Lagu')) return;
     final info = SongInfo.of(t);
     var i = _index[info.key];
     if (i == null) {

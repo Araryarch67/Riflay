@@ -1612,11 +1612,16 @@ class PlayerController extends ChangeNotifier {
     return path == null || !File(path).existsSync();
   }
 
+  bool _isGuessGameTrack(Track track) =>
+      ListenTogether.of(this).game.active || (track.title == '???' && track.artist == 'Tebak Lagu');
+
   List<Track> get recentlyPlayed {
     final tracks = <Track>[];
     for (final id in _recentIds) {
       final track = _recentRemote[id] ?? _views.byId[id];
-      if (track == null || _unavailableExtensionRecent(track)) continue;
+      if (track == null || _unavailableExtensionRecent(track) || (track.title == '???' && track.artist == 'Tebak Lagu')) {
+        continue;
+      }
       final playable = track.extensionId == null ? track : downloadedCopy(track)!;
       final duplicate = tracks.indexWhere((other) => SmartMerge.same(other, playable));
       if (duplicate < 0) {
@@ -2183,7 +2188,7 @@ class PlayerController extends ChangeNotifier {
   /// Only counts tracks that actually start playing, not ones the queue passes through while loading.
   void _recordRecent() {
     final current = currentTrack;
-    if (current != null && _unavailableExtensionRecent(current)) return;
+    if (current != null && (_unavailableExtensionRecent(current) || _isGuessGameTrack(current))) return;
     final id = current?.id;
     if (id != _dismissedRecentPlaying) _dismissedRecentPlaying = null;
     // Pause, buffer and progress notifications for this same playback must not undo a manual dismissal.
