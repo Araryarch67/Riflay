@@ -101,6 +101,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
   int _selectedSuggestion = -1;
   Timer? _suggestDebounce;
   int _suggestGen = 0;
+  bool _searchingRemote = false;
 
   late final AnimationController _vinylController = AnimationController(
     vsync: this,
@@ -176,22 +177,33 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
     setState(() {
       _guessQuery = q;
       _selectedSuggestion = -1;
-      if (q.length < 2) _remoteSuggestions = const [];
+      if (q.length < 2) {
+        _remoteSuggestions = const [];
+        _searchingRemote = false;
+      } else {
+        _searchingRemote = true;
+      }
     });
     _suggestDebounce?.cancel();
     if (q.length < 2) return;
     final gen = ++_suggestGen;
     _suggestDebounce = Timer(const Duration(milliseconds: 180), () async {
       try {
-        final results = await widget.session.player.ytMusic.searchSongs(q);
+        var results = await widget.session.player.ytMusic.searchSongs(q);
+        if (results.isEmpty) {
+          results = await widget.session.player.ytMusic.searchVideos(q);
+        }
         if (!mounted || gen != _suggestGen) return;
         setState(() {
+          _searchingRemote = false;
           _remoteSuggestions = [
             for (final r in results.take(8)) (title: r.title, artist: r.artist, source: 'YT Music'),
           ];
         });
       } catch (_) {
-        // Ignore offline/network suggestion errors; local + room catalog still work.
+        if (mounted && gen == _suggestGen) {
+          setState(() => _searchingRemote = false);
+        }
       }
     });
   }
@@ -205,14 +217,15 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
     final seen = <String>{};
     final scored = <({int score, String title, String artist, String source})>[];
 
-    void tryAdd(String title, String artist, String source, int sourceBias) {
+    void tryAdd(String title, String artist, String source, int sourceBias, {bool requireTokenMatch = true}) {
       if (title == '???' || artist == 'Tebak Lagu') return;
       final tl = title.toLowerCase();
       final al = artist.toLowerCase();
       final combined = '$tl $al';
-      // Every typed word must match somewhere in title or artist (e.g. "Houshou Marine" or "zeta radio").
-      for (final tok in tokens) {
-        if (!combined.contains(tok)) return;
+      if (requireTokenMatch) {
+        for (final tok in tokens) {
+          if (!combined.contains(tok)) return;
+        }
       }
       final key = '$tl|${al.split(',').first.trim()}';
       if (!seen.add(key)) return;
@@ -237,11 +250,21 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
     for (final c in game.catalog) {
       tryAdd(c.title, c.artist, 'Room', 15);
     }
-    // 2. Live YouTube Music search results (rich & complete).
+    // 2. Live YouTube Music search results (already semantically matched — allow Romaji/typos/aliases).
     for (final r in _remoteSuggestions) {
-      tryAdd(r.title, r.artist, r.source, 10);
+      tryAdd(r.title, r.artist, r.source, 12, requireTokenMatch: false);
     }
-    // 3. Own local library & recently played.
+    // 3. Own playlists, liked songs, library, and recently played.
+    for (final p in widget.session.player.playlists) {
+      for (final t in p.tracks) {
+        tryAdd(t.title, t.artist, 'Playlist', 8);
+      }
+    }
+    if (widget.session.player.ytMusic.libraryNow case final online?) {
+      for (final t in online.liked) {
+        tryAdd(t.title, t.artist, 'Liked', 7);
+      }
+    }
     for (final t in widget.session.player.library) {
       tryAdd(t.title, t.artist, 'Library', 5);
     }
@@ -272,6 +295,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
     setState(() {
       _guessQuery = '';
       _selectedSuggestion = -1;
+      _searchingRemote = false;
       _remoteSuggestions = const [];
     });
   }
@@ -488,6 +512,15 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                             value: p.id,
                             child: Text('${p.name} (${p.tracks.length})', overflow: TextOverflow.ellipsis),
                           ),
+                        if (session.player.ytMusic.libraryNow case final online?)
+                          for (final pl in online.playlists)
+                            DropdownMenuItem<String?>(
+                              value: pl.id,
+                              child: Text(
+                                'YT · ${pl.title}${pl.count > 0 ? ' (${pl.count})' : ''}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                       ],
                       onChanged: (v) => setState(() => _selectedHostPlaylistId = v),
                     ),
@@ -1122,7 +1155,13 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                   child: Row(
                     children: [
                       const SizedBox(width: 10),
-                      Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+                      if (_searchingRemote)
+                        SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
+                        )
+                      else
+                        Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Focus(

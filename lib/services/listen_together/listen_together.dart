@@ -211,15 +211,17 @@ class ListenTogether extends ChangeNotifier {
       }
     }
 
-    // Include every user playlist first so playlist songs are always represented.
+    // Prioritize real playlists & library (NOT play history).
     for (final p in player.playlists) {
       addAll(p.tracks);
     }
-    addAll(player.library);
-    addAll(player.recentlyPlayed);
-    addAll(player.queue);
     if (player.ytMusic.libraryNow case final online?) {
       addAll(online.liked);
+    }
+    addAll(player.library);
+    // Only fall back to recentlyPlayed if user has no playlist/library songs at all.
+    if (all.isEmpty) {
+      addAll(player.recentlyPlayed);
     }
     if (limit <= 0 || all.length <= limit) return all;
     all.shuffle(Random.secure());
@@ -327,28 +329,69 @@ class ListenTogether extends ChangeNotifier {
     return out;
   }
 
-  /// Tracks from either a specific Host playlist ([playlistId]) or the Host's full library & playlists.
-  List<SharedTrack> _hostPool({String? playlistId, int limit = 0}) {
+  /// Tracks from either a specific Host playlist ([playlistId], local or YouTube Music)
+  /// or all of the Host's actual playlists + library (never polluted by play history).
+  Future<List<SharedTrack>> _hostPool({String? playlistId, int limit = 0}) async {
+    final seen = <String>{};
+    final out = <SharedTrack>[];
+    void addAll(Iterable<Track> tracks) {
+      for (final t in tracks) {
+        if (t.title == '???' || t.artist == 'Tebak Lagu') continue;
+        final s = SharedTrack.of(t);
+        if (s != null && seen.add(s.videoId)) out.add(s);
+      }
+    }
+
     if (playlistId != null && playlistId.isNotEmpty) {
+      // 1. Check local playlists first.
       for (final p in player.playlists) {
         if (p.id == playlistId) {
-          final tracks = p.tracks;
-          final seen = <String>{};
-          final out = <SharedTrack>[];
-          for (final t in tracks) {
-            if (t.title == '???' || t.artist == 'Tebak Lagu') continue;
-            final s = SharedTrack.of(t);
-            if (s != null && seen.add(s.videoId)) out.add(s);
-          }
-          if (limit > 0 && out.length > limit) {
-            out.shuffle(Random.secure());
-            return out.take(limit).toList();
-          }
-          return out;
+          addAll(p.tracks);
+          break;
+        }
+      }
+      // 2. If not local, fetch YouTube Music playlist tracks directly.
+      if (out.isEmpty) {
+        try {
+          final remoteTracks = await player.ytMusic.playlistTracks(playlistId);
+          addAll(remoteTracks);
+        } catch (_) {}
+      }
+      if (limit > 0 && out.length > limit) {
+        out.shuffle(Random.secure());
+        return out.take(limit).toList();
+      }
+      return out;
+    }
+
+    // All Host playlists: local playlists + YouTube Music playlists + Liked Music + Library.
+    for (final p in player.playlists) {
+      addAll(p.tracks);
+    }
+    if (player.ytMusic.libraryNow case final online?) {
+      addAll(online.liked);
+      // Fetch tracks from up to 10 YouTube Music playlists in parallel.
+      final ytPlaylists = online.playlists.take(10).toList();
+      if (ytPlaylists.isNotEmpty) {
+        final fetched = await Future.wait([
+          for (final pl in ytPlaylists)
+            player.ytMusic.playlistTracks(pl.id).catchError((_) => const <Track>[]),
+        ]);
+        for (final list in fetched) {
+          addAll(list);
         }
       }
     }
-    return _sampleLocalPool(limit: limit);
+    addAll(player.library);
+    // Only fall back to recentlyPlayed if user has zero playlist/library tracks.
+    if (out.isEmpty) {
+      addAll(player.recentlyPlayed);
+    }
+    if (limit > 0 && out.length > limit) {
+      out.shuffle(Random.secure());
+      return out.take(limit).toList();
+    }
+    return out;
   }
 
   /// Fetches genuinely random songs directly from YouTube Music using randomized multi-genre seeds.
@@ -396,7 +439,7 @@ class ListenTogether extends ChangeNotifier {
     if (_role != ListenRole.host) return false;
     final List<SharedTrack> rawPool = switch (source) {
       GuessSongSource.trulyRandom => await _fetchTrulyRandomPool(targetCount: totalRounds, poolLimit: poolLimit),
-      GuessSongSource.hostOnly => _hostPool(playlistId: hostPlaylistId, limit: poolLimit),
+      GuessSongSource.hostOnly => await _hostPool(playlistId: hostPlaylistId, limit: poolLimit),
       GuessSongSource.friendsOnly => _friendsOnlyPool(),
       GuessSongSource.roomCombined => _combinedGamePool(limit: poolLimit),
     };
