@@ -44,6 +44,8 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
 
   Future<void> _act() async {
     if (_busy) return;
+    final manual = !widget._dialog;
+    if (manual) _manualUpdateBusy++;
     setState(() {
       _busy = true;
       _failed = false;
@@ -105,6 +107,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
         };
       });
     } finally {
+      if (manual) _manualUpdateBusy--;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -274,9 +277,17 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
 
 /// Tells about a newer [release] that the check at start found ([AppUpdates.checkAtStart]): its version, and the tile
 /// that gets it (an Android download and install, elsewhere the release page). [updates] is the checker that found
-/// it, and is disposed with the tile.
-Future<void> showUpdatePopup(BuildContext context, AppUpdates updates, AppRelease release) => showDialog<void>(
-  context: context,
-  barrierDismissible: false,
-  builder: (context) => AppUpdateTile._dialog(updates: updates, release: release),
-);
+/// it, and is disposed with the tile. Skipped if an in-app update check/download is already in progress in Settings.
+Future<void> showUpdatePopup(BuildContext context, AppUpdates updates, AppRelease release) {
+  if (AppUpdates.isDownloading || _manualUpdateBusy > 0) {
+    updates.dispose();
+    return Future<void>.value();
+  }
+  return showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AppUpdateTile._dialog(updates: updates, release: release),
+  );
+}
+
+int _manualUpdateBusy = 0;

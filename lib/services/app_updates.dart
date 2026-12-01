@@ -118,6 +118,10 @@ class AppUpdates {
   static const _checksAtStart = !bool.fromEnvironment('RIFLAY_NO_UPDATE_CHECK') && !isNightly;
   static const _remindKey = 'updates.remindOnStartup.v1';
   static bool _checkedAtStart = false;
+  static int _activeDownloads = 0;
+
+  /// True while any in-app update download is actively running.
+  static bool get isDownloading => _activeDownloads > 0;
 
   /// Whether Riflay checks for updates automatically on startup and reminds the user.
   static final remindOnStartup = ValueNotifier<bool>(true);
@@ -143,9 +147,14 @@ class AppUpdates {
     if (!remindOnStartup.value) return;
     _checkedAtStart = true;
     await Future<void>.delayed(const Duration(seconds: 10));
+    if (isDownloading) return;
     final updates = AppUpdates();
     try {
       final release = await updates.check();
+      if (isDownloading) {
+        updates.dispose();
+        return;
+      }
       final installerReady = updates.windowsInstaller && updates.assetFor(release) != null;
       if (release.newerThan(updates.installedVersion, build: updates.installedBuild) &&
           (installerReady || !release.patchAbove(updates.installedVersion))) {
@@ -344,33 +353,38 @@ class AppUpdates {
     }
     final target = File(p.join(folder.path, 'riflay-${release.version}.${android ? 'apk' : 'exe'}'));
     final partial = File('${target.path}.part');
-    // Never hand the installer an old, unfinished or unchecked download.
-    final response = await _client.send(http.Request('GET', asset.url)).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200 || (response.contentLength != null && response.contentLength != asset.bytes)) {
-      await response.stream.listen((_) {}).cancel();
-      throw const FormatException('Unexpected update size');
-    }
-    final sink = partial.openWrite();
-    var closed = false;
-    var received = 0;
+    _activeDownloads++;
     try {
-      await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
-        received += chunk.length;
-        if (received > asset.bytes) throw const FormatException('Update exceeds its advertised size');
-        sink.add(chunk);
-        progress(received / asset.bytes);
+      // Never hand the installer an old, unfinished or unchecked download.
+      final response = await _client.send(http.Request('GET', asset.url)).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200 || (response.contentLength != null && response.contentLength != asset.bytes)) {
+        await response.stream.listen((_) {}).cancel();
+        throw const FormatException('Unexpected update size');
       }
-      await sink.close();
-      closed = true;
-      if (received != asset.bytes) throw const FormatException('Incomplete update');
-      final digest = await sha256.bind(partial.openRead()).first;
-      if (digest.toString() != asset.sha256Digest) throw const FormatException('Update checksum mismatch');
-      await partial.rename(target.path);
-      if (!android) _verifiedSetup = (path: target.path, asset: asset);
-      return target.path;
+      final sink = partial.openWrite();
+      var closed = false;
+      var received = 0;
+      try {
+        await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
+          received += chunk.length;
+          if (received > asset.bytes) throw const FormatException('Update exceeds its advertised size');
+          sink.add(chunk);
+          progress(received / asset.bytes);
+        }
+        await sink.close();
+        closed = true;
+        if (received != asset.bytes) throw const FormatException('Incomplete update');
+        final digest = await sha256.bind(partial.openRead()).first;
+        if (digest.toString() != asset.sha256Digest) throw const FormatException('Update checksum mismatch');
+        await partial.rename(target.path);
+        if (!android) _verifiedSetup = (path: target.path, asset: asset);
+        return target.path;
+      } finally {
+        if (!closed) await sink.close();
+        if (partial.existsSync()) await partial.delete();
+      }
     } finally {
-      if (!closed) await sink.close();
-      if (partial.existsSync()) await partial.delete();
+      _activeDownloads--;
     }
   }
 
