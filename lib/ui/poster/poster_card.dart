@@ -23,12 +23,16 @@ class PosterCard extends StatefulWidget {
     this.progress = 0.4,
     this.style = PosterCardStyle.light,
     this.live = false,
+    this.livePhase,
   });
 
   final Track track;
   final double progress;
   final PosterCardStyle style;
   final bool live;
+
+  /// Optional fixed phase (radians) used while capturing seamless Live Poster GIF frames.
+  final double? livePhase;
 
   /// The width it is laid out at; a poster scales it.
   static const width = 264.0;
@@ -56,18 +60,18 @@ class _PosterCardState extends State<PosterCard> {
   @override
   void didUpdateWidget(covariant PosterCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.live != widget.live) _syncBeat();
+    if (oldWidget.live != widget.live || oldWidget.livePhase != widget.livePhase) _syncBeat();
   }
 
   void _syncBeat() {
-    if (widget.live) {
+    if (widget.live && widget.livePhase == null) {
       _beat ??= UiBeat.listen(UiBeat.period, (elapsed) {
         _phase.value += elapsed.inMicroseconds / 1e6;
       });
     } else {
       _beat?.cancel();
       _beat = null;
-      _phase.value = 0;
+      if (!widget.live) _phase.value = 0;
     }
   }
 
@@ -80,24 +84,27 @@ class _PosterCardState extends State<PosterCard> {
 
   @override
   Widget build(BuildContext context) {
+    Widget transformCard(Color? accent, double t) {
+      final dy = math.sin(t) * 4.0;
+      final rx = math.sin(t) * 0.032;
+      final ry = math.cos(t) * 0.038;
+      return Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, 0.0012)
+          ..translateByDouble(0, dy, 0, 1)
+          ..rotateX(rx)
+          ..rotateY(ry),
+        child: _card(context, accent, t),
+      );
+    }
+
     Widget buildFor(Color? accent) {
-      if (!widget.live) return _card(context, accent, 0);
+      if (!widget.live && widget.livePhase == null) return _card(context, accent, 0);
+      if (widget.livePhase case final fixed?) return transformCard(accent, fixed);
       return ValueListenableBuilder<double>(
         valueListenable: _phase,
-        builder: (context, t, _) {
-          final dy = math.sin(t * 1.35) * 4.0;
-          final rx = math.sin(t * 0.95) * 0.032;
-          final ry = math.cos(t * 0.8) * 0.038;
-          return Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0012)
-              ..translateByDouble(0, dy, 0, 1)
-              ..rotateX(rx)
-              ..rotateY(ry),
-            child: _card(context, accent, t),
-          );
-        },
+        builder: (context, t, _) => transformCard(accent, t * 1.35),
       );
     }
 

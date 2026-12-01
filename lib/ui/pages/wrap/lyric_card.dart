@@ -138,6 +138,51 @@ class _LyricCardPageState extends State<LyricCardPage> {
     }
   }
 
+  /// Renders a looping animated GIF of the lyric lines lighting up (works on all platforms, including mobile).
+  Future<Uint8List> _renderGif() async {
+    setState(() => _busy = true);
+    try {
+      final shown = _shown;
+      final frames = <(Uint8List, int)>[];
+      final plan = widget.timed != null && widget.timed!.length == widget.lines.length
+          ? planLyricVideo(widget.timed!, shown)
+          : null;
+      if (plan != null && plan.steps.isNotEmpty) {
+        // Subsample if a word-timed lyric has many tiny steps so mobile GIF export stays fast (<30 frames).
+        final steps = plan.steps;
+        final durs = plan.durations;
+        final stride = steps.length > 28 ? (steps.length / 28).ceil() : 1;
+        for (var i = 0; i < steps.length; i += stride) {
+          var durMs = 0;
+          for (var j = i; j < i + stride && j < durs.length; j++) {
+            durMs += durs[j].inMilliseconds;
+          }
+          setState(() => _lit = steps[i].lit);
+          await WidgetsBinding.instance.endOfFrame;
+          final png = await renderCard(_card, pixelRatio: 1.5);
+          frames.add((png, (durMs / 10).round().clamp(6, 220)));
+        }
+      } else {
+        // Plain lyrics: animate line by line cleanly.
+        final lineCount = _text.length;
+        for (var i = 0; i < lineCount; i++) {
+          setState(() => _lit = (line: i, words: 999));
+          await WidgetsBinding.instance.endOfFrame;
+          final png = await renderCard(_card, pixelRatio: 1.5);
+          frames.add((png, 110));
+        }
+      }
+      return await LiveGif.encode(frames, maxWidth: 540);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _lit = null;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -198,6 +243,21 @@ class _LyricCardPageState extends State<LyricCardPage> {
                     onPressed: none ? null : () => saveCard(context, _render, _fileName('png')),
                     icon: const Icon(Icons.download_rounded, size: 18),
                     label: Text(tr.saveImage),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: none
+                        ? null
+                        : () => shareCard(
+                            context,
+                            _renderGif,
+                            _fileName('gif'),
+                            caption: _caption,
+                            subject: 'Riflay Live Lyrics',
+                          ),
+                    icon: _busy
+                        ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.gif_box_outlined, size: 18),
+                    label: Text(_busy ? tr.lyricVideoMaking : 'Share GIF'),
                   ),
                   if (_canVideo)
                     OutlinedButton.icon(

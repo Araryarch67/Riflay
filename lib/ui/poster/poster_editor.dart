@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/track.dart';
 import '../../services/language.dart';
+import '../../services/live_gif.dart';
 import '../../services/layout_prefs.dart';
 import '../../platform/background.dart';
 import '../../services/subject_cutout.dart';
@@ -409,6 +410,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   /// The look a new card gets: the last one picked.
   PosterCardStyle _style = PosterCardStyle.light;
   bool _livePoster = true;
+  double? _liveCapturePhase;
+  bool _makingGif = false;
   PosterPreset _preset = PosterPreset.scatter;
 
   /// "Riflay" at the foot of the poster; off on request.
@@ -909,6 +912,38 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   });
 
   String get _fileName => 'Riflay Poster ${DateTime.now().millisecondsSinceEpoch}.png';
+  String get _gifFileName => 'Riflay Live Poster ${DateTime.now().millisecondsSinceEpoch}.gif';
+
+  /// Captures a 20-frame seamless looping GIF of the Live Poster (works on all platforms).
+  Future<Uint8List> _renderGif() async {
+    if (_play.isAnimating) setState(_play.stop);
+    if (_selected != null) {
+      setState(() => _selected = null);
+      await Future<void>.delayed(_pickFade);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    setState(() => _makingGif = true);
+    try {
+      final width = _poster.currentContext?.size?.width ?? 360;
+      final ratio = (540 / width).clamp(1.0, 2.0);
+      const count = 20;
+      final frames = <(Uint8List, int)>[];
+      for (var i = 0; i < count; i++) {
+        if (!mounted) throw StateError('Closed');
+        setState(() => _liveCapturePhase = (i / count) * math.pi * 2);
+        await WidgetsBinding.instance.endOfFrame;
+        frames.add((await renderCard(_poster, pixelRatio: ratio), 10));
+      }
+      return await LiveGif.encode(frames, maxWidth: 540);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _liveCapturePhase = null;
+          _makingGif = false;
+        });
+      }
+    }
+  }
 
   /// The poster at its shape's width in pixels, nothing selected on it.
   Future<Uint8List> _render() async {
@@ -944,12 +979,22 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           actions: [
             IconButton(
               tooltip: _livePoster ? 'Live Poster: ON' : 'Live Poster: OFF',
-              onPressed: () => setState(() => _livePoster = !_livePoster),
+              onPressed: _makingGif ? null : () => setState(() => _livePoster = !_livePoster),
               icon: Icon(
                 _livePoster ? Icons.motion_photos_on_rounded : Icons.motion_photos_off_rounded,
                 color: _livePoster ? scheme.primary : null,
               ),
             ),
+            if (_livePoster)
+              IconButton(
+                tooltip: 'Share Live GIF',
+                onPressed: _items.isEmpty || _makingGif
+                    ? null
+                    : () => shareCard(context, _renderGif, _gifFileName, caption: tr.posterCaption, subject: 'Riflay Live Poster'),
+                icon: _makingGif
+                    ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.gif_box_outlined),
+              ),
             IconButton(
               tooltip: tr.undo,
               onPressed: _undo.isEmpty ? null : _undoLast,
@@ -1485,6 +1530,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           progress: item.progress,
                           style: item.style,
                           live: _livePoster,
+                          livePhase: _liveCapturePhase,
                         ),
                       ),
                     ),
