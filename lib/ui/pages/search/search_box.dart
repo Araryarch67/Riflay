@@ -10,6 +10,7 @@ import '../../../services/ytmusic_web.dart' show WebResultKind;
 import '../../../services/layout_prefs.dart';
 import '../../theme.dart';
 import '../../widgets/controls.dart';
+import 'hum_search_sheet.dart';
 import 'remote_results.dart' show openSearchHit;
 import 'search_input.dart';
 import 'search_parts.dart' show searchSurfaceCorners;
@@ -307,6 +308,20 @@ class _SearchBoxState extends State<SearchBox> {
                             },
                             icon: const Icon(Icons.close_rounded),
                           ),
+                        IconButton(
+                          tooltip: Localizations.maybeLocaleOf(context)?.languageCode == 'id'
+                              ? 'Senandung / Cari Lirik'
+                              : 'Hum / Sing to Search',
+                          color: soft,
+                          onPressed: () async {
+                            _close();
+                            final picked = await showHumSearchSheet(context);
+                            if (picked != null && picked.isNotEmpty && mounted) {
+                              _pickQuery(picked);
+                            }
+                          },
+                          icon: const Icon(Icons.mic_none_rounded, size: 20),
+                        ),
                         SearchSourceButton(
                           color: soft,
                           onSelected: (source) {

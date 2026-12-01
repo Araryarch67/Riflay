@@ -71,6 +71,7 @@ class MainActivity : AudioServiceActivity() {
         PowerControl(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AndroidOutput(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AndroidVideoEncoder(flutterEngine.dartExecutor.binaryMessenger)
+        HumSearchHost(this, flutterEngine.dartExecutor.binaryMessenger)
         // The process ends with the engine: mpv players left without Dart crash on their next event.
         EngineEnd.attach(applicationContext, flutterEngine)
         appUpdater = AppUpdater(this, flutterEngine.dartExecutor.binaryMessenger)
