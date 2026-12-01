@@ -53,6 +53,7 @@ import 'services/window_focus.dart';
 import 'services/streak_reminder.dart';
 import 'services/wrap_notifications.dart';
 import 'ui/widgets/app_update_tile.dart' show showUpdatePopup;
+import 'ui/widgets/support_prompt.dart';
 import 'ui/widgets/glass_toast.dart';
 import 'ui/home_shell.dart';
 import 'ui/player_panels.dart' show MiniPlayerWindow, miniPlayer, setMiniPlayer, windowFullScreen;
@@ -356,6 +357,13 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
         final context = _navigator.currentContext;
         if (!mounted || context == null) return updates.dispose();
         unawaited(showUpdatePopup(context, updates, release));
+      }),
+    );
+    unawaited(
+      SupportPrompt.checkAtStart(() async {
+        final context = _navigator.currentContext;
+        if (!mounted || context == null) return;
+        await SupportPrompt.show(context);
       }),
     );
   }
