@@ -128,6 +128,9 @@ class ListenTogether extends ChangeNotifier {
   Timer? _gameClipTimer;
   Timer? _gamePhaseTimer;
   int _gameClipSeq = 0;
+  bool _playingGameClip = false;
+  bool _skipIntroSilence = true;
+  int _currentClipOffsetMs = 0;
 
   /// Current Music Quiz state for this room.
   GuessGameState get game => _game;
@@ -250,11 +253,16 @@ class ListenTogether extends ChangeNotifier {
 
   /// Host: starts a new Music Quiz ("Tebak Lagu"), pausing normal Listen Together playback first.
   /// Returns false if nobody in the room has any shareable songs in their library.
-  Future<bool> startGuessGame({required int totalRounds, required int guessSeconds}) async {
+  Future<bool> startGuessGame({
+    required int totalRounds,
+    required int guessSeconds,
+    bool skipIntroSilence = true,
+  }) async {
     if (_role != ListenRole.host) return false;
     final pool = _combinedGamePool();
     if (pool.isEmpty) return false;
 
+    _skipIntroSilence = skipIntroSilence;
     _cancelGameTimers();
     // Pause any ongoing Listen Together music immediately before entering game mode.
     if (player.isPlaying) await player.pause();
@@ -312,6 +320,7 @@ class ListenTogether extends ChangeNotifier {
       return;
     }
     _currentSecret = _gameQueue[roundNumber - 1];
+    _currentClipOffsetMs = _skipIntroSilence ? GuessGameState.defaultIntroSkipMs(_currentSecret!) : 0;
     await _playStage(round: roundNumber, stage: 0, guesses: const []);
   }
 
@@ -335,12 +344,13 @@ class ListenTogether extends ChangeNotifier {
       stageEndsAtMs: endsAt,
       clipVideoId: secret.videoId,
       clipStartedAtMs: now,
+      clipOffsetMs: _currentClipOffsetMs,
       scores: _game.scores,
       recentGuesses: guesses,
       catalog: _game.catalog,
     );
     _broadcastGame();
-    unawaited(_playMysteryClip(secret.videoId, clipSec));
+    unawaited(_playMysteryClip(secret.videoId, clipSec, offsetMs: _currentClipOffsetMs));
 
     if (isFull) {
       _gamePhaseTimer = Timer(Duration(seconds: _game.guessSeconds), () {
@@ -377,14 +387,25 @@ class ListenTogether extends ChangeNotifier {
   }
 
   /// Plays [videoId] with a hidden title/artist so neither Host nor Guests get spoiled by the player UI.
-  Future<void> _playMysteryClip(String videoId, int clipSec) async {
+  Future<void> _playMysteryClip(String videoId, int clipSec, {int offsetMs = 0}) async {
     final seq = ++_gameClipSeq;
+    _playingGameClip = true;
     try {
+      final startPos = offsetMs > 0 ? Duration(milliseconds: offsetMs) : Duration.zero;
       final hidden = Track.youtube(videoId: videoId, title: '???', artist: 'Tebak Lagu');
       if (player.currentTrack?.videoId != videoId) {
+        _lastVideoId = videoId;
         await player.playList([hidden], 0, from: 'Tebak Lagu');
+        if (seq != _gameClipSeq || !_game.active) return;
+        if (startPos > Duration.zero) {
+          final dur = player.player.duration;
+          final clamped = dur != null && startPos >= dur ? Duration.zero : startPos;
+          if (clamped > Duration.zero) await player.player.seek(clamped);
+        }
       } else {
-        await player.player.seek(Duration.zero);
+        final dur = player.player.duration;
+        final clamped = dur != null && startPos >= dur ? Duration.zero : startPos;
+        await player.player.seek(clamped);
         if (!player.isPlaying) unawaited(player.play());
       }
       if (_role == ListenRole.guest && clipSec > 0) {
@@ -395,6 +416,8 @@ class ListenTogether extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Listen together game clip: $e');
+    } finally {
+      if (seq == _gameClipSeq) _playingGameClip = false;
     }
   }
 
@@ -546,8 +569,8 @@ class ListenTogether extends ChangeNotifier {
   List<String> get listeners => List.unmodifiable(_listeners);
   bool get suggestionsAllowed => _suggestionsAllowed;
 
-  /// Guest: the player is being brought to the host's song right now (not a song the guest picked).
-  bool get followingHost => _applying;
+  /// Guest: the player is being brought to the host's song or a Tebak Lagu clip right now (not a song the guest picked).
+  bool get followingHost => _applying || _playingGameClip;
 
   /// Host: the songs friends suggested, so each new one queues after the earlier ones (first come, first played).
   final _suggested = <String>{};
@@ -709,7 +732,7 @@ class ListenTogether extends ChangeNotifier {
             seekingAllowed: _seekingAllowed,
           ).encode(),
         );
-        peer.send(_currentState().encode());
+        if (!_game.active) peer.send(_currentState().encode());
         for (final message in _chat.skip(_chat.length > 50 ? _chat.length - 50 : 0)) {
           peer.send(message.encode());
         }
@@ -720,7 +743,8 @@ class ListenTogether extends ChangeNotifier {
         if (_peers.containsKey(peer)) peer.send(Pong(pingAtMs: message.atMs, hostAtMs: _now()).encode());
       case Suggest(:final track):
         final from = _peers[peer];
-        if (from == null || !_suggestionsAllowed) return;
+        if (from == null || !_suggestionsAllowed || _game.active) return;
+        if (track.title == '???' && track.artist == 'Tebak Lagu') return;
         final song = track.toTrack();
         unawaited(player.queueAfter([song], after: _suggested));
         _suggested.add(song.id);
@@ -962,7 +986,7 @@ class ListenTogether extends ChangeNotifier {
             (next.phase == GuessGamePhase.playingClip ||
                 (next.phase == GuessGamePhase.guessing && next.clipDurationSec == 0));
         if (newClip) {
-          unawaited(_playMysteryClip(next.clipVideoId!, next.clipDurationSec));
+          unawaited(_playMysteryClip(next.clipVideoId!, next.clipDurationSec, offsetMs: next.clipOffsetMs));
         } else if (next.phase == GuessGamePhase.reveal ||
             next.phase == GuessGamePhase.finished ||
             next.phase == GuessGamePhase.idle) {
@@ -1071,6 +1095,7 @@ class ListenTogether extends ChangeNotifier {
   /// song picked to play rather than from a menu that says it itself.
   Future<void> suggest(Track track, {bool announce = false}) async {
     if (_role != ListenRole.guest) return;
+    if (_game.active || (track.title == '???' && track.artist == 'Tebak Lagu')) return;
     final shared = SharedTrack.of(track);
     final refused = shared == null
         ? tr.onlyYtToHostQueue(_hostName ?? tr.theHost)
@@ -1107,6 +1132,7 @@ class ListenTogether extends ChangeNotifier {
     _chat.clear();
     _cancelGameTimers();
     _game = const GuessGameState();
+    _playingGameClip = false;
     _currentSecret = null;
     _gameQueue = const [];
     _peerPools.clear();

@@ -543,12 +543,18 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         LayoutPrefs.pageTransition(context, anim, secondary, child),
   );
 
-  void _selectTab(PhoneTab tab) {
+  void _selectTab(PhoneTab tab, {bool recordHistory = true}) {
     _lastExitBack = null;
     _searchFocus.unfocus();
     if (tab == _tab) {
       _nav?.popUntil((r) => r.isFirst);
     } else {
+      if (recordHistory) {
+        if (_tabHistory.isEmpty || _tabHistory.last != _tab) {
+          _tabHistory.add(_tab);
+          if (_tabHistory.length > 20) _tabHistory.removeAt(0);
+        }
+      }
       setState(() {
         _visitedTabs.add(tab);
         _tab = tab;
@@ -584,28 +590,77 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     return c.scanFolder(dir, asPlaylist: choice == FolderAddChoice.asPlaylist);
   });
 
+  final _tabHistory = <PhoneTab>[];
   DateTime? _lastExitBack;
+  DateTime? _lastNavPopAt;
+  bool _handlingPhoneBack = false;
 
   Future<void> _phoneBack() async {
-    if (await _nav?.maybePop() ?? false) {
-      _lastExitBack = null;
-      return;
-    }
-    if (_tab != PhoneTab.home) {
-      _lastExitBack = null;
-      _selectTab(PhoneTab.home);
-      return;
-    }
-    final now = DateTime.now();
-    if (_lastExitBack != null && now.difference(_lastExitBack!) < const Duration(seconds: 2)) {
-      _lastExitBack = null;
-      await SystemNavigator.pop();
-      return;
-    }
-    _lastExitBack = now;
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr.pressBackToExit), duration: Duration(seconds: 2)));
+    if (_handlingPhoneBack) return;
+    _handlingPhoneBack = true;
+    try {
+      // 1. Any root-level sheet, dialog, full-screen player or setup page closes first.
+      final root = Navigator.of(context, rootNavigator: true);
+      if (root.canPop()) {
+        final popped = await root.maybePop();
+        if (popped) {
+          _lastExitBack = null;
+          _lastNavPopAt = DateTime.now();
+          return;
+        }
+      }
+      // 2. Pop inside the active tab's nested navigator (e.g. Settings subpage, Album, Blend, etc.).
+      final nav = _nav;
+      if (nav != null && nav.canPop()) {
+        final popped = await nav.maybePop();
+        if (popped) {
+          _lastExitBack = null;
+          _lastNavPopAt = DateTime.now();
+          return;
+        }
+      }
+      // 3. Return to the previously visited tab (e.g. Library -> Search or Settings -> Library) instead of forcing Home.
+      while (_tabHistory.isNotEmpty) {
+        final prev = _tabHistory.removeLast();
+        if (prev != _tab && prev.available) {
+          _lastExitBack = null;
+          _lastNavPopAt = DateTime.now();
+          _selectTab(prev, recordHistory: false);
+          return;
+        }
+      }
+      // 4. Fallback to Home tab if currently on another tab with empty history.
+      if (_tab != PhoneTab.home) {
+        _lastExitBack = null;
+        _lastNavPopAt = DateTime.now();
+        _selectTab(PhoneTab.home, recordHistory: false);
+        return;
+      }
+      // 5. On Home root: ignore stray duplicate gesture events immediately after a pop/tab switch.
+      final now = DateTime.now();
+      if (_lastNavPopAt != null && now.difference(_lastNavPopAt!) < const Duration(milliseconds: 500)) {
+        _lastExitBack = null;
+        return;
+      }
+      if (_lastExitBack != null) {
+        final gap = now.difference(_lastExitBack!);
+        if (gap < const Duration(milliseconds: 300)) {
+          // Ignore accidental double-fired back gesture from the same swipe.
+          return;
+        }
+        if (gap < const Duration(seconds: 2)) {
+          _lastExitBack = null;
+          await SystemNavigator.pop();
+          return;
+        }
+      }
+      _lastExitBack = now;
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(tr.pressBackToExit), duration: const Duration(seconds: 2)));
+      }
+    } finally {
+      _handlingPhoneBack = false;
     }
   }
 
@@ -1245,7 +1300,11 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   child: IgnorePointer(
                     ignoring: libraryExpanded || fraction < 1,
                     child: ClipRect(
-                      child: Align(alignment: Alignment.centerRight, widthFactor: fraction, child: sidebar),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        widthFactor: fraction,
+                        child: RepaintBoundary(child: sidebar),
+                      ),
                     ),
                   ),
                 ),
@@ -1507,13 +1566,14 @@ class _FadeOnChangeState extends State<_FadeOnChange> with SingleTickerProviderS
   @override
   Widget build(BuildContext context) {
     if (LayoutPrefs.effectiveMotion == Motion.off) return widget.child;
+    final cached = RepaintBoundary(child: widget.child);
     if (LayoutPrefs.instance.pageMotion == PageMotionStyle.classic) {
       return FadeTransition(
         opacity: _fade.drive(CurveTween(curve: Curves.easeOut)),
-        child: widget.child,
+        child: cached,
       );
     }
-    return LayoutPrefs.pageTransition(context, _fade, const AlwaysStoppedAnimation(0), widget.child);
+    return LayoutPrefs.pageTransition(context, _fade, const AlwaysStoppedAnimation(0), cached);
   }
 }
 

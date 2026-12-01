@@ -762,8 +762,14 @@ vec4 hook() {
   MusicVideo? get _wanted {
     if (_released || _disposed) return null;
     final track = _c?.currentTrack;
-    if (_foreground) return videoOf(track);
-    if (_backgrounds > 0 && !_away && showsAsBackground(track)) return videoOf(track);
+    final v = videoOf(track);
+    if (v == null) return null;
+    // A looping Canvas only animates while music plays and has no paused timeline frame;
+    // defer spawning its 1080p mpv/D3D11 decoder while idle/paused so the album cover shows
+    // with zero video-decoder RAM or GPU overhead until playback starts.
+    if (v.loops && !(_c?.showsPlaying ?? false)) return null;
+    if (_foreground) return v;
+    if (_backgrounds > 0 && !_away && showsAsBackground(track)) return v;
     return null;
   }
 

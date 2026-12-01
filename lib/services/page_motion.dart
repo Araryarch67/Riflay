@@ -54,6 +54,9 @@ abstract final class PageMotion {
     bool player = false,
   }) {
     if (disabled) return child;
+    // Cache each transitioning page into a GPU layer so fade/slide/scale animations composite
+    // on the GPU instead of re-rasterizing the full page tree on every desktop/mobile frame.
+    final cachedChild = RepaintBoundary(child: child);
     // Drive curve tweens directly: no per-build CurvedAnimation listeners to leak.
     Animation<double> curve(Curve c) => animation.drive(CurveTween(curve: c));
     // Pages are see-through over the blurred cover, so the page underneath has to go, or the two read as one
@@ -66,16 +69,16 @@ abstract final class PageMotion {
             ),
             child: body,
           );
-    if (reduced) return leaving(FadeTransition(opacity: curve(Curves.easeOut), child: child));
+    if (reduced) return leaving(FadeTransition(opacity: curve(Curves.easeOut), child: cachedChild));
     final ease = curve(const Cubic(0.22, 1, 0.36, 1));
     final fade = curve(const Interval(0, 0.8, curve: Curves.easeOutCubic));
     Widget slide(Offset from, {Widget? body}) => SlideTransition(
       position: ease.drive(Tween(begin: from, end: Offset.zero)),
-      child: body ?? child,
+      child: body ?? cachedChild,
     );
     Widget scale(double from, {Widget? body}) => ScaleTransition(
       scale: ease.drive(Tween(begin: from, end: 1.0)),
-      child: body ?? child,
+      child: body ?? cachedChild,
     );
     final Widget incoming = switch (style) {
       PageMotionStyle.classic =>
@@ -95,7 +98,7 @@ abstract final class PageMotion {
       PageMotionStyle.wipe ||
       PageMotionStyle.diamondReveal => ClipPath(
         clipper: PageRevealClipper(progress: curve(const Cubic(0.76, 0, 0.24, 1)), style: style),
-        child: child,
+        child: cachedChild,
       ),
     };
     if (style == PageMotionStyle.classic ||

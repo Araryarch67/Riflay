@@ -34,6 +34,7 @@ class GuessGameState {
     this.stageEndsAtMs,
     this.clipVideoId,
     this.clipStartedAtMs,
+    this.clipOffsetMs = 0,
     this.revealTrack,
     this.roundWinner,
     this.roundPoints = 0,
@@ -59,6 +60,7 @@ class GuessGameState {
   final int? stageEndsAtMs;
   final String? clipVideoId;
   final int? clipStartedAtMs;
+  final int clipOffsetMs;
   final SharedTrack? revealTrack;
   final String? roundWinner;
   final int roundPoints;
@@ -94,6 +96,7 @@ class GuessGameState {
     if (stageEndsAtMs != null) 'stageEndsAtMs': stageEndsAtMs,
     if (clipVideoId != null) 'clipVideoId': clipVideoId,
     if (clipStartedAtMs != null) 'clipStartedAtMs': clipStartedAtMs,
+    if (clipOffsetMs > 0) 'clipOffsetMs': clipOffsetMs,
     if (revealTrack != null) 'revealTrack': revealTrack!.toJson(),
     if (roundWinner != null) 'roundWinner': roundWinner,
     'roundPoints': roundPoints,
@@ -136,6 +139,7 @@ class GuessGameState {
       stageEndsAtMs: (json['stageEndsAtMs'] as num?)?.toInt(),
       clipVideoId: json['clipVideoId'] as String?,
       clipStartedAtMs: (json['clipStartedAtMs'] as num?)?.toInt(),
+      clipOffsetMs: ((json['clipOffsetMs'] as num?)?.toInt() ?? 0).clamp(0, 600000),
       revealTrack: SharedTrack.fromJson(json['revealTrack']),
       roundWinner: json['roundWinner'] as String?,
       roundPoints: (json['roundPoints'] as num?)?.toInt() ?? 0,
@@ -150,6 +154,15 @@ class GuessGameState {
     final idx = stage.clamp(0, stageBasePoints.length - 1);
     final bonus = (stageSpeedBonus[idx] * remainingFraction.clamp(0.0, 1.0)).round();
     return stageBasePoints[idx] + bonus;
+  }
+
+  /// Picks a smart non-silent starting offset (ms) to skip quiet song/MV intros during 1-second clips.
+  static int defaultIntroSkipMs(SharedTrack track) {
+    final dur = track.durationMs;
+    if (dur == null || dur <= 0) return 8000;
+    if (dur < 20000) return 0;
+    if (dur < 60000) return (dur * 0.18).round().clamp(3000, 10000);
+    return 12000;
   }
 }
 

@@ -57,6 +57,7 @@ abstract final class MemoryTrim {
   static DateTime _lastInput = DateTime.now();
   static bool _listening = false;
   static bool _hidden = false;
+  static bool _windowsStartupTrimmed = false;
 
   static bool get _idle => DateTime.now().difference(_lastInput) >= _idleAfter;
 
@@ -120,6 +121,13 @@ abstract final class MemoryTrim {
     _every ??= Timer.periodic(const Duration(minutes: 1), (_) => _tick());
     _soon?.cancel();
     _soon = Timer(const Duration(seconds: 4), () {
+      if (Host.isWindows && !_hidden && !_windowsStartupTrimmed && !_software) {
+        // One-shot trim after startup settles so untouched D3D11/driver init pages return to OS standby
+        // without causing recurring page faults during active playback.
+        _windowsStartupTrimmed = true;
+        inBackground(() => trimProcessMemory(workingSet: true)).ignore();
+        return;
+      }
       _trim(workingSet: _pagesOut && _away);
       // Still in use: the working set goes back once nobody has touched the window for a while, not at the next
       // minute (after a start or a song change it stood near its peak, ~190 MB on Windows, for up to a minute).

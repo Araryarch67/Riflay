@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/listening_streak.dart';
 import '../../services/play_history.dart';
+import '../../services/ui_beat.dart';
 import '../theme.dart';
 import 'frosted.dart';
 
@@ -23,16 +26,39 @@ class StreakFlame extends StatefulWidget {
   State<StreakFlame> createState() => _StreakFlameState();
 }
 
-class _StreakFlameState extends State<StreakFlame> with SingleTickerProviderStateMixin {
-  late final _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
-
+class _StreakFlameState extends State<StreakFlame> with WidgetsBindingObserver {
   /// How many times it breathes in and out each time it comes on screen.
   static const _breaths = 3;
+  static const _halfCycleMs = 1400;
+  static const _totalMs = _halfCycleMs * _breaths * 2;
+
+  // Driven on the shared [UiBeat] (60 Hz aligned) instead of an unaligned display-rate Ticker
+  // (which forced 240 full SwapChain presents/sec on 240 Hz laptops for a 24 px flame icon).
+  final _scale = ValueNotifier<double>(0.94);
+  UiBeatListener? _beat;
+  int _elapsedMs = 0;
   bool _breathed = false;
+  bool _hidden = false;
+  bool _shown = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shown = TickerMode.valuesOf(context).enabled;
+    _update();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final nowHidden = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    if (nowHidden == _hidden) return;
+    _hidden = nowHidden;
     _update();
   }
 
@@ -42,23 +68,39 @@ class _StreakFlameState extends State<StreakFlame> with SingleTickerProviderStat
     _update();
   }
 
+  void _stopBeat() {
+    _beat?.cancel();
+    _beat = null;
+  }
+
   void _update() {
-    final moving = widget.flicker && !widget.dim && LayoutPrefs.moves;
-    if (moving && !_breath.isAnimating && !_breathed) {
-      // A few breaths when it comes on screen, then still: a repeating ticker redrew the whole window at the
-      // display's rate for as long as Home was open (and with Windows' own-window video, it was most of the cost).
-      _breathed = true;
-      _breath.repeat(reverse: true, count: _breaths * 2).whenComplete(() {
-        if (mounted) _breath.animateBack(0);
-      });
-    } else if (!moving && _breath.isAnimating) {
-      _breath.stop();
+    final moving = widget.flicker && !widget.dim && LayoutPrefs.moves && !_hidden && _shown;
+    if (!moving) {
+      _stopBeat();
+      return;
     }
+    if (_beat != null || _breathed) return;
+    _breathed = true;
+    _elapsedMs = 0;
+    _beat = UiBeat.listen(UiBeat.period, (elapsed) {
+      _elapsedMs += elapsed.inMilliseconds;
+      if (_elapsedMs >= _totalMs) {
+        _scale.value = 0.94;
+        _stopBeat();
+        return;
+      }
+      // Smooth sinusoidal easeInOut breath from 0.94 to 1.06 and back.
+      final phase = _elapsedMs / _halfCycleMs;
+      final wave = 0.5 - 0.5 * math.cos(phase * math.pi);
+      _scale.value = 0.94 + 0.12 * wave;
+    });
   }
 
   @override
   void dispose() {
-    _breath.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _stopBeat();
+    _scale.dispose();
     super.dispose();
   }
 
@@ -72,20 +114,26 @@ class _StreakFlameState extends State<StreakFlame> with SingleTickerProviderStat
           LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors).createShader(r),
       child: Icon(Icons.local_fire_department_rounded, size: widget.size, color: Colors.white),
     );
-    final lit = DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: widget.dim
-            ? const []
-            : [BoxShadow(color: colors[colors.length ~/ 2].withValues(alpha: 0.45), blurRadius: widget.size * 0.7)],
+    // Isolate the ShaderMask + BoxShadow into its own GPU texture so Transform.scale composites
+    // purely on the GPU without re-rasterizing the gradient/shadow or invalidating parent blur layers.
+    final lit = RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: widget.dim
+              ? const []
+              : [BoxShadow(color: colors[colors.length ~/ 2].withValues(alpha: 0.45), blurRadius: widget.size * 0.7)],
+        ),
+        child: flame,
       ),
-      child: flame,
     );
     if (!widget.flicker || widget.dim) return lit;
-    return ScaleTransition(
-      scale: Tween(begin: 0.94, end: 1.06).animate(CurvedAnimation(parent: _breath, curve: Curves.easeInOut)),
-      alignment: Alignment.bottomCenter,
-      child: lit,
+    return RepaintBoundary(
+      child: ValueListenableBuilder<double>(
+        valueListenable: _scale,
+        builder: (context, s, child) => Transform.scale(scale: s, alignment: Alignment.bottomCenter, child: child),
+        child: lit,
+      ),
     );
   }
 }

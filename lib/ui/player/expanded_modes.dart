@@ -10,6 +10,7 @@ import '../../services/auto_eq.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/player_controller.dart';
+import '../../services/ui_beat.dart';
 import '../../services/visualizer_levels.dart';
 import '../pages/audio_lab_page.dart';
 import '../pages/lyrics_page.dart';
@@ -249,29 +250,85 @@ class VinylDeck extends StatefulWidget {
   State<VinylDeck> createState() => _VinylDeckState();
 }
 
-class _VinylDeckState extends State<VinylDeck> with SingleTickerProviderStateMixin {
-  // 33⅓ turns a minute.
-  late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+class _VinylDeckState extends State<VinylDeck> with WidgetsBindingObserver {
+  // 33⅓ turns a minute (1 turn every 1800 ms), driven on shared [UiBeat] at smooth 60 Hz
+  // instead of a raw 240 Hz display-rate Ticker.
+  static const _turnMs = 1800.0;
+  static const _coastMs = 700.0;
+
+  final _turns = ValueNotifier<double>(0.0);
+  UiBeatListener? _beat;
+  bool _hidden = false;
+  bool _shown = true;
+  bool _wantPlaying = false;
+  double _coastRemainingMs = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shown = TickerMode.valuesOf(context).enabled;
+    _syncBeat();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final nowHidden = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    if (nowHidden == _hidden) return;
+    _hidden = nowHidden;
+    _syncBeat();
+  }
+
+  void _stopBeat() {
+    _beat?.cancel();
+    _beat = null;
+  }
+
+  void _syncBeat() {
+    final active = LayoutPrefs.moves && !_hidden && _shown && (_wantPlaying || _coastRemainingMs > 0);
+    if (!active) {
+      _stopBeat();
+      return;
+    }
+    _beat ??= UiBeat.listen(UiBeat.period, (elapsed) {
+      final dt = elapsed.inMicroseconds / 1000.0;
+      if (_wantPlaying) {
+        _coastRemainingMs = 0.0;
+        _turns.value = (_turns.value + dt / _turnMs) % 1.0;
+      } else if (_coastRemainingMs > 0) {
+        // Ease-out platter coast to a gentle stop when paused.
+        final frac = (_coastRemainingMs / _coastMs).clamp(0.0, 1.0);
+        _turns.value = (_turns.value + (dt / _turnMs) * frac * frac) % 1.0;
+        _coastRemainingMs = math.max(0.0, _coastRemainingMs - dt);
+        if (_coastRemainingMs <= 0) _stopBeat();
+      } else {
+        _stopBeat();
+      }
+    });
+  }
 
   @override
   void dispose() {
-    _spin.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _stopBeat();
+    _turns.dispose();
     super.dispose();
   }
 
   void _follow(bool playing) {
-    if (!LayoutPrefs.moves) return;
-    if (playing && !_spin.isAnimating) {
-      _spin.repeat();
-    } else if (!playing && _spin.isAnimating) {
-      // Slows to a stop over a part of a turn, as a platter does.
-      final at = _spin.value;
-      _spin.animateTo(
-        at + 0.15 > 1 ? 1 : at + 0.15,
-        duration: const Duration(milliseconds: 700),
-        curve: Curves.easeOut,
-      );
+    final wasPlaying = _wantPlaying;
+    _wantPlaying = playing;
+    if (!playing && wasPlaying && LayoutPrefs.moves && !_hidden && _shown) {
+      _coastRemainingMs = _coastMs;
+    } else if (playing) {
+      _coastRemainingMs = 0.0;
     }
+    _syncBeat();
   }
 
   @override
@@ -290,9 +347,12 @@ class _VinylDeckState extends State<VinylDeck> with SingleTickerProviderStateMix
               top: 0,
               width: side,
               height: side,
-              child: RotationTransition(
-                turns: _spin,
-                child: _Record(track: widget.track),
+              child: RepaintBoundary(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _turns,
+                  builder: (_, turns, child) => Transform.rotate(angle: turns * 2 * math.pi, child: child),
+                  child: RepaintBoundary(child: _Record(track: widget.track)),
+                ),
               ),
             ),
             // The arm, pivoting at its top: on the record while it plays, lifted off beside it paused.

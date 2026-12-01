@@ -396,4 +396,57 @@ void main() {
     const request = SeekRequest(480000, videoId: 'current');
     expect(ListenMessage.decode(request.encode())!.encode(), request.encode());
   });
+
+  test('Tebak Lagu mystery clip on guest does not spam Suggest or Added ??? toast', () async {
+    final player = _GameClipTestPlayer();
+    final connection = TestGuest();
+    final session = ListenTogether(player, guestConnection: (_, _) async => connection);
+    ListenTogether.use(player, session);
+    await session.join(code: 'K7Q2XM', name: 'Guest');
+    await Future<void>.delayed(Duration.zero);
+    final events = <String>[];
+    final sub = session.events.listen(events.add);
+
+    connection.frames.add(
+      GameStateMsg({
+        'phase': 'playingClip',
+        'round': 1,
+        'totalRounds': 5,
+        'guessSeconds': 15,
+        'stage': 0,
+        'clipVideoId': 'secret12345',
+        'clipStartedAtMs': 1000,
+        'clipDurationSec': 1,
+        'scores': const {'Host': 0, 'Guest': 0},
+        'recentGuesses': const <Object>[],
+        'catalog': const <String>[],
+      }).encode(),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(player.playedDuringFollow, ['secret12345']);
+    expect(connection.sent.whereType<Suggest>(), isEmpty);
+    expect(events.where((e) => e.contains('???')), isEmpty);
+    // Also verify manual suggest of a mystery clip or during active game is blocked
+    await session.suggest(Track.youtube(videoId: 'secret12345', title: '???', artist: 'Tebak Lagu'), announce: true);
+    expect(connection.sent.whereType<Suggest>(), isEmpty);
+    expect(events.where((e) => e.contains('???')), isEmpty);
+
+    await sub.cancel();
+    await session.leave();
+    session.dispose();
+  });
+}
+
+class _GameClipTestPlayer extends TestPlayer {
+  final playedDuringFollow = <String>[];
+
+  @override
+  Future<void> playList(List<Track> tracks, int index, {String? from, bool shuffled = false}) async {
+    final session = ListenTogether.of(this);
+    if (session.role == ListenRole.guest && !session.followingHost) {
+      return session.suggest(tracks[index], announce: true);
+    }
+    playedDuringFollow.add(tracks[index].videoId!);
+  }
 }

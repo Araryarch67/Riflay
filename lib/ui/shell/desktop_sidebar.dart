@@ -50,21 +50,23 @@ class SlidingPanel extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 minWidth: width + gap,
                 maxWidth: width + gap,
-                child: Opacity(opacity: t, child: child),
+                child: t >= 1 ? child! : Opacity(opacity: t, child: child),
               ),
             ),
           ),
-    child: handle == null
-        ? Padding(
-            padding: const EdgeInsets.only(left: gap),
-            child: child,
-          )
-        : Row(
-            children: [
-              SizedBox(width: gap, child: handle),
-              Expanded(child: child),
-            ],
-          ),
+    child: RepaintBoundary(
+      child: handle == null
+          ? Padding(
+              padding: const EdgeInsets.only(left: gap),
+              child: child,
+            )
+          : Row(
+              children: [
+                SizedBox(width: gap, child: handle),
+                Expanded(child: child),
+              ],
+            ),
+    ),
   );
 }
 

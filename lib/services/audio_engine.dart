@@ -22,6 +22,7 @@ import 'bluetooth_codec.dart';
 import 'layout_prefs.dart';
 import 'carla_locator.dart';
 import 'crossfade.dart';
+import 'desktop_visibility.dart';
 import 'beta_features.dart';
 import 'device_audio_profiles.dart';
 import 'direct_usb.dart';
@@ -1048,7 +1049,7 @@ class AudioEngine extends ChangeNotifier {
   }
 
   Future<void> _readVisualizer() async {
-    if (_visualizerReading || _disposed || !visualizerActive) return;
+    if (_visualizerReading || _disposed || !visualizerActive || !DesktopVisibility.instance.value) return;
     if (webEffects) return _readWebVisualizer();
     final p = _native;
     if (p == null || _player?.state.playing != true || _player?.state.buffering == true) return;

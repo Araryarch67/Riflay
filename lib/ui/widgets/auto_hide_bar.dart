@@ -137,7 +137,10 @@ class _AutoHideBarState extends State<AutoHideBar> {
             // Slid away, its seek bar and motion stop: they kept drawing at full rate under an invisible bar.
             child: IgnorePointer(
               ignoring: !shown,
-              child: TickerMode(enabled: shown, child: widget.child),
+              child: TickerMode(
+                enabled: shown,
+                child: RepaintBoundary(child: widget.child),
+              ),
             ),
           ),
         ),

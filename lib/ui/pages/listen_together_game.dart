@@ -79,12 +79,15 @@ class ListenTogetherGamePage extends StatefulWidget {
   State<ListenTogetherGamePage> createState() => _ListenTogetherGamePageState();
 }
 
-class _ListenTogetherGamePageState extends State<ListenTogetherGamePage> with TickerProviderStateMixin {
+class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final _guessController = TextEditingController();
   final _guessFocus = FocusNode();
   int _selectedRounds = 5;
   int _selectedGuessSec = 15;
+  bool _selectedSkipSilence = true;
   bool _starting = false;
+  bool _hidden = false;
 
   // Autocomplete song recommendations above the guess input bar.
   String _guessQuery = '';
@@ -107,23 +110,26 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage> with Ti
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.session.addListener(_syncAnim);
     _syncAnim();
-    _clockTick = Timer.periodic(const Duration(milliseconds: 60), (_) {
-      if (!mounted) return;
-      final phase = widget.session.game.phase;
-      if (phase == GuessGamePhase.playingClip || phase == GuessGamePhase.guessing || phase == GuessGamePhase.reveal) {
-        setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
-      }
-    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final nowHidden = state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    if (nowHidden == _hidden) return;
+    _hidden = nowHidden;
+    _syncAnim();
   }
 
   void _syncAnim() {
     if (!mounted) return;
     final game = widget.session.game;
+    final phase = game.phase;
     final spinning =
-        game.phase == GuessGamePhase.playingClip ||
-        (game.phase == GuessGamePhase.guessing && game.clipDurationSec == 0);
+        !_hidden &&
+        (phase == GuessGamePhase.playingClip || (phase == GuessGamePhase.guessing && game.clipDurationSec == 0));
     if (spinning) {
       if (!_vinylController.isAnimating) _vinylController.repeat();
       if (!_pulseController.isAnimating) _pulseController.repeat(reverse: true);
@@ -131,10 +137,22 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage> with Ti
       if (_vinylController.isAnimating) _vinylController.stop();
       if (_pulseController.isAnimating) _pulseController.stop();
     }
+    final needsClock =
+        !_hidden &&
+        (phase == GuessGamePhase.playingClip || phase == GuessGamePhase.guessing || phase == GuessGamePhase.reveal);
+    if (needsClock) {
+      _clockTick ??= Timer.periodic(const Duration(milliseconds: 60), (_) {
+        if (mounted) setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
+      });
+    } else {
+      _clockTick?.cancel();
+      _clockTick = null;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.session.removeListener(_syncAnim);
     _clockTick?.cancel();
     _suggestDebounce?.cancel();
@@ -388,7 +406,18 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage> with Ti
                     selected: {_selectedGuessSec},
                     onSelectionChanged: (s) => setState(() => _selectedGuessSec = s.first),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Skip Intro Sunyi', style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Lewati bagian hening di awal lagu agar klip 1 detik langsung terdengar',
+                      style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                    value: _selectedSkipSilence,
+                    onChanged: (v) => setState(() => _selectedSkipSilence = v),
+                  ),
+                  const SizedBox(height: 16),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                     onPressed: _starting ? null : _startGame,
@@ -663,7 +692,11 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage> with Ti
 
   Future<void> _startGame() async {
     setState(() => _starting = true);
-    final ok = await widget.session.startGuessGame(totalRounds: _selectedRounds, guessSeconds: _selectedGuessSec);
+    final ok = await widget.session.startGuessGame(
+      totalRounds: _selectedRounds,
+      guessSeconds: _selectedGuessSec,
+      skipIntroSilence: _selectedSkipSilence,
+    );
     if (!mounted) return;
     setState(() => _starting = false);
     if (!ok) {
@@ -913,10 +946,7 @@ class _MysteryVinylCard extends StatelessWidget {
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(
-                  color: cs.secondaryContainer,
-                  borderRadius: BorderRadius.circular(999),
-                ),
+                decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(999)),
                 child: Text(
                   'Hingga +$maxPoints poin',
                   style: text.labelMedium?.copyWith(color: cs.onSecondaryContainer, fontWeight: FontWeight.w700),
@@ -1028,69 +1058,69 @@ class _RevealCard extends StatelessWidget {
         color: winner != null ? cs.primaryContainer.withValues(alpha: 0.7) : cs.surfaceContainerLow,
         shape: RoundedRectangleBorder(borderRadius: LayoutPrefs.corner(28)),
         child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: winner != null ? cs.primary : cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                winner != null ? '🏆 $winner benar! +$points poin' : 'Waktu habis — belum ada yang benar',
-                style: text.labelLarge?.copyWith(
-                  color: winner != null ? cs.onPrimary : cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w800,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: winner != null ? cs.primary : cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  winner != null ? '🏆 $winner benar! +$points poin' : 'Waktu habis — belum ada yang benar',
+                  style: text.labelLarge?.copyWith(
+                    color: winner != null ? cs.onPrimary : cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            if (track != null) ...[
-              ClipRRect(
-                borderRadius: LayoutPrefs.corner(18),
-                child: SizedBox.square(
-                  dimension: 112,
-                  child: track!.artworkUrl != null
-                      ? Image.network(
-                          track!.artworkUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => ColoredBox(
+              const SizedBox(height: 16),
+              if (track != null) ...[
+                ClipRRect(
+                  borderRadius: LayoutPrefs.corner(18),
+                  child: SizedBox.square(
+                    dimension: 112,
+                    child: track!.artworkUrl != null
+                        ? Image.network(
+                            track!.artworkUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => ColoredBox(
+                              color: cs.surfaceContainerHighest,
+                              child: Icon(Icons.music_note_rounded, size: 42, color: cs.onSurfaceVariant),
+                            ),
+                          )
+                        : ColoredBox(
                             color: cs.surfaceContainerHighest,
                             child: Icon(Icons.music_note_rounded, size: 42, color: cs.onSurfaceVariant),
                           ),
-                        )
-                      : ColoredBox(
-                          color: cs.surfaceContainerHighest,
-                          child: Icon(Icons.music_note_rounded, size: 42, color: cs.onSurfaceVariant),
-                        ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
+                Text(
+                  track!.title,
+                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  track!.artist,
+                  style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+              const SizedBox(height: 10),
               Text(
-                track!.title,
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                track!.artist,
-                style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                'Ronde berikutnya dalam ${remainingSec}d...',
+                style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
               ),
             ],
-            const SizedBox(height: 10),
-            Text(
-              'Ronde berikutnya dalam ${remainingSec}d...',
-              style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }

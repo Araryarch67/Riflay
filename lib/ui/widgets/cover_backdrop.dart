@@ -129,8 +129,21 @@ class _Picture extends StatelessWidget {
     final file = File(path);
     Widget missing(BuildContext context, Object error, StackTrace? stack) => const SizedBox.expand();
     if (!blur) {
-      return SizedBox.expand(
-        child: Image.file(file, fit: BoxFit.cover, filterQuality: FilterQuality.medium, errorBuilder: missing),
+      // Decode at display pixel width so oversized 4K/8K wallpapers stay native-sharp without wasting RAM.
+      final targetWidth = (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context)).round().clamp(
+        512,
+        2560,
+      );
+      return RepaintBoundary(
+        child: SizedBox.expand(
+          child: Image.file(
+            file,
+            fit: BoxFit.cover,
+            cacheWidth: targetWidth,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: missing,
+          ),
+        ),
       );
     }
     // A small decode, stretched smoothly and blurred a little: the soft look without blurring a full-size picture.
