@@ -249,6 +249,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Carla download failed' }
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '56264CD860B3E6E7B29221FB1E46D7D8A288FB001500F830BCD739EC7B115650') { throw 'Carla download changed' }
           Expand-Archive $zip "$env:USERPROFILE\Downloads"
+          flutter pub get
+          Get-ChildItem "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\liquid_glass_renderer-*" -Directory -ErrorAction SilentlyContinue | ForEach-Object { New-Item -ItemType Directory -Force -Path (Join-Path $_.FullName "build\shaderbundles") | Out-Null }
           flutter test integration_test/plugins_test.dart -d windows
       - name: Build
         shell: bash
