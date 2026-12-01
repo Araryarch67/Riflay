@@ -432,6 +432,23 @@ class LyricsSettings extends StatelessWidget {
                   options: [for (final v in LyricsSync.values) (v, v.label)],
                 ),
               ),
+              if (p.lyricsSync == LyricsSync.word)
+                SwitchListTile(
+                  secondary: const Icon(Icons.auto_awesome_rounded),
+                  title: Text(
+                    Localizations.maybeLocaleOf(context)?.languageCode == 'id'
+                        ? 'Animasi kata demi kata (LRC biasa)'
+                        : 'Smooth word animation for line-synced lyrics',
+                  ),
+                  subtitle: Text(
+                    Localizations.maybeLocaleOf(context)?.languageCode == 'id'
+                        ? 'Perkirakan timing kata pada lirik LRC biasa agar mengalir halus sampai baris berikutnya.'
+                        : 'Estimates word timing on line-synced LRC so lines glide smoothly into the next.',
+                    style: muted,
+                  ),
+                  value: p.estimateWordSync,
+                  onChanged: p.setEstimateWordSync,
+                ),
               SettingTile(
                 icon: Icons.format_size_rounded,
                 title: Text(tr.textSize),

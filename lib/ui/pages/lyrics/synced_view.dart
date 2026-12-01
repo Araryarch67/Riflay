@@ -613,7 +613,11 @@ class _LineSlotState extends State<_LineSlot> {
     final wantWordSync = _place == _LinePlace.current && LayoutPrefs.instance.lyricsSync == LyricsSync.word;
     final words = !wantWordSync
         ? const <LyricWord>[]
-        : (line.words.isNotEmpty ? line.words : estimateLineWords(line, widget.nextLineTime));
+        : (line.words.isNotEmpty
+              ? line.words
+              : (LayoutPrefs.instance.estimateWordSync
+                    ? estimateLineWords(line, widget.nextLineTime)
+                    : const <LyricWord>[]));
     final timed = wantWordSync && words.isNotEmpty;
     // Split multi-line extras (e.g. romanization + translation) so each line syncs independently
     // across the full source line duration instead of translation waiting for romanization to finish.

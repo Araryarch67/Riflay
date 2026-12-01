@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../models/track.dart';
+import '../../services/ui_beat.dart';
 import '../theme.dart';
 import '../widgets/controls.dart' show AccentBuilder, Artwork;
 
@@ -12,79 +14,207 @@ import '../widgets/controls.dart' show AccentBuilder, Artwork;
 enum PosterCardStyle { light, dark, glass, liquid, cover }
 
 /// A song as a phone's "now playing" widget, drawn for a poster: the cover, the song, a progress bar at [progress]
-/// (0–1) with its times, the transport and a volume bar. Not a control: nothing on it can be pressed.
-class PosterCard extends StatelessWidget {
-  const PosterCard({super.key, required this.track, this.progress = 0.4, this.style = PosterCardStyle.light});
+/// (0–1) with its times, the transport and a volume bar. When [live] is true, it gently floats with subtle 3D motion,
+/// dancing equalizer bars, and a gliding progress bar on the shared [UiBeat].
+class PosterCard extends StatefulWidget {
+  const PosterCard({
+    super.key,
+    required this.track,
+    this.progress = 0.4,
+    this.style = PosterCardStyle.light,
+    this.live = false,
+  });
 
   final Track track;
   final double progress;
   final PosterCardStyle style;
+  final bool live;
 
   /// The width it is laid out at; a poster scales it.
-  static const width = 260.0;
-
-  static const _outline = Color(0xE6000000);
-
-  /// Raised off the photo: a tight shadow where it nearly touches, a wide soft one under it, lower down.
-  static const _lift = [
-    BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 2)),
-    BoxShadow(color: Color(0x73000000), blurRadius: 38, offset: Offset(0, 22)),
-  ];
+  static const width = 264.0;
 
   @override
-  Widget build(BuildContext context) => style == PosterCardStyle.cover
-      ? AccentBuilder(track: track, builder: (context, accent) => _card(context, accent))
-      : _card(context, null);
+  State<PosterCard> createState() => _PosterCardState();
+}
 
-  Widget _card(BuildContext context, Color? accent) {
+class _PosterCardState extends State<PosterCard> {
+  /// Raised off the photo: a tight shadow where it nearly touches, a wide soft one under it, lower down.
+  static const _lift = [
+    BoxShadow(color: Color(0x2B000000), blurRadius: 8, offset: Offset(0, 3)),
+    BoxShadow(color: Color(0x66000000), blurRadius: 36, offset: Offset(0, 20)),
+  ];
+
+  final _phase = ValueNotifier<double>(0);
+  UiBeatListener? _beat;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncBeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant PosterCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.live != widget.live) _syncBeat();
+  }
+
+  void _syncBeat() {
+    if (widget.live) {
+      _beat ??= UiBeat.listen(UiBeat.period, (elapsed) {
+        _phase.value += elapsed.inMicroseconds / 1e6;
+      });
+    } else {
+      _beat?.cancel();
+      _beat = null;
+      _phase.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _beat?.cancel();
+    _phase.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget buildFor(Color? accent) {
+      if (!widget.live) return _card(context, accent, 0);
+      return ValueListenableBuilder<double>(
+        valueListenable: _phase,
+        builder: (context, t, _) {
+          final dy = math.sin(t * 1.35) * 4.0;
+          final rx = math.sin(t * 0.95) * 0.032;
+          final ry = math.cos(t * 0.8) * 0.038;
+          return Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.0012)
+              ..translateByDouble(0, dy, 0, 1)
+              ..rotateX(rx)
+              ..rotateY(ry),
+            child: _card(context, accent, t),
+          );
+        },
+      );
+    }
+
+    return widget.style == PosterCardStyle.cover
+        ? AccentBuilder(track: widget.track, builder: (context, accent) => buildFor(accent))
+        : buildFor(null);
+  }
+
+  Widget _card(BuildContext context, Color? accent, double t) {
+    final style = widget.style;
+    final track = widget.track;
     final light = style == PosterCardStyle.light;
     final glass = style == PosterCardStyle.glass;
     final liquid = style == PosterCardStyle.liquid;
-    final ink = light ? const Color(0xFF1C1C1E) : Colors.white;
-    final soft = ink.withValues(alpha: 0.55);
+    final ink = light ? const Color(0xFF141518) : Colors.white;
+    final soft = ink.withValues(alpha: light ? 0.54 : 0.62);
     final text = Theme.of(context).textTheme;
     final length = track.duration ?? const Duration(minutes: 3, seconds: 30);
-    final at = length * progress.clamp(0.0, 1.0);
+    final liveProgress = widget.live
+        ? (widget.progress + (t / math.max(30, length.inSeconds))) % 1.0
+        : widget.progress.clamp(0.0, 1.0);
+    final at = length * liveProgress;
     String time(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-    Widget bar(double value) => ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: LinearProgressIndicator(
-        value: value,
-        minHeight: 4,
-        color: ink.withValues(alpha: 0.85),
-        backgroundColor: ink.withValues(alpha: 0.18),
-      ),
-    );
-    final corners = BorderRadius.circular(30);
+
+    Widget progressBar(double value, {bool thumb = false}) {
+      final v = value.clamp(0.0, 1.0);
+      return SizedBox(
+        height: thumb ? 10 : 4,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final w = box.maxWidth;
+            return Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: ink.withValues(alpha: light ? 0.14 : 0.20),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Container(
+                  height: 4,
+                  width: w * v,
+                  decoration: BoxDecoration(
+                    color: ink.withValues(alpha: 0.90),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                if (thumb)
+                  Positioned(
+                    left: (w * v - 5).clamp(0.0, math.max(0.0, w - 10)),
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: ink,
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: ink.withValues(alpha: 0.35), blurRadius: 6)],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+    }
+
+    final borderColor = switch (style) {
+      PosterCardStyle.light => Colors.white.withValues(alpha: 0.78),
+      PosterCardStyle.dark => Colors.white.withValues(alpha: 0.14),
+      PosterCardStyle.glass => Colors.white.withValues(alpha: 0.28),
+      PosterCardStyle.liquid => Colors.white.withValues(alpha: 0.34),
+      PosterCardStyle.cover => Colors.white.withValues(alpha: 0.20),
+    };
+    final corners = BorderRadius.circular(28);
+    final coverBase = accent ?? const Color(0xFF4A5568);
     final body = Container(
-      width: width,
-      padding: const EdgeInsets.all(14),
+      width: PosterCard.width,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       decoration: BoxDecoration(
         color: switch (style) {
-          PosterCardStyle.light => const Color(0xE6D9DCE1),
-          PosterCardStyle.dark => const Color(0xD91C1C1E),
-          PosterCardStyle.glass => Colors.white.withValues(alpha: 0.12),
-          // Lightly tinted (its gradient below): darker towards the foot, where the text and controls are.
+          PosterCardStyle.light => const Color(0xF0F4F6FA),
+          PosterCardStyle.dark => null,
+          PosterCardStyle.glass => Colors.white.withValues(alpha: 0.10),
           PosterCardStyle.liquid => null,
-          PosterCardStyle.cover => AppColors.sink(accent ?? Colors.grey, 0.45).withValues(alpha: 0.92),
+          PosterCardStyle.cover => null,
         },
-        // Glass: light caught at the top edge fading down, as a pane of glass does.
-        gradient: liquid
-            ? LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.black.withValues(alpha: 0.10), Colors.black.withValues(alpha: 0.32)],
-              )
-            : glass
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Colors.white.withValues(alpha: 0.32), Colors.white.withValues(alpha: 0.06)],
-              )
-            : null,
+        gradient: switch (style) {
+          PosterCardStyle.dark => const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xEB22242A), Color(0xF2121317)],
+          ),
+          PosterCardStyle.liquid => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white.withValues(alpha: 0.10), Colors.black.withValues(alpha: 0.36)],
+          ),
+          PosterCardStyle.glass => LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Colors.white.withValues(alpha: 0.26), Colors.white.withValues(alpha: 0.06)],
+          ),
+          PosterCardStyle.cover => LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppColors.sink(coverBase, 0.32).withValues(alpha: 0.94),
+              AppColors.sink(coverBase, 0.62).withValues(alpha: 0.96),
+            ],
+          ),
+          PosterCardStyle.light => null,
+        },
         borderRadius: corners,
-        // A firm black edge, every look: the card stands clear of any photo.
-        border: Border.all(color: _outline, width: 2.5),
+        border: Border.all(color: borderColor, width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,11 +222,23 @@ class PosterCard extends StatelessWidget {
         children: [
           // Decoded four times sharper than drawn: the poster enlarges its cards, zooms in while editing and is
           // saved at 1080 pixels or more, where a cover decoded at its laid-out size went soft.
-          MediaQuery(
-            data: MediaQuery.of(context).copyWith(devicePixelRatio: 4),
-            child: Artwork(track: track, size: width - 28, radius: 20),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: light ? 0.18 : 0.34),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(devicePixelRatio: 4),
+              child: Artwork(track: track, size: PosterCard.width - 32, radius: 18),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
@@ -107,47 +249,79 @@ class PosterCard extends StatelessWidget {
                       track.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium?.copyWith(color: ink, fontWeight: FontWeight.w700),
+                      style: text.titleMedium?.copyWith(
+                        color: ink,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                        height: 1.2,
+                      ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       track.artist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall?.copyWith(color: soft),
+                      style: text.bodySmall?.copyWith(color: soft, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.favorite_border_rounded, size: 20, color: ink),
+              const SizedBox(width: 8),
+              if (widget.live)
+                _LiveEqBars(phase: t, color: ink.withValues(alpha: 0.85))
+              else
+                Icon(Icons.favorite_rounded, size: 19, color: ink.withValues(alpha: 0.78)),
             ],
           ),
           const SizedBox(height: 12),
-          bar(progress),
-          const SizedBox(height: 4),
+          progressBar(liveProgress, thumb: true),
+          const SizedBox(height: 3),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(time(at), style: text.labelSmall?.copyWith(color: soft)),
-              Text('-${time(length - at)}', style: text.labelSmall?.copyWith(color: soft)),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.fast_rewind_rounded, size: 30, color: ink),
-              const SizedBox(width: 26),
-              Icon(Icons.pause_rounded, size: 36, color: ink),
-              const SizedBox(width: 26),
-              Icon(Icons.fast_forward_rounded, size: 30, color: ink),
+              Text(
+                time(at),
+                style: text.labelSmall?.copyWith(
+                  color: soft,
+                  fontSize: 10.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              Text(
+                '-${time(length - at)}',
+                style: text.labelSmall?.copyWith(
+                  color: soft,
+                  fontSize: 10.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
           Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.volume_mute_rounded, size: 14, color: soft),
+              Icon(Icons.skip_previous_rounded, size: 28, color: ink.withValues(alpha: 0.88)),
+              const SizedBox(width: 22),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: ink.withValues(alpha: light ? 0.10 : 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.pause_rounded, size: 26, color: ink),
+              ),
+              const SizedBox(width: 22),
+              Icon(Icons.skip_next_rounded, size: 28, color: ink.withValues(alpha: 0.88)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(Icons.volume_down_rounded, size: 14, color: soft),
               const SizedBox(width: 6),
-              Expanded(child: bar(0.6)),
+              Expanded(child: progressBar(0.65)),
               const SizedBox(width: 6),
               Icon(Icons.volume_up_rounded, size: 14, color: soft),
             ],
@@ -404,4 +578,34 @@ class _Rim extends CustomPainter {
 
   @override
   bool shouldRepaint(_Rim old) => old.radius != radius;
+}
+
+class _LiveEqBars extends StatelessWidget {
+  const _LiveEqBars({required this.phase, required this.color});
+
+  final double phase;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 18,
+      height: 16,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < 3; i++)
+            Container(
+              width: 3.5,
+              height: 4 + (11 * (0.5 + 0.5 * math.sin(phase * (4.2 + i * 1.1) + i * 1.7))),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

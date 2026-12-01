@@ -408,6 +408,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
 
   /// The look a new card gets: the last one picked.
   PosterCardStyle _style = PosterCardStyle.light;
+  bool _livePoster = true;
   PosterPreset _preset = PosterPreset.scatter;
 
   /// "Riflay" at the foot of the poster; off on request.
@@ -942,6 +943,14 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           title: Text(tr.poster),
           actions: [
             IconButton(
+              tooltip: _livePoster ? 'Live Poster: ON' : 'Live Poster: OFF',
+              onPressed: () => setState(() => _livePoster = !_livePoster),
+              icon: Icon(
+                _livePoster ? Icons.motion_photos_on_rounded : Icons.motion_photos_off_rounded,
+                color: _livePoster ? scheme.primary : null,
+              ),
+            ),
+            IconButton(
               tooltip: tr.undo,
               onPressed: _undo.isEmpty ? null : _undoLast,
               icon: const Icon(Icons.undo_rounded),
@@ -1475,6 +1484,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           track: item.track,
                           progress: item.progress,
                           style: item.style,
+                          live: _livePoster,
                         ),
                       ),
                     ),

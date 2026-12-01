@@ -844,6 +844,7 @@ class LayoutPrefs extends ChangeNotifier {
   bool highlightLyricLine = true;
   LyricsLines lyricsLines = LyricsLines.all;
   LyricsSync lyricsSync = LyricsSync.word;
+  bool estimateWordSync = true;
 
   /// Desktop: the library sidebar and the now-playing side panel, as dragged. Today's widths by default;
   /// the shell narrows them when the window is too small to give the pages their room.
@@ -1130,6 +1131,7 @@ class LayoutPrefs extends ChangeNotifier {
     highlightLyricLine = j['highlightLyricLine'] as bool? ?? d.highlightLyricLine;
     lyricsLines = pick(LyricsLines.values, 'lyricsLines', d.lyricsLines);
     lyricsSync = pick(LyricsSync.values, 'lyricsSync', d.lyricsSync);
+    estimateWordSync = j['estimateWordSync'] as bool? ?? d.estimateWordSync;
     sidebarWidth = (j['sidebarWidth'] as num?)?.toDouble().clamp(sidebarMin, sidebarMax) ?? d.sidebarWidth;
     desktopSidebarStyle = pick(DesktopSidebarStyle.values, 'desktopSidebarStyle', d.desktopSidebarStyle);
     desktopLayout = pick(DesktopLayout.values, 'desktopLayout', d.desktopLayout);
@@ -1245,6 +1247,7 @@ class LayoutPrefs extends ChangeNotifier {
     'highlightLyricLine': highlightLyricLine,
     'lyricsLines': lyricsLines.name,
     'lyricsSync': lyricsSync.name,
+    'estimateWordSync': estimateWordSync,
     'sidebarWidth': sidebarWidth,
     'desktopSidebarStyle': desktopSidebarStyle.name,
     'desktopLayout': desktopLayout.name,
@@ -1373,6 +1376,7 @@ class LayoutPrefs extends ChangeNotifier {
   Future<void> setHighlightLyricLine(bool v) => _set(() => highlightLyricLine = v);
   Future<void> setLyricsLines(LyricsLines v) => _set(() => lyricsLines = v);
   Future<void> setLyricsSync(LyricsSync v) => _set(() => lyricsSync = v);
+  Future<void> setEstimateWordSync(bool v) => _set(() => estimateWordSync = v);
   Future<void> setPageMotion(PageMotionStyle v) => _set(() => pageMotion = v);
   Future<void> setPageSpeed(PageMotionSpeed v) => _set(() => pageSpeed = v);
   Future<void> setSidebarWidth(double v) => _set(() => sidebarWidth = v.clamp(sidebarMin, sidebarMax));

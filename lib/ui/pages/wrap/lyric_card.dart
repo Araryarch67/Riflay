@@ -178,10 +178,10 @@ class _LyricCardPageState extends State<LyricCardPage> {
               final none = _text.isEmpty || _busy;
               final buttons = Wrap(
                 alignment: WrapAlignment.center,
-                spacing: 12,
-                runSpacing: 4,
+                spacing: 10,
+                runSpacing: 8,
                 children: [
-                  FilledButton.tonalIcon(
+                  FilledButton.icon(
                     onPressed: none
                         ? null
                         : () => shareCard(
@@ -194,13 +194,13 @@ class _LyricCardPageState extends State<LyricCardPage> {
                     icon: const Icon(Icons.ios_share_rounded, size: 18),
                     label: Text(tr.share),
                   ),
-                  TextButton.icon(
+                  FilledButton.tonalIcon(
                     onPressed: none ? null : () => saveCard(context, _render, _fileName('png')),
                     icon: const Icon(Icons.download_rounded, size: 18),
                     label: Text(tr.saveImage),
                   ),
                   if (_canVideo)
-                    TextButton.icon(
+                    OutlinedButton.icon(
                       onPressed: none ? null : _saveVideo,
                       icon: _busy
                           ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
@@ -209,30 +209,70 @@ class _LyricCardPageState extends State<LyricCardPage> {
                     ),
                 ],
               );
-              final options = _LookPicker(look: _look, onChanged: (l) => setState(() => _look = l));
+              final options = _LookPicker(look: _look, wide: wide, onChanged: (l) => setState(() => _look = l));
               final hint = Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text(
-                  tr.lyricCardPick(LyricCardPage.maxLines),
-                  style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr.lyricCardPick(LyricCardPage.maxLines),
+                        style: text.labelMedium?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${_picked.length}/${LyricCardPage.maxLines}',
+                        style: text.labelSmall?.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
                 ),
               );
               final panel = ListView(
                 padding: const EdgeInsets.only(bottom: 12),
-                children: [options, hint, ..._lineTiles(context)],
+                children: [
+                  options,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    child: Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+                  ),
+                  hint,
+                  ..._lineTiles(context),
+                ],
               );
               if (wide) {
                 return Row(
                   children: [
                     Expanded(
-                      child: Padding(padding: const EdgeInsets.all(16), child: card),
+                      child: Padding(padding: const EdgeInsets.fromLTRB(24, 12, 24, 24), child: card),
                     ),
-                    SizedBox(
-                      width: 400,
+                    Container(
+                      width: 440,
+                      margin: const EdgeInsets.fromLTRB(0, 8, 20, 20),
+                      decoration: BoxDecoration(
+                        color: AppColors.panel.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
                       child: Column(
                         children: [
                           Expanded(child: panel),
-                          Padding(padding: const EdgeInsets.all(12), child: buttons),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.16),
+                              border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+                            ),
+                            child: buttons,
+                          ),
                         ],
                       ),
                     ),
@@ -302,10 +342,11 @@ class _LyricCardPageState extends State<LyricCardPage> {
 
 /// The card's size, style, typeface, alignment and what it shows besides the lines.
 class _LookPicker extends StatelessWidget {
-  const _LookPicker({required this.look, required this.onChanged});
+  const _LookPicker({required this.look, required this.onChanged, this.wide = false});
 
   final LyricCardLook look;
   final ValueChanged<LyricCardLook> onChanged;
+  final bool wide;
 
   static String sizeName(LyricCardSize s) => switch (s) {
     LyricCardSize.story => tr.lyricSizeStory,
@@ -345,24 +386,42 @@ class _LookPicker extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(label, style: text.labelMedium?.copyWith(color: AppColors.textSecondary)),
               ),
-              const SizedBox(height: 4),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    for (final v in values)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ChoiceChip(
+              const SizedBox(height: 6),
+              if (wide)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final v in values)
+                        ChoiceChip(
+                          visualDensity: VisualDensity.compact,
                           label: Text(name(v)),
                           selected: v == current,
                           onSelected: (_) => onChanged(pick(v)),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
+                )
+              else
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      for (final v in values)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: ChoiceChip(
+                            label: Text(name(v)),
+                            selected: v == current,
+                            onSelected: (_) => onChanged(pick(v)),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         );
