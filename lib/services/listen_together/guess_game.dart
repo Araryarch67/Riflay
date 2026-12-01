@@ -5,6 +5,30 @@ import 'protocol.dart';
 /// Phases of a Listen Together "Tebak Lagu" (Guess the Song) session.
 enum GuessGamePhase { idle, playingClip, guessing, reveal, finished }
 
+/// How players answer each round in Tebak Lagu.
+enum GuessAnswerMode {
+  /// Free-text typing with live song & artist autocomplete.
+  typing,
+
+  /// 4-option multiple choice (A / B / C / D).
+  multipleChoice,
+}
+
+/// Where the Host draws mystery songs from for Tebak Lagu.
+enum GuessSongSource {
+  /// Truly random songs fetched live from YouTube Music across diverse global & local genres (default).
+  trulyRandom,
+
+  /// Songs from the Host's library or a specific Host playlist.
+  hostOnly,
+
+  /// Songs contributed by friends (guests) currently in the room.
+  friendsOnly,
+
+  /// Fair interleaved mix of Host + all friends' libraries in the room.
+  roomCombined,
+}
+
 /// One player's guess shown live in the round feed.
 class GuessEntry {
   const GuessEntry({required this.name, required this.text, required this.correct});
@@ -41,6 +65,8 @@ class GuessGameState {
     this.scores = const {},
     this.recentGuesses = const [],
     this.catalog = const [],
+    this.answerMode = GuessAnswerMode.typing,
+    this.choices = const [],
   });
 
   /// Clip durations per stage in seconds: 1s -> 10s -> 30s -> Full (0 = full track).
@@ -70,6 +96,12 @@ class GuessGameState {
   /// Alphabetically sorted catalog of `(title, artist)` pairs from everyone's libraries in the room,
   /// used strictly for autocomplete suggestions so players can easily type songs from friends' libraries.
   final List<({String title, String artist})> catalog;
+
+  /// Whether players type their guess or pick from 4 multiple-choice options (A/B/C/D).
+  final GuessAnswerMode answerMode;
+
+  /// Up to 4 shuffled `(title, artist)` options shown when [answerMode] is [GuessAnswerMode.multipleChoice].
+  final List<({String title, String artist})> choices;
 
   bool get active => phase != GuessGamePhase.idle;
 
@@ -106,6 +138,11 @@ class GuessGameState {
       'catalog': [
         for (final c in catalog) [c.title, c.artist],
       ],
+    'answerMode': answerMode.name,
+    if (choices.isNotEmpty)
+      'choices': [
+        for (final c in choices) [c.title, c.artist],
+      ],
   };
 
   static GuessGameState fromJson(Map<String, dynamic> json) {
@@ -130,6 +167,15 @@ class GuessGameState {
           if (item is List && item.length >= 2 && item[0] is String && item[1] is String)
             (title: item[0] as String, artist: item[1] as String),
     ];
+    final rawChoices = json['choices'];
+    final choices = <({String title, String artist})>[
+      if (rawChoices is List)
+        for (final item in rawChoices)
+          if (item is List && item.length >= 2 && item[0] is String && item[1] is String)
+            (title: item[0] as String, artist: item[1] as String),
+    ];
+    final modeName = json['answerMode'] as String? ?? 'typing';
+    final answerMode = GuessAnswerMode.values.asNameMap()[modeName] ?? GuessAnswerMode.typing;
     return GuessGameState(
       phase: phase,
       round: (json['round'] as num?)?.toInt() ?? 0,
@@ -146,6 +192,8 @@ class GuessGameState {
       scores: scores,
       recentGuesses: guesses,
       catalog: catalog,
+      answerMode: answerMode,
+      choices: choices,
     );
   }
 
@@ -182,8 +230,17 @@ String normalizeGuessTitle(String raw) {
   return s.replaceAll(_spacesRe, ' ').trim();
 }
 
-/// Returns true if [guess] matches [actualTitle] (exact normalized match, clean substring for long titles,
-/// or small Levenshtein typo tolerance).
+const _guessStopWords = <String>{
+  'a', 'an', 'the', 'to', 'of', 'in', 'on', 'at', 'by', 'is', 'it', 'my', 'me', 'we', 'be', 'do', 'so', 'up',
+  'or', 'as', 'if', 'no', 'go', 'he', 'us', 'am', 'and', 'for', 'you', 'are', 'not', 'but', 'all', 'its', 'was',
+  'di', 'ke', 'ku', 'mu', 'ya', 'si', 'ni', 'wa', 'de', 'ga', 'wo', 'ft', 'feat', 'vs', 'dan', 'aku', 'kau',
+  'yang', 'itu', 'ini', 'tak', 'gak', 'official', 'video', 'audio', 'lyric', 'lyrics', 'mv', 'ver', 'version',
+};
+
+bool _isCjkOrNonLatin(String s) => s.runes.any((r) => r > 0x024F);
+
+/// Returns true if [guess] matches [actualTitle] (exact normalized match, typo tolerance,
+/// or any valid meaningful word from [guess] matching a word in [actualTitle]).
 bool matchesSongTitle(String guess, String actualTitle) {
   final g = normalizeGuessTitle(guess);
   final t = normalizeGuessTitle(actualTitle);
@@ -200,8 +257,31 @@ bool matchesSongTitle(String guess, String actualTitle) {
       ? 1
       : 0;
   if (maxDist > 0 && _levenshtein(g, t) <= maxDist) return true;
-  // Allow matching the main title when guess covers at least 75% of the characters.
-  if (g.length >= 4 && t.contains(g) && g.length / t.length >= 0.75) return true;
+
+  // Forgiving valid-word match: any meaningful word in the guess matching a word in the title counts!
+  final titleWords = tRaw.split(' ').where((w) => w.isNotEmpty).toList();
+  final guessWords = gRaw.split(' ').where((w) => w.isNotEmpty).toList();
+  final validTitleWords = [
+    for (final w in titleWords)
+      if (!_guessStopWords.contains(w) && (w.length >= 3 || (_isCjkOrNonLatin(w) && w.length >= 2))) w,
+  ];
+  // Fallback: if the title only consists of short/stop words (e.g. "You & Me"), allow matching any title word >= 2 chars.
+  final targets = validTitleWords.isNotEmpty
+      ? validTitleWords
+      : [for (final w in titleWords) if (w.length >= 2) w];
+
+  for (final gw in guessWords) {
+    final isValidGuessWord =
+        !_guessStopWords.contains(gw) && (gw.length >= 3 || (_isCjkOrNonLatin(gw) && gw.length >= 2));
+    if (!isValidGuessWord && validTitleWords.isNotEmpty) continue;
+    for (final tw in targets) {
+      if (gw == tw) return true;
+      // Non-Latin (JP/KR/ZH) titles often have no spaces between words — allow clean substring match >= 2 chars.
+      if (_isCjkOrNonLatin(gw) && gw.length >= 2 && tw.contains(gw)) return true;
+      // Forgive 1 typo on longer words (>= 5 chars).
+      if (gw.length >= 5 && tw.length >= 5 && _levenshtein(gw, tw) <= 1) return true;
+    }
+  }
   return false;
 }
 

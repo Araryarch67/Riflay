@@ -440,6 +440,13 @@ class InternetHostTransport implements ListenHostTransport {
     );
     link.subscribe(_keys!.fromGuestsFilter);
     _announce();
+    // Re-publish retained presence shortly after room creation so guests joining immediately always see it.
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      if (!_stopped) _announce();
+    }));
+    unawaited(Future<void>.delayed(const Duration(seconds: 4), () {
+      if (!_stopped) _announce();
+    }));
     _presence?.cancel();
     _presence = Timer.periodic(internetPresenceEvery, (_) => _announce());
   }
@@ -506,12 +513,41 @@ class InternetGuestConnection implements ListenGuestConnection {
   @override
   Stream<String> get incoming => _in.stream;
 
-  /// Joins the room [code] (a normalized 10-character code). Throws [InternetUnreachable] when the broker can't
-  /// be reached and [InternetRoomNotFound] when nobody hosts the code (no presence within [timeout]).
-  static Future<InternetGuestConnection> connect(String code, {Duration timeout = const Duration(seconds: 12)}) async {
+  /// Joins the room [code] (a normalized 10-character code), automatically retrying transient broker delays
+  /// when a room was just created. Throws [InternetUnreachable] when the broker can't be reached and
+  /// [InternetRoomNotFound] when nobody hosts the code after retries.
+  static Future<InternetGuestConnection> connect(
+    String code, {
+    Duration timeout = const Duration(seconds: 12),
+    int maxAttempts = 3,
+  }) async {
     final broker = brokerForCode(code);
     if (broker == null) throw const InternetRoomNotFound();
     final keys = InternetRoomKeys.of(code);
+    final perAttempt = Duration(
+      milliseconds: (timeout.inMilliseconds / maxAttempts).round().clamp(4000, 12000),
+    );
+    Object? lastError;
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await _connectOnce(broker, keys, timeout: perAttempt);
+      } catch (e) {
+        lastError = e;
+        debugPrint('Listen together (internet) join attempt $attempt/$maxAttempts failed: $e');
+        if (attempt < maxAttempts) {
+          await Future<void>.delayed(Duration(milliseconds: 900 * attempt));
+        }
+      }
+    }
+    if (lastError is InternetException) throw lastError;
+    throw const InternetRoomNotFound();
+  }
+
+  static Future<InternetGuestConnection> _connectOnce(
+    InternetBroker broker,
+    InternetRoomKeys keys, {
+    required Duration timeout,
+  }) async {
     final peerId = randomInternetId();
     final InternetLink link;
     try {

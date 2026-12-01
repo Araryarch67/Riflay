@@ -31,19 +31,28 @@ class _GlassToastMessengerState extends ScaffoldMessengerState {
     SnackBar snackBar, {
     AnimationStyle? snackBarAnimationStyle,
   }) {
+    final mq = MediaQuery.maybeOf(context);
+    final screenH = mq?.size.height ?? 800.0;
+    final screenW = mq?.size.width ?? 400.0;
+    final topPad = mq?.padding.top ?? 0.0;
+    final bottomInset = mq?.viewInsets.bottom ?? 0.0;
+    // Float cleanly near the top of the window so toasts never cover bottom inputs,
+    // keyboards, or navigation bars, and stay visually consistent everywhere.
+    final availH = (screenH - bottomInset).clamp(240.0, screenH);
+    final bottomMargin = (availH - topPad - 108.0).clamp(16.0, availH - 72.0);
+    final sideMargin = screenW > 560 ? ((screenW - 460) / 2).clamp(16.0, 400.0) : 16.0;
     return super.showSnackBar(
       SnackBar(
         content: _GlassToastFace(snackBar),
-        behavior: snackBar.behavior,
-        margin: snackBar.margin,
-        width: snackBar.width,
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(sideMargin, 0, sideMargin, bottomMargin),
         backgroundColor: Colors.transparent,
         elevation: 0,
         padding: EdgeInsets.zero,
         duration: snackBar.duration,
         persist: snackBar.persist,
         showCloseIcon: false,
-        dismissDirection: snackBar.dismissDirection,
+        dismissDirection: DismissDirection.up,
         hitTestBehavior: snackBar.hitTestBehavior,
         onVisible: snackBar.onVisible,
       ),

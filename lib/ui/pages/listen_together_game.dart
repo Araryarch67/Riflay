@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../services/layout_prefs.dart';
 import '../../services/listen_together/guess_game.dart';
@@ -83,15 +84,21 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   final _guessController = TextEditingController();
   final _guessFocus = FocusNode();
+  final _suggestScroll = ScrollController();
   int _selectedRounds = 5;
   int _selectedGuessSec = 15;
   bool _selectedSkipSilence = true;
+  GuessSongSource _selectedSource = GuessSongSource.trulyRandom;
+  String? _selectedHostPlaylistId;
+  int _selectedPoolLimit = 0; // 0 = Semua / Tanpa Batas
+  GuessAnswerMode _selectedAnswerMode = GuessAnswerMode.typing;
   bool _starting = false;
   bool _hidden = false;
 
   // Autocomplete song recommendations above the guess input bar.
   String _guessQuery = '';
-  List<({String title, String artist})> _remoteSuggestions = const [];
+  List<({String title, String artist, String source})> _remoteSuggestions = const [];
+  int _selectedSuggestion = -1;
   Timer? _suggestDebounce;
   int _suggestGen = 0;
 
@@ -160,6 +167,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
     _pulseController.dispose();
     _guessController.dispose();
     _guessFocus.dispose();
+    _suggestScroll.dispose();
     super.dispose();
   }
 
@@ -167,17 +175,20 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
     final q = value.trim();
     setState(() {
       _guessQuery = q;
+      _selectedSuggestion = -1;
       if (q.length < 2) _remoteSuggestions = const [];
     });
     _suggestDebounce?.cancel();
     if (q.length < 2) return;
     final gen = ++_suggestGen;
-    _suggestDebounce = Timer(const Duration(milliseconds: 260), () async {
+    _suggestDebounce = Timer(const Duration(milliseconds: 180), () async {
       try {
         final results = await widget.session.player.ytMusic.searchSongs(q);
         if (!mounted || gen != _suggestGen) return;
         setState(() {
-          _remoteSuggestions = [for (final r in results.take(5)) (title: r.title, artist: r.artist)];
+          _remoteSuggestions = [
+            for (final r in results.take(8)) (title: r.title, artist: r.artist, source: 'YT Music'),
+          ];
         });
       } catch (_) {
         // Ignore offline/network suggestion errors; local + room catalog still work.
@@ -185,34 +196,71 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
     });
   }
 
-  List<({String title, String artist})> _recommendationsFor(GuessGameState game) {
+  List<({String title, String artist, String source})> _recommendationsFor(GuessGameState game) {
     final q = _guessQuery.toLowerCase();
     if (q.isEmpty) return const [];
+    final tokens = q.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+    if (tokens.isEmpty) return const [];
+
     final seen = <String>{};
-    final out = <({String title, String artist})>[];
-    void tryAdd(String title, String artist) {
-      if (out.length >= 6) return;
-      final key = title.toLowerCase();
-      if (!key.contains(q) && !artist.toLowerCase().contains(q)) return;
-      if (seen.add(key)) out.add((title: title, artist: artist));
+    final scored = <({int score, String title, String artist, String source})>[];
+
+    void tryAdd(String title, String artist, String source, int sourceBias) {
+      if (title == '???' || artist == 'Tebak Lagu') return;
+      final tl = title.toLowerCase();
+      final al = artist.toLowerCase();
+      final combined = '$tl $al';
+      // Every typed word must match somewhere in title or artist (e.g. "Houshou Marine" or "zeta radio").
+      for (final tok in tokens) {
+        if (!combined.contains(tok)) return;
+      }
+      final key = '$tl|${al.split(',').first.trim()}';
+      if (!seen.add(key)) return;
+      var score = sourceBias;
+      if (tl == q) {
+        score += 100;
+      } else if (tl.startsWith(q)) {
+        score += 75;
+      } else if (tl.contains(q)) {
+        score += 50;
+      } else if (al.startsWith(q)) {
+        score += 45;
+      } else if (al.contains(q)) {
+        score += 35;
+      } else {
+        score += 20;
+      }
+      scored.add((score: score, title: title, artist: artist, source: source));
     }
 
-    // 1. Room combined catalog (includes songs from every player's library in the room).
+    // 1. Active game & room catalog (highest relevance).
     for (final c in game.catalog) {
-      tryAdd(c.title, c.artist);
+      tryAdd(c.title, c.artist, 'Room', 15);
     }
-    // 2. Own local library & recently played.
+    // 2. Live YouTube Music search results (rich & complete).
+    for (final r in _remoteSuggestions) {
+      tryAdd(r.title, r.artist, r.source, 10);
+    }
+    // 3. Own local library & recently played.
     for (final t in widget.session.player.library) {
-      tryAdd(t.title, t.artist);
+      tryAdd(t.title, t.artist, 'Library', 5);
     }
     for (final t in widget.session.player.recentlyPlayed) {
-      tryAdd(t.title, t.artist);
+      tryAdd(t.title, t.artist, 'Library', 4);
     }
-    // 3. Live YouTube Music search suggestions.
-    for (final r in _remoteSuggestions) {
-      tryAdd(r.title, r.artist);
-    }
-    return out;
+
+    scored.sort((a, b) {
+      final c = b.score.compareTo(a.score);
+      return c != 0 ? c : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return [for (final s in scored.take(8)) (title: s.title, artist: s.artist, source: s.source)];
+  }
+
+  void _scrollSuggestionIntoView(int idx) {
+    if (idx < 0 || !_suggestScroll.hasClients) return;
+    const rowHeight = 52.0;
+    final target = (idx * rowHeight - 40.0).clamp(0.0, _suggestScroll.position.maxScrollExtent);
+    _suggestScroll.animateTo(target, duration: const Duration(milliseconds: 120), curve: Curves.easeOut);
   }
 
   void _sendGuess([String? overrideTitle]) {
@@ -223,6 +271,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
     _suggestDebounce?.cancel();
     setState(() {
       _guessQuery = '';
+      _selectedSuggestion = -1;
       _remoteSuggestions = const [];
     });
   }
@@ -352,7 +401,16 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Lagu diacak secara adil dari library semua orang di room. Tebak judul lagu secepat mungkin dari klip bertahap.',
+                  switch (_selectedSource) {
+                    GuessSongSource.trulyRandom =>
+                      'Lagu dipilih acak global langsung dari YouTube Music (bukan dari playlist). Tebak judul secepat mungkin dari klip bertahap.',
+                    GuessSongSource.hostOnly =>
+                      'Lagu diacak dari library atau playlist pilihan Host. Tidak ada lagu yang diulang dalam 1 loop.',
+                    GuessSongSource.friendsOnly =>
+                      'Lagu diacak khusus dari playlist & library teman-teman yang ada di room.',
+                    GuessSongSource.roomCombined =>
+                      'Lagu diacak secara adil dari playlist & library semua orang di room tanpa pengulangan dalam 1 loop.',
+                  },
                   style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                 ),
                 const SizedBox(height: 14),
@@ -361,7 +419,16 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                   runSpacing: 6,
                   children: [
                     const _InfoPill(icon: Icons.timer_outlined, label: '1s › 10s › 30s › Full'),
-                    if (isHost) _InfoPill(icon: Icons.library_music_outlined, label: '$poolCount lagu siap diacak'),
+                    if (isHost)
+                      _InfoPill(
+                        icon: Icons.library_music_outlined,
+                        label: switch (_selectedSource) {
+                          GuessSongSource.trulyRandom => 'Acak Global YT Music',
+                          GuessSongSource.hostOnly => '${session.hostPoolCount} lagu Host',
+                          GuessSongSource.friendsOnly => '${session.friendsPoolCount} lagu Teman',
+                          GuessSongSource.roomCombined => '$poolCount lagu Room',
+                        },
+                      ),
                   ],
                 ),
               ],
@@ -379,6 +446,87 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Text('Sumber Lagu', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final opt in const [
+                        (GuessSongSource.trulyRandom, 'Acak Global', Icons.public_rounded),
+                        (GuessSongSource.hostOnly, 'Playlist Host', Icons.person_rounded),
+                        (GuessSongSource.friendsOnly, 'Playlist Teman', Icons.group_rounded),
+                        (GuessSongSource.roomCombined, 'Campur Room', Icons.shuffle_rounded),
+                      ])
+                        ChoiceChip(
+                          avatar: Icon(opt.$3, size: 16),
+                          label: Text(opt.$2),
+                          selected: _selectedSource == opt.$1,
+                          showCheckmark: false,
+                          onSelected: (_) => setState(() => _selectedSource = opt.$1),
+                        ),
+                    ],
+                  ),
+                  if (_selectedSource == GuessSongSource.hostOnly && session.player.playlists.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      initialValue: _selectedHostPlaylistId,
+                      decoration: InputDecoration(
+                        labelText: 'Pilih Playlist Host',
+                        isDense: true,
+                        filled: true,
+                        fillColor: cs.surfaceContainerHigh,
+                        border: OutlineInputBorder(
+                          borderRadius: LayoutPrefs.corner(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(value: null, child: Text('Semua Playlist & Library Host')),
+                        for (final p in session.player.playlists)
+                          DropdownMenuItem<String?>(
+                            value: p.id,
+                            child: Text('${p.name} (${p.tracks.length})', overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _selectedHostPlaylistId = v),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Text('Mode Jawaban', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<GuessAnswerMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: GuessAnswerMode.typing,
+                        icon: Icon(Icons.keyboard_rounded, size: 17),
+                        label: Text('Ketik Bebas'),
+                      ),
+                      ButtonSegment(
+                        value: GuessAnswerMode.multipleChoice,
+                        icon: Icon(Icons.grid_view_rounded, size: 17),
+                        label: Text('Pilihan Ganda'),
+                      ),
+                    ],
+                    selected: {_selectedAnswerMode},
+                    onSelectionChanged: (s) => setState(() => _selectedAnswerMode = s.first),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Ukuran Pool Shuffle', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 50, label: Text('50')),
+                      ButtonSegment(value: 150, label: Text('150')),
+                      ButtonSegment(value: 300, label: Text('300')),
+                      ButtonSegment(value: 0, label: Text('Semua')),
+                    ],
+                    selected: {_selectedPoolLimit},
+                    onSelectionChanged: (s) => setState(() => _selectedPoolLimit = s.first),
+                  ),
+                  const SizedBox(height: 16),
                   Text('Jumlah Ronde', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
                   const SizedBox(height: 8),
                   SegmentedButton<int>(
@@ -696,26 +844,144 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
       totalRounds: _selectedRounds,
       guessSeconds: _selectedGuessSec,
       skipIntroSilence: _selectedSkipSilence,
+      source: _selectedSource,
+      hostPlaylistId: _selectedSource == GuessSongSource.hostOnly ? _selectedHostPlaylistId : null,
+      poolLimit: _selectedPoolLimit,
+      answerMode: _selectedAnswerMode,
     );
     if (!mounted) return;
     setState(() => _starting = false);
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Belum ada lagu YouTube Music di library anggota room untuk ditebak.')),
-      );
+      final msg = switch (_selectedSource) {
+        GuessSongSource.trulyRandom => 'Gagal mengambil lagu acak dari YouTube Music. Cek koneksi internet kamu.',
+        GuessSongSource.hostOnly => 'Belum ada lagu YouTube Music di playlist/library Host.',
+        GuessSongSource.friendsOnly => 'Belum ada teman di room yang punya lagu YouTube Music di playlist/library.',
+        GuessSongSource.roomCombined => 'Belum ada lagu YouTube Music di library anggota room untuk ditebak.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
 
   Widget _buildGuessBar(BuildContext context, GuessGameState game) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+
+    // Mode Pilihan Ganda (A / B / C / D) — clean 2x2 Material 3 Expressive cards.
+    if (game.answerMode == GuessAnswerMode.multipleChoice && game.choices.isNotEmpty) {
+      const letters = ['A', 'B', 'C', 'D'];
+      final wrongTexts = {
+        for (final g in game.recentGuesses)
+          if (!g.correct) normalizeGuessTitle(g.text),
+      };
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var row = 0; row < game.choices.length; row += 2) ...[
+                  if (row > 0) const SizedBox(height: 8),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var col = 0; col < 2; col++) ...[
+                          if (col > 0) const SizedBox(width: 8),
+                          if (row + col < game.choices.length)
+                            Expanded(
+                              child: Builder(
+                                builder: (context) {
+                                  final idx = row + col;
+                                  final opt = game.choices[idx];
+                                  final eliminated = wrongTexts.contains(normalizeGuessTitle(opt.title));
+                                  return Material(
+                                    color: eliminated
+                                        ? cs.surfaceContainerLow.withValues(alpha: 0.55)
+                                        : cs.surfaceContainerHigh,
+                                    borderRadius: LayoutPrefs.corner(20),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: eliminated ? null : () => _sendGuess(opt.title),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 30,
+                                              height: 30,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: eliminated ? cs.surfaceContainerHighest : cs.primaryContainer,
+                                                borderRadius: LayoutPrefs.corner(10),
+                                              ),
+                                              child: Text(
+                                                letters[idx],
+                                                style: text.labelLarge?.copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                  color: eliminated ? cs.onSurfaceVariant : cs.onPrimaryContainer,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                mainAxisAlignment: MainAxisAlignment.center,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Text(
+                                                    opt.title,
+                                                    maxLines: 2,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: text.bodyMedium?.copyWith(
+                                                      fontWeight: FontWeight.w600,
+                                                      decoration: eliminated ? TextDecoration.lineThrough : null,
+                                                      color: eliminated ? cs.onSurfaceVariant : cs.onSurface,
+                                                      height: 1.2,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 2),
+                                                  Text(
+                                                    opt.artist,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            )
+                          else
+                            const Expanded(child: SizedBox.shrink()),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Mode Ketik Bebas — floating M3 Expressive dock with separated segmented suggestions + ↑/↓/Enter navigation.
     final recs = _recommendationsFor(game);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 12, 12),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainer,
-        border: Border(top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.4))),
-      ),
+    final activeIdx = (_selectedSuggestion >= 0 && _selectedSuggestion < recs.length) ? _selectedSuggestion : -1;
+    const outerR = Radius.circular(18);
+    const innerR = Radius.circular(6);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -723,90 +989,183 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
             mainAxisSize: MainAxisSize.min,
             children: [
               AnimatedSize(
-                duration: LayoutPrefs.dur(const Duration(milliseconds: 180)),
+                duration: LayoutPrefs.dur(const Duration(milliseconds: 160)),
                 curve: Curves.easeOutCubic,
                 child: recs.isEmpty
                     ? const SizedBox.shrink()
                     : Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        constraints: const BoxConstraints(maxHeight: 200),
-                        decoration: BoxDecoration(
-                          color: cs.surfaceContainerHigh,
-                          borderRadius: LayoutPrefs.corner(18),
-                          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.45)),
-                        ),
-                        clipBehavior: Clip.antiAlias,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        constraints: const BoxConstraints(maxHeight: 268),
                         child: ListView.separated(
+                          controller: _suggestScroll,
                           shrinkWrap: true,
-                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          padding: EdgeInsets.zero,
                           itemCount: recs.length,
-                          separatorBuilder: (_, _) =>
-                              Divider(height: 1, indent: 44, color: cs.outlineVariant.withValues(alpha: 0.25)),
+                          separatorBuilder: (_, _) => const SizedBox(height: 3),
                           itemBuilder: (context, i) {
                             final item = recs[i];
-                            return ListTile(
-                              dense: true,
-                              visualDensity: VisualDensity.compact,
-                              leading: CircleAvatar(
-                                radius: 14,
-                                backgroundColor: cs.primaryContainer,
-                                child: Icon(Icons.music_note_rounded, size: 15, color: cs.onPrimaryContainer),
+                            final selected = i == activeIdx;
+                            return Material(
+                              color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
+                              borderRadius: BorderRadius.vertical(
+                                top: i == 0 ? outerR : innerR,
+                                bottom: i == recs.length - 1 ? outerR : innerR,
                               ),
-                              title: Text(
-                                item.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => _sendGuess(item.title),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 32,
+                                        height: 32,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: selected ? cs.primary : cs.surfaceContainerHighest,
+                                          borderRadius: LayoutPrefs.corner(10),
+                                        ),
+                                        child: Icon(
+                                          Icons.music_note_rounded,
+                                          size: 16,
+                                          color: selected ? cs.onPrimary : cs.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              item.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: text.bodyMedium?.copyWith(
+                                                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                                                color: selected ? cs.onPrimaryContainer : cs.onSurface,
+                                              ),
+                                            ),
+                                            Text(
+                                              item.artist,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: text.labelSmall?.copyWith(
+                                                color: selected
+                                                    ? cs.onPrimaryContainer.withValues(alpha: 0.82)
+                                                    : cs.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: selected
+                                              ? cs.primary.withValues(alpha: 0.18)
+                                              : cs.surfaceContainerHighest,
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          item.source,
+                                          style: text.labelSmall?.copyWith(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        selected ? Icons.keyboard_return_rounded : Icons.north_west_rounded,
+                                        size: 16,
+                                        color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
-                              subtitle: Text(
-                                item.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-                              ),
-                              trailing: Icon(Icons.north_west_rounded, size: 15, color: cs.onSurfaceVariant),
-                              onTap: () => _sendGuess(item.title),
                             );
                           },
                         ),
                       ),
               ),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _guessController,
-                      focusNode: _guessFocus,
-                      textInputAction: TextInputAction.send,
-                      onChanged: _onGuessChanged,
-                      onSubmitted: (_) => _sendGuess(),
-                      decoration: InputDecoration(
-                        hintText: 'Tebak judul lagu...',
-                        filled: true,
-                        fillColor: cs.surfaceContainerHigh,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: BorderSide.none,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: BorderSide(color: cs.primary, width: 1.5),
+              Material(
+                color: cs.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 4, 5, 4),
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 10),
+                      Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Focus(
+                          onKeyEvent: (_, event) {
+                            if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+                              return KeyEventResult.ignored;
+                            }
+                            if (recs.isNotEmpty) {
+                              if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+                                final next = (_selectedSuggestion + 1) % recs.length;
+                                setState(() => _selectedSuggestion = next);
+                                _scrollSuggestionIntoView(next);
+                                return KeyEventResult.handled;
+                              }
+                              if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                                final prev = _selectedSuggestion <= 0 ? recs.length - 1 : _selectedSuggestion - 1;
+                                setState(() => _selectedSuggestion = prev);
+                                _scrollSuggestionIntoView(prev);
+                                return KeyEventResult.handled;
+                              }
+                              if (event.logicalKey == LogicalKeyboardKey.escape) {
+                                if (_selectedSuggestion != -1) {
+                                  setState(() => _selectedSuggestion = -1);
+                                  return KeyEventResult.handled;
+                                }
+                              }
+                              if ((event.logicalKey == LogicalKeyboardKey.enter ||
+                                      event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
+                                  activeIdx >= 0) {
+                                _sendGuess(recs[activeIdx].title);
+                                return KeyEventResult.handled;
+                              }
+                            }
+                            return KeyEventResult.ignored;
+                          },
+                          child: TextField(
+                            controller: _guessController,
+                            focusNode: _guessFocus,
+                            textInputAction: TextInputAction.send,
+                            onChanged: _onGuessChanged,
+                            onSubmitted: (_) => _sendGuess(activeIdx >= 0 ? recs[activeIdx].title : null),
+                            decoration: const InputDecoration(
+                              hintText: 'Ketik judul atau nama artis (↑/↓ pilih, Enter)...',
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(vertical: 10),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          shape: const CircleBorder(),
+                          padding: const EdgeInsets.all(12),
+                          minimumSize: const Size(42, 42),
+                        ),
+                        onPressed: () => _sendGuess(activeIdx >= 0 ? recs[activeIdx].title : null),
+                        child: const Icon(Icons.send_rounded, size: 18),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(shape: const CircleBorder(), padding: const EdgeInsets.all(14)),
-                    onPressed: _sendGuess,
-                    child: const Icon(Icons.send_rounded, size: 20),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
