@@ -55,7 +55,7 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (has && LyricsTranslation.hasNonLatin(_lyricLines(l).join('\n')))
+          if (has && LyricsTranslation.canPronounce(_lyricLines(l).join('\n')))
             toggle(LyricsTranslation.romanize, Icons.abc_rounded, tr.pronunciation),
           if (has) ...[
             const SizedBox(width: 4),
@@ -195,7 +195,7 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           _ => showPlayerMore(context, closePlayer: true),
         },
         itemBuilder: (_) => [
-          if (has && LyricsTranslation.hasNonLatin(_lyricLines(l).join('\n')))
+          if (has && LyricsTranslation.canPronounce(_lyricLines(l).join('\n')))
             option('romanize', Icons.abc_rounded, tr.pronunciation, on: LyricsTranslation.romanize.value),
           if (has) option('translate', Icons.translate_rounded, tr.translation, on: LyricsTranslation.translate.value),
           if (has && l.synced) option('chords', Icons.music_note_rounded, tr.chords, on: Chords.show.value),

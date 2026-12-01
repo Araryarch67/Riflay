@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.1.4+157
+version: 2.1.4+158
 
 environment:
   sdk: ^3.13.5
@@ -87,6 +87,7 @@ dependencies:
   tray_manager: 0.5.3
   liquid_glass_renderer: 1.0.0-dev.2
   onnxruntime: 1.4.1
+  lpinyin: ^2.0.3
 
 dependency_overrides:
   # The real Linux implementation of flutter_inappwebview links WPE WebKit,

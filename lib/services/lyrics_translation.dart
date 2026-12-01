@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:lpinyin/lpinyin.dart';
 
 import '../ui/debug_switches.dart';
+import 'latin_phonetics.dart';
 import 'lyrics.dart';
 import 'romanizer.dart';
 
@@ -61,6 +63,11 @@ abstract final class LyricsTranslation {
 
   static bool hasNonLatin(String s) => _nonLatin.hasMatch(s);
 
+  /// Whether [s] can show a Pronunciation line: any non-Latin script OR a
+  /// foreign Latin-script language with non-obvious spelling (French, German,
+  /// Spanish, Portuguese, Italian, Vietnamese, Turkish, Polish, accented Latin).
+  static bool canPronounce(String s) => hasNonLatin(s) || LatinPhonetics.likelyForeignLatin(s);
+
   static final _http = http.Client();
   static final _cache = <String, Future<List<LineExtras>>>{};
 
@@ -99,8 +106,9 @@ abstract final class LyricsTranslation {
     }
 
     // When Google is rate-limited (429) or fails to split romanization, Unison still translates
-    // but returns null romanization. Fill missing Japanese Kanji readings via ichi.moe so romaji
-    // keeps working reliably even without Google Translate.
+    // but returns null romanization. Fill missing Japanese Kanji readings via ichi.moe, missing
+    // Chinese Hanzi readings offline via Pinyin, and foreign Latin-script lines via offline
+    // phonetic rules so Pronunciation works reliably across scripts even without Google Translate.
     final isJapanese = detectedLang == 'ja' || unique.any(_kana.hasMatch);
     if (isJapanese) {
       final missingRomaji = [
@@ -121,9 +129,45 @@ abstract final class LyricsTranslation {
           debugPrint('ichi.moe romaji fallback failed: $e');
         }
       }
+    } else {
+      // Offline Mandarin Pinyin fallback for Chinese (Hanzi without Kana).
+      for (final l in unique) {
+        if (_han.hasMatch(l) && found[l]?.romanized == null) {
+          final py = _useful(_pinyin(l), l);
+          if (py != null) {
+            final cur = found[l] ?? LineExtras.none;
+            found[l] = LineExtras(romanized: py, translation: cur.translation);
+          }
+        }
+      }
+    }
+
+    // Offline phonetic pronunciation guide for foreign Latin-script songs (French, German,
+    // Spanish, Portuguese, Italian, Vietnamese, Turkish, Polish, accented European scripts).
+    final latinLang = detectedLang ?? LatinPhonetics.detectLanguage(unique.join('\n'));
+    if (latinLang != null && LatinPhonetics.supportedLanguages.contains(latinLang.split('-').first.toLowerCase())) {
+      for (final l in unique) {
+        if (!hasNonLatin(l) && found[l]?.romanized == null) {
+          final guide = _useful(LatinPhonetics.pronounce(l, lang: latinLang, targetLanguage: to), l);
+          if (guide != null) {
+            final cur = found[l] ?? LineExtras.none;
+            found[l] = LineExtras(romanized: guide, translation: cur.translation);
+          }
+        }
+      }
     }
 
     return [for (final l in lines) found[l.trim()] ?? LineExtras.none];
+  }
+
+  static String? _pinyin(String line) {
+    try {
+      final out = PinyinHelper.getPinyinE(line, separator: ' ', defPinyin: '', format: PinyinFormat.WITH_TONE_MARK);
+      final cleaned = out.replaceAll(RegExp(r'\s+'), ' ').trim();
+      return cleaned.isEmpty ? null : cleaned;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// [line]'s pronunciation: worked out here for Korean, kana, Cyrillic and Greek (as fans write it, and the same

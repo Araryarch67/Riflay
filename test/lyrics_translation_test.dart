@@ -120,6 +120,44 @@ void main() {
     expect(extras.single.romanized, 'yoru ni kakeru Tonight');
   });
 
+  test('offline Mandarin Pinyin and foreign Latin phonetics work when Google is rate-limited', () async {
+    final zh = await LyricsTranslation.of(
+      ['你好世界'],
+      to: 'id',
+      client: MockClient((req) async {
+        if (req.url.host == 'translate.googleapis.com') return http.Response('rate limited', 429);
+        return json({
+          'detectedLang': 'zh-CN',
+          'lines': [
+            {'translation': 'Halo dunia', 'romanization': null, 'needsTranslation': true},
+          ],
+        });
+      }),
+    );
+    expect(zh.single.translation, 'Halo dunia');
+    expect(zh.single.romanized, contains('nǐ'));
+    expect(zh.single.romanized, contains('hǎo'));
+
+    final fr = await LyricsTranslation.of(
+      ["Je t'aime beaucoup"],
+      to: 'id',
+      client: MockClient((req) async {
+        if (req.url.host == 'translate.googleapis.com') return http.Response('rate limited', 429);
+        return json({
+          'detectedLang': 'fr',
+          'lines': [
+            {'translation': 'Aku sangat mencintaimu', 'romanization': null, 'needsTranslation': true},
+          ],
+        });
+      }),
+    );
+    expect(fr.single.translation, 'Aku sangat mencintaimu');
+    expect(fr.single.romanized, 'zhe tem boku');
+    expect(LyricsTranslation.canPronounce("Je t'aime beaucoup"), isTrue);
+    expect(LyricsTranslation.canPronounce('Đừng buồn nữa'), isTrue);
+    expect(LyricsTranslation.canPronounce('Perjalanan membawamu'), isFalse);
+  });
+
   test('throws when neither service answers, and asks again next time', () async {
     final down = MockClient((_) async => http.Response('', 503));
     await expectLater(LyricsTranslation.of(['さよなら'], to: 'id', client: down), throwsA(anything));
