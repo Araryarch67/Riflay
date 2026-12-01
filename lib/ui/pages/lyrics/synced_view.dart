@@ -290,6 +290,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
       index: i,
       at: _at,
       line: lines[i],
+      nextLineTime: i + 1 < lines.length ? lines[i + 1].time : null,
       extra: extraFor(i),
       chords: chordsFor(i),
       style: beside ? side : style,
@@ -448,6 +449,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                               index: i,
                               at: _at,
                               line: lines[i],
+                              nextLineTime: i + 1 < lines.length ? lines[i + 1].time : null,
                               extra: extraFor(i),
                               chords: chordsFor(i),
                               style: style,
@@ -522,6 +524,7 @@ class _LineSlot extends StatefulWidget {
     required this.index,
     required this.at,
     required this.line,
+    this.nextLineTime,
     required this.extra,
     this.chords = const [],
     required this.style,
@@ -542,6 +545,7 @@ class _LineSlot extends StatefulWidget {
   final double fade;
   final ValueListenable<int> at;
   final LyricLine line;
+  final Duration? nextLineTime;
   final String? extra;
   final List<PlacedChord> chords;
   final TextStyle? style;
@@ -604,15 +608,20 @@ class _LineSlotState extends State<_LineSlot> {
       null => null,
     };
     // Line by line never fills word by word, even where the lyrics have word timings.
-    final timed =
-        _place == _LinePlace.current && line.words.isNotEmpty && LayoutPrefs.instance.lyricsSync == LyricsSync.word;
+    // For regular line-synced LRC (where line.words is empty), estimate word timings up to
+    // the next line so the fill glides smoothly and finishes right on time.
+    final wantWordSync = _place == _LinePlace.current && LayoutPrefs.instance.lyricsSync == LyricsSync.word;
+    final words = !wantWordSync
+        ? const <LyricWord>[]
+        : (line.words.isNotEmpty ? line.words : estimateLineWords(line, widget.nextLineTime));
+    final timed = wantWordSync && words.isNotEmpty;
     // Split multi-line extras (e.g. romanization + translation) so each line syncs independently
     // across the full source line duration instead of translation waiting for romanization to finish.
     final extraParts = timed && widget.extra != null
         ? [
             for (final part in widget.extra!.split('\n'))
-              if (part.trim().isNotEmpty) _syncExtraWords(part, line.words),
-          ].where((words) => words.isNotEmpty).toList()
+              if (part.trim().isNotEmpty) _syncExtraWords(part, words),
+          ].where((w) => w.isNotEmpty).toList()
         : const <List<LyricWord>>[];
     Widget? extraKaraoke;
     if (extraParts.length == 1) {
@@ -653,7 +662,7 @@ class _LineSlotState extends State<_LineSlot> {
       style: widget.style,
       karaoke: timed
           ? KaraokeLine(
-              words: line.words,
+              words: words,
               textAlign: alignment,
               sungColor: AppColors.textPrimary,
               position: widget.position,
@@ -674,6 +683,65 @@ class _LineSlotState extends State<_LineSlot> {
       onHold: widget.onHold,
     );
   }
+}
+
+/// Estimates word-by-word [LyricWord] timestamps for a regular line-synced LRC line
+/// (where [LyricLine.words] is empty) so it glides smoothly and finishes right as the
+/// next line begins, while clamping long instrumental gaps so it never crawls.
+List<LyricWord> estimateLineWords(LyricLine line, Duration? nextLineTime) {
+  if (line.words.isNotEmpty) return line.words;
+  final text = line.text;
+  if (text.trim().isEmpty) return const [];
+
+  // Split CJK characters individually (no spaces) and space-delimited scripts by word.
+  final tokens = RegExp(
+    r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}][\s\p{P}]*|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+\s*',
+    unicode: true,
+  ).allMatches(text).map((m) => m.group(0)!).toList();
+  if (tokens.isEmpty) return const [];
+
+  final weights = <double>[];
+  var totalWeight = 0.0;
+  for (final tok in tokens) {
+    final trimmed = tok.trim();
+    final letters = RegExp(r'[\p{L}\p{N}]', unicode: true).allMatches(trimmed).length;
+    var w = (letters > 0 ? letters : trimmed.length).clamp(1, 16).toDouble();
+    // Slight natural pause weight after punctuation.
+    if (RegExp(r'[,;、]$').hasMatch(trimmed)) {
+      w += 1.5;
+    } else if (RegExp(r'[.!?。…]$').hasMatch(trimmed)) {
+      w += 2.5;
+    }
+    weights.add(w);
+    totalWeight += w;
+  }
+  if (totalWeight <= 0) return const [];
+
+  final naturalMs = (totalWeight * 165).round().clamp(1200, 7500);
+  int spanMs;
+  if (nextLineTime != null && nextLineTime > line.time) {
+    final availableMs = (nextLineTime - line.time).inMilliseconds;
+    // Finish a tiny beat before the next line starts when there's room, and clamp long instrumental gaps.
+    final capped = availableMs > naturalMs + 1500 ? naturalMs : availableMs;
+    spanMs = capped > 400 ? capped - 60 : capped;
+  } else {
+    spanMs = naturalMs;
+  }
+  if (spanMs <= 0) return const [];
+
+  final startUs = line.time.inMicroseconds;
+  final spanUs = spanMs * 1000;
+  final out = <LyricWord>[];
+  var cursor = 0.0;
+  for (var i = 0; i < tokens.length; i++) {
+    final wStart = startUs + (spanUs * (cursor / totalWeight)).round();
+    cursor += weights[i];
+    final wEnd = i == tokens.length - 1
+        ? startUs + spanUs
+        : startUs + (spanUs * (cursor / totalWeight)).round();
+    out.add(LyricWord(Duration(microseconds: wStart), Duration(microseconds: wEnd), tokens[i]));
+  }
+  return out;
 }
 
 /// Maps a romanized / secondary line onto the source line's [LyricWord] timestamps so it glides word-by-word in sync.
