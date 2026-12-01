@@ -142,6 +142,18 @@ abstract final class LyricsTranslation {
       }
     }
 
+    // Offline fallback for Arabic, Hindi (Devanagari), Thai, or any remaining non-Latin line
+    // when Google Translate is rate-limited (429).
+    for (final l in unique) {
+      if (hasNonLatin(l) && !_han.hasMatch(l) && found[l]?.romanized == null) {
+        final fb = _useful(Romanizer.fallback(l), l);
+        if (fb != null) {
+          final cur = found[l] ?? LineExtras.none;
+          found[l] = LineExtras(romanized: fb, translation: cur.translation);
+        }
+      }
+    }
+
     // Offline phonetic pronunciation guide for foreign Latin-script songs (French, German,
     // Spanish, Portuguese, Italian, Vietnamese, Turkish, Polish, accented European scripts).
     final latinLang = detectedLang ?? LatinPhonetics.detectLanguage(unique.join('\n'));

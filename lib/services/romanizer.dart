@@ -8,6 +8,9 @@ abstract final class Romanizer {
   static final _han = RegExp(r'\p{Script=Han}', unicode: true);
   static final _cyrillic = RegExp(r'\p{Script=Cyrillic}', unicode: true);
   static final _greek = RegExp(r'\p{Script=Greek}', unicode: true);
+  static final _arabic = RegExp(r'\p{Script=Arabic}', unicode: true);
+  static final _devanagari = RegExp(r'\p{Script=Devanagari}', unicode: true);
+  static final _thai = RegExp(r'\p{Script=Thai}', unicode: true);
   static final _letter = RegExp(r'\p{L}', unicode: true);
   static final _latin = RegExp(r'\p{Script=Latin}', unicode: true);
 
@@ -241,4 +244,151 @@ abstract final class Romanizer {
 
   static String cyrillic(String text) => _table(text, _cyrillicTable);
   static String greek(String text) => _table(text, _greekTable);
+
+  /// Offline fallback romanization for Arabic, Devanagari (Hindi) and Thai when
+  /// online romanization (Google Translate) is unavailable/rate-limited.
+  static String? fallback(String line) {
+    var out = line;
+    if (_hangul.hasMatch(out)) out = hangul(out);
+    if (_kana.hasMatch(out)) out = kana(out);
+    if (_cyrillic.hasMatch(out)) out = cyrillic(out);
+    if (_greek.hasMatch(out)) out = greek(out);
+    if (_arabic.hasMatch(out)) out = arabic(out);
+    if (_devanagari.hasMatch(out)) out = devanagari(out);
+    if (_thai.hasMatch(out)) out = thai(out);
+    return out == line ? null : out;
+  }
+
+  static const _arabicTable = {
+    'ا': 'a', 'أ': 'a', 'إ': 'i', 'آ': 'aa', 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'j', 'ح': 'h', 'خ': 'kh',
+    'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z',
+    'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'ة': 'a',
+    'و': 'w', 'ؤ': 'u', 'ي': 'y', 'ى': 'a', 'ئ': 'i', 'ء': "'",
+    'َ': 'a', 'ِ': 'i', 'ُ': 'u', 'ً': 'an', 'ٍ': 'in', 'ٌ': 'un', 'ْ': '', 'ـ': '',
+  };
+
+  static String arabic(String text) {
+    final out = StringBuffer();
+    String? prev;
+    for (final r in text.runes) {
+      final c = String.fromCharCode(r);
+      if (c == 'ّ') {
+        if (prev != null && prev.isNotEmpty) out.write(prev);
+        continue;
+      }
+      final t = _arabicTable[c];
+      if (t != null) {
+        out.write(t);
+        prev = t;
+      } else {
+        out.write(c);
+        prev = null;
+      }
+    }
+    return out.toString();
+  }
+
+  static const _devVowels = {
+    'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo', 'ऋ': 'ri',
+    'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o',
+  };
+  static const _devConsonants = {
+    'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ng',
+    'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'ny',
+    'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
+    'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+    'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+    'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h',
+    'क़': 'q', 'ख़': 'kh', 'ग़': 'gh', 'ज़': 'z', 'ड़': 'r', 'ढ़': 'rh', 'फ़': 'f',
+  };
+  static const _devMatras = {
+    'ा': 'a', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ri',
+    'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o',
+  };
+
+  static String devanagari(String text) {
+    final chars = text.runes.map(String.fromCharCode).toList();
+    final out = StringBuffer();
+    for (var i = 0; i < chars.length; i++) {
+      final c = chars[i];
+      if (_devVowels[c] case final v?) {
+        out.write(v);
+        continue;
+      }
+      if (_devConsonants[c] case final con?) {
+        out.write(con);
+        final next = i + 1 < chars.length ? chars[i + 1] : null;
+        if (next == '्') {
+          i++; // halant suppresses inherent 'a'
+        } else if (next != null && _devMatras.containsKey(next)) {
+          out.write(_devMatras[next]);
+          i++;
+        } else if (next != null && (_devConsonants.containsKey(next) || _devVowels.containsKey(next) || next == 'ं' || next == 'ँ')) {
+          out.write('a');
+        }
+        continue;
+      }
+      if (c == 'ं' || c == 'ँ') {
+        out.write('n');
+      } else if (c == 'ः') {
+        out.write('h');
+      } else if (c == '।') {
+        out.write('.');
+      } else if (c != '़' && c != '्') {
+        out.write(c);
+      }
+    }
+    return out.toString();
+  }
+
+  static const _thaiConsonants = {
+    'ก': 'k', 'ข': 'kh', 'ฃ': 'kh', 'ค': 'kh', 'ฅ': 'kh', 'ฆ': 'kh', 'ง': 'ng',
+    'จ': 'ch', 'ฉ': 'ch', 'ช': 'ch', 'ซ': 's', 'ฌ': 'ch', 'ญ': 'y',
+    'ฎ': 'd', 'ฏ': 't', 'ฐ': 'th', 'ฑ': 'th', 'ฒ': 'th', 'ณ': 'n',
+    'ด': 'd', 'ต': 't', 'ถ': 'th', 'ท': 'th', 'ธ': 'th', 'น': 'n',
+    'บ': 'b', 'ป': 'p', 'ผ': 'ph', 'ฝ': 'f', 'พ': 'ph', 'ฟ': 'f', 'ภ': 'ph', 'ม': 'm',
+    'ย': 'y', 'ร': 'r', 'ล': 'l', 'ว': 'w', 'ศ': 's', 'ษ': 's', 'ส': 's', 'ห': 'h', 'ฬ': 'l', 'อ': 'o', 'ฮ': 'h',
+  };
+  static const _thaiLeadVowels = {'เ': 'e', 'แ': 'ae', 'โ': 'o', 'ใ': 'ai', 'ไ': 'ai'};
+  static const _thaiVowels = {
+    'ะ': 'a', 'ั': 'a', 'า': 'a', 'ำ': 'am', 'ิ': 'i', 'ี': 'i', 'ึ': 'ue', 'ื': 'ue', 'ุ': 'u', 'ู': 'u', 'ฤ': 'rue',
+  };
+  static const _thaiSkip = {'่', '้', '๊', '๋', '์', '็', 'ๆ'};
+
+  static String thai(String text) {
+    final chars = text.runes.map(String.fromCharCode).toList();
+    final out = StringBuffer();
+    String? pendingLead;
+    for (var i = 0; i < chars.length; i++) {
+      final c = chars[i];
+      if (_thaiSkip.contains(c)) continue;
+      if (_thaiLeadVowels[c] case final lv?) {
+        pendingLead = lv;
+        continue;
+      }
+      if (_thaiConsonants[c] case final con?) {
+        out.write(con);
+        if (pendingLead != null) {
+          out.write(pendingLead);
+          pendingLead = null;
+        }
+        continue;
+      }
+      if (_thaiVowels[c] case final v?) {
+        if (pendingLead != null) {
+          out.write(pendingLead);
+          pendingLead = null;
+        }
+        out.write(v);
+        continue;
+      }
+      if (pendingLead != null) {
+        out.write(pendingLead);
+        pendingLead = null;
+      }
+      out.write(c);
+    }
+    if (pendingLead != null) out.write(pendingLead);
+    return out.toString();
+  }
 }
