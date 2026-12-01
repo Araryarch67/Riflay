@@ -1438,30 +1438,219 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   final _cardKeys = Expando<GlobalKey>();
   GlobalKey _keyFor(PosterItem item) => _cardKeys[item] ??= GlobalKey();
 
-  /// Draws only the crisp white selection outline above all layers so the card's true z-order preview stays accurate.
+  double _handleStartScale = 1;
+  double _handleStartDist = 1;
+  double _handleStartAngle = 0;
+  double _handleStartTilt = 0;
+  double _handleStartPitch = 0;
+  double _handleStartYaw = 0;
+
+  /// Canva-style interactive selection bounding box drawn above all layers:
+  /// - 4 corner circular handles for proportional resize (keeps card aspect ratio intact)
+  /// - Bottom-center circular rotate handle (2D rotation, double-tap to reset)
+  /// - Bottom-center circular 3D tilt handle (drag X/Y for yaw/pitch, double-tap to reset)
   Widget _cardSelectionOutline(PosterItem item, Size size, double unit) {
     final box = _cardKeys[item]?.currentContext?.findRenderObject() as RenderBox?;
     final cardSize = box != null && box.hasSize ? box.size : const Size(PosterCard.width, 396);
-    return Positioned(
-      left: item.at.dx * size.width - cardSize.width / 2,
-      top: item.at.dy * size.height,
-      child: IgnorePointer(
-        child: FractionalTranslation(
-          translation: const Offset(0, -0.5),
-          child: Transform(
-            alignment: Alignment.center,
-            transform: item.transform(unit),
-            child: SizedBox(
-              width: cardSize.width,
-              height: cardSize.height,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(32),
-                  border: Border.all(color: Colors.white, width: 2.5 / (item.scale * unit)),
+    final accent = Theme.of(context).colorScheme.primary;
+
+    if (item.locked) {
+      return Positioned(
+        left: item.at.dx * size.width - cardSize.width / 2,
+        top: item.at.dy * size.height,
+        child: IgnorePointer(
+          child: FractionalTranslation(
+            translation: const Offset(0, -0.5),
+            child: Transform(
+              alignment: Alignment.center,
+              transform: item.transform(unit),
+              child: SizedBox(
+                width: cardSize.width,
+                height: cardSize.height,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(color: Colors.white54, width: 2 / (item.scale * unit)),
+                  ),
                 ),
               ),
             ),
           ),
+        ),
+      );
+    }
+
+    final w = cardSize.width * item.scale * unit;
+    final h = cardSize.height * item.scale * unit;
+    final center = Offset(item.at.dx * size.width, item.at.dy * size.height);
+    const pad = 48.0; // room around the box for corner dots + bottom rotate/3D buttons
+
+    Offset localCenter() {
+      final posterBox = _poster.currentContext?.findRenderObject() as RenderBox?;
+      return posterBox != null ? posterBox.localToGlobal(center) : center;
+    }
+
+    Widget cornerDot(Alignment align, SystemMouseCursor cursor) {
+      final dx = align.x < 0 ? pad - 9.0 : pad + w - 9.0;
+      final dy = align.y < 0 ? pad - 9.0 : pad + h - 9.0;
+      return Positioned(
+        left: dx,
+        top: dy,
+        child: MouseRegion(
+          cursor: cursor,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanStart: (d) {
+              _remember();
+              _handleStartScale = item.scale;
+              _handleStartDist = (d.globalPosition - localCenter()).distance.clamp(24.0, 4000.0);
+            },
+            onPanUpdate: (d) {
+              final dist = (d.globalPosition - localCenter()).distance;
+              final next = (_handleStartScale * (dist / _handleStartDist)).clamp(0.35, 2.4);
+              setState(() => item.scale = next);
+            },
+            child: Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: accent, width: 2),
+                boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 6, offset: Offset(0, 2))],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget actionCircle({
+      required IconData icon,
+      required String tooltip,
+      required VoidCallback onDoubleTap,
+      required GestureDragStartCallback onPanStart,
+      required GestureDragUpdateCallback onPanUpdate,
+    }) {
+      return Tooltip(
+        message: tooltip,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onDoubleTap: onDoubleTap,
+            onPanStart: onPanStart,
+            onPanUpdate: onPanUpdate,
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: accent.withValues(alpha: 0.7), width: 1.5),
+                boxShadow: const [BoxShadow(color: Color(0x52000000), blurRadius: 8, offset: Offset(0, 2))],
+              ),
+              child: Icon(icon, size: 17, color: const Color(0xFF1A1B1F)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Positioned(
+      left: center.dx - (w / 2 + pad),
+      top: center.dy - (h / 2 + pad),
+      width: w + pad * 2,
+      height: h + pad * 2,
+      child: Transform.rotate(
+        angle: item.tilt,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // Crisp Canva-style bounding border (non-blocking so dragging the card still moves it).
+            Positioned(
+              left: pad,
+              top: pad,
+              width: w,
+              height: h,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular((28 * item.scale * unit).clamp(8.0, 40.0)),
+                    border: Border.all(color: accent, width: 2),
+                  ),
+                ),
+              ),
+            ),
+            // 4 proportional corner resize handles (no side-stretch handles so card aspect ratio stays crisp).
+            cornerDot(Alignment.topLeft, SystemMouseCursors.resizeUpLeftDownRight),
+            cornerDot(Alignment.topRight, SystemMouseCursors.resizeUpRightDownLeft),
+            cornerDot(Alignment.bottomLeft, SystemMouseCursors.resizeUpRightDownLeft),
+            cornerDot(Alignment.bottomRight, SystemMouseCursors.resizeUpLeftDownRight),
+            // Bottom-center Rotate (2D) + 3D Tilt handles.
+            Positioned(
+              left: 0,
+              right: 0,
+              top: pad + h + 12,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  actionCircle(
+                    icon: Icons.sync_rounded,
+                    tooltip: 'Rotate (double-tap to reset)',
+                    onDoubleTap: () {
+                      _remember();
+                      setState(() => item.tilt = 0);
+                    },
+                    onPanStart: (d) {
+                      _remember();
+                      final v = d.globalPosition - localCenter();
+                      _handleStartAngle = math.atan2(v.dy, v.dx);
+                      _handleStartTilt = item.tilt;
+                    },
+                    onPanUpdate: (d) {
+                      final v = d.globalPosition - localCenter();
+                      final angle = math.atan2(v.dy, v.dx);
+                      var next = _handleStartTilt + (angle - _handleStartAngle);
+                      while (next > math.pi) {
+                        next -= 2 * math.pi;
+                      }
+                      while (next < -math.pi) {
+                        next += 2 * math.pi;
+                      }
+                      if (next.abs() < 0.06) next = 0; // gentle snap to 0°
+                      setState(() => item.tilt = next);
+                    },
+                  ),
+                  const SizedBox(width: 10),
+                  actionCircle(
+                    icon: Icons.threed_rotation_rounded,
+                    tooltip: '3D Tilt (drag X/Y, double-tap to reset)',
+                    onDoubleTap: () {
+                      _remember();
+                      setState(() {
+                        item.pitch = 0;
+                        item.yaw = 0;
+                      });
+                    },
+                    onPanStart: (_) {
+                      _remember();
+                      _handleStartPitch = item.pitch;
+                      _handleStartYaw = item.yaw;
+                    },
+                    onPanUpdate: (d) {
+                      _handleStartYaw = (_handleStartYaw + d.delta.dx * 0.008).clamp(-0.75, 0.75);
+                      _handleStartPitch = (_handleStartPitch - d.delta.dy * 0.008).clamp(-0.75, 0.75);
+                      setState(() {
+                        item.yaw = _handleStartYaw;
+                        item.pitch = _handleStartPitch;
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
