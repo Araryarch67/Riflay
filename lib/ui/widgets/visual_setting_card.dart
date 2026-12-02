@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../services/layout_prefs.dart';
@@ -68,36 +66,9 @@ class MascotSettingBanner extends StatefulWidget {
   State<MascotSettingBanner> createState() => _MascotSettingBannerState();
 }
 
-class _MascotSettingBannerState extends State<MascotSettingBanner> with SingleTickerProviderStateMixin {
-  late final AnimationController _ambient;
+class _MascotSettingBannerState extends State<MascotSettingBanner> {
   bool _pressed = false;
   bool _hovered = false;
-
-  bool get _isRealApp => WidgetsBinding.instance is WidgetsFlutterBinding;
-
-  @override
-  void initState() {
-    super.initState();
-    _ambient = AnimationController(vsync: this, duration: const Duration(seconds: 9), value: 0.25);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final disable = MediaQuery.disableAnimationsOf(context);
-    if (!_isRealApp || disable) {
-      _ambient.stop();
-      _ambient.value = 0.25;
-    } else if (!_ambient.isAnimating) {
-      _ambient.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ambient.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -151,39 +122,40 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> with SingleTi
               child: Row(
                 children: [
                   SizedBox(
-                    width: 72,
-                    height: 72,
+                    width: 64,
+                    height: 64,
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        RepaintBoundary(
-                          child: AnimatedBuilder(
-                            animation: _ambient,
-                            builder: (context, _) => CustomPaint(
-                              size: const Size(72, 72),
-                              painter: _MascotHaloPainter(
-                                t: _ambient.value,
-                                color: cs.primary.withValues(alpha: 0.26),
-                              ),
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                cs.primary.withValues(alpha: _hovered ? 0.28 : 0.18),
+                                cs.primary.withValues(alpha: 0.0),
+                              ],
                             ),
                           ),
                         ),
                         AnimatedScale(
-                          scale: _hovered ? 1.05 : 1.0,
+                          scale: _hovered ? 1.04 : 1.0,
                           duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutBack,
+                          curve: Curves.easeOutCubic,
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(18),
                             child: Image.asset(
                               mascotAsset,
-                              width: 58,
-                              height: 58,
+                              width: 56,
+                              height: 56,
                               fit: BoxFit.cover,
                               errorBuilder: (_, _, _) => Container(
-                                width: 58,
-                                height: 58,
+                                width: 56,
+                                height: 56,
                                 color: cs.primaryContainer,
-                                child: Icon(Icons.auto_awesome_rounded, color: cs.onPrimaryContainer),
+                                child: Icon(Icons.library_music_rounded, color: cs.onPrimaryContainer),
                               ),
                             ),
                           ),
@@ -253,38 +225,6 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> with SingleTi
       ),
     );
   }
-}
-
-class _MascotHaloPainter extends CustomPainter {
-  const _MascotHaloPainter({required this.t, required this.color});
-
-  final double t;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height / 2);
-    final radius = size.width * 0.46;
-    final path = Path();
-    const steps = 80;
-    const lobes = 10;
-    for (var i = 0; i <= steps; i++) {
-      final a = (i / steps) * math.pi * 2;
-      final r = radius * (1 + 0.07 * math.cos(lobes * a));
-      final x = c.dx + math.cos(a + t * math.pi * 2) * r;
-      final y = c.dy + math.sin(a + t * math.pi * 2) * r;
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-    path.close();
-    canvas.drawPath(path, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_MascotHaloPainter old) => old.t != t || old.color != color;
 }
 
 /// Material You "Suggested settings" quick-jump card (soft rounded container with
@@ -397,100 +337,78 @@ class SuggestedSettingItem {
   final VoidCallback onTap;
 }
 
-/// Standalone animated Material You tonal badge (used in [VisualSettingCard] and [SuggestedSettingsCard]).
-class AnimatedSettingBadge extends StatefulWidget {
+/// Clean, refined Material 3 Expressive tonal icon badge (crisp native rounded icons
+/// with subtle tonal depth and interaction-driven hover/press motion — no noisy idle loops).
+class AnimatedSettingBadge extends StatelessWidget {
   const AnimatedSettingBadge({
     super.key,
     required this.art,
     this.tone = VisualCardTone.primary,
     this.size = 46,
     this.active = false,
+    this.hovered = false,
+    this.pressed = false,
   });
 
   final VisualCardArt art;
   final VisualCardTone tone;
   final double size;
   final bool active;
+  final bool hovered;
+  final bool pressed;
 
-  @override
-  State<AnimatedSettingBadge> createState() => _AnimatedSettingBadgeState();
-}
-
-class _AnimatedSettingBadgeState extends State<AnimatedSettingBadge> with SingleTickerProviderStateMixin {
-  late final AnimationController _ambient;
-
-  bool get _isRealApp => WidgetsBinding.instance is WidgetsFlutterBinding;
-
-  @override
-  void initState() {
-    super.initState();
-    _ambient = AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: 3600 + (widget.art.index % 4) * 450),
-      value: (widget.art.index * 0.17) % 1.0,
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(AnimatedSettingBadge oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.art != widget.art) {
-      _ambient.duration = Duration(milliseconds: 3600 + (widget.art.index % 4) * 450);
-    }
-    _sync();
-  }
-
-  void _sync() {
-    final disable = MediaQuery.disableAnimationsOf(context);
-    if (!_isRealApp || disable) {
-      _ambient.stop();
-      _ambient.value = 0.28;
-      return;
-    }
-    if (!_ambient.isAnimating) {
-      _ambient.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ambient.dispose();
-    super.dispose();
-  }
+  static IconData _iconFor(VisualCardArt art) => switch (art) {
+    VisualCardArt.eqSliders => Icons.tune_rounded,
+    VisualCardArt.fxOutline => Icons.equalizer_rounded,
+    VisualCardArt.soundwave => Icons.graphic_eq_rounded,
+    VisualCardArt.crossfade => Icons.blur_on_rounded,
+    VisualCardArt.palette => Icons.palette_rounded,
+    VisualCardArt.playerPhone => Icons.play_circle_rounded,
+    VisualCardArt.playback => Icons.music_note_rounded,
+    VisualCardArt.cloudSync => Icons.cloud_done_rounded,
+    VisualCardArt.downloads => Icons.library_music_rounded,
+    VisualCardArt.listenTogether => Icons.groups_rounded,
+    VisualCardArt.connect => Icons.devices_rounded,
+    VisualCardArt.androidAuto => Icons.directions_car_rounded,
+    VisualCardArt.power => Icons.bolt_rounded,
+    VisualCardArt.about => Icons.info_rounded,
+  };
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final (toneContainer, onToneContainer, toneAccent) = switch (widget.tone) {
+    final (toneContainer, onToneContainer, toneAccent) = switch (tone) {
       VisualCardTone.primary => (cs.primaryContainer, cs.onPrimaryContainer, cs.primary),
       VisualCardTone.secondary => (cs.secondaryContainer, cs.onSecondaryContainer, cs.secondary),
       VisualCardTone.tertiary => (cs.tertiaryContainer, cs.onTertiaryContainer, cs.tertiary),
     };
-    return SizedBox.square(
-      dimension: widget.size,
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _ambient,
-          builder: (context, _) => CustomPaint(
-            painter: _M3ExpressiveArtPainter(
-              art: widget.art,
-              t: _ambient.value,
-              container: toneContainer,
-              onContainer: onToneContainer,
-              accent: toneAccent,
-              secondary: cs.secondary,
-              tertiary: cs.tertiary,
-              surface: cs.surface,
-              active: widget.active,
-            ),
-          ),
+
+    final radius = pressed ? size * 0.28 : (hovered ? size * 0.42 : size * 0.34);
+    final bgStart = Color.lerp(toneContainer, toneAccent, active || hovered ? 0.22 : 0.08)!;
+    final bgEnd = Color.lerp(toneContainer, cs.surfaceContainerHighest, 0.24)!;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [bgStart, bgEnd],
         ),
+        border: Border.all(
+          color: (hovered ? toneAccent : onToneContainer).withValues(alpha: hovered ? 0.35 : 0.10),
+          width: 0.85,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        _iconFor(art),
+        size: size * 0.50,
+        color: onToneContainer,
       ),
     );
   }
@@ -596,14 +514,16 @@ class _VisualSettingCardState extends State<VisualSettingCard> {
               child: Row(
                 children: [
                   AnimatedScale(
-                    scale: _pressed ? 0.92 : (_hovered ? 1.08 : 1.0),
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutBack,
+                    scale: _pressed ? 0.94 : (_hovered ? 1.04 : 1.0),
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
                     child: AnimatedSettingBadge(
                       art: widget.art,
                       tone: widget.tone,
-                      size: widget.compact ? 44 : 48,
+                      size: widget.compact ? 42 : 46,
                       active: widget.active,
+                      hovered: _hovered,
+                      pressed: _pressed,
                     ),
                   ),
                   const SizedBox(width: 15),
@@ -686,374 +606,3 @@ class _VisualSettingCardState extends State<VisualSettingCard> {
   }
 }
 
-/// Renders crisp Material 3 Expressive two-tone animated illustrations inside soft tonal shapes.
-class _M3ExpressiveArtPainter extends CustomPainter {
-  const _M3ExpressiveArtPainter({
-    required this.art,
-    required this.t,
-    required this.container,
-    required this.onContainer,
-    required this.accent,
-    required this.secondary,
-    required this.tertiary,
-    required this.surface,
-    required this.active,
-  });
-
-  final VisualCardArt art;
-  final double t;
-  final Color container;
-  final Color onContainer;
-  final Color accent;
-  final Color secondary;
-  final Color tertiary;
-  final Color surface;
-  final bool active;
-
-  double get _tau => math.pi * 2;
-
-  Path _scallopPath(Offset c, double radius, {int lobes = 10, double depth = 0.08, double rotation = 0}) {
-    final path = Path();
-    const steps = 84;
-    for (var i = 0; i <= steps; i++) {
-      final a = (i / steps) * _tau;
-      final r = radius * (1 + depth * math.cos(lobes * a));
-      final x = c.dx + math.cos(a + rotation) * r;
-      final y = c.dy + math.sin(a + rotation) * r;
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-    return path..close();
-  }
-
-  void _drawCircleBackdrop(Canvas canvas, Size size) {
-    canvas.drawCircle(
-      Offset(size.width / 2, size.height / 2),
-      math.min(size.width, size.height) * 0.48,
-      Paint()..color = container,
-    );
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final minDim = math.min(size.width, size.height);
-    final u = minDim / 48.0; // normalized to 48px badge
-
-    final phase = t * _tau;
-    final accentPaint = Paint()..color = accent;
-    final fgPaint = Paint()..color = onContainer;
-    final fgStroke = Paint()
-      ..color = onContainer
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4 * u
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    switch (art) {
-      case VisualCardArt.eqSliders:
-        // Soft M3 circle + 3 dancing EQ bars
-        _drawCircleBackdrop(canvas, size);
-        const xs = [-7.5, 0.0, 7.5];
-        const phases = [0.0, 2.0, 4.1];
-        for (var i = 0; i < 3; i++) {
-          final wave = 0.3 + 0.7 * (0.5 + 0.5 * math.sin(phase * 1.4 + phases[i]));
-          final h = 18 * u * wave;
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromLTWH(cx + xs[i] * u - 2.3 * u, cy + 9 * u - h, 4.6 * u, h),
-              Radius.circular(2.3 * u),
-            ),
-            i == 1 ? accentPaint : fgPaint,
-          );
-        }
-
-      case VisualCardArt.palette:
-        // Slowly rotating Material 3 Expressive scalloped flower + 3 breathing dynamic swatches
-        final scallop = _scallopPath(Offset(cx, cy), minDim * 0.48, lobes: 10, depth: 0.07, rotation: phase * 0.25);
-        canvas.drawPath(scallop, Paint()..color = container);
-        final swatches = [accent, secondary, tertiary];
-        for (var i = 0; i < 3; i++) {
-          final a = phase * 0.55 + i * (_tau / 3) - math.pi / 2;
-          final orbit = (7.2 + 0.9 * math.sin(phase + i)) * u;
-          final r = (4.8 + 0.6 * math.sin(phase * 2 + i * 1.6)) * u;
-          canvas.drawCircle(Offset(cx + math.cos(a) * orbit, cy + math.sin(a) * orbit), r, Paint()..color = swatches[i]);
-        }
-        canvas.drawCircle(Offset(cx, cy), 3.0 * u, Paint()..color = surface.withValues(alpha: 0.85));
-
-      case VisualCardArt.downloads:
-        // Soft circle + bobbing download arrow + animated progress tray
-        _drawCircleBackdrop(canvas, size);
-        final bob = math.sin(phase) * 2.2 * u;
-        final ay = cy - 2 * u + bob;
-        canvas.drawLine(Offset(cx, ay - 7.5 * u), Offset(cx, ay + 4 * u), fgStroke);
-        final head = Path()
-          ..moveTo(cx - 5.2 * u, ay - 0.5 * u)
-          ..lineTo(cx, ay + 4.8 * u)
-          ..lineTo(cx + 5.2 * u, ay - 0.5 * u);
-        canvas.drawPath(head, fgStroke);
-        final trayW = 18 * u;
-        final trayY = cy + 9.5 * u;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx, trayY), width: trayW, height: 3.6 * u),
-            Radius.circular(1.8 * u),
-          ),
-          Paint()..color = onContainer.withValues(alpha: 0.22),
-        );
-        final fillFrac = 0.35 + 0.55 * (0.5 + 0.5 * math.sin(phase - 0.8));
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(cx - trayW / 2, trayY - 1.8 * u, trayW * fillFrac, 3.6 * u),
-            Radius.circular(1.8 * u),
-          ),
-          accentPaint,
-        );
-
-      case VisualCardArt.cloudSync:
-        // Rotating soft scallop + floating cloud + orbiting sync dot
-        final scallop = _scallopPath(Offset(cx, cy), minDim * 0.47, lobes: 8, depth: 0.06, rotation: -phase * 0.18);
-        canvas.drawPath(scallop, Paint()..color = container);
-        final floatY = math.sin(phase) * 1.6 * u;
-        final cBaseY = cy + 4.5 * u + floatY;
-        final cloud = Path()
-          ..addRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromLTWH(cx - 10.5 * u, cBaseY - 4.8 * u, 21 * u, 9.2 * u),
-              Radius.circular(4.6 * u),
-            ),
-          )
-          ..addOval(Rect.fromCircle(center: Offset(cx - 3.5 * u, cBaseY - 5.5 * u), radius: 5.8 * u))
-          ..addOval(Rect.fromCircle(center: Offset(cx + 4.6 * u, cBaseY - 3.5 * u), radius: 4.5 * u));
-        canvas.drawPath(cloud, fgPaint);
-        canvas.drawCircle(
-          Offset(cx + math.cos(phase) * 13 * u, cy + math.sin(phase) * 10 * u),
-          2.6 * u,
-          accentPaint,
-        );
-
-      case VisualCardArt.fxOutline:
-        // Expanding concentric acoustic ripples around a tonal spatial core
-        _drawCircleBackdrop(canvas, size);
-        for (var i = 0; i < 3; i++) {
-          final p = (t + i / 3) % 1.0;
-          final r = (5 + p * 13) * u;
-          final alpha = (1.0 - p) * 0.6;
-          canvas.drawCircle(
-            Offset(cx, cy),
-            r,
-            Paint()
-              ..color = accent.withValues(alpha: alpha)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2.1 * u,
-          );
-        }
-        canvas.drawCircle(Offset(cx, cy), 6.0 * u, fgPaint);
-        canvas.drawCircle(Offset(cx, cy), 2.4 * u, Paint()..color = container);
-
-      case VisualCardArt.soundwave:
-        // 5 chunky M3 rounded pills dancing in a harmonic wave
-        _drawCircleBackdrop(canvas, size);
-        const count = 5;
-        final spacing = 5.0 * u;
-        final startX = cx - spacing * (count - 1) / 2;
-        for (var i = 0; i < count; i++) {
-          final wave = 0.5 + 0.5 * math.sin(phase * 1.5 + i * 0.9);
-          final h = (5.5 + 15 * wave) * u;
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromCenter(center: Offset(startX + i * spacing, cy), width: 3.3 * u, height: h),
-              Radius.circular(1.65 * u),
-            ),
-            Paint()..color = i.isEven ? onContainer : accent,
-          );
-        }
-
-      case VisualCardArt.crossfade:
-        // Overlapping tonal ribbons with a gliding intersection bead
-        _drawCircleBackdrop(canvas, size);
-        final left = cx - 12 * u;
-        final right = cx + 12 * u;
-        final top = cy - 7.5 * u;
-        final bot = cy + 7.5 * u;
-        final shift = math.sin(phase) * 2.0 * u;
-        final p1 = Path()
-          ..moveTo(left, top + shift)
-          ..cubicTo(cx, top + shift, cx, bot - shift, right, bot - shift);
-        final p2 = Path()
-          ..moveTo(left, bot - shift)
-          ..cubicTo(cx, bot - shift, cx, top + shift, right, top + shift);
-        canvas.drawPath(
-          p1,
-          Paint()
-            ..color = onContainer.withValues(alpha: 0.45)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.6 * u
-            ..strokeCap = StrokeCap.round,
-        );
-        canvas.drawPath(
-          p2,
-          Paint()
-            ..color = accent
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.6 * u
-            ..strokeCap = StrokeCap.round,
-        );
-        final beadX = left + (right - left) * (0.5 + 0.35 * math.sin(phase));
-        canvas.drawCircle(Offset(beadX, cy), 3.2 * u, fgPaint);
-
-      case VisualCardArt.playerPhone:
-        // Mini M3 card with breathing cover squircle & scrubbing progress pill
-        _drawCircleBackdrop(canvas, size);
-        final pulse = 1.0 + 0.06 * math.sin(phase);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx, cy - 3 * u), width: 15 * u * pulse, height: 15 * u * pulse),
-            Radius.circular(4.5 * u),
-          ),
-          accentPaint,
-        );
-        final barW = 18 * u;
-        final barY = cy + 9.5 * u;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx, barY), width: barW, height: 3.0 * u),
-            Radius.circular(1.5 * u),
-          ),
-          Paint()..color = onContainer.withValues(alpha: 0.22),
-        );
-        final prog = 0.25 + 0.65 * (0.5 + 0.5 * math.sin(phase));
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(cx - barW / 2, barY - 1.5 * u, barW * prog, 3.0 * u),
-            Radius.circular(1.5 * u),
-          ),
-          fgPaint,
-        );
-
-      case VisualCardArt.playback:
-        // Rotating 8-lobe scalloped badge with pulsing play glyph
-        final scallop = _scallopPath(Offset(cx, cy), minDim * 0.47, lobes: 8, depth: 0.08, rotation: phase * 0.3);
-        canvas.drawPath(scallop, Paint()..color = container);
-        final s = 1.0 + 0.08 * math.sin(phase * 2);
-        canvas.save();
-        canvas.translate(cx + 1.2 * u, cy);
-        canvas.scale(s);
-        final tri = Path()
-          ..moveTo(-5.2 * u, -6.8 * u)
-          ..lineTo(7.2 * u, 0)
-          ..lineTo(-5.2 * u, 6.8 * u)
-          ..close();
-        canvas.drawPath(tri, fgPaint);
-        canvas.drawPath(tri, fgStroke..strokeWidth = 2.4 * u);
-        canvas.restore();
-
-      case VisualCardArt.listenTogether:
-        // Two gently breathing tonal avatars connected by a live sound arc
-        _drawCircleBackdrop(canvas, size);
-        final lift = math.sin(phase) * 1.4 * u;
-        canvas.drawCircle(Offset(cx - 6 * u, cy + 1.5 * u - lift), 5.8 * u, accentPaint);
-        canvas.drawCircle(Offset(cx + 6 * u, cy + 1.5 * u + lift), 5.8 * u, fgPaint);
-        final arcAlpha = 0.45 + 0.55 * (0.5 + 0.5 * math.sin(phase * 2));
-        final arc = Path()
-          ..moveTo(cx - 5.5 * u, cy - 8.5 * u)
-          ..quadraticBezierTo(cx, cy - 13 * u, cx + 5.5 * u, cy - 8.5 * u);
-        canvas.drawPath(
-          arc,
-          Paint()
-            ..color = onContainer.withValues(alpha: arcAlpha)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2 * u
-            ..strokeCap = StrokeCap.round,
-        );
-
-      case VisualCardArt.connect:
-        // Desktop + phone with travelling signal bead
-        _drawCircleBackdrop(canvas, size);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx - 5.5 * u, cy - 1 * u), width: 12.5 * u, height: 10 * u),
-            Radius.circular(2.8 * u),
-          ),
-          fgPaint,
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx + 7.5 * u, cy + 1.5 * u), width: 7.2 * u, height: 12.5 * u),
-            Radius.circular(2.4 * u),
-          ),
-          accentPaint,
-        );
-        final pulse = (t * 1.5) % 1.0;
-        final px = (cx - 3 * u) + pulse * 8.5 * u;
-        canvas.drawCircle(
-          Offset(px, cy - 8.5 * u),
-          (2.0 + 1.1 * math.sin(pulse * math.pi)) * u,
-          Paint()..color = onContainer.withValues(alpha: math.sin(pulse * math.pi)),
-        );
-
-      case VisualCardArt.androidAuto:
-        // Gliding navigation chevron inside a soft circular badge
-        _drawCircleBackdrop(canvas, size);
-        final glide = math.sin(phase) * 1.8 * u;
-        final nav = Path()
-          ..moveTo(cx, cy - 9.5 * u + glide)
-          ..lineTo(cx + 8.5 * u, cy + 8 * u + glide)
-          ..lineTo(cx, cy + 4 * u + glide)
-          ..lineTo(cx - 8.5 * u, cy + 8 * u + glide)
-          ..close();
-        canvas.drawPath(nav, accentPaint);
-
-      case VisualCardArt.power:
-        // Animated charging level inside a rounded battery
-        _drawCircleBackdrop(canvas, size);
-        final body = RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx, cy + 1.2 * u), width: 13 * u, height: 18.5 * u),
-          Radius.circular(3.8 * u),
-        );
-        canvas.drawRRect(body, Paint()..color = onContainer.withValues(alpha: 0.22));
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx, cy - 9.6 * u), width: 6 * u, height: 2.6 * u),
-            Radius.circular(1.3 * u),
-          ),
-          fgPaint,
-        );
-        final level = 0.35 + 0.55 * (0.5 + 0.5 * math.sin(phase));
-        final fillH = 14 * u * level;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(cx - 4.6 * u, cy + 8.2 * u - fillH, 9.2 * u, fillH),
-            Radius.circular(2.4 * u),
-          ),
-          accentPaint,
-        );
-
-      case VisualCardArt.about:
-        // Rotating expressive 6-lobe flower + clean 'i' mark
-        final scallop = _scallopPath(Offset(cx, cy), minDim * 0.47, lobes: 6, depth: 0.09, rotation: phase * 0.22);
-        canvas.drawPath(scallop, Paint()..color = container);
-        canvas.drawCircle(Offset(cx, cy - 5.5 * u), 2.4 * u, accentPaint);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx, cy + 3.2 * u), width: 4.2 * u, height: 10.5 * u),
-            Radius.circular(2.1 * u),
-          ),
-          fgPaint,
-        );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_M3ExpressiveArtPainter old) =>
-      old.t != t ||
-      old.art != art ||
-      old.container != container ||
-      old.onContainer != onContainer ||
-      old.accent != accent ||
-      old.active != active;
-}

@@ -948,19 +948,25 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
     late final double top;
     late final Widget visual;
 
+    final glassFill = selectionBubble(colors.solidBackground, glassIsLight: colors.light);
+    final dragGlassFill = glassFill.withValues(alpha: (glassFill.a + (dragging ? 0.08 : 0.0)).clamp(0.0, 0.34));
+    final glassEdge = (colors.light ? Colors.black : Colors.white).withValues(
+      alpha: dragging ? (colors.light ? 0.16 : 0.24) : (colors.light ? 0.10 : 0.15),
+    );
+
     switch (effectiveStyle) {
       case TabBarStyle.material || TabBarStyle.floating:
-        w = (dragging ? 62.0 : 52.0).clamp(40.0, math.max(40.0, box.maxWidth)).toDouble();
-        h = dragging ? 32.0 : 28.0;
+        w = (dragging ? 62.0 : 56.0).clamp(40.0, math.max(40.0, box.maxWidth)).toDouble();
+        h = dragging ? 32.0 : 30.0;
         top = hideLabels
             ? ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h))
             : ((box.maxHeight - 44.0) / 2 - (dragging ? 2.0 : 0.0)).clamp(2.0, math.max(2.0, box.maxHeight - h));
         visual = DecoratedBox(
           key: const ValueKey('tab-drag-indicator'),
           decoration: BoxDecoration(
-            color: colors.accent.withValues(alpha: dragging ? 0.22 : 0.16),
+            color: dragGlassFill,
             borderRadius: BorderRadius.circular(h / 2),
-            border: dragging ? Border.all(color: colors.accent.withValues(alpha: 0.28)) : null,
+            border: Border.all(color: glassEdge, width: 0.85),
           ),
         );
       case TabBarStyle.capsule:
@@ -970,11 +976,9 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
         visual = DecoratedBox(
           key: const ValueKey('tab-drag-indicator'),
           decoration: BoxDecoration(
-            color: colors.accent,
+            color: dragGlassFill,
             borderRadius: BorderRadius.circular(h / 2),
-            boxShadow: dragging && !LayoutPrefs.lightweight
-                ? [BoxShadow(color: colors.accent.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 2))]
-                : null,
+            border: Border.all(color: glassEdge, width: 0.85),
           ),
         );
       case TabBarStyle.dock:
@@ -986,10 +990,8 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
           key: const ValueKey('tab-drag-indicator'),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: colors.accent,
-            boxShadow: dragging && !LayoutPrefs.lightweight
-                ? [BoxShadow(color: colors.accent.withValues(alpha: 0.32), blurRadius: 12, offset: const Offset(0, 2))]
-                : null,
+            color: dragGlassFill,
+            border: Border.all(color: glassEdge, width: 0.85),
           ),
         );
       case TabBarStyle.underline:
@@ -1006,8 +1008,9 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colors.accent.withValues(alpha: 0.10),
+                      color: dragGlassFill,
                       borderRadius: BorderRadius.circular(LayoutPrefs.radius(14)),
+                      border: Border.all(color: glassEdge, width: 0.75),
                     ),
                   ),
                 ),
@@ -1016,7 +1019,7 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
               width: dragging ? 36 : 28,
               height: dragging ? 3.5 : 3,
               decoration: BoxDecoration(
-                color: colors.accent,
+                color: colors.textPrimary,
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
               ),
             ),
@@ -1038,8 +1041,9 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
                 right: 2,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colors.accent.withValues(alpha: 0.14),
+                    color: dragGlassFill,
                     borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: glassEdge, width: 0.75),
                   ),
                 ),
               ),
@@ -1048,7 +1052,7 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
               child: Container(
                 width: dragging ? 16 : 6,
                 height: 5,
-                decoration: BoxDecoration(color: colors.accent, borderRadius: BorderRadius.circular(3)),
+                decoration: BoxDecoration(color: colors.textPrimary, borderRadius: BorderRadius.circular(3)),
               ),
             ),
           ],
@@ -1060,9 +1064,9 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
         visual = DecoratedBox(
           key: const ValueKey('tab-drag-indicator'),
           decoration: BoxDecoration(
-            color: colors.accent.withValues(alpha: dragging ? 0.18 : 0.10),
+            color: dragGlassFill,
             borderRadius: BorderRadius.circular(h / 2),
-            border: dragging ? Border.all(color: colors.accent.withValues(alpha: 0.25)) : null,
+            border: Border.all(color: glassEdge, width: 0.85),
           ),
         );
       case TabBarStyle.classic || TabBarStyle.glass:
@@ -1072,9 +1076,9 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
         visual = DecoratedBox(
           key: const ValueKey('tab-drag-indicator'),
           decoration: BoxDecoration(
-            color: colors.accent.withValues(alpha: dragging ? 0.16 : 0.10),
+            color: dragGlassFill,
             borderRadius: BorderRadius.circular(LayoutPrefs.radius(14)),
-            border: dragging ? Border.all(color: colors.accent.withValues(alpha: 0.22)) : null,
+            border: Border.all(color: glassEdge, width: 0.85),
           ),
         );
     }
