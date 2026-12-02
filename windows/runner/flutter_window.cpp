@@ -265,13 +265,9 @@ bool FlutterWindow::OnCreate() {
     result->NotImplemented();
   });
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
-  });
-
-  // Flutter can complete the first frame before the "show window" callback is
-  // registered. The following call ensures a frame is pending to ensure the
-  // window is shown. It is a no-op if the first frame hasn't completed yet.
+  // window_manager + SplashWindow own showing the window once the frameless
+  // transparent intro or main app frame is ready; showing here flashed a white
+  // Win32 window before SplashWindow.open() could configure transparency.
   flutter_controller_->ForceRedraw();
 
   return true;
