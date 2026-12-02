@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart' show LoopMode;
 
 import '../../models/track.dart';
 import '../../services/language.dart';
@@ -294,34 +295,40 @@ class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTi
                                     : lyricsOpen
                                     ? Padding(
                                         key: const ValueKey('deck-lyrics-stage'),
-                                        padding: EdgeInsets.only(left: showQueueRail ? 242 : 12, right: 20),
-                                        child: Row(
-                                          crossAxisAlignment: CrossAxisAlignment.center,
-                                          children: [
-                                            // Spatial 3D-tilted Liquid Glass cover card matching the left rail depth!
-                                            Transform(
-                                              alignment: Alignment.center,
-                                              transform: Matrix4.identity()
-                                                ..setEntry(3, 2, 0.0014)
-                                                ..rotateY(-0.22),
-                                              child: _LiquidGlassDeckCard(
-                                                track: widget.track,
-                                                width: (cardW * 0.90).clamp(165.0, 224.0),
-                                                accent: widget.accent,
-                                                focused: true,
-                                                tiltDelta: -0.75,
-                                                onTap: c.togglePlay,
-                                              ),
+                                        padding: EdgeInsets.symmetric(horizontal: showQueueRail ? 248 : 16),
+                                        child: Center(
+                                          child: ConstrainedBox(
+                                            constraints: const BoxConstraints(maxWidth: 680),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              crossAxisAlignment: CrossAxisAlignment.center,
+                                              children: [
+                                                // Spatial 3D-tilted Liquid Glass cover card matching the left rail depth!
+                                                Transform(
+                                                  alignment: Alignment.center,
+                                                  transform: Matrix4.identity()
+                                                    ..setEntry(3, 2, 0.0014)
+                                                    ..rotateY(-0.22),
+                                                  child: _LiquidGlassDeckCard(
+                                                    track: widget.track,
+                                                    width: (cardW * 0.88).clamp(160.0, 218.0),
+                                                    accent: widget.accent,
+                                                    focused: true,
+                                                    tiltDelta: -0.75,
+                                                    onTap: c.togglePlay,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 24),
+                                                Expanded(
+                                                  child: KineticLyricsMode(
+                                                    track: widget.track,
+                                                    accent: widget.accent,
+                                                    embedded: true,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            const SizedBox(width: 22),
-                                            Expanded(
-                                              child: KineticLyricsMode(
-                                                track: widget.track,
-                                                accent: widget.accent,
-                                                embedded: true,
-                                              ),
-                                            ),
-                                          ],
+                                          ),
                                         ),
                                       )
                                     : Column(
@@ -972,13 +979,14 @@ class _FloatingGlassPillDock extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: PlayerSelect<({bool playing, bool loading, bool hasQueue, bool hasNext, bool shuffle})>(
+                child: PlayerSelect<({bool playing, bool loading, bool hasQueue, bool hasNext, bool shuffle, LoopMode loop})>(
                   select: (p) => (
                     playing: p.isPlaying,
                     loading: p.isBuffering && p.showsPlaying,
                     hasQueue: p.queue.isNotEmpty,
                     hasNext: p.hasNext,
                     shuffle: p.shuffle,
+                    loop: p.loopMode,
                   ),
                   builder: (context, t, _) => Row(
                     children: [
@@ -1003,7 +1011,7 @@ class _FloatingGlassPillDock extends StatelessWidget {
                         onPressed: t.hasNext ? c.next : null,
                         icon: Icon(Icons.skip_next_rounded, color: cs.onSurface, size: 22),
                       ),
-                      if (!compactDock)
+                      if (!compactDock) ...[
                         IconButton(
                           tooltip: 'Shuffle',
                           visualDensity: VisualDensity.compact,
@@ -1014,6 +1022,21 @@ class _FloatingGlassPillDock extends StatelessWidget {
                             size: 18,
                           ),
                         ),
+                        IconButton(
+                          tooltip: switch (t.loop) {
+                            LoopMode.off => 'Repeat off',
+                            LoopMode.all => 'Repeat all',
+                            LoopMode.one => 'Repeat one',
+                          },
+                          visualDensity: VisualDensity.compact,
+                          onPressed: c.cycleLoopMode,
+                          icon: Icon(
+                            t.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                            color: t.loop != LoopMode.off ? cs.primary : cs.onSurfaceVariant.withValues(alpha: 0.75),
+                            size: 18,
+                          ),
+                        ),
+                      ],
                       const SizedBox(width: 8),
                       // Center: Sleek single-pill track capsule with integrated SeekBar (compact, no bulky footer)
                       Expanded(

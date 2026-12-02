@@ -152,6 +152,38 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     super.dispose();
   }
 
+  /// Combines consecutive syllable-timed [LyricWord]s that lack trailing whitespace
+  /// into complete words so Wrap never splits one word into separate syllables.
+  static List<LyricWord> _mergeSyllables(List<LyricWord> raw) {
+    if (raw.length <= 1) return raw;
+    final merged = <LyricWord>[];
+    final buf = StringBuffer();
+    Duration? start;
+    var end = Duration.zero;
+    for (final w in raw) {
+      if (w.text.isEmpty) continue;
+      start ??= w.start;
+      end = w.end > end ? w.end : end;
+      buf.write(w.text);
+      if (RegExp(r'\s$').hasMatch(w.text)) {
+        final combined = buf.toString().trim();
+        if (combined.isNotEmpty) {
+          merged.add(LyricWord(start, end, combined));
+        }
+        buf.clear();
+        start = null;
+        end = Duration.zero;
+      }
+    }
+    if (buf.isNotEmpty && start != null) {
+      final combined = buf.toString().trim();
+      if (combined.isNotEmpty) {
+        merged.add(LyricWord(start, end, combined));
+      }
+    }
+    return merged.isEmpty ? raw : merged;
+  }
+
   @override
   Widget build(BuildContext context) {
     final align = widget.embedded ? Alignment.centerLeft : Alignment.center;
@@ -281,7 +313,9 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     }
 
     // Word-by-word timed lyrics: 60/120fps butter-smooth Kinetic Motion Graphics!
-    final words = currentLine.words;
+    // Merge syllable-timed tokens that have no trailing whitespace into whole words so
+    // a single word is never broken into separate floating syllables.
+    final words = _mergeSyllables(currentLine.words);
     final styleIndex = idx % 4;
     final heroWord = words.reduce((a, b) => a.text.trim().length >= b.text.trim().length ? a : b).text.trim();
 
