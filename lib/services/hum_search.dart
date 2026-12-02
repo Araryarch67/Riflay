@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../platform/desktop_mic.dart';
 import '../platform/host.dart';
 
 /// A song match found by humming, audio recognition, or singing/speaking a lyric snippet.
@@ -34,10 +35,11 @@ abstract final class HumSearch {
   static const _channel = MethodChannel('riflay/hum_search');
   static const _auddTokenKey = 'hum.auddToken.v1';
 
-  static bool get nativeMicSupported => Host.isAndroid;
+  static bool get nativeMicSupported => Host.isAndroid || desktopMicSupported;
 
   static Future<bool> hasMicPermission() async {
-    if (!nativeMicSupported) return false;
+    if (desktopMicSupported) return true;
+    if (!Host.isAndroid) return false;
     try {
       return await _channel.invokeMethod<bool>('hasPermission') ?? false;
     } catch (_) {
@@ -46,7 +48,8 @@ abstract final class HumSearch {
   }
 
   static Future<bool> requestMicPermission() async {
-    if (!nativeMicSupported) return false;
+    if (desktopMicSupported) return true;
+    if (!Host.isAndroid) return false;
     try {
       return await _channel.invokeMethod<bool>('requestPermission') ?? false;
     } catch (_) {
@@ -54,20 +57,26 @@ abstract final class HumSearch {
     }
   }
 
-  /// Listens for spoken/sung lyrics using the OS speech recognizer (Android).
+  /// Listens for spoken/sung lyrics using the OS speech recognizer (Android & Windows).
   static Future<String?> listenLyrics({String locale = 'id-ID'}) async {
-    if (!nativeMicSupported) return null;
+    if (desktopMicSupported) return listenDesktopSpeech(locale: locale);
+    if (!Host.isAndroid) return null;
     return await _channel.invokeMethod<String>('listenSpeech', {'locale': locale});
   }
 
-  /// Records a short mono WAV clip from the device microphone (Android).
+  /// Records a short mono WAV clip from the device microphone (Android & Desktop).
   static Future<String?> recordClip({int seconds = 8}) async {
-    if (!nativeMicSupported) return null;
+    if (desktopMicSupported) return recordDesktopWav(seconds: seconds);
+    if (!Host.isAndroid) return null;
     return await _channel.invokeMethod<String>('recordClip', {'seconds': seconds});
   }
 
   static Future<void> stop() async {
-    if (!nativeMicSupported) return;
+    if (desktopMicSupported) {
+      await stopDesktopMic();
+      return;
+    }
+    if (!Host.isAndroid) return;
     try {
       await _channel.invokeMethod<void>('stop');
     } catch (_) {}

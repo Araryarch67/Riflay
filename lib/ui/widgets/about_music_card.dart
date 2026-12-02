@@ -1,0 +1,441 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../models/track.dart';
+import '../../services/player_controller.dart';
+import '../../services/recommendation_engine.dart';
+import '../../services/ytmusic_web.dart';
+import '../theme.dart';
+
+/// Material You card showing "About this music" metadata (views, release date,
+/// expandable description/credits), YouTube Music Like & Dislike actions, and
+/// live YouTube Music comments (with posting when signed in).
+class AboutMusicCard extends StatefulWidget {
+  const AboutMusicCard({super.key, required this.track});
+
+  final Track track;
+
+  @override
+  State<AboutMusicCard> createState() => _AboutMusicCardState();
+}
+
+class _AboutMusicCardState extends State<AboutMusicCard> {
+  String? _loadedFor;
+  WebSongDetails? _details;
+  bool _loadingDetails = false;
+  bool _descExpanded = false;
+
+  bool _commentsOpen = false;
+  bool _loadingComments = false;
+  List<WebSongComment> _comments = const [];
+  String? _createCommentParams;
+  final _commentCtrl = TextEditingController();
+  bool _postingComment = false;
+
+  @override
+  void dispose() {
+    _commentCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(AboutMusicCard old) {
+    super.didUpdateWidget(old);
+    if (old.track.videoId != widget.track.videoId) _load();
+  }
+
+  void _load() {
+    final vid = widget.track.videoId;
+    if (vid == null || vid == _loadedFor) return;
+    _loadedFor = vid;
+    _details = null;
+    _descExpanded = false;
+    _commentsOpen = false;
+    _comments = const [];
+    _createCommentParams = null;
+    _loadingDetails = true;
+    final yt = PlayerScope.read(context).ytMusic;
+    yt.songDetails(vid).then(
+      (d) {
+        if (!mounted || _loadedFor != vid) return;
+        setState(() {
+          _details = d;
+          _createCommentParams = d?.createCommentParams;
+          _loadingDetails = false;
+        });
+      },
+      onError: (_) {
+        if (mounted && _loadedFor == vid) setState(() => _loadingDetails = false);
+      },
+    );
+  }
+
+  Future<void> _toggleComments() async {
+    final next = !_commentsOpen;
+    setState(() => _commentsOpen = next);
+    if (!next || _comments.isNotEmpty || _loadingComments) return;
+    final cont = _details?.commentContinuation;
+    if (cont == null) return;
+    setState(() => _loadingComments = true);
+    final vid = _loadedFor;
+    try {
+      final res = await PlayerScope.read(context).ytMusic.songComments(cont);
+      if (!mounted || _loadedFor != vid) return;
+      setState(() {
+        _comments = res.comments;
+        _createCommentParams ??= res.createCommentParams;
+        _loadingComments = false;
+      });
+    } catch (_) {
+      if (mounted && _loadedFor == vid) setState(() => _loadingComments = false);
+    }
+  }
+
+  Future<void> _postComment() async {
+    final text = _commentCtrl.text.trim();
+    final params = _createCommentParams;
+    if (text.isEmpty || params == null || _postingComment) return;
+    final yt = PlayerScope.read(context).ytMusic;
+    setState(() => _postingComment = true);
+    try {
+      await yt.postComment(params, text);
+      if (!mounted) return;
+      _commentCtrl.clear();
+      setState(() {
+        _comments = [
+          WebSongComment(
+            author: yt.accountName ?? 'You',
+            avatarUrl: yt.avatarUrl,
+            text: text,
+            publishedTime: 'Just now',
+          ),
+          ..._comments,
+        ];
+        _postingComment = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _postingComment = false);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text('Could not post comment: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vid = widget.track.videoId;
+    if (vid == null) return const SizedBox.shrink();
+
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final yt = PlayerScope.read(context).ytMusic;
+    final cardBg = AppColors.glass
+        ? Color.lerp(cs.surfaceContainerHigh, cs.primaryContainer, 0.14)!.withValues(alpha: 0.42)
+        : cs.surfaceContainerLow;
+
+    return ListenableBuilder(
+      listenable: yt,
+      builder: (context, _) {
+        final liked = yt.isLiked(widget.track);
+        final disliked = yt.isDisliked(widget.track);
+        final details = _details;
+
+        return Material(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'About this music',
+                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface),
+                    ),
+                    const Spacer(),
+                    if (_loadingDetails)
+                      const SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+
+                // Like / Dislike / Comments action pills
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (yt.canEdit) ...[
+                      _ActionPill(
+                        icon: liked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
+                        label: details?.likeCount ?? 'Like',
+                        selected: liked,
+                        onTap: () => unawaited(yt.setLiked(widget.track, !liked)),
+                      ),
+                      _ActionPill(
+                        icon: disliked ? Icons.thumb_down_rounded : Icons.thumb_down_outlined,
+                        label: 'Dislike',
+                        selected: disliked,
+                        onTap: () {
+                          final next = !disliked;
+                          if (next) {
+                            RecommendationEngine.instance.recordOutcome(
+                              widget.track,
+                              Duration.zero,
+                              widget.track.duration,
+                            );
+                          }
+                          unawaited(yt.setDisliked(widget.track, next));
+                        },
+                      ),
+                    ],
+                    if (details?.commentContinuation != null)
+                      _ActionPill(
+                        icon: _commentsOpen ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded,
+                        label: _comments.isNotEmpty ? 'Comments (${_comments.length})' : 'Comments',
+                        selected: _commentsOpen,
+                        onTap: _toggleComments,
+                      ),
+                  ],
+                ),
+
+                // Metadata badges (views, release date)
+                if (details != null && (details.viewCount != null || details.publishDate != null)) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      if (details.viewCount != null)
+                        Text(
+                          '${details.viewCount} views',
+                          style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
+                        ),
+                      if (details.publishDate != null)
+                        Text(
+                          details.publishDate!,
+                          style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                    ],
+                  ),
+                ],
+
+                // Expandable song description / credits
+                if (details?.description != null) ...[
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: () => setState(() => _descExpanded = !_descExpanded),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          details!.description!,
+                          maxLines: _descExpanded ? null : 3,
+                          overflow: _descExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _descExpanded ? 'Show less' : 'Show more',
+                          style: text.labelSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                // Live YouTube Music Comments section
+                if (_commentsOpen) ...[
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.25)),
+                  const SizedBox(height: 10),
+                  if (yt.canEdit && _createCommentParams != null) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _commentCtrl,
+                            enabled: !_postingComment,
+                            style: text.bodySmall?.copyWith(color: cs.onSurface),
+                            decoration: InputDecoration(
+                              hintText: 'Add a comment...',
+                              hintStyle: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                              isDense: true,
+                              filled: true,
+                              fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                              border: const OutlineInputBorder(
+                                borderRadius: BorderRadius.all(Radius.circular(500)),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                            onSubmitted: (_) => _postComment(),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton.filledTonal(
+                          tooltip: 'Post comment',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _postingComment ? null : _postComment,
+                          icon: _postingComment
+                              ? const SizedBox.square(
+                                  dimension: 14,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.send_rounded, size: 16),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (_loadingComments)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    )
+                  else if (_comments.isEmpty)
+                    Text(
+                      'No comments available for this track.',
+                      style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    )
+                  else
+                    Column(
+                      children: [
+                        for (final c in _comments.take(15))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                CircleAvatar(
+                                  radius: 13,
+                                  backgroundColor: cs.secondaryContainer,
+                                  foregroundImage: c.avatarUrl != null && c.avatarUrl!.isNotEmpty
+                                      ? NetworkImage(c.avatarUrl!)
+                                      : null,
+                                  child: Icon(Icons.person_rounded, size: 14, color: cs.onSecondaryContainer),
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              c.author,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: text.labelSmall?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                color: cs.onSurface,
+                                              ),
+                                            ),
+                                          ),
+                                          if (c.publishedTime != null) ...[
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              c.publishedTime!,
+                                              style: text.labelSmall?.copyWith(
+                                                fontSize: 10.5,
+                                                color: cs.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        c.text,
+                                        style: text.bodySmall?.copyWith(color: cs.onSurface, height: 1.35),
+                                      ),
+                                      if (c.likeCount != null) ...[
+                                        const SizedBox(height: 3),
+                                        Row(
+                                          children: [
+                                            Icon(Icons.thumb_up_outlined, size: 11, color: cs.onSurfaceVariant),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              c.likeCount!,
+                                              style: text.labelSmall?.copyWith(
+                                                fontSize: 10.5,
+                                                color: cs.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ActionPill extends StatelessWidget {
+  const _ActionPill({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final bg = selected ? cs.primaryContainer : cs.surfaceContainerHighest.withValues(alpha: 0.65);
+    final fg = selected ? cs.onPrimaryContainer : cs.onSurface;
+    return Material(
+      color: bg,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: fg),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

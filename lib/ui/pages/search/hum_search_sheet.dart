@@ -65,8 +65,8 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
     if (!HumSearch.nativeMicSupported) {
       setState(() {
         _status = id
-            ? 'Rekam mikrofon tersedia di Android. Di desktop, ketik sepenggal lirik di bawah!'
-            : 'Mic recording is available on Android. On desktop, type a lyric snippet below!';
+            ? 'Rekam mikrofon belum tersedia di platform ini. Ketik sepenggal lirik di bawah!'
+            : 'Mic recording is not available on this platform yet. Type a lyric snippet below!';
       });
       return false;
     }

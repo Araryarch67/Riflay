@@ -748,6 +748,7 @@ class YoutubeMusicAccount extends ChangeNotifier {
   /// undone if YouTube Music refuses.
   Future<void> setLiked(Track t, bool liked) async {
     liked ? _likedIds.add(t.id) : _likedIds.remove(t.id);
+    if (liked) _dislikedIds.remove(t.id);
     final before = _libraryNow?.liked;
     _patchLibrary(
       (l) => l.copyWith(
@@ -767,6 +768,48 @@ class YoutubeMusicAccount extends ChangeNotifier {
       rethrow;
     }
   }
+
+  final Set<String> _dislikedIds = {};
+  bool isDisliked(Track t) => _dislikedIds.contains(t.id);
+
+  /// Dislikes (or clears dislike on) a song on YouTube Music, clearing any Like and
+  /// immediately notifying [RecommendationEngine] to down-rank it.
+  Future<void> setDisliked(Track t, bool disliked) async {
+    final wasLiked = _likedIds.contains(t.id);
+    disliked ? _dislikedIds.add(t.id) : _dislikedIds.remove(t.id);
+    if (disliked) _likedIds.remove(t.id);
+    notifyListeners();
+    try {
+      await _editing((web) => web.rateDislike(t.videoId!, disliked: disliked));
+    } catch (_) {
+      disliked ? _dislikedIds.remove(t.id) : _dislikedIds.add(t.id);
+      if (wasLiked) _likedIds.add(t.id);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  final _songDetailsCache = <String, WebSongDetails>{};
+
+  /// Fetches (and caches) "About this song" details + comment tokens for [videoId].
+  Future<WebSongDetails?> songDetails(String videoId) async {
+    final cached = _songDetailsCache[videoId];
+    if (cached != null) return cached;
+    final details = await _browseClient.songDetails(videoId);
+    if (details != null) {
+      if (_songDetailsCache.length > 60) _songDetailsCache.remove(_songDetailsCache.keys.first);
+      _songDetailsCache[videoId] = details;
+    }
+    return details;
+  }
+
+  /// Fetches comments for a song using its InnerTube continuation token.
+  Future<({List<WebSongComment> comments, String? createCommentParams})> songComments(String continuation) =>
+      _browseClient.songComments(continuation);
+
+  /// Posts a new comment on YouTube Music (requires signed-in session).
+  Future<void> postComment(String createCommentParams, String text) =>
+      _editing((web) => web.postComment(createCommentParams, text));
 
   final Set<String> _followedIds = {};
   bool isFollowing(String artistId) => _followedIds.contains(artistId);

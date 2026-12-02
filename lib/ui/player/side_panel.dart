@@ -15,6 +15,7 @@ import '../ytmusic_edit.dart' show LikeButton;
 import '../widgets/controls.dart';
 import '../widgets/faded_cover.dart';
 import '../widgets/about_artist.dart';
+import '../widgets/about_music_card.dart';
 import '../widgets/audio_visualizer.dart';
 import '../widgets/signal_path.dart';
 import '../widgets/native_video_surface.dart';
@@ -177,6 +178,10 @@ class NowPlayingSidePanel extends StatelessWidget {
                             const SizedBox(height: 12),
                             if (LayoutPrefs.instance.showQualityBadge) const QualityBadge(),
                             const SizedBox(height: 16),
+                            if (track.videoId != null && track.soundcloudId == null) ...[
+                              AboutMusicCard(track: track),
+                              const SizedBox(height: 16),
+                            ],
                             // In every look, as in the cover-as-page one.
                             // A SoundCloud uploader isn't a YouTube Music artist: no card that would name someone else.
                             if (track.artists.isNotEmpty && track.soundcloudId == null) ...[
@@ -548,6 +553,10 @@ class _HeroPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (track.videoId != null && track.soundcloudId == null) ...[
+                  AboutMusicCard(track: track),
+                  const SizedBox(height: 16),
+                ],
                 // A SoundCloud uploader isn't a YouTube Music artist: no card that would name someone else.
                 if (track.artists.isNotEmpty && track.soundcloudId == null) ...[
                   AboutArtist(

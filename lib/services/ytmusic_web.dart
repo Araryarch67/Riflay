@@ -322,6 +322,8 @@ class YtMusicWeb {
 
   static const _base = 'https://music.youtube.com/youtubei/v1/';
   static const _origin = 'https://music.youtube.com';
+  static const _ytWebBase = 'https://www.youtube.com/youtubei/v1/';
+  static const _ytWebOrigin = 'https://www.youtube.com';
 
   static const _ua = 'Mozilla/5.0 (X11; Linux x86_64; rv:88.0) Gecko/20100101 Firefox/88.0';
 
@@ -363,10 +365,72 @@ class YtMusicWeb {
     return value;
   }
 
-  String get _authorization {
+  String get _authorization => _authorizationFor(_origin);
+
+  String _authorizationFor(String origin) {
     final seconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final hash = sha1.convert(utf8.encode('$seconds $_sapisid $_origin')).toString();
+    final hash = sha1.convert(utf8.encode('$seconds $_sapisid $origin')).toString();
     return 'SAPISIDHASH ${seconds}_$hash';
+  }
+
+  Map<String, dynamic> get _ytWebContext => {
+    'context': {
+      'client': {
+        'clientName': 'WEB',
+        'clientVersion': '2.${_today()}.00.00',
+        'hl': 'en',
+        if (visitorData.isNotEmpty) 'visitorData': visitorData,
+      },
+      'user': const <String, dynamic>{},
+    },
+  };
+
+  /// Sends an InnerTube request to `www.youtube.com` using the desktop `WEB`
+  /// client (reusing the signed-in Google session cookies + origin-matched
+  /// `SAPISIDHASH`). Required for comments (`next` + `comment/create_comment`),
+  /// which YouTube Music's `WEB_REMIX` client often omits.
+  Future<Map<String, dynamic>> _sendYoutubeWeb(String endpoint, Map<String, dynamic> body) async {
+    final gate = RequestGate.of('www.youtube.com');
+    await gate.turn(urgent: true);
+    final res = await _http
+        .post(
+          Uri.parse('$_ytWebBase$endpoint?prettyPrint=false'),
+          headers: {
+            'content-type': 'application/json',
+            'user-agent': _ua,
+            'origin': _ytWebOrigin,
+            'x-origin': _ytWebOrigin,
+            if (signedIn) ...{
+              'cookie': cookies,
+              'authorization': _authorizationFor(_ytWebOrigin),
+              'x-goog-authuser': authUser,
+            },
+            if (visitorData.isNotEmpty) 'x-goog-visitor-id': visitorData,
+            'accept-language': 'en-US,en;q=0.9',
+          },
+          body: jsonEncode({..._ytWebContext, ...body}),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (res.statusCode != 200) {
+      if (res.statusCode == 429 || res.statusCode == 503) {
+        gate.limited(RequestGate.retryAfter(res.headers['retry-after']));
+      }
+      debugPrint('YouTube Web $endpoint: HTTP ${res.statusCode}');
+      throw YtMusicWebError(switch (res.statusCode) {
+        401 || 403 => tr.ytSignInAgain,
+        429 || 503 => tr.ytBusy,
+        _ => tr.ytNotAnswering,
+      });
+    }
+    gate.ok();
+    final bytes = res.bodyBytes;
+    final decoded = bytes.length < 32 << 10
+        ? _jsonOfUtf8.convert(bytes)
+        : await inBackground(() => _jsonOfUtf8.convert(bytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw YtMusicWebError(tr.ytNotAnswering);
+    }
+    return decoded;
   }
 
   /// YouTube Music's Android app: the only client it sends timed lyrics to.
@@ -639,6 +703,237 @@ class YtMusicWeb {
     await _send(liked ? 'like/like' : 'like/removelike', {
       'target': {'videoId': videoId},
     });
+  }
+
+  /// Dislikes a song on YouTube Music, or clears the dislike rating.
+  Future<void> rateDislike(String videoId, {required bool disliked}) async {
+    await _send(disliked ? 'like/dislike' : 'like/removelike', {
+      'target': {'videoId': videoId},
+    });
+  }
+
+  /// Fetches "About this song" metadata (views, release/publish date, description,
+  /// like count, and comment continuation / createCommentParams when available).
+  Future<WebSongDetails?> songDetails(String videoId) async {
+    final results = await Future.wait<Map<String, dynamic>?>([
+      _send('player', {'videoId': videoId}).then<Map<String, dynamic>?>((v) => v, onError: (Object _) => null),
+      _sendYoutubeWeb('next', {'videoId': videoId}).then<Map<String, dynamic>?>((v) => v, onError: (Object _) => null),
+    ]);
+    final player = results[0];
+    final next = results[1];
+    if (player == null && next == null) return null;
+
+    final vd = player?['videoDetails'] as Map<String, dynamic>?;
+    final mf = (player?['microformat'] as Map<String, dynamic>?)?['microformatDataRenderer'] as Map<String, dynamic>?;
+
+    final title = (vd?['title'] as String?) ?? '';
+    final author = (vd?['author'] as String?) ?? '';
+    final rawViews = vd?['viewCount'] as String?;
+    final viewCount = rawViews != null ? _formatCompactNumber(int.tryParse(rawViews)) : null;
+    final rawDate = (mf?['publishDate'] as String?) ?? (mf?['uploadDate'] as String?);
+    final publishDate = _formatPublishDate(rawDate);
+    final description = (vd?['shortDescription'] as String?)?.trim();
+
+    String? commentContinuation;
+    String? createCommentParams;
+    String? likeCount;
+
+    if (next != null) {
+      String? findFirstToken(Object? node) {
+        if (node is Map) {
+          final cont = node['continuationCommand'];
+          if (cont is Map && cont['token'] is String) return cont['token'] as String;
+          for (final v in node.values) {
+            final t = findFirstToken(v);
+            if (t != null) return t;
+          }
+        } else if (node is List) {
+          for (final v in node) {
+            final t = findFirstToken(v);
+            if (t != null) return t;
+          }
+        }
+        return null;
+      }
+
+      // Walk InnerTube WEB `next` response to find comments continuation,
+      // createCommentParams, and like count.
+      void walk(Object? node) {
+        if (node is Map) {
+          if (commentContinuation == null &&
+              (node['targetId'] == 'comments-section' ||
+                  node['panelIdentifier'] == 'engagement-panel-comments-section')) {
+            commentContinuation = findFirstToken(node);
+          }
+          final cont = node['continuationCommand'];
+          if (commentContinuation == null && cont is Map && cont['token'] is String) {
+            final token = cont['token'] as String;
+            if (token.startsWith('Eg0SC')) {
+              commentContinuation = token;
+            }
+          }
+          final create = node['createCommentEndpoint'];
+          if (create is Map && create['createCommentParams'] is String) {
+            createCommentParams ??= create['createCommentParams'] as String;
+          }
+          final likeBtn = node['segmentedLikeDislikeButtonViewModel'] ?? node['likeButtonViewModel'];
+          if (likeBtn is Map && likeCount == null) {
+            final str = _findFirstText(likeBtn);
+            if (str != null && RegExp(r'\d').hasMatch(str)) likeCount = str;
+          }
+          for (final v in node.values) {
+            walk(v);
+          }
+        } else if (node is List) {
+          for (final v in node) {
+            walk(v);
+          }
+        }
+      }
+
+      walk(next);
+    }
+
+    return WebSongDetails(
+      videoId: videoId,
+      title: title,
+      author: author,
+      viewCount: viewCount,
+      publishDate: publishDate,
+      description: description != null && description.isNotEmpty ? description : null,
+      likeCount: likeCount,
+      commentContinuation: commentContinuation,
+      createCommentParams: createCommentParams,
+    );
+  }
+
+  /// Fetches a page of comments for a song using its InnerTube [continuation] token.
+  Future<({List<WebSongComment> comments, String? createCommentParams})> songComments(String continuation) async {
+    final res = await _sendYoutubeWeb('next', {'continuation': continuation});
+    final out = <WebSongComment>[];
+    String? createParams;
+
+    void walk(Object? node) {
+      if (node is Map) {
+        final create = node['createCommentEndpoint'];
+        if (create is Map && create['createCommentParams'] is String) {
+          createParams ??= create['createCommentParams'] as String;
+        }
+        // Modern YouTube InnerTube commentEntityPayload
+        final entity = node['commentEntityPayload'];
+        if (entity is Map) {
+          final props = entity['properties'] as Map?;
+          final authorMap = entity['author'] as Map?;
+          final toolbar = entity['toolbar'] as Map?;
+          final content = (props?['content'] as Map?)?['content'] as String?;
+          final author = (authorMap?['displayName'] as String?) ?? 'User';
+          final avatar = authorMap?['avatarThumbnailUrl'] as String?;
+          final published = props?['publishedTime'] as String?;
+          final likes = toolbar?['likeCountNotliked'] as String?;
+          if (content != null && content.trim().isNotEmpty) {
+            out.add(
+              WebSongComment(
+                author: author,
+                avatarUrl: avatar,
+                text: content.trim(),
+                publishedTime: published,
+                likeCount: likes != null && likes.trim().isNotEmpty ? likes.trim() : null,
+              ),
+            );
+          }
+          return;
+        }
+        // Classic commentRenderer fallback
+        final cr = node['commentRenderer'];
+        if (cr is Map) {
+          final author = _runsText(cr['authorText']) ?? 'User';
+          final text = _runsText(cr['contentText']);
+          final published = _runsText(cr['publishedTimeText']);
+          final likes = _runsText(cr['voteCount']);
+          final thumbs = (cr['authorThumbnail'] as Map?)?['thumbnails'];
+          final avatar = thumbs is List && thumbs.isNotEmpty && thumbs.first is Map
+              ? thumbs.first['url'] as String?
+              : null;
+          if (text != null && text.trim().isNotEmpty) {
+            out.add(
+              WebSongComment(
+                author: author,
+                avatarUrl: avatar,
+                text: text.trim(),
+                publishedTime: published,
+                likeCount: likes,
+              ),
+            );
+          }
+          return;
+        }
+        for (final v in node.values) {
+          walk(v);
+        }
+      } else if (node is List) {
+        for (final v in node) {
+          walk(v);
+        }
+      }
+    }
+
+    walk(res);
+    return (comments: out, createCommentParams: createParams);
+  }
+
+  /// Posts a new top-level comment to YouTube using the signed-in session.
+  Future<void> postComment(String createCommentParams, String text) async {
+    await _sendYoutubeWeb('comment/create_comment', {
+      'createCommentParams': createCommentParams,
+      'commentText': text.trim(),
+    });
+  }
+
+  static String? _formatPublishDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final dt = DateTime.tryParse(raw.trim());
+    if (dt == null) return raw.trim();
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+  }
+
+  static String? _formatCompactNumber(int? n) {
+    if (n == null || n <= 0) return null;
+    if (n >= 1000000000) return '${(n / 1000000000).toStringAsFixed(1)}B';
+    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
+    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
+    return '$n';
+  }
+
+  static String? _runsText(Object? node) {
+    if (node is! Map) return null;
+    if (node['simpleText'] is String) return node['simpleText'] as String;
+    final runs = node['runs'];
+    if (runs is List) {
+      final buf = StringBuffer();
+      for (final r in runs) {
+        if (r is Map && r['text'] is String) buf.write(r['text']);
+      }
+      final s = buf.toString();
+      return s.isEmpty ? null : s;
+    }
+    return null;
+  }
+
+  static String? _findFirstText(Object? node) {
+    if (node is Map) {
+      if (node['title'] is String && (node['title'] as String).isNotEmpty) return node['title'] as String;
+      for (final v in node.values) {
+        final hit = _findFirstText(v);
+        if (hit != null) return hit;
+      }
+    } else if (node is List) {
+      for (final v in node) {
+        final hit = _findFirstText(v);
+        if (hit != null) return hit;
+      }
+    }
+    return null;
   }
 
   /// YouTube Music's "Up next" radio for a song: what the app itself queues
@@ -1907,4 +2202,47 @@ class YtMusicWeb {
   static Map<String, dynamic>? _asMap(Object? node) => node is Map<String, dynamic> ? node : null;
 
   static List<Object?> _list(Object? node) => node is List ? node : const [];
+}
+
+
+/// "About this song" metadata returned by [YtMusicWeb.songDetails].
+class WebSongDetails {
+  const WebSongDetails({
+    required this.videoId,
+    required this.title,
+    required this.author,
+    this.viewCount,
+    this.publishDate,
+    this.description,
+    this.likeCount,
+    this.commentContinuation,
+    this.createCommentParams,
+  });
+
+  final String videoId;
+  final String title;
+  final String author;
+  final String? viewCount;
+  final String? publishDate;
+  final String? description;
+  final String? likeCount;
+  final String? commentContinuation;
+  final String? createCommentParams;
+}
+
+/// One YouTube Music comment parsed by [YtMusicWeb.songComments].
+class WebSongComment {
+  const WebSongComment({
+    required this.author,
+    required this.text,
+    this.avatarUrl,
+    this.publishedTime,
+    this.likeCount,
+  });
+
+  final String author;
+  final String text;
+  final String? avatarUrl;
+  final String? publishedTime;
+  final String? likeCount;
 }

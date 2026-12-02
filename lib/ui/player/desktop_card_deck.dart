@@ -295,40 +295,48 @@ class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTi
                                     : lyricsOpen
                                     ? Padding(
                                         key: const ValueKey('deck-lyrics-stage'),
-                                        padding: EdgeInsets.symmetric(horizontal: showQueueRail ? 248 : 16),
-                                        child: Center(
-                                          child: ConstrainedBox(
-                                            constraints: const BoxConstraints(maxWidth: 680),
-                                            child: Row(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              crossAxisAlignment: CrossAxisAlignment.center,
-                                              children: [
-                                                // Spatial 3D-tilted Liquid Glass cover card matching the left rail depth!
-                                                Transform(
-                                                  alignment: Alignment.center,
-                                                  transform: Matrix4.identity()
-                                                    ..setEntry(3, 2, 0.0014)
-                                                    ..rotateY(-0.22),
-                                                  child: _LiquidGlassDeckCard(
-                                                    track: widget.track,
-                                                    width: (cardW * 0.88).clamp(160.0, 218.0),
-                                                    accent: widget.accent,
-                                                    focused: true,
-                                                    tiltDelta: -0.75,
-                                                    onTap: c.togglePlay,
+                                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                                        child: Row(
+                                          crossAxisAlignment: CrossAxisAlignment.center,
+                                          children: [
+                                            // Left half: Cover sits right under the hour digits ("14") of the centered clock.
+                                            Expanded(
+                                              child: Align(
+                                                alignment: Alignment.centerRight,
+                                                child: Padding(
+                                                  padding: const EdgeInsets.only(right: 20),
+                                                  child: Transform(
+                                                    alignment: Alignment.center,
+                                                    transform: Matrix4.identity()
+                                                      ..setEntry(3, 2, 0.0014)
+                                                      ..rotateY(-0.22),
+                                                    child: _LiquidGlassDeckCard(
+                                                      track: widget.track,
+                                                      width: (cardW * 0.88).clamp(160.0, 218.0),
+                                                      accent: widget.accent,
+                                                      focused: true,
+                                                      tiltDelta: -0.75,
+                                                      onTap: c.togglePlay,
+                                                    ),
                                                   ),
                                                 ),
-                                                const SizedBox(width: 24),
-                                                Expanded(
+                                              ),
+                                            ),
+                                            // Right half: Lyrics start right under the minute digits ("32") of the centered clock.
+                                            Expanded(
+                                              child: Align(
+                                                alignment: Alignment.centerLeft,
+                                                child: Padding(
+                                                  padding: const EdgeInsets.only(left: 16, right: 24),
                                                   child: KineticLyricsMode(
                                                     track: widget.track,
                                                     accent: widget.accent,
                                                     embedded: true,
                                                   ),
                                                 ),
-                                              ],
+                                              ),
                                             ),
-                                          ),
+                                          ],
                                         ),
                                       )
                                     : Column(
@@ -1213,15 +1221,15 @@ class _StageClockState extends State<_StageClock> {
         const SizedBox(height: 4),
         Transform(
           alignment: Alignment.center,
-          transform: Matrix4.diagonal3Values(0.72, 1.24, 1.0),
+          transform: Matrix4.diagonal3Values(0.76, 1.20, 1.0),
           child: Text(
             timeStr,
             style: TextStyle(
-              fontSize: widget.compact ? 54 : 80,
+              fontSize: widget.compact ? 56 : 82,
               height: 0.94,
-              fontWeight: FontWeight.w400,
-              letterSpacing: -2.0,
-              color: tint.withValues(alpha: 0.92),
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1.5,
+              color: tint.withValues(alpha: 0.95),
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -1292,63 +1300,127 @@ class _ContinuePlayingRail extends StatelessWidget {
             ],
           ),
         ),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Container(
-              decoration: BoxDecoration(
-                color: pillTint,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.24), width: 1.1),
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => onSelect(current),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                    child: Row(
-                      children: [
-                        Artwork(track: current, size: 38, radius: 8),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                current.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(height: 1),
-                              Text(
-                                current.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white.withValues(alpha: 0.78),
-                                ),
-                              ),
-                            ],
-                          ),
+        // 3D floating Liquid Glass active pill popping forward off the angled rail.
+        Transform(
+          alignment: Alignment.centerLeft,
+          transform: Matrix4.identity()
+            ..translateByDouble(4.0, 0.0, 0.0, 1.0)
+            ..scaleByDouble(1.03, 1.03, 1.0, 1.0),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // 3D extruded acrylic underside/edge wall for physical thickness.
+              Positioned.fill(
+                child: Transform.translate(
+                  offset: const Offset(-4, 5),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Color.lerp(Colors.black, accent, 0.25)!.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.56),
+                          blurRadius: 24,
+                          offset: const Offset(-6, 12),
                         ),
-                        const SizedBox(width: 6),
-                        Icon(Icons.bar_chart_rounded, size: 17, color: accent),
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.22),
+                          blurRadius: 20,
+                        ),
                       ],
                     ),
                   ),
                 ),
               ),
-            ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.36), width: 1.3),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.22),
+                          pillTint,
+                          Color.lerp(pillTint, accent, 0.26)!.withValues(alpha: 0.62),
+                        ],
+                        stops: const [0.0, 0.45, 1.0],
+                      ),
+                    ),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => onSelect(current),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          child: Row(
+                            children: [
+                              Artwork(track: current, size: 38, radius: 9),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      current.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      current.artist,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.white.withValues(alpha: 0.80),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _AnimatedMiniEq(color: accent),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Top-edge luminous glass specular glint.
+              Positioned(
+                left: 14,
+                right: 14,
+                top: 0,
+                height: 1.4,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          Colors.white.withValues(alpha: 0.72),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 6),
@@ -1417,6 +1489,74 @@ class _ContinuePlayingRail extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// Live animated 3-bar mini equalizer for the active track pill in [_ContinuePlayingRail].
+class _AnimatedMiniEq extends StatefulWidget {
+  const _AnimatedMiniEq({required this.color});
+
+  final Color color;
+
+  @override
+  State<_AnimatedMiniEq> createState() => _AnimatedMiniEqState();
+}
+
+class _AnimatedMiniEqState extends State<_AnimatedMiniEq> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  bool get _isRealApp => WidgetsBinding.instance is WidgetsFlutterBinding;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PlayerSelect<bool>(
+      select: (p) => p.isPlaying,
+      builder: (context, playing, _) {
+        if (_isRealApp && playing && !MediaQuery.disableAnimationsOf(context)) {
+          if (!_ctrl.isAnimating) _ctrl.repeat();
+        } else {
+          _ctrl.stop();
+        }
+        return SizedBox(
+          width: 16,
+          height: 16,
+          child: AnimatedBuilder(
+            animation: _ctrl,
+            builder: (context, _) {
+              final phase = _ctrl.value * math.pi * 2;
+              const offsets = [0.0, 2.1, 4.2];
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Container(
+                      width: 3.5,
+                      height: playing
+                          ? 4.0 + 11.0 * (0.5 + 0.5 * math.sin(phase + offsets[i]))
+                          : (i == 1 ? 8.0 : 5.0),
+                      decoration: BoxDecoration(
+                        color: widget.color,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
