@@ -499,6 +499,9 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                     DropdownButtonFormField<String?>(
                       initialValue: _selectedHostPlaylistId,
                       isExpanded: true,
+                      dropdownColor: cs.surfaceContainerHighest.withAlpha(255),
+                      borderRadius: LayoutPrefs.corner(16),
+                      menuMaxHeight: 320,
                       decoration: InputDecoration(
                         labelText: _selectedSource == GuessSongSource.roomCombined
                             ? 'Playlist Host untuk Campur Room'
@@ -683,6 +686,9 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                   DropdownButtonFormField<String?>(
                     initialValue: _selectedHostPlaylistId,
                     isExpanded: true,
+                    dropdownColor: cs.surfaceContainerHighest.withAlpha(255),
+                    borderRadius: LayoutPrefs.corner(16),
+                    menuMaxHeight: 320,
                     decoration: InputDecoration(
                       labelText: 'Playlist Battle Kamu',
                       isDense: true,
