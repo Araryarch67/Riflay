@@ -12,6 +12,7 @@ import '../models/track.dart';
 import '../platform/host.dart';
 import 'desktop_login.dart';
 import 'private_files.dart';
+import 'recommendation_engine.dart';
 import 'ytmusic_play_report.dart';
 import 'ytmusic_web.dart';
 import 'language.dart';
@@ -749,6 +750,7 @@ class YoutubeMusicAccount extends ChangeNotifier {
   Future<void> setLiked(Track t, bool liked) async {
     liked ? _likedIds.add(t.id) : _likedIds.remove(t.id);
     if (liked) _dislikedIds.remove(t.id);
+    RecommendationEngine.instance.recordLike(t, liked: liked);
     final before = _libraryNow?.liked;
     _patchLibrary(
       (l) => l.copyWith(
@@ -778,6 +780,7 @@ class YoutubeMusicAccount extends ChangeNotifier {
     final wasLiked = _likedIds.contains(t.id);
     disliked ? _dislikedIds.add(t.id) : _dislikedIds.remove(t.id);
     if (disliked) _likedIds.remove(t.id);
+    RecommendationEngine.instance.recordDislike(t, disliked: disliked);
     notifyListeners();
     try {
       await _editing((web) => web.rateDislike(t.videoId!, disliked: disliked));

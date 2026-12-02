@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../models/track.dart';
 import '../../services/player_controller.dart';
+import '../../services/radio_queue.dart';
+import '../../services/recommendation_engine.dart';
 import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../ytmusic_edit.dart' show createPlaylist;
@@ -18,8 +20,9 @@ class DiscoverySwipePage extends StatefulWidget {
 }
 
 class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
-  final List<Track> _deck = [];
+  final List<ScoredRecommendation> _deck = [];
   final List<Track> _liked = [];
+  DiscoveryMode _mode = RecommendationEngine.instance.discoveryMode;
   int _index = 0;
   bool _loading = true;
   bool _autoPreview = true;
@@ -41,36 +44,88 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
   Future<void> _loadDeck() async {
     final c = PlayerScope.read(context);
     final seen = <String>{};
-    final pool = <Track>[];
+    final libraryPool = <Track>[];
 
-    void addTrack(Track t) {
+    void addLibrary(Track t) {
       if (t.title.trim().isEmpty) return;
       final key = '${t.title.toLowerCase()}|${t.artist.toLowerCase()}';
-      if (seen.add(key)) pool.add(t);
+      if (seen.add(key)) libraryPool.add(t);
     }
 
-    // 1. Mix YouTube Music liked songs, Riflay playlists, recently played & local library.
     for (final t in c.ytMusic.libraryNow?.liked ?? const <Track>[]) {
-      addTrack(t);
+      addLibrary(t);
     }
     for (final pl in c.playlists) {
       for (final t in pl.tracks) {
-        addTrack(t);
+        addLibrary(t);
       }
     }
     for (final t in c.recentlyPlayed) {
-      addTrack(t);
+      addLibrary(t);
     }
     for (final t in c.library) {
-      addTrack(t);
+      addLibrary(t);
     }
 
-    pool.shuffle(math.Random());
+    // Pick up to 2 diverse seeds (current track / recently engaged / recently played)
+    // and fetch fresh online radio candidates in parallel.
+    final seeds = <Track>[];
+    void addSeed(Track? t) {
+      if (t == null || t.title.trim().isEmpty) return;
+      if (seeds.any((s) => s.id == t.id || s.artist.toLowerCase() == t.artist.toLowerCase())) return;
+      seeds.add(t);
+    }
+
+    addSeed(c.currentTrack);
+    for (final t in RecommendationEngine.instance.recentEngaged.reversed) {
+      addSeed(t);
+      if (seeds.length >= 2) break;
+    }
+    for (final t in c.recentlyPlayed) {
+      addSeed(t);
+      if (seeds.length >= 2) break;
+    }
+    if (seeds.isEmpty && libraryPool.isNotEmpty) {
+      addSeed(libraryPool[math.Random().nextInt(libraryPool.length)]);
+    }
+
+    final onlineCandidates = <Track>[];
+    if (seeds.isNotEmpty) {
+      final fetched = await Future.wait<List<Track>>([
+        for (final seed in seeds)
+          RadioQueue.load(
+            seed,
+            searchSongs: c.ytMusic.searchSongs,
+            upNext: c.ytMusic.upNext,
+          ).timeout(const Duration(seconds: 8), onTimeout: () => const <Track>[]).catchError((Object _) => const <Track>[]),
+      ]);
+      for (final list in fetched) {
+        onlineCandidates.addAll(list);
+      }
+    }
+
+    List<ScoredRecommendation> ranked;
+    if (seeds.isNotEmpty) {
+      ranked = RecommendationEngine.instance.rankDetailed(
+        seed: seeds.first,
+        onlineCandidates: onlineCandidates,
+        libraryCandidates: libraryPool,
+        playlists: c.playlists,
+        limit: 40,
+        mode: _mode,
+      );
+    } else {
+      libraryPool.shuffle(math.Random());
+      ranked = [
+        for (final t in libraryPool.take(40)) ScoredRecommendation(track: t, score: 0, reason: 'From your library'),
+      ];
+    }
+
     if (!mounted) return;
     setState(() {
       _deck
         ..clear()
-        ..addAll(pool.take(40));
+        ..addAll(ranked);
       _index = 0;
       _loading = false;
     });
@@ -79,7 +134,8 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
     }
   }
 
-  Track? get _current => _index < _deck.length ? _deck[_index] : null;
+  ScoredRecommendation? get _currentScored => _index < _deck.length ? _deck[_index] : null;
+  Track? get _current => _currentScored?.track;
 
   Future<void> _previewCurrent() async {
     final track = _current;
@@ -113,9 +169,12 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
     if (track == null) return;
     if (liked) {
       _liked.add(track);
+      RecommendationEngine.instance.recordLike(track, liked: true);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(duration: const Duration(milliseconds: 1200), content: Text('Liked "${track.title}"')));
+    } else {
+      RecommendationEngine.instance.recordDislike(track, disliked: true);
     }
     setState(() {
       _dragDx = 0;
@@ -225,6 +284,25 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          SegmentedButton<DiscoveryMode>(
+                            showSelectedIcon: false,
+                            segments: const [
+                              ButtonSegment(value: DiscoveryMode.familiar, label: Text('Familiar')),
+                              ButtonSegment(value: DiscoveryMode.balanced, label: Text('Balanced')),
+                              ButtonSegment(value: DiscoveryMode.explore, label: Text('Explore')),
+                            ],
+                            selected: {_mode},
+                            onSelectionChanged: (s) {
+                              final next = s.first;
+                              RecommendationEngine.instance.setDiscoveryMode(next);
+                              setState(() {
+                                _mode = next;
+                                _loading = true;
+                              });
+                              unawaited(_loadDeck());
+                            },
+                          ),
+                          const SizedBox(height: 12),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -303,6 +381,30 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                           ],
                                         ),
                                         const SizedBox(height: 16),
+                                        if (_currentScored?.reason case final reason?) ...[
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: cs.secondaryContainer.withValues(alpha: 0.8),
+                                              borderRadius: BorderRadius.circular(999),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.auto_awesome_rounded, size: 13, color: cs.onSecondaryContainer),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  reason,
+                                                  style: text.labelSmall?.copyWith(
+                                                    color: cs.onSecondaryContainer,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                        ],
                                         Text(
                                           track.title,
                                           maxLines: 1,

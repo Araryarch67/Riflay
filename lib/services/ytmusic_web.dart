@@ -19,6 +19,7 @@ class WebTrack {
     this.artworkUrl,
     this.setVideoId,
     this.artistId,
+    this.popularityCount,
   });
 
   final String videoId;
@@ -34,6 +35,9 @@ class WebTrack {
   /// removing and moving songs refer to it.
   final String? setVideoId;
 
+  /// Parsed play / view / like count from search metadata (e.g. "38M plays" → 38000000).
+  final int? popularityCount;
+
   WebTrack withArtist(String name) => WebTrack(
     videoId: videoId,
     title: title,
@@ -42,6 +46,7 @@ class WebTrack {
     artworkUrl: artworkUrl,
     setVideoId: setVideoId,
     artistId: artistId,
+    popularityCount: popularityCount,
   );
 }
 
@@ -1571,6 +1576,7 @@ class YtMusicWeb {
                     duration: t.duration,
                     artworkUrl: t.artworkUrl,
                     artistId: top.browseId,
+                    popularityCount: t.popularityCount,
                   )
                 : t,
           );
@@ -1584,7 +1590,7 @@ class YtMusicWeb {
     }
     return WebSearch(
       top: await _withArtist(top),
-      songs: await _withArtists(songs),
+      songs: _sortByPopularity(await _withArtists(songs)),
       artists: artists,
       albums: albums,
       playlists: playlists,
@@ -1727,7 +1733,7 @@ class YtMusicWeb {
       for (final node in _deepFindAll(rows, 'musicResponsiveListItemRenderer'))
         if (_asMap(node) case final row?) ?_songOf(row),
     ];
-    return (tracks: await _withArtists(tracks), next: next);
+    return (tracks: _sortByPopularity(await _withArtists(tracks)), next: next);
   }
 
   /// Podcast shows matching [query]. Each opens as the playlist of its episodes.
@@ -1806,10 +1812,25 @@ class YtMusicWeb {
   Future<List<WebTrack>> _searchRows(String query, String params) async {
     // The params values are the filter chips, as ytmusicapi sends them.
     final res = await _send('search', {'query': query, 'params': params});
-    return _withArtists([
+    final tracks = await _withArtists([
       for (final node in _deepFindAll(res, 'musicResponsiveListItemRenderer'))
         if (_asMap(node) case final row?) ?_songOf(row),
     ]);
+    return _sortByPopularity(tracks);
+  }
+
+  /// Sorts search results by popularity (likes / plays / views) descending by default,
+  /// preserving YouTube Music's relevance order as tie-breaker.
+  static List<WebTrack> _sortByPopularity(List<WebTrack> tracks) {
+    if (tracks.length < 2) return tracks;
+    final indexed = tracks.indexed.toList();
+    indexed.sort((a, b) {
+      final pa = a.$2.popularityCount ?? -1;
+      final pb = b.$2.popularityCount ?? -1;
+      if (pa != pb) return pb.compareTo(pa);
+      return a.$1.compareTo(b.$1);
+    });
+    return [for (final e in indexed) e.$2];
   }
 
   static WebTrack? _twoRowSong(Map<String, dynamic> data, String videoId) {
@@ -1969,6 +1990,7 @@ class YtMusicWeb {
           _flexDuration(data),
       artworkUrl: _lastThumb(_at(data, const ['thumbnail', 'musicThumbnailRenderer', 'thumbnail', 'thumbnails'])),
       artistId: by.id,
+      popularityCount: _flexPopularity(data),
     );
   }
 
@@ -2006,6 +2028,34 @@ class YtMusicWeb {
       for (final run in _list(_at(column, const ['musicResponsiveListItemFlexColumnRenderer', 'text', 'runs']))) {
         final text = _asMap(run)?['text'];
         if (text is String && RegExp(r'^\d+(:\d\d){1,2}$').hasMatch(text.trim())) return _duration(text.trim());
+      }
+    }
+    return null;
+  }
+
+  static final _popularityRe = RegExp(
+    r'^([\d.,]+)\s*([KMB])?\s+(?:likes?|plays?|views?)$',
+    caseSensitive: false,
+  );
+
+  /// Extracts a numeric popularity count from search subtitle runs such as
+  /// "38M plays", "4.1M views", or "1.6K likes".
+  static int? _flexPopularity(Map<String, dynamic> data) {
+    for (final column in _list(data['flexColumns'])) {
+      for (final run in _list(_at(column, const ['musicResponsiveListItemFlexColumnRenderer', 'text', 'runs']))) {
+        final text = _asMap(run)?['text'];
+        if (text is! String) continue;
+        final m = _popularityRe.firstMatch(text.trim());
+        if (m == null) continue;
+        final rawNum = double.tryParse(m.group(1)!.replaceAll(',', ''));
+        if (rawNum == null) continue;
+        final mult = switch (m.group(2)?.toUpperCase()) {
+          'B' => 1000000000,
+          'M' => 1000000,
+          'K' => 1000,
+          _ => 1,
+        };
+        return (rawNum * mult).round();
       }
     }
     return null;

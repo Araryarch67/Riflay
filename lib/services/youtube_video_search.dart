@@ -129,10 +129,20 @@ class YoutubeVideoSearch {
     if (_ownsClient) _yt.close();
   }
 
-  /// Search hits as songs: live streams, Shorts ([isShort]) and anything without a length are dropped.
-  static List<Track> toTracks(Iterable<Video> videos) => [
-    for (final v in videos)
-      if (!v.isLive && v.duration != null && v.duration! > Duration.zero && !isShort(v))
+  /// Search hits as songs: live streams, Shorts ([isShort]) and anything without a length are dropped,
+  /// sorted by likes/views descending by default.
+  static List<Track> toTracks(Iterable<Video> videos) {
+    final eligible = [
+      for (final v in videos)
+        if (!v.isLive && v.duration != null && v.duration! > Duration.zero && !isShort(v)) v,
+    ];
+    eligible.sort((a, b) {
+      final pa = a.engagement.likeCount ?? a.engagement.viewCount;
+      final pb = b.engagement.likeCount ?? b.engagement.viewCount;
+      return pb.compareTo(pa);
+    });
+    return [
+      for (final v in eligible)
         Track.youtube(
           videoId: v.id.value,
           title: v.title,
@@ -140,5 +150,6 @@ class YoutubeVideoSearch {
           duration: v.duration,
           artworkUrl: 'https://i.ytimg.com/vi/${v.id.value}/hqdefault.jpg',
         ),
-  ];
+    ];
+  }
 }

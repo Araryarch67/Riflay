@@ -382,9 +382,32 @@ class PlayerController extends ChangeNotifier {
       return station ? RadioQueue.interleave(fromLibrary, recommended) : [...recommended, ...fromLibrary];
     }
     final fromLibrary = _libraryRadioFor(seed, station: station);
+    // Multi-seed session expansion: blend primary seed's online radio with a second
+    // recently-engaged track from a different artist so Autoplay tracks the session vibe.
+    Track? altSeed;
+    final seedArtist = (seed.artists.firstOrNull ?? seed.artist).trim().toLowerCase();
+    for (final engaged in RecommendationEngine.instance.recentEngaged.reversed) {
+      final ak = (engaged.artists.firstOrNull ?? engaged.artist).trim().toLowerCase();
+      if (engaged.id != seed.id && ak.isNotEmpty && ak != seedArtist) {
+        altSeed = engaged;
+        break;
+      }
+    }
+
     List<Track> recommended;
     try {
-      recommended = await online().timeout(const Duration(seconds: 15));
+      final primaryFuture = online().timeout(const Duration(seconds: 15));
+      if (altSeed != null) {
+        final extraFuture = RadioQueue.load(
+          altSeed,
+          searchSongs: ytMusic.searchSongs,
+          upNext: ytMusic.upNext,
+        ).timeout(const Duration(seconds: 8), onTimeout: () => const <Track>[]).catchError((Object _) => const <Track>[]);
+        final both = await Future.wait<List<Track>>([primaryFuture, extraFuture]);
+        recommended = RadioQueue.interleave(both[0], both[1]);
+      } else {
+        recommended = await primaryFuture;
+      }
     } catch (e) {
       debugPrint('Radio for ${seed.title}, YouTube Music skipped: $e');
       recommended = const [];

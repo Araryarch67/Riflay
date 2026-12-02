@@ -8,6 +8,14 @@ import '../models/track.dart';
 import 'audio_analysis.dart';
 import 'play_history.dart';
 
+/// Controls how aggressively [RecommendationEngine] favors familiar comfort tracks
+/// versus fresh unplayed discoveries.
+enum DiscoveryMode {
+  familiar,
+  balanced,
+  explore,
+}
+
 /// Explainable scored recommendation item produced by [RecommendationEngine].
 class ScoredRecommendation {
   const ScoredRecommendation({
@@ -34,6 +42,8 @@ class _HistoryProfile {
     required this.circadianTotals,
     required this.artistTotalCounts,
     required this.avgHeardSecByTrack,
+    required this.recencyArtistScore,
+    required this.maxRecencyArtistScore,
   });
 
   final int revision;
@@ -54,6 +64,10 @@ class _HistoryProfile {
   /// Historical mean listening duration (seconds) per track key.
   final Map<String, double> avgHeardSecByTrack;
 
+  /// Exponentially time-decayed (21-day half-life) artist play score.
+  final Map<String, double> recencyArtistScore;
+  final double maxRecencyArtistScore;
+
   /// Conditional Markov probability P(toArtist | fromArtist) in `0..1`.
   double artistTransitionProb(String fromArtist, String toArtist) {
     final total = artistOutgoingTotals[fromArtist] ?? 0;
@@ -62,12 +76,39 @@ class _HistoryProfile {
     return count / total;
   }
 
+  /// 2-hop Markov probability: `sum_mid P(mid | fromArtist) * P(toArtist | mid)`.
+  /// Captures indirect listening flow (e.g. A -> B and B -> C implies A ~ C).
+  double artistTwoHopProb(String fromArtist, String toArtist) {
+    if (fromArtist == toArtist) return 0;
+    final firstHops = artistTransitions[fromArtist];
+    final totalFrom = artistOutgoingTotals[fromArtist] ?? 0;
+    if (firstHops == null || totalFrom < 2) return 0;
+    var acc = 0.0;
+    for (final e in firstHops.entries) {
+      final mid = e.key;
+      if (mid == fromArtist || mid == toArtist) continue;
+      final p1 = e.value / totalFrom;
+      if (p1 < 0.08) continue;
+      final p2 = artistTransitionProb(mid, toArtist);
+      if (p2 > 0) acc += p1 * p2;
+    }
+    return acc.clamp(0.0, 1.0);
+  }
+
   /// Conditional Markov probability P(toTrack | fromTrack) in `0..1`.
   double trackTransitionProb(String fromId, String toId) {
     final total = trackOutgoingTotals[fromId] ?? 0;
     if (total < 1) return 0;
     final count = trackTransitions[fromId]?[toId] ?? 0;
     return count / total;
+  }
+
+  /// Normalized recency-weighted artist affinity in `0..1` (21-day half-life).
+  double normalizedRecencyAffinity(String artist) {
+    if (maxRecencyArtistScore <= 0) return 0;
+    final raw = recencyArtistScore[artist] ?? 0;
+    if (raw <= 0) return 0;
+    return (raw / maxRecencyArtistScore).clamp(0.0, 1.0);
   }
 
   /// Circadian lift: >0 when [artist] is played disproportionately more during [bucket]
@@ -82,36 +123,43 @@ class _HistoryProfile {
     final pArtistOverall = totalArtist / grandTotal;
     if (pArtistOverall <= 0) return 0;
     final lift = pArtistGivenBucket / pArtistOverall;
-    // Log-dampened lift capped smoothly to [-0.3, +0.45].
+    // Log-dampened lift capped smoothly to [-0.30, +0.45].
     return (math.log(math.max(0.25, lift)) * 0.35).clamp(-0.30, 0.45);
   }
 }
 
-/// On-device, data-driven hybrid recommendation engine for Riflay Autoplay & Radio.
+/// On-device, data-driven hybrid recommendation engine (v3) for Riflay Autoplay,
+/// Radio, and Discovery Swipe.
 ///
-/// Zero genre guesswork — ranks every candidate from real measurable signals:
-/// 1. **Persistent Markov Session Graph** (`PlayHistory`): learns real track→track and
-///    artist→artist sequential listening transitions within 20-minute sessions.
-/// 2. **Circadian Time-of-Day Taste Profile**: calculates TF-IDF/lift affinity for
+/// Ranks every candidate from real measurable signals:
+/// 1. **Persistent 1-Hop & 2-Hop Markov Session Graph** (`PlayHistory`): learns real
+///    track→track and artist→artist sequential transitions within 20-minute sessions.
+/// 2. **21-Day Exponential Recency Decay**: prioritizes current taste phases while
+///    preserving long-term favorites for forgotten-gem resurfacing.
+/// 3. **Circadian Time-of-Day Taste Profile**: TF-IDF/lift affinity for
 ///    Morning / Afternoon / Evening / Late Night from historical timestamps.
-/// 3. **Persistent Skip & Completion Profile**: remembers long-term skip penalties across
-///    app restarts (`SharedPreferences`) + historical average listening time per track.
-/// 4. **Playlist Co-occurrence Graph**: collaborative-filtering proximity across user playlists.
-/// 5. **Acoustic Energy Continuity** (`AudioAnalysis`): matches EBU R128 loudness (`lufs`)
-///    and dynamic range (`dr`) when available, plus Gaussian duration continuity.
-/// 6. **MMR Artist Anti-Clustering & Hard Cooldown**: prevents 2-hour repeats and consecutive
-///    same-artist fatigue while surfacing forgotten gems (>14 days untouched).
+/// 4. **Explicit Like / Dislike & Persistent Skip Profile**: remembers likes, hard-suppressed
+///    dislikes, and long-term skip counts across app restarts (`SharedPreferences`).
+/// 5. **Multi-Artist Credit Awareness**: credits featured/collaborating artists across
+///    Markov transitions, playlist co-occurrence, taste feedback, and MMR spacing.
+/// 6. **Playlist Co-occurrence Graph**: collaborative-filtering proximity across playlists.
+/// 7. **Acoustic Energy Continuity** (`AudioAnalysis`): matches EBU R128 loudness (`lufs`)
+///    and dynamic range (`dr`) when available, plus Gaussian duration & script continuity.
+/// 8. **Discovery Mode Dial** (`familiar` / `balanced` / `explore`) + **MMR Artist Anti-Clustering**.
 class RecommendationEngine {
   RecommendationEngine._();
 
   static final RecommendationEngine instance = RecommendationEngine._();
 
   static const _skipPrefsKey = 'rec.persistentSkips.v1';
+  static const _tastePrefsKey = 'rec.tasteFeedback.v1';
+  static const _modePrefsKey = 'rec.discoveryMode.v1';
   static const _cooldownWindow = Duration(hours: 2);
   static const _forgottenThreshold = Duration(days: 14);
   static const _sessionGapSec = 20 * 60; // 20 minutes between consecutive plays = same session
+  static const _recencyHalfLifeDays = 21.0;
 
-  /// Real-time session artist weights: positive from full listens, negative from fast skips.
+  /// Real-time session artist weights: positive from full listens/likes, negative from skips/dislikes.
   final Map<String, double> _sessionArtistScore = {};
 
   /// Track IDs skipped quickly in this session.
@@ -120,43 +168,102 @@ class RecommendationEngine {
   /// Persistent cross-session skip counts (decayed when user listens to the track fully).
   final Map<String, int> _persistentTrackSkips = {};
   final Map<String, int> _persistentArtistSkips = {};
+
+  /// Persistent explicit user likes & dislikes (from YouTube Music, About Music, Discovery Swipe).
+  final Set<String> _likedTrackIds = {};
+  final Set<String> _dislikedTrackIds = {};
+  final Map<String, int> _likedArtistCounts = {};
+  final Map<String, int> _dislikedArtistCounts = {};
+
+  /// Current discovery dial (`familiar` / `balanced` / `explore`).
+  DiscoveryMode _discoveryMode = DiscoveryMode.balanced;
+  DiscoveryMode get discoveryMode => _discoveryMode;
+
   bool _prefsLoaded = false;
 
   /// Recent played timestamps (ms) and engaged context tracks for this session.
   final Map<String, int> _sessionPlayedAtMs = {};
   final List<Track> _sessionEngaged = [];
 
+  /// Read-only view of recently engaged tracks in this session (newest last) for multi-seed radio.
+  List<Track> get recentEngaged => List.unmodifiable(_sessionEngaged);
+
+  /// Explainable reason labels from the most recent ranking batch.
+  final Map<String, String> _lastReasons = {};
+  String? reasonFor(String trackId) => _lastReasons[trackId];
+
   /// Cached PlayHistory behavioral profile, invalidated automatically on `history.revision`.
   _HistoryProfile? _cachedProfile;
 
-  /// Loads persistent skip telemetry once (safe to call repeatedly; never throws).
+  /// Loads persistent skip, taste feedback, and discovery mode once (safe to call repeatedly).
   Future<void> ensureLoaded() async {
     if (_prefsLoaded) return;
     _prefsLoaded = true;
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(_skipPrefsKey);
-      if (raw == null) return;
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return;
-      final tracks = decoded['tracks'];
-      if (tracks is Map) {
-        for (final e in tracks.entries) {
-          if (e.key is String && e.value is int) _persistentTrackSkips[e.key as String] = e.value as int;
+      final prefs = await SharedPreferences.getInstance();
+
+      final modeIdx = prefs.getInt(_modePrefsKey);
+      if (modeIdx != null && modeIdx >= 0 && modeIdx < DiscoveryMode.values.length) {
+        _discoveryMode = DiscoveryMode.values[modeIdx];
+      }
+
+      final rawSkips = prefs.getString(_skipPrefsKey);
+      if (rawSkips != null) {
+        final decoded = jsonDecode(rawSkips);
+        if (decoded is Map<String, dynamic>) {
+          final tracks = decoded['tracks'];
+          if (tracks is Map) {
+            for (final e in tracks.entries) {
+              if (e.key is String && e.value is int) _persistentTrackSkips[e.key as String] = e.value as int;
+            }
+          }
+          final artists = decoded['artists'];
+          if (artists is Map) {
+            for (final e in artists.entries) {
+              if (e.key is String && e.value is int) _persistentArtistSkips[e.key as String] = e.value as int;
+            }
+          }
         }
       }
-      final artists = decoded['artists'];
-      if (artists is Map) {
-        for (final e in artists.entries) {
-          if (e.key is String && e.value is int) _persistentArtistSkips[e.key as String] = e.value as int;
+
+      final rawTaste = prefs.getString(_tastePrefsKey);
+      if (rawTaste != null) {
+        final decoded = jsonDecode(rawTaste);
+        if (decoded is Map<String, dynamic>) {
+          final liked = decoded['likedTracks'];
+          if (liked is List) _likedTrackIds.addAll(liked.whereType<String>());
+          final disliked = decoded['dislikedTracks'];
+          if (disliked is List) _dislikedTrackIds.addAll(disliked.whereType<String>());
+          final likedA = decoded['likedArtists'];
+          if (likedA is Map) {
+            for (final e in likedA.entries) {
+              if (e.key is String && e.value is int) _likedArtistCounts[e.key as String] = e.value as int;
+            }
+          }
+          final dislikedA = decoded['dislikedArtists'];
+          if (dislikedA is Map) {
+            for (final e in dislikedA.entries) {
+              if (e.key is String && e.value is int) _dislikedArtistCounts[e.key as String] = e.value as int;
+            }
+          }
         }
       }
     } catch (_) {}
   }
 
+  /// Updates the user's preferred discovery balance and persists it.
+  void setDiscoveryMode(DiscoveryMode mode) {
+    _discoveryMode = mode;
+    unawaited(() async {
+      try {
+        await (await SharedPreferences.getInstance()).setInt(_modePrefsKey, mode.index);
+      } catch (_) {}
+    }());
+  }
+
   void _savePersistentSkips() {
     unawaited(() async {
       try {
-        // Keep bounded to the 300 most-skipped tracks & 150 artists.
         while (_persistentTrackSkips.length > 300) {
           _persistentTrackSkips.remove(_persistentTrackSkips.keys.first);
         }
@@ -169,15 +276,97 @@ class RecommendationEngine {
     }());
   }
 
-  /// Resets in-memory session state (useful for tests).
+  void _saveTasteFeedback() {
+    unawaited(() async {
+      try {
+        while (_likedTrackIds.length > 500) {
+          _likedTrackIds.remove(_likedTrackIds.first);
+        }
+        while (_dislikedTrackIds.length > 500) {
+          _dislikedTrackIds.remove(_dislikedTrackIds.first);
+        }
+        while (_likedArtistCounts.length > 200) {
+          _likedArtistCounts.remove(_likedArtistCounts.keys.first);
+        }
+        while (_dislikedArtistCounts.length > 200) {
+          _dislikedArtistCounts.remove(_dislikedArtistCounts.keys.first);
+        }
+        final payload = jsonEncode({
+          'likedTracks': _likedTrackIds.toList(),
+          'dislikedTracks': _dislikedTrackIds.toList(),
+          'likedArtists': _likedArtistCounts,
+          'dislikedArtists': _dislikedArtistCounts,
+        });
+        await (await SharedPreferences.getInstance()).setString(_tastePrefsKey, payload);
+      } catch (_) {}
+    }());
+  }
+
+  /// Resets in-memory session & taste state (useful for unit tests).
   void resetSessionForTest() {
     _sessionArtistScore.clear();
     _sessionSkippedIds.clear();
     _persistentTrackSkips.clear();
     _persistentArtistSkips.clear();
+    _likedTrackIds.clear();
+    _dislikedTrackIds.clear();
+    _likedArtistCounts.clear();
+    _dislikedArtistCounts.clear();
     _sessionPlayedAtMs.clear();
     _sessionEngaged.clear();
+    _lastReasons.clear();
+    _discoveryMode = DiscoveryMode.balanced;
     _cachedProfile = null;
+  }
+
+  /// Records an explicit user Like (or unlike) from YouTube Music, About Music, or Discovery Swipe.
+  void recordLike(Track track, {bool liked = true}) {
+    unawaited(ensureLoaded());
+    final artists = _artistKeys(track);
+    if (liked) {
+      _likedTrackIds.add(track.id);
+      _dislikedTrackIds.remove(track.id);
+      _sessionSkippedIds.remove(track.id);
+      _persistentTrackSkips.remove(track.id);
+      for (final ak in artists) {
+        _likedArtistCounts[ak] = math.min(20, (_likedArtistCounts[ak] ?? 0) + 1);
+        _sessionArtistScore[ak] = ((_sessionArtistScore[ak] ?? 0) + 0.65).clamp(-2.5, 2.5);
+        final d = _dislikedArtistCounts[ak] ?? 0;
+        if (d > 0) {
+          if (d <= 1) {
+            _dislikedArtistCounts.remove(ak);
+          } else {
+            _dislikedArtistCounts[ak] = d - 1;
+          }
+        }
+      }
+      _sessionEngaged.removeWhere((t) => t.id == track.id);
+      _sessionEngaged.add(track);
+      if (_sessionEngaged.length > 12) _sessionEngaged.removeAt(0);
+    } else {
+      _likedTrackIds.remove(track.id);
+    }
+    _saveTasteFeedback();
+  }
+
+  /// Records an explicit user Dislike (or un-dislike), strongly down-ranking the track & artist.
+  void recordDislike(Track track, {bool disliked = true}) {
+    unawaited(ensureLoaded());
+    final artists = _artistKeys(track);
+    if (disliked) {
+      _dislikedTrackIds.add(track.id);
+      _likedTrackIds.remove(track.id);
+      _sessionSkippedIds.add(track.id);
+      _sessionEngaged.removeWhere((t) => t.id == track.id);
+      for (final ak in artists) {
+        _dislikedArtistCounts[ak] = math.min(20, (_dislikedArtistCounts[ak] ?? 0) + 1);
+        _sessionArtistScore[ak] = ((_sessionArtistScore[ak] ?? 0) - 0.85).clamp(-2.5, 2.5);
+      }
+    } else {
+      _dislikedTrackIds.remove(track.id);
+      _sessionSkippedIds.remove(track.id);
+    }
+    _saveTasteFeedback();
   }
 
   /// Records a playback outcome when a track finishes or is skipped.
@@ -188,7 +377,7 @@ class RecommendationEngine {
 
     final totalMs = total?.inMilliseconds ?? track.duration?.inMilliseconds ?? 0;
     final heardMs = heard.inMilliseconds;
-    final artistKey = _artistKey(track);
+    final artists = _artistKeys(track);
 
     final isFastSkip = totalMs > 15000 ? (heardMs < totalMs * 0.20 && heardMs < 25000) : heardMs < 12000;
     final isEngaged = totalMs > 15000 ? (heardMs >= totalMs * 0.70 || heardMs >= 90000) : heardMs >= 60000;
@@ -196,14 +385,13 @@ class RecommendationEngine {
     if (isFastSkip) {
       _sessionSkippedIds.add(track.id);
       _persistentTrackSkips[track.id] = math.min(10, (_persistentTrackSkips[track.id] ?? 0) + 1);
-      if (artistKey.isNotEmpty) {
-        _sessionArtistScore[artistKey] = ((_sessionArtistScore[artistKey] ?? 0) - 0.55).clamp(-2.0, 2.0);
-        _persistentArtistSkips[artistKey] = math.min(10, (_persistentArtistSkips[artistKey] ?? 0) + 1);
+      for (final ak in artists) {
+        _sessionArtistScore[ak] = ((_sessionArtistScore[ak] ?? 0) - 0.55).clamp(-2.5, 2.5);
+        _persistentArtistSkips[ak] = math.min(10, (_persistentArtistSkips[ak] ?? 0) + 1);
       }
       _savePersistentSkips();
     } else if (isEngaged) {
       _sessionSkippedIds.remove(track.id);
-      // Forgive prior skip penalty when the user intentionally listens fully!
       final prevTrackSkips = _persistentTrackSkips[track.id] ?? 0;
       if (prevTrackSkips > 0) {
         if (prevTrackSkips <= 1) {
@@ -213,14 +401,14 @@ class RecommendationEngine {
         }
         _savePersistentSkips();
       }
-      if (artistKey.isNotEmpty) {
-        _sessionArtistScore[artistKey] = ((_sessionArtistScore[artistKey] ?? 0) + 0.45).clamp(-2.0, 2.0);
-        final prevArtistSkips = _persistentArtistSkips[artistKey] ?? 0;
+      for (final ak in artists) {
+        _sessionArtistScore[ak] = ((_sessionArtistScore[ak] ?? 0) + 0.45).clamp(-2.5, 2.5);
+        final prevArtistSkips = _persistentArtistSkips[ak] ?? 0;
         if (prevArtistSkips > 0) {
           if (prevArtistSkips <= 1) {
-            _persistentArtistSkips.remove(artistKey);
+            _persistentArtistSkips.remove(ak);
           } else {
-            _persistentArtistSkips[artistKey] = prevArtistSkips - 1;
+            _persistentArtistSkips[ak] = prevArtistSkips - 1;
           }
           _savePersistentSkips();
         }
@@ -242,6 +430,7 @@ class RecommendationEngine {
     PlayHistory? history,
     DateTime? now,
     AudioReport? Function(Track)? audioReportOf,
+    DiscoveryMode? mode,
   }) => [
     for (final s in rankDetailed(
       seed: seed,
@@ -253,6 +442,7 @@ class RecommendationEngine {
       history: history,
       now: now,
       audioReportOf: audioReportOf,
+      mode: mode,
     ))
       s.track,
   ];
@@ -268,13 +458,15 @@ class RecommendationEngine {
     PlayHistory? history,
     DateTime? now,
     AudioReport? Function(Track)? audioReportOf,
+    DiscoveryMode? mode,
   }) {
     unawaited(ensureLoaded());
+    final activeMode = mode ?? _discoveryMode;
     final hist = history ?? PlayHistory.instance;
-    final profile = _profileFor(hist);
     final clock = now ?? DateTime.now();
     final nowMs = clock.millisecondsSinceEpoch;
     final nowSec = nowMs ~/ 1000;
+    final profile = _profileFor(hist, nowSec: nowSec);
     final bucket = _circadianBucket(clock.hour);
     final cooldownSec = _cooldownWindow.inSeconds;
     final forgottenSec = _forgottenThreshold.inSeconds;
@@ -297,22 +489,25 @@ class RecommendationEngine {
     }
     if (candidates.isEmpty) return const [];
 
-    // 2. Build playlist co-occurrence graph for seed & recent engaged tracks.
+    // 2. Build playlist co-occurrence graph for seed & recent engaged tracks (all credited artists).
     final contextTracks = <Track>[seed, ..._sessionEngaged.reversed.take(4)];
     final contextIds = {for (final t in contextTracks) t.id};
-    final contextArtists = {for (final t in contextTracks) _artistKey(t)}..remove('');
+    final contextArtists = <String>{
+      for (final t in contextTracks) ..._artistKeys(t),
+    };
 
     final coTrackCount = <String, int>{};
     final coArtistCount = <String, int>{};
     for (final pl in playlists) {
       final matchesContext = pl.tracks.any(
-        (t) => contextIds.contains(t.id) || contextArtists.contains(_artistKey(t)),
+        (t) => contextIds.contains(t.id) || _artistKeys(t).any(contextArtists.contains),
       );
       if (!matchesContext) continue;
       for (final t in pl.tracks) {
         coTrackCount[t.id] = (coTrackCount[t.id] ?? 0) + 1;
-        final ak = _artistKey(t);
-        if (ak.isNotEmpty) coArtistCount[ak] = (coArtistCount[ak] ?? 0) + 1;
+        for (final ak in _artistKeys(t)) {
+          coArtistCount[ak] = (coArtistCount[ak] ?? 0) + 1;
+        }
       }
     }
 
@@ -324,7 +519,7 @@ class RecommendationEngine {
     }
 
     final seedReport = lookupReport(seed);
-    final seedArtist = _artistKey(seed);
+    final seedArtists = _artistKeys(seed);
     final seedScript = _scriptOf(seed.title);
     final seedDurSec = seed.duration?.inSeconds ?? 210;
 
@@ -333,9 +528,10 @@ class RecommendationEngine {
     final topReasons = <String, String>{};
 
     for (final t in candidates) {
+      final isOnline = ytmPrior.containsKey(t.id);
       var score = ytmPrior[t.id] ?? 0.12;
-      var bestFactor = ytmPrior.containsKey(t.id) ? 0.30 : 0.10;
-      var reason = ytmPrior.containsKey(t.id) ? 'Related radio' : 'From your library';
+      var bestFactor = isOnline ? 0.30 : 0.10;
+      var reason = isOnline ? 'Related radio' : 'From your library';
       void noteFactor(double delta, String label) {
         if (delta > bestFactor) {
           bestFactor = delta;
@@ -343,9 +539,16 @@ class RecommendationEngine {
         }
       }
 
-      final ak = _artistKey(t);
+      final artists = _artistKeys(t);
 
-      // (a) Session + Persistent skip & 2-hour cooldown penalties
+      // (a) Explicit Like / Dislike & Skip / Cooldown penalties
+      if (_dislikedTrackIds.contains(t.id)) {
+        score -= 4.5;
+      }
+      if (_likedTrackIds.contains(t.id)) {
+        score += 0.85;
+        noteFactor(0.85, 'Liked by you');
+      }
       if (_sessionSkippedIds.contains(t.id)) {
         score -= 2.6;
       }
@@ -353,10 +556,33 @@ class RecommendationEngine {
       if (pTrackSkips > 0) {
         score -= math.min(1.6, pTrackSkips * 0.45);
       }
-      final pArtistSkips = ak.isEmpty ? 0 : (_persistentArtistSkips[ak] ?? 0);
-      if (pArtistSkips >= 2) {
-        score -= math.min(0.95, (pArtistSkips - 1) * 0.25);
+
+      // Multi-artist explicit feedback & persistent skip penalties (strongest artist signal).
+      var maxLikedArtist = 0;
+      var maxDislikedArtist = 0;
+      var maxPersistentArtistSkips = 0;
+      var bestSessionArtist = 0.0;
+      var worstSessionArtist = 0.0;
+      for (final ak in artists) {
+        maxLikedArtist = math.max(maxLikedArtist, _likedArtistCounts[ak] ?? 0);
+        maxDislikedArtist = math.max(maxDislikedArtist, _dislikedArtistCounts[ak] ?? 0);
+        maxPersistentArtistSkips = math.max(maxPersistentArtistSkips, _persistentArtistSkips[ak] ?? 0);
+        final s = _sessionArtistScore[ak] ?? 0.0;
+        if (s > bestSessionArtist) bestSessionArtist = s;
+        if (s < worstSessionArtist) worstSessionArtist = s;
       }
+      if (maxLikedArtist > 0) {
+        final likeArtistBoost = math.min(0.45, math.log(maxLikedArtist + 1) * 0.24);
+        score += likeArtistBoost;
+        noteFactor(likeArtistBoost, 'Artist you like');
+      }
+      if (maxDislikedArtist > 0) {
+        score -= math.min(1.8, maxDislikedArtist * 0.65);
+      }
+      if (maxPersistentArtistSkips >= 2) {
+        score -= math.min(0.95, (maxPersistentArtistSkips - 1) * 0.25);
+      }
+
       final sessPlayed = _sessionPlayedAtMs[t.id];
       if (sessPlayed != null && (nowMs - sessPlayed) < _cooldownWindow.inMilliseconds) {
         score -= 2.2;
@@ -366,71 +592,123 @@ class RecommendationEngine {
         score -= 1.8;
       }
 
-      // (b) Markov sequential transition probability from PlayHistory
+      // (b) 1-Hop & 2-Hop Markov sequential transition probability from PlayHistory
       var markovBoost = 0.0;
+      var twoHopBoost = 0.0;
       final directTrackProb = profile.trackTransitionProb(seed.id, t.id);
       if (directTrackProb > 0) {
         markovBoost += math.min(0.95, directTrackProb * 1.6);
       }
-      if (seedArtist.isNotEmpty && ak.isNotEmpty) {
-        final artistProb = profile.artistTransitionProb(seedArtist, ak);
-        if (artistProb > 0) {
-          markovBoost += math.min(0.70, artistProb * 1.3);
+      var best1Hop = 0.0;
+      var best2Hop = 0.0;
+      for (final sa in seedArtists) {
+        for (final ca in artists) {
+          final p1 = profile.artistTransitionProb(sa, ca);
+          if (p1 > best1Hop) best1Hop = p1;
+          if (p1 == 0) {
+            final p2 = profile.artistTwoHopProb(sa, ca);
+            if (p2 > best2Hop) best2Hop = p2;
+          }
         }
+      }
+      if (best1Hop > 0) {
+        markovBoost += math.min(0.70, best1Hop * 1.3);
+      }
+      if (best2Hop > 0) {
+        twoHopBoost = math.min(0.42, best2Hop * 1.15);
       }
       if (markovBoost > 0) {
         score += markovBoost;
         noteFactor(markovBoost, 'Frequently played after ${seed.artist}');
+      } else if (twoHopBoost > 0) {
+        score += twoHopBoost;
+        noteFactor(twoHopBoost, 'Connects via your listening flow');
       }
 
-      // (c) Circadian time-of-day affinity (Morning / Afternoon / Evening / Late Night)
-      if (ak.isNotEmpty) {
+      // (c) 21-Day Exponential Recency Decay artist affinity
+      var bestRecency = 0.0;
+      for (final ak in artists) {
+        final r = profile.normalizedRecencyAffinity(ak);
+        if (r > bestRecency) bestRecency = r;
+      }
+      if (bestRecency > 0) {
+        final recencyBoost = bestRecency * 0.34;
+        score += recencyBoost;
+        if (recencyBoost > 0.24) noteFactor(recencyBoost, 'In your recent rotation');
+      }
+
+      // (d) Circadian time-of-day affinity (Morning / Afternoon / Evening / Late Night)
+      var bestLift = 0.0;
+      for (final ak in artists) {
         final lift = profile.circadianLift(ak, bucket);
-        score += lift;
-        if (lift > 0.18) noteFactor(lift, '${_bucketLabel(bucket)} favorite');
+        if (lift.abs() > bestLift.abs()) bestLift = lift;
+      }
+      if (bestLift != 0) {
+        score += bestLift;
+        if (bestLift > 0.18) noteFactor(bestLift, '${_bucketLabel(bucket)} favorite');
       }
 
-      // (d) Real-time session artist feedback
-      if (ak.isNotEmpty) {
-        final sessBoost = (_sessionArtistScore[ak] ?? 0.0) * 0.65;
+      // (e) Real-time session artist feedback
+      final netSession = bestSessionArtist + worstSessionArtist;
+      if (netSession != 0) {
+        final sessBoost = netSession * 0.65;
         score += sessBoost;
         if (sessBoost > 0.25) noteFactor(sessBoost, 'Matches your session');
       }
 
-      // (e) Historical completion quality + forgotten gem boost
+      // (f) Historical completion quality, forgotten gem boost, & Discovery Mode dial
       final plays = hist.playsOf(t.id);
       if (plays > 0) {
-        score += math.min(0.45, math.log(plays + 1) * 0.15);
+        final familiarityWeight = switch (activeMode) {
+          DiscoveryMode.familiar => 1.55,
+          DiscoveryMode.balanced => 1.0,
+          DiscoveryMode.explore => 0.45,
+        };
+        score += math.min(0.45, math.log(plays + 1) * 0.15) * familiarityWeight;
         final avgHeard = profile.avgHeardSecByTrack[t.id];
         final durSec = t.duration?.inSeconds ?? 0;
         if (avgHeard != null && durSec > 30) {
           final completionRatio = (avgHeard / durSec).clamp(0.0, 1.0);
-          // Reward tracks consistently listened to completion, penalize habitually abandoned ones.
           score += (completionRatio - 0.45) * 0.50;
         }
         if (plays >= 3 && lastSec != null && (nowSec - lastSec) > forgottenSec) {
           score += 0.42;
           noteFactor(0.42, 'Forgotten gem');
         }
+        if (activeMode == DiscoveryMode.familiar) {
+          score += 0.28;
+        } else if (activeMode == DiscoveryMode.explore && plays >= 2) {
+          score -= 0.40;
+        }
+      } else {
+        // Unplayed discovery track!
+        if (activeMode == DiscoveryMode.explore) {
+          score += 0.72;
+          noteFactor(0.72, 'Fresh discovery');
+        } else if (activeMode == DiscoveryMode.familiar) {
+          score -= 0.22;
+        }
       }
 
-      // (f) Playlist co-occurrence graph boost
+      // (g) Playlist co-occurrence graph boost (multi-artist aware)
       final coTracks = coTrackCount[t.id] ?? 0;
-      final coArtists = ak.isEmpty ? 0 : (coArtistCount[ak] ?? 0);
+      var coArtists = 0;
+      for (final ak in artists) {
+        coArtists = math.max(coArtists, coArtistCount[ak] ?? 0);
+      }
       final coBoost = math.min(0.75, coTracks * 0.35) + math.min(0.42, math.log(coArtists + 1) * 0.17);
       if (coBoost > 0) {
         score += coBoost;
         noteFactor(coBoost, 'From your playlists');
       }
 
-      // (g) Acoustic energy continuity (EBU R128 LUFS + Dynamic Range from AudioAnalysis)
+      // (h) Acoustic energy continuity (EBU R128 LUFS + Dynamic Range from AudioAnalysis)
       if (seedReport != null) {
         final candReport = lookupReport(t);
         if (candReport != null) {
           var acousticBoost = 0.0;
           if (seedReport.lufs != null && candReport.lufs != null) {
             final lufsDiff = (seedReport.lufs! - candReport.lufs!).abs();
-            // Smooth Gaussian match within ±4 LUFS; gentle penalty beyond 8 LUFS.
             acousticBoost += 0.34 * math.exp(-(lufsDiff * lufsDiff) / (2 * 4.0 * 4.0));
           }
           if (seedReport.dr != null && candReport.dr != null) {
@@ -442,7 +720,7 @@ class RecommendationEngine {
         }
       }
 
-      // (h) Duration & script continuity
+      // (i) Duration & script continuity
       final durSec = t.duration?.inSeconds;
       if (durSec != null && durSec > 0) {
         final diff = (durSec - seedDurSec).toDouble();
@@ -457,10 +735,10 @@ class RecommendationEngine {
       topReasons[t.id] = reason;
     }
 
-    // 5. MMR-style greedy re-ranking with artist spacing cooldown.
+    // 5. MMR-style greedy re-ranking with multi-artist spacing cooldown.
     final remaining = List<Track>.of(candidates);
     final selected = <ScoredRecommendation>[];
-    final recentArtists = <String>[seedArtist];
+    final recentArtists = <String>[...seedArtists];
 
     while (remaining.isNotEmpty && selected.length < limit) {
       var bestIdx = 0;
@@ -469,16 +747,18 @@ class RecommendationEngine {
       for (var i = 0; i < remaining.length; i++) {
         final t = remaining[i];
         var val = baseScores[t.id] ?? 0.0;
-        final ak = _artistKey(t);
-        if (ak.isNotEmpty) {
+        final artists = _artistKeys(t);
+        var maxPenalty = 0.0;
+        for (final ak in artists) {
           final lastPos = recentArtists.lastIndexOf(ak);
           if (lastPos >= 0) {
             final dist = recentArtists.length - lastPos;
             if (dist <= 3) {
-              val -= 0.95 / dist;
+              maxPenalty = math.max(maxPenalty, 0.95 / dist);
             }
           }
         }
+        val -= maxPenalty;
         if (val > bestVal) {
           bestVal = val;
           bestIdx = i;
@@ -486,26 +766,32 @@ class RecommendationEngine {
       }
 
       final pick = remaining.removeAt(bestIdx);
+      final pickReason = topReasons[pick.id] ?? 'Recommended';
       selected.add(
         ScoredRecommendation(
           track: pick,
           score: bestVal,
-          reason: topReasons[pick.id] ?? 'Recommended',
+          reason: pickReason,
         ),
       );
-      final ak = _artistKey(pick);
-      if (ak.isNotEmpty) {
+      _lastReasons[pick.id] = pickReason;
+      for (final ak in _artistKeys(pick)) {
         recentArtists.add(ak);
-        if (recentArtists.length > 6) recentArtists.removeAt(0);
+        if (recentArtists.length > 8) recentArtists.removeAt(0);
       }
+    }
+
+    // Keep cached reason map bounded.
+    while (_lastReasons.length > 150) {
+      _lastReasons.remove(_lastReasons.keys.first);
     }
 
     return selected;
   }
 
-  /// Lazily distills Markov transition graph, circadian buckets, and average listening
-  /// durations from the most recent 3,000 plays in [hist].
-  _HistoryProfile _profileFor(PlayHistory hist) {
+  /// Lazily distills 1-hop/2-hop Markov graph, circadian buckets, recency decay, and
+  /// average listening durations from the most recent 3,000 plays in [hist].
+  _HistoryProfile _profileFor(PlayHistory hist, {required int nowSec}) {
     final cached = _cachedProfile;
     if (cached != null && cached.revision == hist.revision) return cached;
 
@@ -516,6 +802,7 @@ class RecommendationEngine {
     final circadianArtists = List.generate(4, (_) => <String, int>{});
     final circadianTotals = List<int>.filled(4, 0);
     final artistTotals = <String, int>{};
+    final recencyScores = <String, double>{};
     final heardSum = <String, int>{};
     final heardCount = <String, int>{};
 
@@ -524,6 +811,7 @@ class RecommendationEngine {
     String? prevTrackKey;
     String? prevArtist;
     int? prevAtSec;
+    final decayLambda = math.ln2 / _recencyHalfLifeDays;
 
     for (var i = startIdx; i < total; i++) {
       final atSec = hist.atSec(i);
@@ -540,6 +828,10 @@ class RecommendationEngine {
       if (artist.isNotEmpty) {
         artistTotals[artist] = (artistTotals[artist] ?? 0) + 1;
         circadianArtists[bucket][artist] = (circadianArtists[bucket][artist] ?? 0) + 1;
+
+        final ageDays = math.max(0.0, (nowSec - atSec) / 86400.0);
+        final weight = math.exp(-ageDays * decayLambda);
+        recencyScores[artist] = (recencyScores[artist] ?? 0.0) + weight;
       }
 
       if (prevAtSec != null && prevTrackKey != null && (atSec - prevAtSec).abs() <= _sessionGapSec) {
@@ -560,6 +852,11 @@ class RecommendationEngine {
       prevAtSec = atSec;
     }
 
+    var maxRecency = 0.0;
+    for (final v in recencyScores.values) {
+      if (v > maxRecency) maxRecency = v;
+    }
+
     final avgHeard = <String, double>{
       for (final e in heardSum.entries) e.key: e.value / math.max(1, heardCount[e.key] ?? 1),
     };
@@ -574,6 +871,8 @@ class RecommendationEngine {
       circadianTotals: circadianTotals,
       artistTotalCounts: artistTotals,
       avgHeardSecByTrack: avgHeard,
+      recencyArtistScore: recencyScores,
+      maxRecencyArtistScore: maxRecency,
     );
     _cachedProfile = built;
     return built;
@@ -593,9 +892,25 @@ class RecommendationEngine {
     _ => 'Late-night',
   };
 
-  static String _normalizeArtist(String raw) => raw.split(RegExp(r'[,&•]')).first.trim().toLowerCase();
+  static final _artistSplitRe = RegExp(r'(?:,|&|•|\bfeat\.?(?:\s+|$)|\bft\.?(?:\s+|$))', caseSensitive: false);
 
-  static String _artistKey(Track t) => (t.artists.firstOrNull ?? t.artist).trim().toLowerCase();
+  static String _normalizeArtist(String raw) => raw.split(_artistSplitRe).first.trim().toLowerCase();
+
+  /// Returns all normalized artist keys for a track (primary + featured/collaborating artists).
+  static List<String> _artistKeys(Track t) {
+    final out = <String>[];
+    final seen = <String>{};
+    final sources = t.artists.isNotEmpty ? t.artists : [t.artist];
+    for (final raw in sources) {
+      for (final part in raw.split(_artistSplitRe)) {
+        final cleaned = part.trim().toLowerCase();
+        if (cleaned.isNotEmpty && seen.add(cleaned)) {
+          out.add(cleaned);
+        }
+      }
+    }
+    return out;
+  }
 
   static _Script _scriptOf(String text) {
     var jp = 0, kr = 0, latin = 0;

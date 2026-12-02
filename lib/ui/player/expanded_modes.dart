@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/track.dart';
+import '../../services/audio_analysis.dart';
+import '../../services/audio_engine.dart';
 import '../../services/audio_lab.dart';
 import '../../services/auto_eq.dart';
 import '../../services/language.dart';
@@ -1262,127 +1264,575 @@ class _DeskClockState extends State<DeskClock> {
 // Hi-Fi -------------------------------------------------------------------------------------------------------------
 
 /// What the sound is and what is done to it: its quality, the live spectrum, the equalizer's curve, and the way to
-/// the signal path, the detail stats and the audio lab.
-class _HifiMode extends StatelessWidget {
+/// Full audiophile Hi-Fi telemetry console: live Signal Path chain, PCM/DAC/Bitrate/LUFS
+/// spec tiles, real-time spectrum + L/R peak meters, DSP/EQ frequency response, and quick tools.
+class _HifiMode extends StatefulWidget {
   const _HifiMode({required this.track, required this.accent});
 
   final Track track;
   final Color accent;
 
   @override
+  State<_HifiMode> createState() => _HifiModeState();
+}
+
+class _HifiModeState extends State<_HifiMode> {
+  SignalPath? _path;
+  AudioReport? _report;
+  UiBeatListener? _beat;
+  bool _reading = false;
+  late final PlayerController _controller = PlayerScope.read(context);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReport();
+    _poll();
+    _controller.addListener(_onChanged);
+    _controller.audio.addListener(_onChanged);
+    _syncBeat();
+  }
+
+  @override
+  void didUpdateWidget(_HifiMode old) {
+    super.didUpdateWidget(old);
+    if (old.track.id != widget.track.id) {
+      _loadReport();
+      _poll();
+    }
+  }
+
+  @override
+  void dispose() {
+    _beat?.cancel();
+    _controller.removeListener(_onChanged);
+    _controller.audio.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _loadReport() {
+    final file = AudioAnalysis.fileOf(widget.track);
+    _report = file == null ? null : AudioAnalysis.savedFor(file);
+  }
+
+  void _onChanged() {
+    _syncBeat();
+    if (!_controller.showsPlaying) _poll();
+  }
+
+  void _syncBeat() {
+    if (_controller.showsPlaying) {
+      _beat ??= UiBeat.listen(const Duration(seconds: 1), (_) => _poll());
+    } else {
+      _beat?.cancel();
+      _beat = null;
+    }
+  }
+
+  Future<void> _poll() async {
+    if (_reading) return;
+    _reading = true;
+    try {
+      final path = await _controller.audio.signalPath();
+      if (mounted) setState(() => _path = path);
+    } finally {
+      _reading = false;
+    }
+  }
+
+  static String _fmtRate(int hz) {
+    if (hz <= 0) return '—';
+    final khz = hz / 1000.0;
+    return khz == khz.roundToDouble() ? '${khz.round()} kHz' : '${khz.toStringAsFixed(1)} kHz';
+  }
+
+  static String _fmtChannels(int ch) => switch (ch) {
+    1 => 'Mono (1.0)',
+    2 => 'Stereo (2.0)',
+    6 => '5.1 Surround',
+    8 => '7.1 Surround',
+    _ when ch > 0 => '${ch}ch',
+    _ => '—',
+  };
+
+  @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final audio = PlayerScope.of(context).audio;
-    Widget card(String title, IconData icon, Widget child) => Material(
-      color: AppColors.textPrimary.withValues(alpha: 0.06),
-      borderRadius: BorderRadius.circular(24),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    final path = _path;
+    final report = _report;
+    final hiColor = Color.lerp(widget.accent, Colors.white, 0.35)!;
+
+    final isResampled = path != null && path.inRate > 0 && path.outRate > 0 && path.inRate != path.outRate;
+    final isBitPerfect = path != null &&
+        !isResampled &&
+        path.filters.isEmpty &&
+        (path.exclusive || path.usbBitPerfect || path.dacMatches);
+
+    final statusLabel = path == null
+        ? 'PROBES READY'
+        : path.isPassthrough
+        ? 'PASSTHROUGH'
+        : isBitPerfect
+        ? 'BIT-PERFECT'
+        : path.exclusive
+        ? 'EXCLUSIVE'
+        : isResampled
+        ? 'RESAMPLED'
+        : 'DIRECT PCM';
+    final statusColor = isBitPerfect || (path?.exclusive ?? false)
+        ? Colors.greenAccent.shade400
+        : isResampled
+        ? Colors.amberAccent.shade200
+        : hiColor;
+
+    Widget glassCard({
+      required String title,
+      required IconData icon,
+      Widget? trailing,
+      required Widget child,
+    }) =>
+        Material(
+          color: AppColors.textPrimary.withValues(alpha: 0.065),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(icon, size: 20, color: AppColors.textSecondary),
-                const SizedBox(width: 10),
-                Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Row(
+                  children: [
+                    Icon(icon, size: 18, color: hiColor),
+                    const SizedBox(width: 8),
+                    Text(
+                      title,
+                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.2),
+                    ),
+                    const Spacer(),
+                    ?trailing,
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Expanded(child: child),
               ],
             ),
-            const SizedBox(height: 14),
-            Expanded(child: child),
+          ),
+        );
+
+    Widget specTile(String label, String value, {String? sub, Color? accentValue}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.textPrimary.withValues(alpha: 0.055),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.labelSmall?.copyWith(
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.7,
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: accentValue ?? AppColors.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          if (sub != null) ...[
+            const SizedBox(height: 1),
+            Text(
+              sub,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelSmall?.copyWith(color: AppColors.textSecondary, fontSize: 11),
+            ),
           ],
-        ),
+        ],
       ),
     );
+
+    final codecVal = path != null ? path.codec.toUpperCase() : '—';
+    final containerSub = path != null
+        ? [path.container.toUpperCase(), if (path.profile != null) path.profile!].join(' · ')
+        : 'Waiting for stream';
+
+    final inPcmVal = path != null
+        ? '${path.sourceBits != null ? '${path.sourceBits}-bit' : path.inFormat.toUpperCase()} / ${_fmtRate(path.inRate)}'
+        : '—';
+    final inPcmSub = path != null ? _fmtChannels(path.inChannels) : 'Source PCM';
+
+    final outPcmVal = path != null ? '${path.outFormat.toUpperCase()} / ${_fmtRate(path.outRate)}' : '—';
+    final outPcmSub = path != null
+        ? '${path.output.toUpperCase()} · ${path.exclusive ? 'Exclusive' : 'Shared'}'
+        : 'Output DAC';
+
+    final bitrateVal = path?.bitrate != null && path!.bitrate! > 0
+        ? (path.bitrate! >= 1000 ? '${(path.bitrate! / 1000).toStringAsFixed(2)} Mbps' : '${path.bitrate} kbps')
+        : '—';
+    final bitrateSub = path != null ? 'Vol ${path.volume.round()}% (${path.volumePrecision})' : 'Live throughput';
+
+    final dynamicsVal = report != null
+        ? [
+            if (report.lufs != null) '${report.lufs!.toStringAsFixed(1)} LUFS',
+            if (report.dr != null) 'DR${report.dr}',
+          ].join(' · ')
+        : (path?.leveling ?? false ? 'Leveling ON' : 'Untouched');
+    final reportPeak = report?.peakDb;
+    final dynamicsSub = reportPeak != null
+        ? 'True Peak ${reportPeak.toStringAsFixed(1)} dBTP'
+        : (path?.clipGuard ?? false ? 'Clip Guard active' : 'No gain alteration');
+
+    final deviceVal = path != null && path.device.isNotEmpty
+        ? path.device
+        : (path?.usbDacName ?? path?.dacName ?? 'System Default');
+    final deviceSub = path?.bluetooth != null
+        ? 'Bluetooth · ${path!.bluetooth!.codec}'
+        : (path?.output.isNotEmpty == true ? 'Driver: ${path!.output}' : 'Audio Endpoint');
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Header: Track + Integrity Status Pill + Quality Badge
           Row(
             children: [
-              Expanded(child: _SongLine(track: track)),
+              Expanded(child: _SongLine(track: widget.track)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      statusLabel,
+                      style: text.labelSmall?.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
               const QualityBadge(),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+
+          // Live Audiophile Telemetry Grid (6 key real-time hardware & stream readouts)
+          LayoutBuilder(
+            builder: (context, box) {
+              final cols = box.maxWidth >= 960 ? 6 : (box.maxWidth >= 620 ? 3 : 2);
+              final tiles = [
+                specTile('CODEC', codecVal, sub: containerSub),
+                specTile('SOURCE PCM', inPcmVal, sub: inPcmSub),
+                specTile('OUTPUT DAC', outPcmVal, sub: outPcmSub, accentValue: isResampled ? Colors.amberAccent.shade200 : null),
+                specTile('BITRATE', bitrateVal, sub: bitrateSub),
+                specTile('LOUDNESS / DR', dynamicsVal, sub: dynamicsSub),
+                specTile('ENDPOINT', deviceVal, sub: deviceSub),
+              ];
+              final rows = <Widget>[];
+              for (var i = 0; i < tiles.length; i += cols) {
+                final slice = tiles.sublist(i, math.min(i + cols, tiles.length));
+                rows.add(
+                  Row(
+                    children: [
+                      for (var j = 0; j < slice.length; j++) ...[
+                        if (j > 0) const SizedBox(width: 10),
+                        Expanded(child: slice[j]),
+                      ],
+                    ],
+                  ),
+                );
+                if (i + cols < tiles.length) rows.add(const SizedBox(height: 10));
+              }
+              return Column(children: rows);
+            },
+          ),
+          const SizedBox(height: 12),
+
+          // Main Console: Real-time Spectrum + Live dB Meters (left) & DSP / EQ Curve (right)
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
                   flex: 3,
-                  child: card(
-                    tr.visualizer,
-                    Icons.graphic_eq_rounded,
-                    AudioReactiveView(
-                      own: true,
-                      builder: (context, levels) => RepaintBoundary(
-                        child: CustomPaint(painter: _SpectrumPainter(levels, Color.lerp(accent, Colors.white, 0.35)!)),
-                      ),
+                  child: glassCard(
+                    title: 'Real-Time Spectrum & Level',
+                    icon: Icons.graphic_eq_rounded,
+                    trailing: Text(
+                      path != null ? '${_fmtRate(path.inRate)} · ${path.outFormat}' : 'FFT Analyzer',
+                      style: text.labelSmall?.copyWith(color: AppColors.textMuted),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  flex: 2,
-                  child: card(
-                    tr.equalizer,
-                    Icons.equalizer_rounded,
-                    ListenableBuilder(
-                      listenable: audio,
-                      builder: (context, _) => Column(
+                    child: AudioReactiveView(
+                      own: true,
+                      builder: (context, levels) => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
-                            child: CustomPaint(
-                              painter: _EqCurvePainter(
-                                AudioLab.response(audio.bands),
-                                on: audio.eqEnabled,
-                                colour: Color.lerp(accent, Colors.white, 0.35)!,
-                                grid: AppColors.border,
-                              ),
+                            child: RepaintBoundary(
+                              child: CustomPaint(painter: _SpectrumPainter(levels, hiColor)),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            audio.eqEnabled ? (audio.eqProfile ?? audio.eqPreset) : tr.off,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                          const SizedBox(height: 10),
+                          ValueListenableBuilder<List<double>>(
+                            valueListenable: levels,
+                            builder: (context, bars, _) {
+                              var peak = 0.0;
+                              var bass = 0.0;
+                              var mid = 0.0;
+                              var high = 0.0;
+                              if (bars.isNotEmpty) {
+                                final n = bars.length;
+                                final bEnd = math.max(1, n ~/ 4);
+                                final mEnd = math.max(bEnd + 1, (n * 2) ~/ 3);
+                                for (var i = 0; i < n; i++) {
+                                  final v = bars[i].clamp(0.0, 1.0);
+                                  if (v > peak) peak = v;
+                                  if (i < bEnd) {
+                                    bass += v;
+                                  } else if (i < mEnd) {
+                                    mid += v;
+                                  } else {
+                                    high += v;
+                                  }
+                                }
+                                bass /= bEnd;
+                                mid /= math.max(1, mEnd - bEnd);
+                                high /= math.max(1, n - mEnd);
+                              }
+                              final peakDb = peak > 0.001 ? ((peak * 60.0) - 60.0).clamp(-60.0, 0.0) : -60.0;
+                              return Row(
+                                children: [
+                                  _MiniMeter(label: 'LOW', value: bass, color: hiColor),
+                                  const SizedBox(width: 10),
+                                  _MiniMeter(label: 'MID', value: mid, color: hiColor),
+                                  const SizedBox(width: 10),
+                                  _MiniMeter(label: 'HIGH', value: high, color: hiColor),
+                                  const SizedBox(width: 14),
+                                  Text(
+                                    '${peakDb.toStringAsFixed(1)} dBFS',
+                                    style: text.labelSmall?.copyWith(
+                                      color: peakDb > -2.0 ? cs.error : AppColors.textSecondary,
+                                      fontWeight: FontWeight.w700,
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
                     ),
                   ),
                 ),
+                const SizedBox(width: 14),
+                Expanded(
+                  flex: 2,
+                  child: glassCard(
+                    title: 'DSP & Frequency Response',
+                    icon: Icons.equalizer_rounded,
+                    trailing: ListenableBuilder(
+                      listenable: audio,
+                      builder: (context, _) => Text(
+                        audio.eqEnabled ? (audio.eqProfile ?? audio.eqPreset) : 'Bypass',
+                        style: text.labelSmall?.copyWith(
+                          color: audio.eqEnabled ? hiColor : AppColors.textMuted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    child: ListenableBuilder(
+                      listenable: audio,
+                      builder: (context, _) {
+                        final activeFilters = path?.filters ?? const <String>[];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: CustomPaint(
+                                painter: _EqCurvePainter(
+                                  AudioLab.response(audio.bands),
+                                  on: audio.eqEnabled,
+                                  colour: hiColor,
+                                  grid: AppColors.border,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                for (final hz in const ['32Hz', '125Hz', '500Hz', '2kHz', '8kHz', '16kHz'])
+                                  Text(hz, style: text.labelSmall?.copyWith(color: AppColors.textMuted, fontSize: 10)),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                _DspPill(label: audio.eqEnabled ? 'EQ Active' : 'EQ Bypass', active: audio.eqEnabled, color: hiColor),
+                                if (path?.clipGuard ?? false) _DspPill(label: 'Clip Guard', active: true, color: hiColor),
+                                if (path?.leveling ?? false) _DspPill(label: 'ReplayGain', active: true, color: hiColor),
+                                if (path?.exclusive ?? false) _DspPill(label: 'Exclusive', active: true, color: Colors.greenAccent.shade400),
+                                for (final f in activeFilters.take(3)) _DspPill(label: f, active: true, color: hiColor),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          const SizedBox(height: 12),
+
+          // Inline Signal Chain Strip + Deep-dive Sheet Actions
+          Row(
             children: [
-              FilledButton.tonalIcon(
-                onPressed: () => showSignalPath(context),
-                icon: const Icon(Icons.route_rounded),
-                label: Text(tr.signalPath),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: () => showSignalPath(context),
+                    icon: const Icon(Icons.route_rounded, size: 18),
+                    label: Text(tr.signalPath),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => showDetailStats(context),
+                    icon: const Icon(Icons.analytics_outlined, size: 18),
+                    label: Text(tr.detailStats),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => openAudioLab(context),
+                    icon: const Icon(Icons.science_outlined, size: 18),
+                    label: Text(tr.audioLab),
+                  ),
+                ],
               ),
-              FilledButton.tonalIcon(
-                onPressed: () => showDetailStats(context),
-                icon: const Icon(Icons.analytics_outlined),
-                label: Text(tr.detailStats),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: () => openAudioLab(context),
-                icon: const Icon(Icons.science_outlined),
-                label: Text(tr.audioLab),
-              ),
+              const Spacer(),
+              if (path != null)
+                Flexible(
+                  child: Text(
+                    '${path.codec.toUpperCase()} ${_fmtRate(path.inRate)}  →  ${path.filters.isEmpty ? 'Direct' : '${path.filters.length} DSP'}  →  ${path.output.toUpperCase()} ${_fmtRate(path.outRate)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 8),
         ],
+      ),
+    );
+  }
+}
+
+class _MiniMeter extends StatelessWidget {
+  const _MiniMeter({required this.label, required this.value, required this.color});
+
+  final String label;
+  final double value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Expanded(
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: text.labelSmall?.copyWith(
+              color: AppColors.textMuted,
+              fontWeight: FontWeight.w700,
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: value.clamp(0.0, 1.0),
+                minHeight: 5,
+                backgroundColor: Colors.white.withValues(alpha: 0.10),
+                valueColor: AlwaysStoppedAnimation(color),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DspPill extends StatelessWidget {
+  const _DspPill({required this.label, required this.active, required this.color});
+
+  final String label;
+  final bool active;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: active ? color.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: active ? color.withValues(alpha: 0.45) : Colors.white.withValues(alpha: 0.08),
+        ),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: active ? color : AppColors.textMuted,
+          fontWeight: FontWeight.w700,
+          fontSize: 11,
+        ),
       ),
     );
   }

@@ -191,13 +191,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                         selected: disliked,
                         onTap: () {
                           final next = !disliked;
-                          if (next) {
-                            RecommendationEngine.instance.recordOutcome(
-                              widget.track,
-                              Duration.zero,
-                              widget.track.duration,
-                            );
-                          }
+                          RecommendationEngine.instance.recordDislike(widget.track, disliked: next);
                           unawaited(yt.setDisliked(widget.track, next));
                         },
                       ),
