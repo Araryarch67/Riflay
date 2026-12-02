@@ -1565,20 +1565,32 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Stack(
           children: [
-            InteractiveViewer(
-              transformationController: _view,
-              minScale: 1,
-              maxScale: 5,
-              // Canvas zoom & pan only when Zoom Mode (magnifying glass) is active, so card drags never fight it.
-              panEnabled: _zoomMode,
-              scaleEnabled: _zoomMode,
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: _shape.ratio,
-                  child: IgnorePointer(ignoring: _zoomMode, child: _canvas(scheme)),
+            if (_zoomMode)
+              InteractiveViewer(
+                transformationController: _view,
+                minScale: 1,
+                maxScale: 5,
+                panEnabled: true,
+                scaleEnabled: true,
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: _shape.ratio,
+                    child: IgnorePointer(ignoring: true, child: _canvas(scheme)),
+                  ),
+                ),
+              )
+            else
+              // Bypass InteractiveViewer's ScaleGestureRecognizer when not in Zoom Mode so card drags never lose the arena.
+              ListenableBuilder(
+                listenable: _view,
+                builder: (context, child) => Transform(transform: _view.value, child: child),
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: _shape.ratio,
+                    child: _canvas(scheme),
+                  ),
                 ),
               ),
-            ),
             if (_live != null) Positioned(left: 0, right: 0, bottom: 16, child: Center(child: _liveLabel(_live!))),
             if (_hasMotion)
               Positioned(
@@ -1969,17 +1981,24 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // Crisp Canva-style bounding border (non-blocking so dragging the card still moves it).
+            // Crisp Canva-style bounding border + direct drag surface so moving a selected card always works smoothly.
             Positioned(
               left: pad,
               top: pad,
               width: w,
               height: h,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular((28 * item.scale * unit).clamp(8.0, 40.0)),
-                    border: Border.all(color: accent, width: 2),
+              child: MouseRegion(
+                cursor: _dragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onScaleStart: (d) => _dragStart(item, d.focalPoint),
+                  onScaleUpdate: (d) => _dragUpdate(item, d, size),
+                  onScaleEnd: (_) => _dragEnd(),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular((28 * item.scale * unit).clamp(8.0, 40.0)),
+                      border: Border.all(color: accent, width: 2),
+                    ),
                   ),
                 ),
               ),

@@ -1652,13 +1652,13 @@ class AudioEngine extends ChangeNotifier {
   /// from clipping. Off by default so music stays at 0.0 dB alongside other apps.
   bool autoHeadroom = false;
 
-  /// Lowered so boosted bands can't clip when [autoHeadroom] is on, or lowered
-  /// manually via [preampOverride]. When [autoHeadroom] is off and no manual
-  /// override is set, stays at 0.0 dB.
+  /// Lowered manually via [preampOverride] (works even when EQ is OFF), or
+  /// lowered automatically when [autoHeadroom] and EQ are both on. Stays at
+  /// 0.0 dB when [bitPerfect] is active.
   double get preamp {
-    if (!eqEnabled || abBypass || bitPerfect) return 0;
+    if (bitPerfect) return 0;
     if (preampOverride != null) return preampOverride!;
-    if (!autoHeadroom || !eqActive) return 0;
+    if (!eqEnabled || abBypass || !autoHeadroom || !eqActive) return 0;
     if (!identical(_peakOf, bands)) {
       _peakOf = bands;
       _peak = peakGain(bands);
