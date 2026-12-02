@@ -80,9 +80,9 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
   // Taken on opening, before anything is tried on.
   final Map<String, dynamic> _before = LayoutPrefs.instance.toJson();
   final NowPlayingBackground _backgroundBefore = Appearance.instance.nowPlaying;
-  late final List<PlayerPreset> _presets = [...PlayerPreset.all, ...CustomPresets.instance.presets];
+  late final List<PlayerPreset> _presets = [...PlayerPreset.mobilePlayerPresets, ...CustomPresets.instance.presets];
   late final int _start = () {
-    final name = playerPresetName(_prefs);
+    final name = mobilePlayerPresetName(_prefs);
     final at = _presets.indexWhere((p) => p.name == name);
     return at < 0 ? 0 : at;
   }();

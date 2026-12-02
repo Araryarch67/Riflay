@@ -57,6 +57,55 @@ class WrapMonth implements Comparable<WrapMonth> {
   String toString() => key;
 }
 
+/// One genre slice in a Wrap's Top Genres breakdown.
+class WrapGenre {
+  const WrapGenre({
+    required this.name,
+    required this.plays,
+    required this.listened,
+    required this.share,
+  });
+
+  final String name;
+  final int plays;
+  final Duration listened;
+
+  /// Fraction of total plays in `0..1`.
+  final double share;
+}
+
+/// Spotify-style "Listening Age" estimate derived from musical era, novelty & habits.
+class WrapListeningAge {
+  const WrapListeningAge({
+    required this.age,
+    required this.era,
+    required this.tagline,
+  });
+
+  final int age;
+  final String era;
+  final String tagline;
+}
+
+/// Spotify-style Listening Personality, Audio Aura colors, and 24-hour clock.
+class WrapPersonality {
+  const WrapPersonality({
+    required this.title,
+    required this.subtitle,
+    required this.traits,
+    required this.auraColors,
+    required this.peakHour,
+    required this.hourlySeconds,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<String> traits;
+  final List<int> auraColors;
+  final int peakHour;
+  final List<int> hourlySeconds;
+}
+
 /// The numbers of one month's Wrap.
 class WrapData {
   const WrapData({
@@ -78,6 +127,10 @@ class WrapData {
     this.daysListened = 0,
     this.longestStreak = 0,
     this.streakNow = 0,
+    this.topGenres = const [],
+    this.listeningAge,
+    this.personality,
+    this.topArtistShare = 0,
   });
 
   final WrapMonth month;
@@ -120,6 +173,18 @@ class WrapData {
   /// month began). 0 for a finished month.
   final int streakNow;
 
+  /// Top genres breakdown (up to 5, sorted by plays descending).
+  final List<WrapGenre> topGenres;
+
+  /// Estimated "Listening Age" & musical era.
+  final WrapListeningAge? listeningAge;
+
+  /// Listening Personality archetype, Audio Aura colors & 24-hour clock.
+  final WrapPersonality? personality;
+
+  /// Share (`0..1`) of total plays belonging to the #1 top artist.
+  final double topArtistShare;
+
   /// The streak to show off: the longer of [longestStreak] and [streakNow].
   int get bestStreak => streakNow > longestStreak ? streakNow : longestStreak;
 
@@ -149,6 +214,10 @@ class WrapData {
     daysListened: daysListened,
     longestStreak: longestStreak,
     streakNow: days,
+    topGenres: topGenres,
+    listeningAge: listeningAge,
+    personality: personality,
+    topArtistShare: topArtistShare,
   );
 
   RankedItem get topSong => topSongs.first;
@@ -269,12 +338,73 @@ abstract final class MonthlyWrap {
 
     final perDay = <DateTime, int>{};
     final perDaySong = <(DateTime, String), (int, int, SongInfo)>{};
+    final hourlySec = List<int>.filled(24, 0);
+    final genrePlays = <String, int>{};
+    final genreSec = <String, int>{};
+    var ageWeightedSum = 0.0;
+    var ageWeightTotal = 0.0;
+
     for (final (at, s, heard) in plays) {
-      final day = _day(DateTime.fromMillisecondsSinceEpoch(at * 1000));
+      final dt = DateTime.fromMillisecondsSinceEpoch(at * 1000);
+      final day = _day(dt);
       perDay[day] = (perDay[day] ?? 0) + heard;
+      hourlySec[dt.hour] += heard;
       final old = perDaySong[(day, s.key)];
       perDaySong[(day, s.key)] = ((old?.$1 ?? 0) + 1, (old?.$2 ?? 0) + heard, s);
+
+      final (genre, eraAge) = _classifyGenreAndEra(s);
+      genrePlays[genre] = (genrePlays[genre] ?? 0) + 1;
+      genreSec[genre] = (genreSec[genre] ?? 0) + heard;
+      final w = heard > 0 ? heard.toDouble() : 60.0;
+      ageWeightedSum += eraAge * w;
+      ageWeightTotal += w;
     }
+
+    final totalPlays = plays.length;
+    final sortedGenres = genrePlays.entries.toList()
+      ..sort((a, b) {
+        final c = b.value.compareTo(a.value);
+        return c != 0 ? c : (genreSec[b.key] ?? 0).compareTo(genreSec[a.key] ?? 0);
+      });
+    final topGenres = [
+      for (final e in sortedGenres.take(5))
+        WrapGenre(
+          name: e.key,
+          plays: e.value,
+          listened: Duration(seconds: genreSec[e.key] ?? 0),
+          share: totalPlays > 0 ? e.value / totalPlays : 0,
+        ),
+    ];
+
+    var peakHour = 0;
+    for (var h = 1; h < 24; h++) {
+      if (hourlySec[h] > hourlySec[peakHour]) peakHour = h;
+    }
+
+    final noveltyRatio = stats.songs > 0 ? (newSongs / stats.songs).clamp(0.0, 1.0) : 0.0;
+    final diversityRatio = totalPlays > 0 ? (artists.length / totalPlays).clamp(0.0, 1.0) : 0.0;
+    final topArtistShare = stats.topArtists.isNotEmpty && totalPlays > 0
+        ? (stats.topArtists.first.plays / totalPlays).clamp(0.0, 1.0)
+        : 0.0;
+
+    final listeningAge = _computeListeningAge(
+      baseEraAge: ageWeightTotal > 0 ? ageWeightedSum / ageWeightTotal : 23.0,
+      noveltyRatio: noveltyRatio,
+      diversityRatio: diversityRatio,
+      peakHour: peakHour,
+      topGenre: topGenres.firstOrNull?.name ?? 'Pop',
+    );
+
+    final personality = _computePersonality(
+      peakHour: peakHour,
+      hourlySeconds: hourlySec,
+      noveltyRatio: noveltyRatio,
+      diversityRatio: diversityRatio,
+      topArtistShare: topArtistShare,
+      genreCount: sortedGenres.length,
+      topGenre: topGenres.firstOrNull?.name ?? 'Pop',
+    );
+
     final days = perDay.entries.toList()
       ..sort((a, b) {
         final c = b.value.compareTo(a.value);
@@ -309,7 +439,179 @@ abstract final class MonthlyWrap {
       longestStreak: ListeningStreak.compute([
         for (final (at, _, _) in plays) at,
       ], today: ListeningStreak.dayNumberOf(month.start)).longest,
+      topGenres: topGenres,
+      listeningAge: listeningAge,
+      personality: personality,
+      topArtistShare: topArtistShare,
     );
+  }
+
+  static final _cjkRe = RegExp(r'[\u3040-\u30FF\u4E00-\u9FFF]');
+  static final _hangulRe = RegExp(r'[\uAC00-\uD7AF]');
+  static final _jpopRe = RegExp(
+    r'\b(yoasobi|ado|kenshi yonezu|radwimps|vestia zeta|hololive|kobo kanaeru|suisei|eve|lisa|vaundy|fujii kaze|aimyon|official hige|king gnu|aimer|milet|mrs\.?\s*green apple|natori|imase|creepy nuts|yorushika|zutomayo|kenshi|babymetal|one ok rock|anime|opening|ending)\b',
+    caseSensitive: false,
+  );
+  static final _kpopRe = RegExp(
+    r'\b(newjeans|bts|blackpink|twice|aespa|ive|le sserafim|seventeen|stray kids|exo|nct|illit|day6|red velvet|txt|enhypen|itzy|g-idle|babymonster|jungkook|jimin|taeyeon|iu)\b',
+    caseSensitive: false,
+  );
+  static final _indoRe = RegExp(
+    r'(\.feast|\bhindia\b|\bnadin amizah\b|\bpamungkas\b|\btulus\b|\bbernadya\b|\bjuicy luicy\b|\breality club\b|\bperunggu\b|\bsal priadi\b|\bmahalini\b|\btiara andini\b|\blyodra\b|\brizky febian\b|\bsheila on 7\b|\bdewa 19\b|\bpayung teduh\b|\bfourtwnty\b|\befek rumah kaca\b|\bbarasuara\b|\blomba sihir\b|\bfeby putri\b|\bfiersa besari\b|\bbudi doremi\b|\bdenny caknan\b|\baku\b|\bkamu\b|\bcinta\b|\brindu\b|\bhati\b|\bsenja\b|\bhujan\b|\bmalam\b|\bterakhir\b|\bselamanya\b|\btak\b|\buntuk\b|\bjangan\b)',
+    caseSensitive: false,
+  );
+  static final _rockAltRe = RegExp(
+    r'\b(arctic monkeys|radiohead|oasis|coldplay|linkin park|green day|my chemical romance|nirvana|paramore|the 1975|the strokes|bring me the horizon|queen|metallica|muse|gorillaz|tame impala|djo|cigarettes after sex|rex orange county|clairo|beabadoobee|mac demarco|men i trust|pink floyd|beatles|led zeppelin|rock|punk|metal|grunge)\b',
+    caseSensitive: false,
+  );
+  static final _rnbDreamRe = RegExp(
+    r'\b(frank ocean|sza|the weeknd|daniel caesar|keshi|joji|niki|rich brian|dhruv|giveon|brent faiyaz|laufey|bruno major|jeremy zuker|jeremy zucker|malcolm todd|wave to earth|ricky montgomery|jvke|billie eilish|lana del rey|mitski|r&b|soul|jazz)\b',
+    caseSensitive: false,
+  );
+  static final _hiphopRe = RegExp(
+    r'\b(kendrick lamar|drake|travis scott|kanye west|tyler,?\s*the creator|eminem|metro boomin|playboi carti|21 savage|j\.?\s*cole|post malone|future|lil |young thug|rap|hip[\s-]?hop|freestyle|cypher)\b',
+    caseSensitive: false,
+  );
+  static final _edmRe = RegExp(
+    r'\b(avicii|martin garrix|daft punk|alan walker|marshmello|calvin harris|kygo|illenium|porter robinson|fred again|skrillex|phonk|sped up|slowed|synthwave|remix|edm|house|techno|dubstep)\b',
+    caseSensitive: false,
+  );
+  static final _lofiOstRe = RegExp(
+    r'\b(lo[\s-]?fi|chillhop|soundtrack|ost|piano|instrumental|ambient|study beats|sleep|ghibli|hans zimmer|acoustic)\b',
+    caseSensitive: false,
+  );
+  static final _classicEraRe = RegExp(
+    r'\b(queen|beatles|pink floyd|led zeppelin|nirvana|oasis|dewa 19|sheila on 7|michael jackson|elton john|fleetwood mac|abba|metallica|guns n|bon jovi|linkin park|coldplay|radiohead)\b',
+    caseSensitive: false,
+  );
+
+  static (String, double) _classifyGenreAndEra(SongInfo s) {
+    final hay = '${s.artist} ${s.title} ${s.album ?? ''}';
+    final classic = _classicEraRe.hasMatch(hay);
+    if (_cjkRe.hasMatch(hay) || _jpopRe.hasMatch(hay)) {
+      return ('J-Pop & Anime', classic ? 28.0 : 20.5);
+    }
+    if (_hangulRe.hasMatch(hay) || _kpopRe.hasMatch(hay)) {
+      return ('K-Pop', 19.5);
+    }
+    if (_indoRe.hasMatch(hay)) {
+      return ('Indo Indie & Pop', classic ? 31.0 : 22.0);
+    }
+    if (_lofiOstRe.hasMatch(hay)) {
+      return ('Lo-Fi & OST', 25.0);
+    }
+    if (_edmRe.hasMatch(hay)) {
+      return ('Electronic & EDM', 21.0);
+    }
+    if (_hiphopRe.hasMatch(hay)) {
+      return ('Hip-Hop & Rap', classic ? 32.0 : 22.5);
+    }
+    if (_rnbDreamRe.hasMatch(hay)) {
+      return ('R&B & Dream Pop', 23.0);
+    }
+    if (_rockAltRe.hasMatch(hay)) {
+      return ('Indie & Alt Rock', classic ? 35.0 : 24.5);
+    }
+    return ('Pop', classic ? 34.0 : 23.5);
+  }
+
+  static WrapListeningAge _computeListeningAge({
+    required double baseEraAge,
+    required double noveltyRatio,
+    required double diversityRatio,
+    required int peakHour,
+    required String topGenre,
+  }) {
+    var age = baseEraAge;
+    // High discovery skews younger; high repeat loyalty skews classic.
+    age += (0.45 - noveltyRatio) * 8.0;
+    // Late-night sessions skew slightly younger; early morning skews classic.
+    if (peakHour >= 22 || peakHour <= 3) {
+      age -= 1.8;
+    } else if (peakHour >= 6 && peakHour <= 10) {
+      age += 2.5;
+    }
+    if (diversityRatio > 0.45) age -= 1.0;
+
+    final rounded = age.round().clamp(16, 56);
+    final era = switch (rounded) {
+      <= 21 => '2020s Gen-Z Pulse',
+      <= 26 => 'Late-2010s Indie Soul',
+      <= 32 => '2010s Golden Era',
+      <= 40 => '2000s Classic Throwback',
+      _ => 'Timeless Old Soul',
+    };
+    final hourLabel = _formatHour(peakHour);
+    final pctNew = (noveltyRatio * 100).round();
+    final tagline = 'Driven by $topGenre, $pctNew% fresh tracks, and peak energy around $hourLabel.';
+    return WrapListeningAge(age: rounded, era: era, tagline: tagline);
+  }
+
+  static WrapPersonality _computePersonality({
+    required int peakHour,
+    required List<int> hourlySeconds,
+    required double noveltyRatio,
+    required double diversityRatio,
+    required double topArtistShare,
+    required int genreCount,
+    required String topGenre,
+  }) {
+    final isNightOwl = peakHour >= 22 || peakHour <= 3;
+    final isMorning = peakHour >= 5 && peakHour <= 11;
+    final isExplorer = noveltyRatio >= 0.45 || diversityRatio >= 0.40;
+    final isLoyalist = topArtistShare >= 0.25;
+
+    final String title;
+    final String subtitle;
+    final List<int> auraColors;
+    if (isNightOwl && isExplorer) {
+      title = 'The Midnight Explorer';
+      subtitle = 'You come alive after dark, hunting fresh $topGenre gems while the rest of the world sleeps.';
+      auraColors = const [0xFF7C4DFF, 0xFF00E5FF];
+    } else if (isNightOwl) {
+      title = 'The Velvet Night Owl';
+      subtitle = 'Late-night atmosphere is your sanctuary—deep $topGenre sessions on repeat past midnight.';
+      auraColors = const [0xFF651FFF, 0xFFFF4081];
+    } else if (isLoyalist) {
+      title = 'The Devoted Superfan';
+      subtitle = 'When an artist clicks with you, you go all in—no skips, pure loyalty, maximum replay value.';
+      auraColors = const [0xFFFF5252, 0xFFFFAB40];
+    } else if (isMorning) {
+      title = 'The Morning Ritualist';
+      subtitle = 'You set the tone before noon, fueling every morning with crisp $topGenre rhythms.';
+      auraColors = const [0xFFFFD740, 0xFFFF6E40];
+    } else if (genreCount >= 4 && isExplorer) {
+      title = 'The Sonic Nomad';
+      subtitle = 'No single box can hold your queue—you surf effortlessly across $genreCount distinct worlds.';
+      auraColors = const [0xFF00E676, 0xFF2979FF];
+    } else {
+      title = 'The Golden Hour Dreamer';
+      subtitle = 'Balanced, curated, and deeply vibey—your $topGenre rotation turns ordinary hours into cinema.';
+      auraColors = const [0xFFE040FB, 0xFFFFAB40];
+    }
+
+    final traits = <String>[
+      if (isNightOwl) 'Night Owl' else if (isMorning) 'Early Bird' else 'Golden Hour',
+      if (isExplorer) 'Taste Explorer' else 'Comfort Loyalist',
+      if (genreCount >= 4) 'Genre Hopper' else '$topGenre Core',
+    ];
+
+    return WrapPersonality(
+      title: title,
+      subtitle: subtitle,
+      traits: traits,
+      auraColors: auraColors,
+      peakHour: peakHour,
+      hourlySeconds: hourlySeconds,
+    );
+  }
+
+  static String _formatHour(int h) {
+    final normalized = h % 24;
+    if (normalized == 0) return '12 AM';
+    if (normalized < 12) return '$normalized AM';
+    if (normalized == 12) return '12 PM';
+    return '${normalized - 12} PM';
   }
 
   /// The finished months with a Wrap to look back on as of [now]: enough plays ([minPlays]), newest first. The

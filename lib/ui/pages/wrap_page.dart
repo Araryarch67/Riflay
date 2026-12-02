@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -33,6 +34,8 @@ import '../../services/cover_palette.dart';
 import '../../services/metadata.dart';
 import '../../services/wrap_theme.dart';
 import '../widgets/frosted.dart';
+import '../widgets/video_mode.dart';
+import 'wrap/wrap_interactive_cards.dart';
 import 'wrap/wrap_look.dart';
 
 part 'wrap/lyric_card.dart';
@@ -88,34 +91,120 @@ class WrapStory extends StatefulWidget {
   State<WrapStory> createState() => _WrapStoryState();
 }
 
-class _WrapStoryState extends State<WrapStory> {
+class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMixin {
   final _pages = PageController();
   final _focus = FocusNode();
+  late final AnimationController _storyTimer = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 8),
+  )..addStatusListener(_onStoryTickDone);
+
   late final List<GlobalKey> _keys;
   late final List<Widget Function(BuildContext, Color)> _cards;
   int _index = 0;
   WrapTheme _theme = WrapTheme.chosen.value;
 
+  bool _autoAdvance = true;
+  bool _holdPaused = false;
+  bool _mvEnabled = true;
+  bool _soundtrackOn = false;
+  bool _exporting = false;
+  Track? _previewTrack;
+
   /// The top song's cover colours, for [WrapTheme.coverColors]; worked out the first time that theme is wanted.
   CoverColors? _cover;
   bool _coverAsked = false;
 
+  bool get _hasPlayer => mounted && context.getInheritedWidgetOfExactType<PlayerScope>() != null;
+
   @override
   void initState() {
     super.initState();
-    _cards = _buildCards(widget.data, widget.trackFor);
+    _previewTrack = widget.trackFor(widget.data.topSong.sample);
+    _cards = _buildCards(widget.data, widget.trackFor, onPreviewTrack: _playPreview);
     _keys = [for (final _ in _cards) GlobalKey()];
     WrapTheme.chosen.addListener(_themeChanged);
     WrapTheme.load();
     if (_theme == WrapTheme.coverColors) _askCover();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_hasPlayer) _restartStoryTimer();
+    });
   }
 
   @override
   void dispose() {
+    _storyTimer.removeStatusListener(_onStoryTickDone);
+    _storyTimer.dispose();
     WrapTheme.chosen.removeListener(_themeChanged);
     _pages.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _onStoryTickDone(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    if (!mounted || !_autoAdvance || _holdPaused) return;
+    if (_index < _cards.length - 1) {
+      _go(_index + 1);
+    }
+  }
+
+  void _restartStoryTimer() {
+    _storyTimer.stop();
+    _storyTimer.value = 0;
+    if (_hasPlayer && _autoAdvance && !_holdPaused && _index < _cards.length - 1) {
+      _storyTimer.forward();
+    }
+  }
+
+  void _setHoldPaused(bool paused) {
+    if (_holdPaused == paused) return;
+    _holdPaused = paused;
+    if (paused) {
+      _storyTimer.stop();
+    } else if (_autoAdvance && _index < _cards.length - 1) {
+      _storyTimer.forward();
+    }
+  }
+
+  void _toggleAutoAdvance() {
+    setState(() => _autoAdvance = !_autoAdvance);
+    if (_autoAdvance && !_holdPaused && _index < _cards.length - 1) {
+      _storyTimer.forward();
+    } else {
+      _storyTimer.stop();
+    }
+  }
+
+  Future<void> _playPreview(Track track) async {
+    final scope = context.getInheritedWidgetOfExactType<PlayerScope>();
+    if (scope == null) return;
+    final c = scope.notifier!;
+    setState(() {
+      _previewTrack = track;
+      _soundtrackOn = true;
+    });
+    await c.playList([track], 0, from: 'Riflay Wrap');
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          duration: const Duration(milliseconds: 1400),
+          content: Text('Playing "${track.title}" · ${track.artist}'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _toggleSoundtrack(Track top) async {
+    final scope = context.getInheritedWidgetOfExactType<PlayerScope>();
+    if (scope == null) return;
+    final c = scope.notifier!;
+    if (_soundtrackOn) {
+      setState(() => _soundtrackOn = false);
+      await c.pause();
+    } else {
+      await _playPreview(_previewTrack ?? top);
+    }
   }
 
   void _themeChanged() {
@@ -135,8 +224,8 @@ class _WrapStoryState extends State<WrapStory> {
     }
   }
 
-  /// Card [i] drawn in [theme]: the background, the card's words in the theme's type and colours, and the
-  /// entrance once [active] (always finished when not [animate], as in the theme previews).
+  /// Card [i] drawn in [theme]: the background, live MV (when enabled), ambient particles,
+  /// the card's words in the theme's type and colours, and the entrance once [active].
   Widget _frame(
     BuildContext context,
     int i,
@@ -147,16 +236,42 @@ class _WrapStoryState extends State<WrapStory> {
     bool animate = true,
   }) {
     final look = WrapLook.of(theme, accent: accent, cover: _cover, index: i);
+    final hasPlayer = context.getInheritedWidgetOfExactType<PlayerScope>() != null;
+    final bgTrack = _previewTrack ?? top;
+    final showMv = hasPlayer && active && animate && _mvEnabled && !_exporting;
     Widget card(double t) => ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       child: Stack(
         fit: StackFit.expand,
         children: [
           CustomPaint(
             painter: WrapBackdrop(look, seed: i, t: t),
           ),
+          // Live Music Video background behind the active Wrap slide (with cinema vignette for crisp legibility).
+          if (showMv) ...[
+            Opacity(
+              opacity: 0.42,
+              child: VideoBackground(track: bgTrack, shareForeground: true),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.50),
+                    Colors.black.withValues(alpha: 0.34),
+                    Colors.black.withValues(alpha: 0.68),
+                  ],
+                  stops: const [0.0, 0.45, 1.0],
+                ),
+              ),
+            ),
+          ],
           // The top song's cover, soft and dim behind every card: the month's own picture, not a decoration.
-          if (look.coverWash) Opacity(opacity: 0.22, child: FadedCover(track: top, sharp: false, darken: 0.55)),
+          if (look.coverWash && !showMv) Opacity(opacity: 0.22, child: FadedCover(track: top, sharp: false, darken: 0.55)),
+          // Ambient floating stardust / bokeh particles for Spotify-style liveliness.
+          if (hasPlayer && animate && !_exporting) WrapAmbientParticles(color: look.accent, seed: i, active: active),
           // Darker at the foot, so the footer reads on any cover.
           if (look.footShade > 0)
             DecoratedBox(
@@ -264,7 +379,15 @@ class _WrapStoryState extends State<WrapStory> {
     return '${tr.wrapSoFar(d.month.label)} $day';
   }
 
-  Future<Uint8List> _render() => renderCard(_keys[_index]);
+  Future<Uint8List> _render() async {
+    setState(() => _exporting = true);
+    await WidgetsBinding.instance.endOfFrame;
+    try {
+      return await renderCard(_keys[_index]);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
 
   String get _fileName => 'Riflay Wrap ${_fileTitle(widget.data)} ${_index + 1}.png';
 
@@ -316,20 +439,61 @@ class _WrapStoryState extends State<WrapStory> {
                           icon: const Icon(Icons.close_rounded),
                         ),
                         Expanded(
-                          child: Row(
-                            children: [
-                              for (var i = 0; i < _cards.length; i++)
-                                Expanded(
-                                  child: Container(
-                                    height: 3,
-                                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                                    decoration: BoxDecoration(
-                                      color: i <= _index ? AppColors.textPrimary : AppColors.tile,
-                                      borderRadius: BorderRadius.circular(2),
+                          child: AnimatedBuilder(
+                            animation: _storyTimer,
+                            builder: (context, _) => Row(
+                              children: [
+                                for (var i = 0; i < _cards.length; i++)
+                                  Expanded(
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => _go(i),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(2),
+                                          child: Container(
+                                            height: 3.5,
+                                            color: AppColors.tile,
+                                            alignment: Alignment.centerLeft,
+                                            child: FractionallySizedBox(
+                                              widthFactor: i < _index
+                                                  ? 1.0
+                                                  : i == _index
+                                                  ? (_index == _cards.length - 1 ? 1.0 : _storyTimer.value)
+                                                  : 0.0,
+                                              child: Container(color: AppColors.textPrimary),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _mvEnabled ? 'Music Video background ON' : 'Music Video background OFF',
+                          onPressed: () => setState(() => _mvEnabled = !_mvEnabled),
+                          icon: Icon(
+                            _mvEnabled ? Icons.music_video_rounded : Icons.videocam_off_outlined,
+                            color: _mvEnabled ? accent : AppColors.textSecondary,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _soundtrackOn ? 'Pause soundtrack' : 'Play top song soundtrack',
+                          onPressed: () => _toggleSoundtrack(top),
+                          icon: Icon(
+                            _soundtrackOn ? Icons.music_note_rounded : Icons.music_off_rounded,
+                            color: _soundtrackOn ? accent : AppColors.textSecondary,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _autoAdvance ? 'Pause auto-story' : 'Resume auto-story',
+                          onPressed: _toggleAutoAdvance,
+                          icon: Icon(
+                            _autoAdvance ? Icons.pause_circle_outline_rounded : Icons.play_circle_outline_rounded,
                           ),
                         ),
                         IconButton(
@@ -354,20 +518,44 @@ class _WrapStoryState extends State<WrapStory> {
                               ),
                             Expanded(
                               child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
+                                behavior: HitTestBehavior.translucent,
+                                onLongPressStart: (_) => _setHoldPaused(true),
+                                onLongPressEnd: (_) => _setHoldPaused(false),
+                                onLongPressCancel: () => _setHoldPaused(false),
                                 onTapUp: (d) => _go(d.localPosition.dx < box.maxWidth / 3 ? _index - 1 : _index + 1),
                                 child: PageView.builder(
                                   controller: _pages,
                                   itemCount: _cards.length,
-                                  onPageChanged: (i) => setState(() => _index = i),
-                                  itemBuilder: (context, i) => Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Center(
-                                      child: AspectRatio(
-                                        aspectRatio: 9 / 16,
-                                        child: RepaintBoundary(
-                                          key: _keys[i],
-                                          child: _frame(context, i, _theme, accent, top, active: i == _index),
+                                  onPageChanged: (i) {
+                                    setState(() => _index = i);
+                                    _restartStoryTimer();
+                                  },
+                                  itemBuilder: (context, i) => AnimatedBuilder(
+                                    animation: _pages,
+                                    builder: (context, child) {
+                                      var delta = 0.0;
+                                      if (_pages.hasClients && _pages.position.haveDimensions) {
+                                        delta = ((_pages.page ?? _index.toDouble()) - i).clamp(-1.0, 1.0);
+                                      }
+                                      final scale = 1.0 - (delta.abs() * 0.06);
+                                      final m = Matrix4.identity()
+                                        ..setEntry(3, 2, 0.0012)
+                                        ..rotateY(delta * 0.22);
+                                      return Transform(
+                                        alignment: Alignment.center,
+                                        transform: m,
+                                        child: Transform.scale(scale: scale, child: child),
+                                      );
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Center(
+                                        child: AspectRatio(
+                                          aspectRatio: 9 / 16,
+                                          child: RepaintBoundary(
+                                            key: _keys[i],
+                                            child: _frame(context, i, _theme, accent, top, active: i == _index),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -429,7 +617,12 @@ class _WrapStoryState extends State<WrapStory> {
       tr.weekdayMonthDay(_weekdays[d.weekday - 1], ListeningStats.months[d.month - 1], '${d.day}');
 
   /// The cards, in order. Each is drawn on a 360 x 640 canvas.
-  static List<Widget Function(BuildContext, Color)> _buildCards(WrapData d, Track Function(SongInfo) trackFor) {
+  static List<Widget Function(BuildContext, Color)> _buildCards(
+    WrapData d,
+    Track Function(SongInfo) trackFor, {
+    required void Function(Track) onPreviewTrack,
+  }) {
+    final topSongTrack = trackFor(d.topSong.sample);
     return [
       (c, _) => _Card(
         kicker: d.inProgress
@@ -457,11 +650,16 @@ class _WrapStoryState extends State<WrapStory> {
         kicker: tr.wrapTopSong,
         headline: d.topSong.title,
         body: '${d.topSong.subtitle}\n${tr.playsPlural(d.topSong.plays)}',
-        art: Artwork(track: trackFor(d.topSong.sample), size: 220, radius: 8),
+        art: Artwork(track: topSongTrack, size: 205, radius: 8),
+        footer: FilledButton.tonalIcon(
+          onPressed: () => onPreviewTrack(topSongTrack),
+          icon: const Icon(Icons.play_arrow_rounded, size: 18),
+          label: const Text('Play #1 Song & MV'),
+        ),
         center: true,
       ),
       (c, _) => _Card(
-        kicker: tr.wrapTopSongs,
+        kicker: '${tr.wrapTopSongs} · Tap to play',
         list: [
           for (final (i, s) in d.topSongs.indexed)
             _Line(
@@ -470,14 +668,31 @@ class _WrapStoryState extends State<WrapStory> {
               title: s.title,
               subtitle: s.subtitle,
               trailing: tr.playsPlural(s.plays),
+              onTap: () => onPreviewTrack(trackFor(s.sample)),
             ),
         ],
       ),
       (c, _) => _Card(
         kicker: tr.wrapTopArtist,
         headline: d.topArtist.title,
-        body: tr.playsPlural(d.topArtist.plays),
-        art: Artwork(track: trackFor(d.topArtist.sample), size: 200, circle: true),
+        body: d.topArtistShare >= 0.15
+            ? '${tr.playsPlural(d.topArtist.plays)} · ${(d.topArtistShare * 100).round()}% of your listening'
+            : tr.playsPlural(d.topArtist.plays),
+        art: Artwork(track: trackFor(d.topArtist.sample), size: 195, circle: true),
+        footer: d.topArtistShare >= 0.25
+            ? Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                ),
+                child: const Text(
+                  '★ SUPERFAN ENERGY',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: Colors.white),
+                ),
+              )
+            : null,
         center: true,
       ),
       (c, _) => _Card(
@@ -493,6 +708,12 @@ class _WrapStoryState extends State<WrapStory> {
             ),
         ],
       ),
+      if (d.topGenres.isNotEmpty)
+        (c, _) => WrapGenresCard(genres: d.topGenres, monthLabel: d.month.name),
+      if (d.listeningAge case final age?)
+        (c, _) => WrapListeningAgeCard(age: age),
+      if (d.personality case final personality?)
+        (c, _) => WrapAuraClockCard(personality: personality),
       if (d.topAlbum case final album?)
         (c, _) => _Card(
           kicker: tr.wrapTopAlbum,
@@ -706,12 +927,14 @@ class _Line {
     required this.title,
     required this.subtitle,
     required this.trailing,
+    this.onTap,
   });
   final int rank;
   final Widget art;
   final String title;
   final String subtitle;
   final String trailing;
+  final VoidCallback? onTap;
 }
 
 /// One card's layout: a small line above, a big statement, and the detail under it, in the card's [WrapLook].
@@ -902,11 +1125,14 @@ class _Card extends StatelessWidget {
         if (list != null) ...[
           const SizedBox(height: 18),
           for (final l in list!)
-            Container(
-              margin: EdgeInsets.symmetric(vertical: look.tiles == WrapTiles.rule ? 0 : 4),
-              padding: EdgeInsets.fromLTRB(look.tiles == WrapTiles.rule ? 0 : 10, 8, 12, 8),
-              decoration: _tile(look, l.rank == 1),
-              child: Row(
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: l.onTap,
+              child: Container(
+                margin: EdgeInsets.symmetric(vertical: look.tiles == WrapTiles.rule ? 0 : 4),
+                padding: EdgeInsets.fromLTRB(look.tiles == WrapTiles.rule ? 0 : 10, 8, 12, 8),
+                decoration: _tile(look, l.rank == 1),
+                child: Row(
                 children: [
                   SizedBox(
                     width: 30,
@@ -948,7 +1174,12 @@ class _Card extends StatelessWidget {
                     l.trailing,
                     style: look.text(text.bodySmall!).copyWith(color: look.muted, fontWeight: FontWeight.w600),
                   ),
+                  if (l.onTap != null) ...[
+                    const SizedBox(width: 4),
+                    Icon(Icons.play_arrow_rounded, size: 16, color: look.accent),
+                  ],
                 ],
+              ),
               ),
             ),
         ],

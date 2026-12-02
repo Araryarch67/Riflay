@@ -1590,9 +1590,17 @@ class _DockBar extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: selected && showIndicator ? colors.accent : colors.accent.withValues(alpha: 0),
+              color: selected && showIndicator
+                  ? selectionBubble(colors.solidBackground, glassIsLight: colors.light)
+                  : Colors.transparent,
+              border: selected && showIndicator
+                  ? Border.all(
+                      color: (colors.light ? Colors.black : Colors.white).withValues(alpha: colors.light ? 0.10 : 0.16),
+                      width: 0.85,
+                    )
+                  : null,
             ),
-            child: _TabIcon(info: i, selected: selected, color: selected ? colors.onAccent : colors.textSecondary),
+            child: _TabIcon(info: i, selected: selected, color: selected ? colors.textPrimary : colors.textSecondary),
           ),
         ),
       ),
@@ -1712,7 +1720,9 @@ class _IconOverLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final icon = _icon(context, info, selected);
+    final icon = pill
+        ? _TabIcon(info: info, selected: selected, color: selected ? colors.textPrimary : colors.textSecondary)
+        : _icon(context, info, selected);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -1720,12 +1730,20 @@ class _IconOverLabel extends StatelessWidget {
           AnimatedContainer(
             duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
             curve: Curves.easeOut,
-            width: 52,
-            height: 28,
+            width: 56,
+            height: 30,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: colors.accent.withValues(alpha: selected && showIndicator ? 0.16 : 0),
-              borderRadius: BorderRadius.circular(14),
+              color: selected && showIndicator
+                  ? selectionBubble(colors.solidBackground, glassIsLight: colors.light)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(15),
+              border: selected && showIndicator
+                  ? Border.all(
+                      color: (colors.light ? Colors.black : Colors.white).withValues(alpha: colors.light ? 0.10 : 0.16),
+                      width: 0.85,
+                    )
+                  : null,
             ),
             child: icon,
           )
@@ -1870,7 +1888,6 @@ class _Capsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final ink = colors.onAccent;
     return Center(
       child: AnimatedContainer(
         duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
@@ -1879,11 +1896,19 @@ class _Capsule extends StatelessWidget {
         height: 44,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected && showIndicator ? colors.accent : Colors.transparent,
+          color: selected && showIndicator
+              ? selectionBubble(colors.solidBackground, glassIsLight: colors.light)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(22),
+          border: selected && showIndicator
+              ? Border.all(
+                  color: (colors.light ? Colors.black : Colors.white).withValues(alpha: colors.light ? 0.10 : 0.16),
+                  width: 0.85,
+                )
+              : null,
         ),
         // Icons only, a size up: the open tab's name beside its icon crowded the bar. Its name stays its tooltip.
-        child: _TabIcon(info: info, selected: selected, color: selected ? ink : colors.textSecondary, size: 26),
+        child: _TabIcon(info: info, selected: selected, color: selected ? colors.textPrimary : colors.textSecondary, size: 26),
       ),
     );
   }
