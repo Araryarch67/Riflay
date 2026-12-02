@@ -19,6 +19,7 @@ import '../pages/listen_together_page.dart';
 import '../pages/music_alarm_page.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
+import '../widgets/about_music_card.dart';
 import '../widgets/controls.dart';
 import '../widgets/signal_path.dart';
 import '../widgets/audiobook_sheet.dart';
@@ -314,6 +315,8 @@ class PlayerMoreSheet extends StatelessWidget {
 
     // Primary quick actions shown as a compact 3-column M3 tile grid at the top.
     final quickTiles = <Widget>[
+      if (track.videoId != null && track.soundcloudId == null)
+        gridTile(Icons.info_outline_rounded, 'About music', then((host) => showAboutMusicSheet(host, track))),
       gridTile(Icons.playlist_add_rounded, tr.addToPlaylist, then((host) => addToPlaylist(host, [track]))),
       gridTile(Icons.share_outlined, tr.share, then((host) => shareTrack(host, track))),
       gridTile(Icons.content_copy_rounded, tr.copySongTitle, then((host) => copySongTitle(host, track))),

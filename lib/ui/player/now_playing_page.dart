@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/faded_cover.dart';
 import '../widgets/wavy_seek_track.dart';
+import '../widgets/about_music_card.dart';
 import '../widgets/audio_visualizer.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/signal_path.dart';
@@ -709,6 +710,8 @@ class _SecondaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shell = ShellScope.of(context);
+    final track = PlayerScope.of(context).currentTrack;
+    final hasAbout = track != null && track.videoId != null && track.soundcloudId == null;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -718,6 +721,13 @@ class _SecondaryRow extends StatelessWidget {
           onPressed: shell.openLyrics,
           icon: const Icon(Icons.lyrics_outlined),
         ),
+        if (hasAbout)
+          IconButton(
+            tooltip: 'About this music',
+            color: AppColors.of(context).textPrimary,
+            onPressed: () => showAboutMusicSheet(context, track),
+            icon: const Icon(Icons.info_outline_rounded),
+          ),
         IconButton(
           tooltip: tr.queue,
           color: AppColors.of(context).textPrimary,

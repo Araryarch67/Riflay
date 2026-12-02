@@ -7,6 +7,36 @@ import '../../services/player_controller.dart';
 import '../../services/recommendation_engine.dart';
 import '../../services/ytmusic_web.dart';
 import '../theme.dart';
+import 'frosted.dart';
+
+/// Opens a Material You modal bottom sheet showing [AboutMusicCard] (views, release date,
+/// credits/description, Like/Dislike actions, and live YouTube Music comments) — ideal for mobile.
+Future<void> showAboutMusicSheet(BuildContext context, Track track) {
+  final c = PlayerScope.read(context);
+  return showAppSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: AppColors.elevated,
+    constraints: const BoxConstraints(maxWidth: 560),
+    builder: (sheetCtx) => PlayerScope(
+      controller: c,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          16 + MediaQuery.viewInsetsOf(sheetCtx).bottom + MediaQuery.paddingOf(sheetCtx).bottom,
+        ),
+        child: SingleChildScrollView(
+          child: AboutMusicCard(track: track),
+        ),
+      ),
+    ),
+  );
+}
 
 /// Material You card showing "About this music" metadata (views, release date,
 /// expandable description/credits), YouTube Music Like & Dislike actions, and

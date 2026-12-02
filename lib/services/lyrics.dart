@@ -669,6 +669,8 @@ abstract final class LyricsService {
     try {
       // The upload's own words first, then only the song's part of them
       // ("Song - Artist Karaoke Lower Key" → "Song - Artist").
+      final normUploader = norm(uploader);
+      final coreNorm = norm(_core(upload.title));
       for (final query in {'$title $uploader'.trim(), _core(upload.title)}) {
         if (query.isEmpty) continue;
         for (final hit in (await web.searchSongs(query)).take(8)) {
@@ -676,6 +678,9 @@ abstract final class LyricsService {
           final name = norm(cleanTitle(hit.title));
           final normUpload = norm(title);
           if (name.isEmpty || (name.length < 3 && name != normUpload) || !normUpload.contains(name)) continue;
+          // Never match a catalogue song whose title is actually the uploader/channel name (e.g. "Kobo" in "Overdose - Kobo Kanaeru").
+          if (normUploader.isNotEmpty && name != coreNorm && normUploader.contains(name)) continue;
+          if (coreNorm.length >= 4 && name.length * 10 < coreNorm.length * 5) continue;
           final artist = norm(hit.artist.split(', ').first);
           final named = artist.isNotEmpty && artist.length >= 2 && words.contains(artist);
           final a = upload.duration, b = hit.duration;
@@ -764,11 +769,30 @@ abstract final class LyricsService {
     return true;
   }
 
+  /// YouTube channel / VTuber / cover upload patterns where fuzzy lyrics APIs
+  /// that don't echo back the matched title (like Better Lyrics) frequently
+  /// return a completely different song by the same channel.
+  static final _channelArtistRe = RegExp(
+    r'(\bch\.?\b|\bchannel\b|\bhololive\b|\bnijisanji\b|\bofficial\b|\bvevo\b|\bvtuber\b)',
+    caseSensitive: false,
+  );
+
+  static bool _isUnverifiableUpload(Track track) {
+    if (_versionWords.hasMatch(track.title)) return true;
+    if (_channelArtistRe.hasMatch(track.artist)) return true;
+    // Title embeds the artist/uploader name separated by " - " (e.g. "Overdose - Kobo Kanaeru").
+    if (track.title.contains(' - ') || track.title.contains(' / ')) return true;
+    return false;
+  }
+
   /// Better Lyrics (api.betterlyrics.org): word-timed lyrics. Without an API
   /// key it only serves songs it has already cached; a miss is no lyrics.
   static Future<Lyrics?> _betterLyrics(Track track) async {
     final artist = track.artist == Track.unknownArtist ? '' : track.artist;
     if (artist.isEmpty) return null;
+    // Better Lyrics does server-side fuzzy matching without returning trackName/artistName
+    // for verification; skip cover/channel uploads so we never show another song's lyrics.
+    if (_isUnverifiableUpload(track)) return null;
     final res = await http.get(
       Uri.https('api.betterlyrics.org', '/getLyrics', {
         's': cleanTitle(track.title),
@@ -783,7 +807,14 @@ abstract final class LyricsService {
     final ttml = (jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>)['ttml'];
     if (ttml is! String || ttml.trim().isEmpty) return null;
     final l = Lyrics.parseTtml(ttml, source: 'Better Lyrics');
-    return l.synced ? l : null;
+    if (!l.synced) return null;
+    // Reject obvious duration mismatch (> 25s beyond track end).
+    final dur = track.duration;
+    if (dur != null && dur.inSeconds > 60 && l.lines.isNotEmpty) {
+      final lastSec = l.lines.last.time.inSeconds;
+      if (lastSec > dur.inSeconds + 25) return null;
+    }
+    return l;
   }
 
   static final _http = http.Client();
@@ -927,9 +958,11 @@ abstract final class LyricsService {
       final rTitle = norm(cleanTitle(r['trackName'] as String? ?? ''));
       final rArtist = norm(r['artistName'] as String? ?? '');
       if (rTitle.isEmpty || wantTitle.isEmpty) return false;
+      // Reject if the candidate's track name is actually just our artist/channel name.
+      if (wantArtist.isNotEmpty && rTitle != wantTitle && wantArtist.contains(rTitle)) return false;
       final titleOk = rTitle == wantTitle ||
-          (rTitle.length >= 4 && wantTitle.contains(rTitle) && rTitle.length * 10 >= wantTitle.length * 6) ||
-          (wantTitle.length >= 4 && rTitle.contains(wantTitle) && wantTitle.length * 10 >= rTitle.length * 6);
+          (rTitle.length >= 4 && wantTitle.contains(rTitle) && rTitle.length * 10 >= wantTitle.length * 7) ||
+          (wantTitle.length >= 4 && rTitle.contains(wantTitle) && wantTitle.length * 10 >= rTitle.length * 7);
       if (!titleOk) return false;
       if (wantArtist.isNotEmpty && rArtist.isNotEmpty) {
         final primaryArtist = norm(artist.split(RegExp(r'[,&]|feat\.?|ft\.?', caseSensitive: false)).first);
@@ -941,7 +974,7 @@ abstract final class LyricsService {
         if (!artistOk) return false;
       }
       final d = (r['duration'] as num?)?.toDouble();
-      if (seconds != null && d != null && (d - seconds).abs() > 12) return false;
+      if (seconds != null && d != null && (d - seconds).abs() > 8) return false;
       return true;
     }
 
