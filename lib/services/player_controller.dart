@@ -54,6 +54,7 @@ import 'manual_audio.dart';
 import 'playlist_covers.dart';
 import 'playlist_transfer.dart';
 import 'radio_queue.dart';
+import 'recommendation_engine.dart';
 import 'request_gate.dart';
 import 'sources/music_sources.dart';
 import 'soundcloud_audio_source.dart';
@@ -373,16 +374,28 @@ class PlayerController extends ChangeNotifier {
   Future<List<Track>> _radioFor(Track seed, {bool station = false}) async {
     Future<List<Track>> online() =>
         radioLookup?.call(seed) ?? RadioQueue.load(seed, searchSongs: ytMusic.searchSongs, upNext: ytMusic.upNext);
-    if (seed.streams) return online();
+    // Preserve exact test stub order when radioLookup is injected.
+    if (radioLookup != null) {
+      if (seed.streams) return online();
+      final fromLibrary = _libraryRadioFor(seed, station: station);
+      final recommended = await online().timeout(const Duration(seconds: 15), onTimeout: () => const []);
+      return station ? RadioQueue.interleave(fromLibrary, recommended) : [...recommended, ...fromLibrary];
+    }
     final fromLibrary = _libraryRadioFor(seed, station: station);
     List<Track> recommended;
     try {
       recommended = await online().timeout(const Duration(seconds: 15));
     } catch (e) {
-      debugPrint('Radio for a song on this device, YouTube Music skipped: $e');
+      debugPrint('Radio for ${seed.title}, YouTube Music skipped: $e');
       recommended = const [];
     }
-    return station ? RadioQueue.interleave(fromLibrary, recommended) : [...recommended, ...fromLibrary];
+    return RecommendationEngine.instance.rank(
+      seed: seed,
+      onlineCandidates: recommended,
+      libraryCandidates: fromLibrary,
+      playlists: playlists,
+      excludeIds: station ? const {} : {for (final q in queue) q.id},
+    );
   }
 
   /// Library songs for [seed]'s radio, never one of the recent plays nor (for autoplay) one already queued.

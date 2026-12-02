@@ -272,7 +272,7 @@ class FlowerBorder extends ShapeBorder {
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) => FlowerContour.path(
     rect.size,
-    radiusAt: (phase) => rect.shortestSide * (0.43 + 0.07 * (1 + math.cos(phase * 10)) / 2),
+    radiusAt: (phase) => rect.shortestSide * (0.42 + 0.08 * (1 + math.cos(phase * 5)) / 2),
   ).shift(rect.topLeft);
   @override
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect, textDirection: textDirection);

@@ -273,7 +273,10 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                                           mode == ExpandedMode.cover
                                           ? _cover(context, track, next, room, widthShare: beside ? 0.8 : 0.5)
                                           : expandedModeView(mode, track, accent: accent);
-                                      final panel = mode == ExpandedMode.lyrics
+                                      final panel = mode == ExpandedMode.lyrics ||
+                                              mode == ExpandedMode.kinetic ||
+                                              (mode == ExpandedMode.deck &&
+                                                  expandedPlayerPanel.value == ExpandedPanel.lyrics)
                                           ? ExpandedPanel.none
                                           : expandedPlayerPanel.value;
                                       if (panel == ExpandedPanel.none) return main(box, beside: false);
