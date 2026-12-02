@@ -57,6 +57,7 @@ import '../services/connect/connect_host.dart';
 import '../services/listen_together/listen_together.dart';
 import 'pages/listen_together_page.dart';
 import 'shell/desktop_sidebar.dart';
+import 'player/expanded_modes.dart' show ExpandedMode, expandedMode;
 import 'shell/first_frame_gate.dart';
 import 'shell/phone_navigation.dart';
 import 'shell/resize_handle.dart';
@@ -1311,29 +1312,32 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               Expanded(child: mainPanel),
               if (sideRoom)
                 ListenableBuilder(
-                  listenable: panelWidths,
-                  builder: (context, panel) => SlidingPanel(
-                    open: sideOpen,
-                    width: SidebarFit.right(
-                      _sidePanelWidth.value,
-                      width,
-                      left: fraction * _leftWidth(width, sideOpen: sideOpen),
-                    ),
-                    handle: ResizeHandle(
-                      label: tr.resizeSidePanel,
-                      onDrag: _dragSidePanel,
-                      onEnd: _saveWidths,
-                      onReset: () {
-                        _sidePanelWidth.value = SidebarFit.right(
-                          LayoutPrefs.sidePanelDefault,
-                          width,
-                          left: libraryExpanded ? 0 : _leftWidth(width, sideOpen: true),
-                        );
-                        _saveWidths();
-                      },
-                    ),
-                    child: panel!,
-                  ),
+                  listenable: Listenable.merge([panelWidths, ListenTogether.of(PlayerScope.read(context))]),
+                  builder: (context, panel) {
+                    final hideForGame = ListenTogether.of(PlayerScope.read(context)).game.hidingTrack;
+                    return SlidingPanel(
+                      open: sideOpen && !hideForGame,
+                      width: SidebarFit.right(
+                        _sidePanelWidth.value,
+                        width,
+                        left: fraction * _leftWidth(width, sideOpen: sideOpen && !hideForGame),
+                      ),
+                      handle: ResizeHandle(
+                        label: tr.resizeSidePanel,
+                        onDrag: _dragSidePanel,
+                        onEnd: _saveWidths,
+                        onReset: () {
+                          _sidePanelWidth.value = SidebarFit.right(
+                            LayoutPrefs.sidePanelDefault,
+                            width,
+                            left: libraryExpanded ? 0 : _leftWidth(width, sideOpen: true),
+                          );
+                          _saveWidths();
+                        },
+                      ),
+                      child: panel!,
+                    );
+                  },
                   child: playingPanel,
                 ),
             ],
@@ -1366,17 +1370,22 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             final scaffold = Scaffold(
               extendBody: full,
               // In the bottom slot so floating snackbars stack above the player instead of covering it.
-              bottomNavigationBar: AutoHideBar(
-                edge: AxisDirection.down,
-                enabled: playerBarHides,
-                shown: _playerBarShown,
-                child: _ReportHeight(
-                  height: _playerBarHeight,
-                  child: SafeArea(
-                    top: false,
-                    child: DesktopPlayerBar(
-                      sidePanelOpen: sideOpen,
-                      onToggleSidePanel: sideRoom ? () => setState(() => _sidePanel = !_sidePanel) : null,
+              // Card Deck expanded mode renders its own floating Liquid Glass pill dock player.
+              bottomNavigationBar: ValueListenableBuilder(
+                valueListenable: expandedMode,
+                builder: (context, mode, child) => full && mode == ExpandedMode.deck ? const SizedBox.shrink() : child!,
+                child: AutoHideBar(
+                  edge: AxisDirection.down,
+                  enabled: playerBarHides,
+                  shown: _playerBarShown,
+                  child: _ReportHeight(
+                    height: _playerBarHeight,
+                    child: SafeArea(
+                      top: false,
+                      child: DesktopPlayerBar(
+                        sidePanelOpen: sideOpen,
+                        onToggleSidePanel: sideRoom ? () => setState(() => _sidePanel = !_sidePanel) : null,
+                      ),
                     ),
                   ),
                 ),

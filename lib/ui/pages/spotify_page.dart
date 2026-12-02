@@ -11,6 +11,7 @@ import '../../services/spotify_library.dart';
 import '../../services/spotify_session.dart';
 import '../../services/ytmusic_web.dart';
 import '../playlist_import.dart';
+import '../../services/playlist_covers.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/page_scaffold.dart';
@@ -25,6 +26,7 @@ typedef SpotifyImporterBuilder = SpotifyImporter Function(BuildContext context, 
 /// Opens a Spotify playlist, Liked Songs, or album in [RemoteCollectionPage] so its songs can be played directly.
 void openSpotifyCollection(BuildContext context, SpotifyAccount account, SpotifyItem item) {
   final client = account.client;
+  final coverKey = PlaylistCovers.remoteKey('spotify:${item.uri}');
   ShellScope.of(context).open(
     RemoteCollectionPage(
       title: item.name,
@@ -35,6 +37,7 @@ void openSpotifyCollection(BuildContext context, SpotifyAccount account, Spotify
           title: item.name,
           subtitle: [if (item.subtitle != null && item.subtitle!.isNotEmpty) item.subtitle!, 'Spotify'].join(' • '),
           tracks: [for (final s in list.songs) ?s.native],
+          coverKey: coverKey,
         );
       },
     ),

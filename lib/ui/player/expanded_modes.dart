@@ -20,11 +20,15 @@ import '../widgets/controls.dart';
 import '../widgets/menus.dart';
 import '../widgets/signal_path.dart';
 import '../widgets/stats_for_nerds.dart';
+import 'desktop_card_deck.dart';
+import 'kinetic_lyrics_mode.dart';
 
 /// What the desktop's expanded player shows: the cover (with lyrics or the equalizer beside it), or one of the
 /// other modes filling the whole space.
 enum ExpandedMode {
   cover(Icons.album_outlined),
+  deck(Icons.view_carousel_rounded),
+  kinetic(Icons.animation_rounded),
   lyrics(Icons.lyrics_outlined),
   vinyl(Icons.album_rounded),
   visualizer(Icons.graphic_eq_rounded),
@@ -38,6 +42,8 @@ enum ExpandedMode {
 
   String get label => switch (this) {
     cover => tr.modeCover,
+    deck => 'Card Deck',
+    kinetic => 'Motion Lyrics',
     lyrics => tr.lyrics,
     vinyl => tr.modeVinyl,
     visualizer => tr.visualizer,
@@ -122,6 +128,8 @@ class ExpandedModeButton extends StatelessWidget {
 /// [mode]'s page for [track] (the cover mode is the expanded player's own).
 Widget expandedModeView(ExpandedMode mode, Track track, {required Color accent}) => switch (mode) {
   ExpandedMode.cover => const SizedBox.shrink(),
+  ExpandedMode.deck => DesktopCardDeckMode(track: track, accent: accent),
+  ExpandedMode.kinetic => KineticLyricsMode(track: track, accent: accent),
   ExpandedMode.lyrics => _LyricsMode(track: track),
   ExpandedMode.vinyl => _VinylMode(track: track),
   ExpandedMode.visualizer => _VisualizerMode(track: track, accent: accent),

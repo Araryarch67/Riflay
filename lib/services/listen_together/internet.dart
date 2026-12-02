@@ -296,7 +296,7 @@ class InternetLink {
             wssPort: broker.wssPort,
             clientId: 'riflay-${randomInternetId(16)}',
           )
-          ..keepAlivePeriod = 30
+          ..keepAlivePeriod = 20
           ..autoReconnect = false
           ..logging(on: false)
           ..setProtocolV311();
@@ -385,7 +385,7 @@ class _InternetPeer implements ListenPeer {
   }
 }
 
-/// The host side over the internet.
+/// The host side over the internet, with transparent broker auto-reconnect and state resync.
 class InternetHostTransport implements ListenHostTransport {
   InternetHostTransport({this.maxGuests = 16, Random? random}) : _random = random ?? Random.secure();
 
@@ -394,13 +394,16 @@ class InternetHostTransport implements ListenHostTransport {
 
   final _peers = StreamController<ListenPeer>.broadcast();
   final _open = <String, _InternetPeer>{};
+  final _pendingPerPeer = <String, List<String>>{};
   final _replayGuard = InternetReplayGuard();
   InternetLink? _link;
   InternetRoomKeys? _keys;
+  InternetBroker? _broker;
   String? _code;
   Timer? _presence;
   StreamSubscription<(String, Uint8List)>? _sub;
   var _stopped = false;
+  var _reconnecting = false;
 
   /// Ten characters, e.g. "K7Q2XM9HTA". Known after [start].
   @override
@@ -423,6 +426,7 @@ class InternetHostTransport implements ListenHostTransport {
       final keys = InternetRoomKeys.of(code);
       try {
         _link = await InternetLink.open(internetBrokers[index], will: keys.presenceTopic);
+        _broker = internetBrokers[index];
         _code = code;
         _keys = keys;
         break;
@@ -432,14 +436,7 @@ class InternetHostTransport implements ListenHostTransport {
     }
     final link = _link;
     if (link == null) throw const InternetUnreachable();
-    _sub = link.messages.stream.listen(_onMessage);
-    unawaited(
-      link.down.then((_) {
-        if (!_stopped) unawaited(stop());
-      }),
-    );
-    link.subscribe(_keys!.fromGuestsFilter);
-    _announce();
+    _attachHostLink(link);
     // Re-publish retained presence shortly after room creation so guests joining immediately always see it.
     unawaited(Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (!_stopped) _announce();
@@ -449,6 +446,61 @@ class InternetHostTransport implements ListenHostTransport {
     }));
     _presence?.cancel();
     _presence = Timer.periodic(internetPresenceEvery, (_) => _announce());
+  }
+
+  void _attachHostLink(InternetLink link) {
+    _sub?.cancel();
+    _sub = link.messages.stream.listen(_onMessage);
+    link.subscribe(_keys!.fromGuestsFilter);
+    _announce();
+    // Flush any state messages queued while reconnecting.
+    for (final entry in _pendingPerPeer.entries.toList()) {
+      for (final msg in entry.value) {
+        _publishTo(entry.key, msg);
+      }
+    }
+    _pendingPerPeer.clear();
+    unawaited(
+      link.down.then((_) {
+        if (!_stopped && identical(_link, link)) {
+          unawaited(_reconnectHost());
+        }
+      }),
+    );
+  }
+
+  Future<void> _reconnectHost() async {
+    if (_reconnecting || _stopped || _broker == null || _keys == null) return;
+    _reconnecting = true;
+    const delays = [1, 2, 3, 5, 8, 12, 15, 20];
+    try {
+      for (var i = 0; i < delays.length && !_stopped; i++) {
+        debugPrint('Listen together (internet) host reconnecting (${i + 1}/${delays.length})...');
+        await Future<void>.delayed(Duration(seconds: delays[i]));
+        if (_stopped) return;
+        try {
+          final fresh = await InternetLink.open(_broker!, will: _keys!.presenceTopic);
+          if (_stopped) {
+            await fresh.close();
+            return;
+          }
+          _link = fresh;
+          // Refresh guest idle timers so guests aren't falsely expired during the broker blip.
+          for (final peer in _open.values) {
+            peer._idle.cancel();
+            peer._idle = Timer(internetGuestIdle, peer.close);
+          }
+          _attachHostLink(fresh);
+          debugPrint('Listen together (internet) host reconnected & presence restored');
+          return;
+        } catch (e) {
+          debugPrint('Listen together (internet) host reconnect failed: $e');
+        }
+      }
+      if (!_stopped) unawaited(stop());
+    } finally {
+      _reconnecting = false;
+    }
   }
 
   void _announce() {
@@ -471,14 +523,29 @@ class InternetHostTransport implements ListenHostTransport {
     peer.heard(payload.message);
   }
 
-  void _sendTo(String id, String message) {
+  void _publishTo(String id, String message) {
     final keys = _keys;
     if (keys == null || _stopped) return;
     final topic = keys.toGuestTopic(id);
     _link?.publish(topic, InternetCrypto.encrypt(keys.key, topic, message, id: id));
   }
 
-  void _peerGone(String id) => _open.remove(id);
+  void _sendTo(String id, String message) {
+    if (_stopped || _keys == null) return;
+    if (_link?.isUp == true) {
+      _publishTo(id, message);
+    } else {
+      // Keep the latest few state packets so guests immediately resync once the broker link returns.
+      final q = _pendingPerPeer.putIfAbsent(id, () => <String>[]);
+      q.add(message);
+      if (q.length > 6) q.removeAt(0);
+    }
+  }
+
+  void _peerGone(String id) {
+    _open.remove(id);
+    _pendingPerPeer.remove(id);
+  }
 
   @override
   Future<void> stop() async {
@@ -492,26 +559,86 @@ class InternetHostTransport implements ListenHostTransport {
       unawaited(p.close());
     }
     _open.clear();
+    _pendingPerPeer.clear();
     if (!_peers.isClosed) await _peers.close();
     await link?.close();
   }
 }
 
 class InternetGuestConnection implements ListenGuestConnection {
-  InternetGuestConnection._(this._link, this._keys, this._peerId) {
-    _sub = _link.messages.stream.listen(_onMessage, onDone: _end);
-    _link.down.then((_) => _end());
+  InternetGuestConnection._(this._broker, this._link, this._keys, this._peerId) {
+    _attachGuestLink(_link);
   }
 
-  final InternetLink _link;
+  final InternetBroker _broker;
+  InternetLink _link;
   final InternetRoomKeys _keys;
   final String _peerId;
   final _in = StreamController<String>();
   final _replayGuard = InternetReplayGuard();
+  final _pendingOut = <String>[];
+  String? _lastHello;
   StreamSubscription<(String, Uint8List)>? _sub;
+  Timer? _presenceGrace;
+  var _closed = false;
+  var _reconnecting = false;
 
   @override
   Stream<String> get incoming => _in.stream;
+
+  void _attachGuestLink(InternetLink link) {
+    _sub?.cancel();
+    _sub = link.messages.stream.listen(_onMessage);
+    link.subscribe(_keys.toGuestTopic(_peerId));
+    link.subscribe(_keys.presenceTopic);
+    // Flush queued messages; if reconnecting, re-send the initial hello so the host pushes a fresh state resync!
+    if (_pendingOut.isNotEmpty) {
+      for (final msg in _pendingOut.toList()) {
+        _publish(msg);
+      }
+      _pendingOut.clear();
+    }
+    unawaited(
+      link.down.then((_) {
+        if (!_closed && identical(_link, link)) {
+          unawaited(_reconnectGuest());
+        }
+      }),
+    );
+  }
+
+  Future<void> _reconnectGuest() async {
+    if (_reconnecting || _closed) return;
+    _reconnecting = true;
+    const delays = [1, 2, 3, 5, 8, 12, 15, 20];
+    try {
+      for (var i = 0; i < delays.length && !_closed; i++) {
+        debugPrint('Listen together (internet) guest reconnecting (${i + 1}/${delays.length})...');
+        await Future<void>.delayed(Duration(seconds: delays[i]));
+        if (_closed) return;
+        try {
+          final fresh = await InternetLink.open(_broker, timeout: const Duration(seconds: 10));
+          if (_closed) {
+            await fresh.close();
+            return;
+          }
+          _link = fresh;
+          _attachGuestLink(fresh);
+          // Trigger immediate host state resync by re-sending hello/ping after reconnect.
+          if (_lastHello != null) {
+            _publish(_lastHello!);
+          }
+          debugPrint('Listen together (internet) guest reconnected & requested resync');
+          return;
+        } catch (e) {
+          debugPrint('Listen together (internet) guest reconnect failed: $e');
+        }
+      }
+      _end();
+    } finally {
+      _reconnecting = false;
+    }
+  }
 
   /// Joins the room [code] (a normalized 10-character code), automatically retrying transient broker delays
   /// when a room was just created. Throws [InternetUnreachable] when the broker can't be reached and
@@ -583,7 +710,7 @@ class InternetGuestConnection implements ListenGuestConnection {
       rethrow;
     }
     await sub.cancel();
-    final conn = InternetGuestConnection._(link, keys, peerId);
+    final conn = InternetGuestConnection._(broker, link, keys, peerId);
     for (final m in toMe) {
       conn._in.add(m);
     }
@@ -592,28 +719,58 @@ class InternetGuestConnection implements ListenGuestConnection {
 
   void _onMessage((String, Uint8List) event) {
     if (event.$1 == _keys.presenceTopic) {
-      // The host's goodbye (or last will): the room is closed.
-      if (event.$2.isEmpty) _end();
+      if (event.$2.isEmpty) {
+        // Grace period before closing: if the host's broker connection blipped and fired its
+        // Last Will, wait 8s for the host to reconnect and re-announce 'open' instead of dropping immediately.
+        _presenceGrace ??= Timer(const Duration(seconds: 8), _end);
+      } else {
+        final p = InternetCrypto.decrypt(_keys.key, event.$1, event.$2);
+        if (p?.message == 'open') {
+          _presenceGrace?.cancel();
+          _presenceGrace = null;
+          // Host just re-announced after a reconnect: request a fresh playback state resync.
+          if (_lastHello != null) _publish(_lastHello!);
+        }
+      }
       return;
     }
     if (event.$1 != _keys.toGuestTopic(_peerId)) return;
     final payload = InternetCrypto.decrypt(_keys.key, event.$1, event.$2, replayGuard: _replayGuard);
     if (payload == null || payload.id != _peerId || _in.isClosed) return;
+    _presenceGrace?.cancel();
+    _presenceGrace = null;
     _in.add(payload.message);
   }
 
   void _end() {
+    _closed = true;
+    _presenceGrace?.cancel();
+    _presenceGrace = null;
     if (!_in.isClosed) unawaited(_in.close());
   }
 
-  @override
-  void send(String message) {
+  void _publish(String message) {
     final topic = _keys.fromGuestTopic(_peerId);
     _link.publish(topic, InternetCrypto.encrypt(_keys.key, topic, message, id: _peerId));
   }
 
   @override
+  void send(String message) {
+    if (_closed) return;
+    // Remember the first hello message so we can re-send it to trigger an instant host resync after reconnect.
+    _lastHello ??= message;
+    if (_link.isUp) {
+      _publish(message);
+    } else {
+      _pendingOut.add(message);
+      if (_pendingOut.length > 8) _pendingOut.removeAt(0);
+    }
+  }
+
+  @override
   Future<void> close() async {
+    _closed = true;
+    _presenceGrace?.cancel();
     await _sub?.cancel();
     _end();
     await _link.close();

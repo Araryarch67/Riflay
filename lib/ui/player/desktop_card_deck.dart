@@ -1,0 +1,1304 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
+import '../../models/track.dart';
+import '../../services/language.dart';
+import '../../services/player_controller.dart';
+import '../widgets/controls.dart';
+import 'full_screen_player.dart' show ExpandedPanel, toggleExpandedPanel;
+import 'kinetic_lyrics_mode.dart';
+import 'player_parts.dart' show PlayerLike;
+
+/// Desktop Expanded Mode: Editorial tall clock at top, spatial 3D-tilted
+/// "Continue Playing" queue floating on the left, a dead-center draggable
+/// Liquid Glass 3D CoverFlow card deck with specular reflections, an optional
+/// in-stage Quick Search overlay, and a Material You floating Liquid Glass
+/// pill dock using Riflay's native [SeekBar] and [VolumeSlider] components.
+class DesktopCardDeckMode extends StatefulWidget {
+  const DesktopCardDeckMode({super.key, required this.track, required this.accent});
+
+  final Track track;
+  final Color accent;
+
+  @override
+  State<DesktopCardDeckMode> createState() => _DesktopCardDeckModeState();
+}
+
+class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTickerProviderStateMixin {
+  late final AnimationController _snap = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+  );
+  final _searchCtrl = TextEditingController();
+  final _searchFocus = FocusNode();
+  Timer? _searchDebounce;
+  List<Track> _searchResults = const [];
+  bool _searchOpen = false;
+  bool _lyricsOpen = false;
+  bool _searching = false;
+
+  double _page = 0;
+  double _animFrom = 0;
+  double _animTo = 0;
+  int _lastSyncedIndex = -1;
+  bool _dragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _snap.addListener(() {
+      if (!mounted) return;
+      final t = Curves.easeOutCubic.transform(_snap.value);
+      setState(() => _page = ui.lerpDouble(_animFrom, _animTo, t)!);
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchCtrl.dispose();
+    _searchFocus.dispose();
+    _snap.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch([bool? open]) {
+    final next = open ?? !_searchOpen;
+    if (next == _searchOpen) return;
+    setState(() {
+      _searchOpen = next;
+      if (!next) {
+        _searchCtrl.clear();
+        _searchResults = const [];
+        _searching = false;
+      }
+    });
+    if (next) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocus.requestFocus();
+      });
+    }
+  }
+
+  void _onSearchChanged(String raw, PlayerController c) {
+    _searchDebounce?.cancel();
+    final q = raw.trim();
+    if (q.isEmpty) {
+      setState(() {
+        _searchResults = const [];
+        _searching = false;
+      });
+      return;
+    }
+    // Instant local library matches first.
+    final lower = q.toLowerCase();
+    final local = [
+      for (final t in c.library)
+        if (t.title.toLowerCase().contains(lower) || t.artist.toLowerCase().contains(lower)) t,
+    ].take(8).toList();
+    setState(() {
+      _searchResults = local;
+      _searching = true;
+    });
+    _searchDebounce = Timer(const Duration(milliseconds: 280), () async {
+      try {
+        final remote = await c.ytMusic.searchSongs(q);
+        if (!mounted || _searchCtrl.text.trim() != q) return;
+        final seen = {for (final t in local) t.id};
+        final merged = [
+          ...local,
+          for (final t in remote)
+            if (seen.add(t.id)) t,
+        ].take(14).toList();
+        setState(() {
+          _searchResults = merged;
+          _searching = false;
+        });
+      } catch (_) {
+        if (mounted) setState(() => _searching = false);
+      }
+    });
+  }
+
+  List<Track> _buildDeckTracks(PlayerController c) {
+    final seen = <String>{};
+    final list = <Track>[];
+    void add(Track t) {
+      if (seen.add(t.id)) list.add(t);
+    }
+
+    if (c.queue.isNotEmpty) {
+      for (final t in c.queue) {
+        add(t);
+      }
+    }
+    add(widget.track);
+    for (final t in c.upNext.take(30)) {
+      add(t);
+    }
+    if (list.length < 5) {
+      for (final t in c.library.take(12)) {
+        add(t);
+        if (list.length >= 9) break;
+      }
+    }
+    return list;
+  }
+
+  void _animateTo(double target, {int? count}) {
+    final clamped = count != null && count > 0 ? target.clamp(0.0, (count - 1).toDouble()) : target;
+    _animFrom = _page;
+    _animTo = clamped;
+    _snap.forward(from: 0);
+  }
+
+  void _syncToTrackIndex(int targetIndex, int count) {
+    if (_dragging || targetIndex < 0 || targetIndex >= count) return;
+    if (_lastSyncedIndex == -1) {
+      _lastSyncedIndex = targetIndex;
+      _page = targetIndex.toDouble();
+      return;
+    }
+    if (targetIndex != _lastSyncedIndex) {
+      _lastSyncedIndex = targetIndex;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_dragging) _animateTo(targetIndex.toDouble(), count: count);
+      });
+    }
+  }
+
+  void _stepBy(int delta, int count) {
+    if (count <= 1) return;
+    final target = (_page.round() + delta).clamp(0, count - 1);
+    _animateTo(target.toDouble(), count: count);
+  }
+
+  void _activateTrack(PlayerController c, Track t, int index, int count) {
+    final isCurrent = t.id == widget.track.id;
+    if (isCurrent) {
+      c.togglePlay();
+      return;
+    }
+    _lastSyncedIndex = index;
+    _animateTo(index.toDouble(), count: count);
+    if (c.queue.any((q) => q.id == t.id)) {
+      c.playQueueItem(t);
+    } else {
+      c.playList([t], 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return PlayerSelect<String>(
+      select: (c) => '${c.currentTrack?.id}|${c.queue.length}|${c.upNext.take(20).map((t) => t.id).join(',')}',
+      builder: (context, _, _) {
+        final c = PlayerScope.read(context);
+        final deck = _buildDeckTracks(c);
+        final currentIndex = math.max(0, deck.indexWhere((t) => t.id == widget.track.id));
+        _syncToTrackIndex(currentIndex, deck.length);
+        final upNext = c.upNext.take(18).toList();
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth;
+            final h = constraints.maxHeight;
+            final showQueueRail = w >= 940;
+            final cardW = (math.min(w * 0.24, h * 0.34)).clamp(165.0, 240.0);
+            final cardH = cardW * 1.24;
+
+            final activeDot = _page.round().clamp(0, math.max(0, deck.length - 1));
+            final dotCount = math.min(deck.length, 9);
+
+            final visible = <int>[];
+            for (var i = 0; i < deck.length; i++) {
+              if ((i - _page).abs() <= 2.6) visible.add(i);
+            }
+            visible.sort((a, b) => (b - _page).abs().compareTo((a - _page).abs()));
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: Column(
+                children: [
+                  // 1. Tall editorial clock dead-center at top.
+                  _StageClock(accent: widget.accent, compact: h < 580),
+                  SizedBox(height: h < 580 ? 4 : 8),
+
+                  // 2. Main stage: dead-center 3D Card Deck (aligned directly under the Clock!)
+                  // with the spatial 3D Continue Playing rail floating cleanly on the left edge.
+                  Expanded(
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // Dead-center 3D Card Deck (or Quick Search overlay when open)
+                        Positioned.fill(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 260),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            child: _searchOpen
+                                ? Center(
+                                    key: const ValueKey('deck-search'),
+                                    child: _DeckQuickSearchPanel(
+                                      controller: _searchCtrl,
+                                      focusNode: _searchFocus,
+                                      results: _searchResults,
+                                      loading: _searching,
+                                      accent: widget.accent,
+                                      onChanged: (v) => _onSearchChanged(v, c),
+                                      onClose: () => _toggleSearch(false),
+                                      onPick: (t) {
+                                        _toggleSearch(false);
+                                        c.playList([t], 0);
+                                      },
+                                    ),
+                                  )
+                                : _lyricsOpen
+                                ? Padding(
+                                    key: const ValueKey('deck-lyrics-stage'),
+                                    padding: EdgeInsets.only(left: showQueueRail ? 256 : 12, right: 24),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      children: [
+                                        _LiquidGlassDeckCard(
+                                          track: widget.track,
+                                          width: (cardW * 0.90).clamp(160.0, 220.0),
+                                          accent: widget.accent,
+                                          focused: true,
+                                          tiltDelta: 0,
+                                          onTap: c.togglePlay,
+                                        ),
+                                        const SizedBox(width: 28),
+                                        Expanded(
+                                          child: KineticLyricsMode(
+                                            track: widget.track,
+                                            accent: widget.accent,
+                                            embedded: true,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : Column(
+                                    key: const ValueKey('deck-carousel'),
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: Padding(
+                                          padding: EdgeInsets.symmetric(horizontal: showQueueRail ? 230 : 0),
+                                          child: ClipRect(
+                                            child: Listener(
+                                              onPointerSignal: (event) {
+                                                if (event is PointerScrollEvent) {
+                                                  final delta = event.scrollDelta.dy != 0
+                                                      ? event.scrollDelta.dy
+                                                      : event.scrollDelta.dx;
+                                                  if (delta.abs() > 8) {
+                                                    _stepBy(delta > 0 ? 1 : -1, deck.length);
+                                                  }
+                                                }
+                                              },
+                                              child: GestureDetector(
+                                                behavior: HitTestBehavior.opaque,
+                                                onHorizontalDragStart: (_) {
+                                                  _snap.stop();
+                                                  _dragging = true;
+                                                },
+                                                onHorizontalDragUpdate: (d) {
+                                                  if (deck.length <= 1) return;
+                                                  setState(() {
+                                                    _page = (_page - d.delta.dx / (cardW * 0.72))
+                                                        .clamp(-0.35, deck.length - 0.65);
+                                                  });
+                                                },
+                                                onHorizontalDragEnd: (d) {
+                                                  _dragging = false;
+                                                  final vx = d.primaryVelocity ?? 0;
+                                                  var target = _page.round();
+                                                  if (vx < -320) {
+                                                    target = math.min(deck.length - 1, _page.floor() + 1);
+                                                  } else if (vx > 320) {
+                                                    target = math.max(0, _page.ceil() - 1);
+                                                  }
+                                                  target = target.clamp(0, math.max(0, deck.length - 1));
+                                                  _animateTo(target.toDouble(), count: deck.length);
+                                                },
+                                                onHorizontalDragCancel: () {
+                                                  _dragging = false;
+                                                  _animateTo(_page.round().toDouble(), count: deck.length);
+                                                },
+                                                child: MouseRegion(
+                                                  cursor: _dragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
+                                                  child: LayoutBuilder(
+                                                    builder: (context, box) {
+                                                      final cx = box.maxWidth / 2;
+                                                      final cy = box.maxHeight / 2;
+                                                      final stepX = cardW * 0.62;
+
+                                                      return Stack(
+                                                        clipBehavior: Clip.none,
+                                                        children: [
+                                                          for (final i in visible)
+                                                            () {
+                                                              final t = deck[i];
+                                                              final delta = i - _page;
+                                                              final absDelta = delta.abs();
+                                                              final scale = (1.0 - absDelta * 0.16).clamp(0.62, 1.0);
+                                                              final rotateY = (delta.clamp(-2.0, 2.0)) * 0.30;
+                                                              final opacity = (1.0 - absDelta * 0.19).clamp(0.38, 1.0);
+                                                              final tx =
+                                                                  delta * stepX * (1.0 - (absDelta * 0.09).clamp(0.0, 0.22));
+                                                              final ty = (absDelta.clamp(0.0, 2.0)) * 6.0;
+                                                              final isCenter = absDelta < 0.42;
+
+                                                              return Positioned(
+                                                                left: cx + tx - cardW / 2,
+                                                                top: cy + ty - cardH / 2,
+                                                                width: cardW,
+                                                                child: Transform(
+                                                                  alignment: Alignment.center,
+                                                                  transform: Matrix4.identity()
+                                                                    ..setEntry(3, 2, 0.0014)
+                                                                    ..rotateY(rotateY)
+                                                                    ..scaleByDouble(scale, scale, 1.0, 1.0),
+                                                                  child: Opacity(
+                                                                    opacity: opacity,
+                                                                    child: _LiquidGlassDeckCard(
+                                                                      track: t,
+                                                                      width: cardW,
+                                                                      accent: widget.accent,
+                                                                      focused: isCenter,
+                                                                      tiltDelta: delta,
+                                                                      onTap: () => _activateTrack(c, t, i, deck.length),
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              );
+                                                            }(),
+                                                        ],
+                                                      );
+                                                    },
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      // Pagination dots dead-center below the deck (Search lives cleanly inside the capsule dock).
+                                      if (dotCount > 1) ...[
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            for (var d = 0; d < dotCount; d++)
+                                              AnimatedContainer(
+                                                duration: const Duration(milliseconds: 220),
+                                                margin: const EdgeInsets.symmetric(horizontal: 4),
+                                                width: d == (activeDot % dotCount) ? 16 : 6,
+                                                height: 6,
+                                                decoration: BoxDecoration(
+                                                  borderRadius: BorderRadius.circular(3),
+                                                  color: (d == (activeDot % dotCount) ? cs.primary : cs.onSurface)
+                                                      .withValues(alpha: d == (activeDot % dotCount) ? 0.96 : 0.28),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                          ),
+                        ),
+
+                        // Floating spatial 3D Continue Playing rail on the left edge (does not shift the center!).
+                        if (showQueueRail)
+                          Positioned(
+                            left: 0,
+                            top: 8,
+                            bottom: 8,
+                            width: 236,
+                            child: Transform(
+                              alignment: Alignment.centerLeft,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.0012)
+                                ..rotateY(-0.16),
+                              child: _ContinuePlayingRail(
+                                current: widget.track,
+                                upNext: upNext,
+                                accent: widget.accent,
+                                onSelect: (t) {
+                                  final idx = deck.indexWhere((d) => d.id == t.id);
+                                  _activateTrack(c, t, idx >= 0 ? idx : currentIndex, deck.length);
+                                },
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // 3. Dedicated Material You Floating Liquid Glass Pill Dock using Riflay's real SeekBar & VolumeSlider.
+                  _FloatingGlassPillDock(
+                    track: widget.track,
+                    accent: widget.accent,
+                    maxWidth: w,
+                    searchOpen: _searchOpen,
+                    lyricsOpen: _lyricsOpen,
+                    onToggleSearch: () => _toggleSearch(),
+                    onToggleLyrics: () => setState(() {
+                      _lyricsOpen = !_lyricsOpen;
+                      if (_lyricsOpen) _searchOpen = false;
+                    }),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Frosted Material You Quick Search panel floating right inside the Card Deck stage.
+class _DeckQuickSearchPanel extends StatelessWidget {
+  const _DeckQuickSearchPanel({
+    required this.controller,
+    required this.focusNode,
+    required this.results,
+    required this.loading,
+    required this.accent,
+    required this.onChanged,
+    required this.onClose,
+    required this.onPick,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final List<Track> results;
+  final bool loading;
+  final Color accent;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClose;
+  final ValueChanged<Track> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 640, maxHeight: 340),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: Material(
+            color: cs.surfaceContainerHigh.withValues(alpha: 0.78),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.35)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          onChanged: onChanged,
+                          style: TextStyle(color: cs.onSurface, fontSize: 15),
+                          decoration: InputDecoration(
+                            hintText: 'Search songs or artists...',
+                            hintStyle: TextStyle(color: cs.onSurfaceVariant),
+                            prefixIcon: Icon(Icons.search_rounded, color: cs.primary),
+                            filled: true,
+                            fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.65),
+                            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                            border: const OutlineInputBorder(
+                              borderRadius: BorderRadius.all(Radius.circular(500)),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filledTonal(
+                        tooltip: tr.close,
+                        onPressed: onClose,
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (loading && results.isEmpty)
+                    const Expanded(child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)))
+                  else if (results.isEmpty)
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          controller.text.trim().isEmpty
+                              ? 'Type to search local & YouTube Music'
+                              : 'No matching tracks found',
+                          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13.5),
+                        ),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: results.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (context, i) {
+                          final t = results[i];
+                          return SizedBox(
+                            width: 132,
+                            child: Material(
+                              color: cs.surfaceContainerLow.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(18),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () => onPick(t),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      AspectRatio(
+                                        aspectRatio: 1,
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(12),
+                                          child: Artwork(track: t, size: 116, radius: 12),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        t.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: cs.onSurface,
+                                        ),
+                                      ),
+                                      Text(
+                                        t.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Liquid Glass 3D card with frosted blur, dynamic specular light streak,
+/// and Material You tonal accent tint.
+class _LiquidGlassDeckCard extends StatefulWidget {
+  const _LiquidGlassDeckCard({
+    required this.track,
+    required this.width,
+    required this.accent,
+    required this.focused,
+    required this.tiltDelta,
+    required this.onTap,
+  });
+
+  final Track track;
+  final double width;
+  final Color accent;
+  final bool focused;
+  final double tiltDelta;
+  final VoidCallback onTap;
+
+  @override
+  State<_LiquidGlassDeckCard> createState() => _LiquidGlassDeckCardState();
+}
+
+class _LiquidGlassDeckCardState extends State<_LiquidGlassDeckCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final glassFill = Color.lerp(
+      cs.surfaceContainerHigh,
+      widget.accent,
+      widget.focused ? 0.28 : 0.16,
+    )!.withValues(alpha: widget.focused ? 0.64 : 0.48);
+
+    final sheenShift = (widget.tiltDelta * 0.22).clamp(-0.6, 0.6);
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedScale(
+        scale: _hovered ? 1.03 : 1.0,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            width: widget.width,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: widget.focused ? 0.54 : 0.34),
+                  blurRadius: widget.focused ? 36 : 20,
+                  offset: const Offset(0, 16),
+                ),
+                if (widget.focused)
+                  BoxShadow(
+                    color: widget.accent.withValues(alpha: 0.24),
+                    blurRadius: 32,
+                    spreadRadius: 1,
+                  ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                child: Stack(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: glassFill,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: widget.focused ? 0.36 : 0.18),
+                          width: widget.focused ? 1.5 : 1.0,
+                        ),
+                        gradient: LinearGradient(
+                          begin: Alignment(-0.9 + sheenShift, -1.0),
+                          end: Alignment(0.9 + sheenShift, 1.0),
+                          colors: [
+                            Colors.white.withValues(alpha: widget.focused ? 0.22 : 0.12),
+                            glassFill,
+                            Color.lerp(glassFill, widget.accent, 0.20)!.withValues(alpha: 0.64),
+                          ],
+                          stops: const [0.0, 0.42, 1.0],
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(7, 7, 7, 0),
+                            child: AspectRatio(
+                              aspectRatio: 1,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(18),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Artwork(track: widget.track, size: widget.width - 14, radius: 18),
+                                    IgnorePointer(
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment(-1.1 + sheenShift, -1.0),
+                                            end: Alignment(0.6 + sheenShift, 0.8),
+                                            colors: [
+                                              Colors.white.withValues(alpha: widget.focused ? 0.24 : 0.14),
+                                              Colors.white.withValues(alpha: 0.04),
+                                              Colors.transparent,
+                                              Colors.white.withValues(alpha: widget.focused ? 0.08 : 0.03),
+                                            ],
+                                            stops: const [0.0, 0.26, 0.62, 1.0],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.2,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  widget.track.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.white.withValues(alpha: 0.76),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      left: 18,
+                      right: 18,
+                      top: 0,
+                      height: 1.5,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.transparent,
+                                Colors.white.withValues(alpha: widget.focused ? 0.65 : 0.30),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dedicated Material You Floating Liquid Glass Pill Dock Player for the Expanded Card Deck stage.
+/// Uses Riflay's native [SeekBar] and [VolumeSlider] so it obeys all Settings shapes & works reliably!
+class _FloatingGlassPillDock extends StatelessWidget {
+  const _FloatingGlassPillDock({
+    required this.track,
+    required this.accent,
+    required this.maxWidth,
+    required this.searchOpen,
+    required this.lyricsOpen,
+    required this.onToggleSearch,
+    required this.onToggleLyrics,
+  });
+
+  final Track track;
+  final Color accent;
+  final double maxWidth;
+  final bool searchOpen;
+  final bool lyricsOpen;
+  final VoidCallback onToggleSearch;
+  final VoidCallback onToggleLyrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PlayerScope.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final compactDock = maxWidth < 680;
+    final showVolume = maxWidth >= 560;
+    final dockBg = Color.lerp(cs.surfaceContainerHighest, cs.primaryContainer, 0.16)!.withValues(alpha: 0.52);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: math.min(760.0, maxWidth)),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.38),
+              blurRadius: 28,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+            child: Material(
+              color: dockBg,
+              shape: StadiumBorder(
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.18), width: 1.0),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: PlayerSelect<({bool playing, bool loading, bool hasQueue, bool hasNext, bool shuffle})>(
+                  select: (p) => (
+                    playing: p.isPlaying,
+                    loading: p.isBuffering && p.showsPlaying,
+                    hasQueue: p.queue.isNotEmpty,
+                    hasNext: p.hasNext,
+                    shuffle: p.shuffle,
+                  ),
+                  builder: (context, t, _) => Row(
+                    children: [
+                      // Transport cluster inside a subtle tonal pill group
+                      IconButton(
+                        tooltip: tr.previous,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: t.hasQueue ? c.previous : null,
+                        icon: Icon(Icons.skip_previous_rounded, color: cs.onSurface, size: 22),
+                      ),
+                      Material(
+                        color: cs.primary,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: c.togglePlay,
+                          child: SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: Center(
+                              child: t.loading
+                                  ? SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
+                                    )
+                                  : Icon(
+                                      t.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                      color: cs.onPrimary,
+                                      size: 24,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: tr.next,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: t.hasNext ? c.next : null,
+                        icon: Icon(Icons.skip_next_rounded, color: cs.onSurface, size: 22),
+                      ),
+                      if (!compactDock)
+                        IconButton(
+                          tooltip: 'Shuffle',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: c.toggleShuffle,
+                          icon: Icon(
+                            Icons.shuffle_rounded,
+                            color: t.shuffle ? cs.primary : cs.onSurfaceVariant.withValues(alpha: 0.75),
+                            size: 18,
+                          ),
+                        ),
+                      const SizedBox(width: 8),
+                      // Center: Sleek single-pill track capsule with integrated SeekBar (compact, no bulky footer)
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(8, 5, 12, 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: Row(
+                            children: [
+                              Artwork(track: track, size: 36, radius: 10),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            track.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: cs.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            track.artist,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 1),
+                                    const SeekBar(desktopPlayer: true, inline: true, compact: true),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      if (track.isRemote && c.ytMusic.canEdit)
+                        PlayerLike(
+                          track: track,
+                          builder: (context, liked, toggle) => IconButton(
+                            tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: toggle,
+                            icon: Icon(
+                              liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              color: liked ? cs.primary : cs.onSurfaceVariant,
+                              size: 19,
+                            ),
+                          ),
+                        ),
+                      IconButton(
+                        tooltip: tr.navSearch,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onToggleSearch,
+                        style: searchOpen
+                            ? IconButton.styleFrom(backgroundColor: cs.primaryContainer)
+                            : null,
+                        icon: Icon(
+                          Icons.search_rounded,
+                          color: searchOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                          size: 19,
+                        ),
+                      ),
+                      if (!compactDock) ...[
+                        IconButton(
+                          tooltip: tr.lyrics,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: onToggleLyrics,
+                          style: lyricsOpen
+                              ? IconButton.styleFrom(backgroundColor: cs.primaryContainer)
+                              : null,
+                          icon: Icon(
+                            Icons.lyrics_outlined,
+                            color: lyricsOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                            size: 19,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: tr.equalizer,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => toggleExpandedPanel(ExpandedPanel.equalizer),
+                          icon: Icon(Icons.tune_rounded, color: cs.onSurfaceVariant, size: 19),
+                        ),
+                      ],
+                      if (showVolume)
+                        Transform.scale(
+                          scale: 0.86,
+                          alignment: Alignment.centerRight,
+                          child: const VolumeSlider(),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StageClock extends StatefulWidget {
+  const _StageClock({required this.accent, required this.compact});
+
+  final Color accent;
+  final bool compact;
+
+  @override
+  State<_StageClock> createState() => _StageClockState();
+}
+
+class _StageClockState extends State<_StageClock> {
+  Timer? _timer;
+  DateTime _now = DateTime.now();
+
+  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  @override
+  void initState() {
+    super.initState();
+    if (WidgetsBinding.instance is WidgetsFlutterBinding) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        final next = DateTime.now();
+        if (mounted && next.minute != _now.minute) {
+          setState(() => _now = next);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = Color.lerp(Colors.white, widget.accent, 0.42)!;
+    final dateStr = '${_weekdays[_now.weekday - 1]} ${_months[_now.month - 1]} ${_now.day}';
+    final timeStr = '${_now.hour}:${_now.minute.toString().padLeft(2, '0')}';
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          dateStr,
+          style: TextStyle(
+            fontSize: widget.compact ? 11 : 12.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.5,
+            color: tint.withValues(alpha: 0.80),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(0.72, 1.24, 1.0),
+          child: Text(
+            timeStr,
+            style: TextStyle(
+              fontSize: widget.compact ? 54 : 80,
+              height: 0.94,
+              fontWeight: FontWeight.w400,
+              letterSpacing: -2.0,
+              color: tint.withValues(alpha: 0.92),
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ContinuePlayingRail extends StatelessWidget {
+  const _ContinuePlayingRail({
+    required this.current,
+    required this.upNext,
+    required this.accent,
+    required this.onSelect,
+  });
+
+  final Track current;
+  final List<Track> upNext;
+  final Color accent;
+  final ValueChanged<Track> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final pillTint = Color.lerp(cs.surfaceContainerHigh, cs.primaryContainer, 0.34)!.withValues(alpha: 0.56);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 8, bottom: 10),
+          child: Row(
+            children: [
+              Artwork(track: current, size: 28, radius: 7),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Continue Playing',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white.withValues(alpha: 0.94),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: Colors.white.withValues(alpha: 0.65)),
+                      ],
+                    ),
+                    Text(
+                      tr.upNext,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white.withValues(alpha: 0.58),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              decoration: BoxDecoration(
+                color: pillTint,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.24), width: 1.1),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => onSelect(current),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    child: Row(
+                      children: [
+                        Artwork(track: current, size: 38, radius: 8),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                current.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                current.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white.withValues(alpha: 0.78),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(Icons.bar_chart_rounded, size: 17, color: accent),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Flexible(
+          child: ShaderMask(
+            shaderCallback: (rect) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.white, Colors.white, Colors.transparent],
+              stops: [0.0, 0.82, 1.0],
+            ).createShader(rect),
+            blendMode: BlendMode.dstIn,
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(top: 2, bottom: 20),
+              itemCount: upNext.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 2),
+              itemBuilder: (context, i) {
+                final t = upNext[i];
+                return Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    hoverColor: Colors.white.withValues(alpha: 0.08),
+                    onTap: () => onSelect(t),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      child: Row(
+                        children: [
+                          Artwork(track: t, size: 32, radius: 7),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  t.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white.withValues(alpha: 0.86),
+                                  ),
+                                ),
+                                Text(
+                                  t.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white.withValues(alpha: 0.54),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

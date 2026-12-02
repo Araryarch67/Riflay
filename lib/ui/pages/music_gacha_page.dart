@@ -32,7 +32,8 @@ class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStat
   late final _random = widget.random ?? math.Random.secure();
   late final _hop = AnimationController(vsync: this, duration: const Duration(milliseconds: 240));
   late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
-  final _drawnIds = <String>{};
+  final _drawnIds = <String>[];
+  final _recentArtists = <String>[];
   var _position = 0;
   var _hopFrom = 0;
   var _dice = (1, 1);
@@ -66,6 +67,10 @@ class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStat
     super.initState();
     SharedPreferences.getInstance().then((prefs) {
       final saved = prefs.getInt(MusicGachaPage.positionKey) ?? 0;
+      final recent = prefs.getStringList('gacha.recentIds');
+      if (recent != null && _drawnIds.isEmpty) {
+        _drawnIds.addAll(recent.take(40));
+      }
       if (mounted && !_busy) setState(() => _position = saved % MusicGacha.board.length);
     });
   }
@@ -112,18 +117,34 @@ class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStat
     }
     unawaited(SharedPreferences.getInstance().then((p) => p.setInt(MusicGachaPage.positionKey, _position)));
     final history = PlayHistory.instance;
-    if (_drawnIds.length >= pool.length) _drawnIds.clear();
+    // Rolling window instead of full clear so the very next roll never repeats the song just drawn.
+    final maxExclude = math.min(40, math.max(1, pool.length - 1));
+    while (_drawnIds.length > maxExclude) {
+      _drawnIds.removeAt(0);
+    }
+    final shuffledPool = List.of(pool)..shuffle(_random);
     final outcome = MusicGacha.draw(
       MusicGacha.board[_position].kind,
-      pool,
+      shuffledPool,
       _random,
       playsOf: history.playsOf,
       lastPlayedSec: history.lastPlayedSec,
-      excludeIds: _drawnIds,
+      excludeIds: _drawnIds.toSet(),
+      excludeArtists: _recentArtists.toSet(),
     );
     for (final t in outcome.tracks) {
+      _drawnIds.remove(t.id);
       _drawnIds.add(t.id);
+      final artist = (t.artists.firstOrNull ?? '').trim().toLowerCase();
+      if (artist.isNotEmpty) {
+        _recentArtists.remove(artist);
+        _recentArtists.add(artist);
+        if (_recentArtists.length > 8) _recentArtists.removeAt(0);
+      }
     }
+    unawaited(
+      SharedPreferences.getInstance().then((p) => p.setStringList('gacha.recentIds', _drawnIds.take(40).toList())),
+    );
     setState(() {
       _busy = false;
       _outcome = outcome;

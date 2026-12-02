@@ -11,9 +11,10 @@ import '../../theme.dart';
 Future<String?> showHumSearchSheet(BuildContext context) {
   return showModalBottomSheet<String>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: AppColors.elevated,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (_) => const _HumSearchSheet(),
   );

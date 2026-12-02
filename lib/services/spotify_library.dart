@@ -89,13 +89,27 @@ class SpotifyLibraryClient {
     if (_ownsClient) _http.close();
   }
 
-  /// The account's display name, or null when it can't be read.
-  Future<String?> profileName() async {
+  /// The account's display name and avatar photo URL, or nulls when they can't be read.
+  Future<({String? name, String? avatarUrl})> profileInfo() async {
     final data = await _query('profileAttributes', const {}, optional: true);
-    if (data == null) return null;
-    final name = _at(data, const ['data', 'me', 'profile', 'name']);
-    return name is String && name.trim().isNotEmpty ? name.trim() : null;
+    if (data == null) return (name: null, avatarUrl: null);
+    final rawName = _at(data, const ['data', 'me', 'profile', 'name']);
+    final name = rawName is String && rawName.trim().isNotEmpty ? rawName.trim() : null;
+    String? avatarUrl;
+    final sources = _at(data, const ['data', 'me', 'profile', 'avatar', 'sources']);
+    if (sources is List && sources.isNotEmpty) {
+      for (final s in sources) {
+        if (s is Map && s['url'] is String && (s['url'] as String).isNotEmpty) {
+          avatarUrl = s['url'] as String;
+          break;
+        }
+      }
+    }
+    return (name: name, avatarUrl: avatarUrl);
   }
+
+  /// The account's display name, or null when it can't be read.
+  Future<String?> profileName() async => (await profileInfo()).name;
 
   /// Liked Songs first, then the playlists (folders are flattened away).
   Future<List<SpotifyItem>> playlists() async {

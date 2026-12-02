@@ -10,7 +10,7 @@ import '../../services/language.dart';
 import '../widgets/app_dialog.dart';
 
 /// Settings › Look & feel › Now Playing › Presets: separated into Media Player Presets (Now Playing only,
-/// inspired by Mochy & audiophile players) and App & Theme Presets (whole app look).
+/// signature Riflay editorial & audiophile styles) and App & Theme Presets (whole app look).
 class PlayerPresetsPage extends StatefulWidget {
   const PlayerPresetsPage({super.key, this.initialTab = 0});
 
@@ -435,6 +435,13 @@ class PresetSchematic extends StatelessWidget {
           ),
         ),
       ),
+      PlayerCover.arcWave => SizedBox(
+        height: 56,
+        child: CustomPaint(
+          size: const Size(double.infinity, 56),
+          painter: _ArcWaveMiniPainter(art: art, line: line, soft: soft),
+        ),
+      ),
       PlayerCover.clock => SizedBox(
         height: 52,
         child: Center(
@@ -582,4 +589,52 @@ class PresetSchematic extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ArcWaveMiniPainter extends CustomPainter {
+  const _ArcWaveMiniPainter({required this.art, required this.line, required this.soft});
+
+  final Color art;
+  final Color line;
+  final Color soft;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cover = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w, h * 0.44)
+      ..quadraticBezierTo(w * 0.58, h * 0.78, 0, h * 0.72)
+      ..close();
+    canvas.drawPath(cover, Paint()..color = art);
+
+    final track = Path()
+      ..moveTo(w * 0.08, h * 0.84)
+      ..quadraticBezierTo(w * 0.58, h * 0.90, w * 0.94, h * 0.56);
+    canvas.drawPath(
+      track,
+      Paint()
+        ..color = soft
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round,
+    );
+    final metrics = track.computeMetrics().toList();
+    if (metrics.isNotEmpty) {
+      final active = metrics.first.extractPath(0, metrics.first.length * 0.48);
+      canvas.drawPath(
+        active,
+        Paint()
+          ..color = line
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ArcWaveMiniPainter old) => old.art != art || old.line != line || old.soft != soft;
 }

@@ -2313,6 +2313,8 @@ class PlayerController extends ChangeNotifier {
     autoScanning.value = true;
     try {
       final watched = FolderWatch.instance.folders;
+      final hidden = FolderWatch.instance.hiddenFolders;
+      final onlyWatched = FolderWatch.instance.autoScanOnlyWatched;
       final scan = await inBackground(
         () => _walkPermittedMusicDirs(
           isAndroid: Host.isAndroid,
@@ -2320,6 +2322,8 @@ class PlayerController extends ChangeNotifier {
           isWindows: Host.isWindows,
           homeDir: Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'],
           watchedFolders: watched,
+          hiddenFolders: hidden,
+          onlyWatched: onlyWatched,
         ),
       );
       final tracks = [for (final path in scan.audioPaths) Track.fromUri(Uri.file(path))];
@@ -2375,11 +2379,19 @@ class PlayerController extends ChangeNotifier {
     required bool isWindows,
     required String? homeDir,
     required List<String> watchedFolders,
+    List<String> hiddenFolders = const [],
+    bool onlyWatched = false,
   }) {
     final candidates = <String>{};
     final looseFiles = <String>[];
 
+    bool isHiddenDir(String path) {
+      final norm = p.normalize(path);
+      return hiddenFolders.any((h) => p.equals(h, norm) || p.isWithin(h, norm));
+    }
+
     void addIfReadable(String path) {
+      if (isHiddenDir(path)) return;
       try {
         final d = Directory(path);
         if (d.existsSync()) candidates.add(p.normalize(d.path));
@@ -2392,7 +2404,8 @@ class PlayerController extends ChangeNotifier {
       addIfReadable(w);
     }
 
-    if (isAndroid) {
+    if (!onlyWatched) {
+      if (isAndroid) {
       final storageRoots = <String>['/storage/emulated/0'];
       try {
         final storage = Directory('/storage');
@@ -2432,8 +2445,9 @@ class PlayerController extends ChangeNotifier {
     } else if (!isIOS && homeDir != null && homeDir.isNotEmpty) {
       addIfReadable(p.join(homeDir, 'Music'));
       addIfReadable(p.join(homeDir, 'Downloads'));
-      if (isWindows) {
-        addIfReadable(p.join(homeDir, 'OneDrive', 'Music'));
+        if (isWindows) {
+          addIfReadable(p.join(homeDir, 'OneDrive', 'Music'));
+        }
       }
     }
 
@@ -2482,7 +2496,7 @@ class PlayerController extends ChangeNotifier {
           if (isIgnoredPath(e.path, root: root)) continue;
           if (e is Directory) {
             final name = p.basename(e.path).toLowerCase();
-            if (_autoScanSkipDirs.contains(name)) continue;
+            if (_autoScanSkipDirs.contains(name) || isHiddenDir(e.path)) continue;
             pending.add(e);
           } else if (e is File && isLibraryFile(e.path)) {
             recordFile(e.path);

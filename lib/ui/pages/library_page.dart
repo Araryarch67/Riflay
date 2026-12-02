@@ -261,33 +261,39 @@ class _LibraryListState extends State<LibraryList> {
             key: 'spotify:${sp.uri}',
             title: sp.name,
             online: true,
-            row: (action) => _SimpleRow(
-              collapsed: widget.collapsed,
-              art: sp.imageUrl != null && sp.imageUrl!.isNotEmpty
-                  ? Artwork(
-                      track: Track(
-                        id: 'spcover:${sp.uri}',
-                        uri: Uri.parse('https://open.spotify.com'),
-                        title: sp.name,
-                        artist: sp.subtitle ?? 'Spotify',
-                        artworkUrl: sp.imageUrl,
+            row: (action) {
+              final spCoverKey = PlaylistCovers.remoteKey('spotify:${sp.uri}');
+              final customPic = PlaylistCovers.instance.coverOf(spCoverKey);
+              final hasArt = customPic != null || (sp.imageUrl != null && sp.imageUrl!.isNotEmpty);
+              return _SimpleRow(
+                collapsed: widget.collapsed,
+                art: hasArt
+                    ? Artwork(
+                        track: customPic ??
+                            Track(
+                              id: 'spcover:${sp.uri}',
+                              uri: Uri.parse('https://open.spotify.com'),
+                              title: sp.name,
+                              artist: sp.subtitle ?? 'Spotify',
+                              artworkUrl: sp.imageUrl,
+                            ),
+                        size: useGrid && !editing ? null : 48,
+                      )
+                    : _IconArt(
+                        sp.kind == SpotifyItemKind.liked ? Icons.favorite_rounded : Icons.queue_music_rounded,
+                        grid: useGrid && !editing,
                       ),
-                      size: useGrid && !editing ? null : 48,
-                    )
-                  : _IconArt(
-                      sp.kind == SpotifyItemKind.liked ? Icons.favorite_rounded : Icons.queue_music_rounded,
-                      grid: useGrid && !editing,
-                    ),
-              title: sp.name,
-              subtitle: (sp.count ?? 0) > 0
-                  ? '${tr.playlist} • Spotify • ${tr.songsCount(sp.count!)}'
-                  : '${tr.playlist} • Spotify',
-              online: true,
-              location: 'spotify:${sp.uri}',
-              onTap: () => openSpotifyCollection(context, SpotifyAccount.instance, sp),
-              action: action,
-              grid: useGrid && !editing,
-            ),
+                title: sp.name,
+                subtitle: (sp.count ?? 0) > 0
+                    ? '${tr.playlist} • Spotify • ${tr.songsCount(sp.count!)}'
+                    : '${tr.playlist} • Spotify',
+                online: true,
+                location: 'spotify:${sp.uri}',
+                onTap: () => openSpotifyCollection(context, SpotifyAccount.instance, sp),
+                action: action,
+                grid: useGrid && !editing,
+              );
+            },
           ),
       ];
       playlistCount = entries.length;

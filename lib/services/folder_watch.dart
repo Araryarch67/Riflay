@@ -350,6 +350,8 @@ class FolderWatch extends ChangeNotifier with WidgetsBindingObserver {
   static const _enabledKey = 'library.keepUpToDate.v1';
   static const _foldersKey = 'library.folders.v1';
   static const _excludedKey = 'library.excluded.v1';
+  static const _hiddenFoldersKey = 'library.hiddenFolders.v1';
+  static const _autoScanOnlyWatchedKey = 'library.autoScanOnlyWatched.v1';
   static const _playlistsKey = 'library.folderPlaylists.v1';
 
   static const phoneInterval = Duration(minutes: 10);
@@ -363,7 +365,9 @@ class FolderWatch extends ChangeNotifier with WidgetsBindingObserver {
 
   PlayerController? _c;
   bool _enabled = true;
+  bool _autoScanOnlyWatched = false;
   List<String> _folders = [];
+  List<String> _hiddenFolders = [];
   List<String> _playlists = [];
   final Set<String> _excluded = {};
   final Map<String, FolderSnapshot> _previous = {};
@@ -381,6 +385,52 @@ class FolderWatch extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The music folders being kept up to date.
   List<String> get folders => List.unmodifiable(_folders);
+
+  /// Folders hidden/excluded by the user so auto-scan and library sync skip them.
+  List<String> get hiddenFolders => List.unmodifiable(_hiddenFolders);
+
+  /// When true, Auto Scan only scans folders explicitly added in [folders] instead of crawling the whole device.
+  bool get autoScanOnlyWatched => _autoScanOnlyWatched;
+
+  bool isFolderHidden(String dir) {
+    final norm = p.normalize(dir);
+    return _hiddenFolders.any((h) => p.equals(h, norm) || p.isWithin(h, norm));
+  }
+
+  Future<void> setAutoScanOnlyWatched(bool on) async {
+    _autoScanOnlyWatched = on;
+    (await SharedPreferences.getInstance()).setBool(_autoScanOnlyWatchedKey, on);
+    notifyListeners();
+  }
+
+  /// Hides [dir] from auto-scan, stops watching it, and removes any existing local songs inside [dir] from the library.
+  Future<void> hideFolder(String dir, {bool removeExistingTracks = true}) async {
+    final clean = p.normalize(dir);
+    if (!_hiddenFolders.any((h) => p.equals(h, clean))) {
+      _hiddenFolders = [..._hiddenFolders, clean];
+      (await SharedPreferences.getInstance()).setStringList(_hiddenFoldersKey, _hiddenFolders);
+    }
+    await forget(clean);
+    final c = _c;
+    if (removeExistingTracks && c != null) {
+      final toRemove = <String>[
+        for (final t in c.library)
+          if (t.path != null && !t.isRemote && (p.equals(clean, t.path!) || p.isWithin(clean, t.path!))) t.id,
+      ];
+      if (toRemove.isNotEmpty) {
+        await c.applyFolderChanges(FolderPlan(removedIds: toRemove.toSet()));
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Restores a previously hidden folder so it can be scanned or added again.
+  Future<void> unhideFolder(String dir) async {
+    final clean = p.normalize(dir);
+    _hiddenFolders = _hiddenFolders.where((h) => !p.equals(h, clean)).toList();
+    (await SharedPreferences.getInstance()).setStringList(_hiddenFoldersKey, _hiddenFolders);
+    notifyListeners();
+  }
 
   /// The music folders that are also playlists (Playlists), in the order they were made playlists. A folder
   /// playlist holds no songs of its own: it is the folder's songs right now (`PlayerController.folderPlaylists`).
@@ -431,6 +481,8 @@ class FolderWatch extends ChangeNotifier with WidgetsBindingObserver {
       playlists = [for (final f in playlists) moved[f] ?? f];
     }
     w._folders = folders;
+    w._hiddenFolders = prefs.getStringList(_hiddenFoldersKey) ?? const [];
+    w._autoScanOnlyWatched = prefs.getBool(_autoScanOnlyWatchedKey) ?? false;
     w._playlists = playlists;
     w._excluded
       ..clear()

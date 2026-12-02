@@ -32,6 +32,7 @@ class SpotifyAccount extends ChangeNotifier {
 
   SpotifySession? _session;
   String? _name;
+  String? _avatarUrl;
   Future<void>? _loading;
   Future<SpotifySession>? _refreshing;
   SpotifyLibraryClient? _client;
@@ -76,6 +77,9 @@ class SpotifyAccount extends ChangeNotifier {
   /// The Spotify display name; null when unknown.
   String? get name => _name;
 
+  /// The Spotify profile photo URL; null when unknown or not set.
+  String? get avatarUrl => _avatarUrl;
+
   /// Reads the saved session once. Never throws.
   Future<void> load() => _loading ??= _load();
 
@@ -89,6 +93,7 @@ class SpotifyAccount extends ChangeNotifier {
           if (s.cookies.isNotEmpty) {
             _session = s;
             _name = json['name'] as String?;
+            _avatarUrl = json['avatarUrl'] as String?;
           }
         }
       }
@@ -108,6 +113,29 @@ class SpotifyAccount extends ChangeNotifier {
       debugPrint('Spotify: import list not read: $e');
     }
     notifyListeners();
+    if (_session != null && (_avatarUrl == null || _name == null)) {
+      unawaited(_refreshProfile());
+    }
+  }
+
+  Future<void> _refreshProfile() async {
+    try {
+      final info = await client.profileInfo();
+      if (!isSignedIn) return;
+      var changed = false;
+      if (info.name != null && info.name != _name) {
+        _name = info.name;
+        changed = true;
+      }
+      if (info.avatarUrl != null && info.avatarUrl != _avatarUrl) {
+        _avatarUrl = info.avatarUrl;
+        changed = true;
+      }
+      if (changed) {
+        await _save();
+        notifyListeners();
+      }
+    } catch (_) {}
   }
 
   Future<void> _save() async {
@@ -115,7 +143,11 @@ class SpotifyAccount extends ChangeNotifier {
       final file = await PrivateFiles.file(_file);
       await PrivateFiles.write(
         file,
-        jsonEncode({if (_session != null) 'session': _session!.toJson(), 'name': _name}),
+        jsonEncode({
+          if (_session != null) 'session': _session!.toJson(),
+          'name': _name,
+          'avatarUrl': _avatarUrl,
+        }),
         secret: true,
       );
     } catch (e) {
@@ -160,13 +192,16 @@ class SpotifyAccount extends ChangeNotifier {
   Future<void> _adopt(SpotifySession session) async {
     _session = session;
     _name = null;
+    _avatarUrl = null;
     _library = null;
     _client?.close();
     _client = null;
     try {
-      _name = await client.profileName();
+      final info = await client.profileInfo();
+      _name = info.name;
+      _avatarUrl = info.avatarUrl;
     } catch (e) {
-      debugPrint('Spotify: name not read: $e');
+      debugPrint('Spotify: profile not read: $e');
     }
     await _save();
     unawaited(refreshLibrary(force: true));
@@ -177,6 +212,7 @@ class SpotifyAccount extends ChangeNotifier {
   Future<void> signOut({String? reason}) async {
     _session = null;
     _name = null;
+    _avatarUrl = null;
     _library = null;
     _imported = {};
     _client?.close();

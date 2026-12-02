@@ -405,6 +405,10 @@ enum PlayerCover {
   /// Tilted Polaroid instant-photo frame with song title caption.
   polaroid,
 
+  /// Full-bleed top artwork with a sweeping diagonal curved cut, arc seek bar,
+  /// live synced lyrics, and right-edge vertical Material You transport pills.
+  arcWave,
+
   /// A desk clock where the cover was.
   clock;
 
@@ -417,6 +421,7 @@ enum PlayerCover {
     cassette => 'Cassette',
     cd => 'CD Disc',
     polaroid => 'Polaroid',
+    arcWave => 'Crescent',
     clock => tr.modeAmbient,
   };
 }

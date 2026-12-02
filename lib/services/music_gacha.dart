@@ -96,7 +96,7 @@ abstract final class MusicGacha {
   static const long = Duration(minutes: 6);
 
   /// What landing on [kind] draws from [library]. [playsOf] and [lastPlayedSec] read the listening history.
-  /// [excludeIds] avoids repeating recently drawn songs until the pool is exhausted.
+  /// [excludeIds] and [excludeArtists] avoid repeating recently drawn songs/artists until the pool is exhausted.
   static GachaOutcome draw(
     GachaSpaceKind kind,
     List<Track> library,
@@ -105,20 +105,32 @@ abstract final class MusicGacha {
     int? Function(String id)? lastPlayedSec,
     DateTime? now,
     Set<String> excludeIds = const {},
+    Set<String> excludeArtists = const {},
   }) {
     if (kind == GachaSpaceKind.start) return const GachaOutcome(space: GachaSpaceKind.start, rollAgain: true);
     if (library.isEmpty) return GachaOutcome(space: kind);
     List<Track> fresh(List<Track> pool) {
-      if (excludeIds.isEmpty) return pool;
-      final f = [
+      if (excludeIds.isEmpty && excludeArtists.isEmpty) return pool;
+      final both = [
+        for (final t in pool)
+          if (!excludeIds.contains(t.id) &&
+              !excludeArtists.contains((t.artists.firstOrNull ?? '').trim().toLowerCase()))
+            t,
+      ];
+      if (both.isNotEmpty) return both;
+      final byId = [
         for (final t in pool)
           if (!excludeIds.contains(t.id)) t,
       ];
-      return f.isNotEmpty ? f : pool;
+      return byId.isNotEmpty ? byId : pool;
     }
 
     T pick<T>(List<T> list) => list[random.nextInt(list.length)];
-    Track pickTrack(List<Track> pool) => pick(fresh(pool));
+    Track pickTrack(List<Track> pool) {
+      final f = List.of(fresh(pool))..shuffle(random);
+      return pick(f);
+    }
+
     GachaOutcome one(List<Track> pool) => pool.isEmpty
         ? GachaOutcome(space: kind, tracks: [pickTrack(library)], fallback: true)
         : GachaOutcome(space: kind, tracks: [pickTrack(pool)]);
@@ -147,7 +159,7 @@ abstract final class MusicGacha {
           for (final t in library)
             if ((playsOf?.call(t.id) ?? 0) > 0) t,
         ]..sort((a, b) => playsOf!(b.id).compareTo(playsOf(a.id)));
-        return one(played.take(25).toList());
+        return one(played.take(60).toList());
       case GachaSpaceKind.shortSongs:
         return one([
           for (final t in library)
@@ -161,7 +173,7 @@ abstract final class MusicGacha {
       case GachaSpaceKind.lossless:
         return one(library.where(SmartPlaylists.isLossless).toList());
       case GachaSpaceKind.recentlyAdded:
-        return one(_newest(library, 20));
+        return one(_newest(library, 50));
       case GachaSpaceKind.chance:
         return _chance(GachaChance.values[random.nextInt(GachaChance.values.length)], fresh(library), random);
     }
@@ -173,12 +185,27 @@ abstract final class MusicGacha {
       case GachaChance.rollAgain:
         return const GachaOutcome(space: kind, chance: GachaChance.rollAgain, rollAgain: true);
       case GachaChance.threeRandom:
-        return GachaOutcome(space: kind, chance: card, tracks: (List.of(library)..shuffle(random)).take(3).toList());
+        final shuffled = List.of(library)..shuffle(random);
+        final picked = <Track>[];
+        final seenArtists = <String>{};
+        // Prefer 3 distinct artists for maximum variety, then fill if library has fewer artists.
+        for (final t in shuffled) {
+          final artist = (t.artists.firstOrNull ?? '').trim().toLowerCase();
+          if (artist.isEmpty || seenArtists.add(artist)) {
+            picked.add(t);
+            if (picked.length == 3) break;
+          }
+        }
+        for (final t in shuffled) {
+          if (picked.length == 3) break;
+          if (!picked.any((p) => p.id == t.id)) picked.add(t);
+        }
+        return GachaOutcome(space: kind, chance: card, tracks: picked);
       case GachaChance.recentlyAdded:
         return GachaOutcome(
           space: kind,
           chance: card,
-          tracks: (_newest(library, 20)..shuffle(random)).take(3).toList(),
+          tracks: (_newest(library, 50)..shuffle(random)).take(3).toList(),
         );
       case GachaChance.artistTrio:
         final (name, songs) = _pickGroup(library, (t) => t.artists.firstOrNull?.trim(), random);

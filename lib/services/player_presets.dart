@@ -605,7 +605,27 @@ class PlayerPreset {
     visualizerStyle: VisualizerStyle.pulse,
   );
 
+  static const arcWave = PlayerPreset(
+    name: 'Crescent',
+    note: 'Sweeping crescent artwork, curved arc scrubber, live lyrics & vertical pill controls',
+    playerOnly: true,
+    cover: PlayerCover.arcWave,
+    background: NowPlayingBackground.color,
+    header: PlayerHeader.centered,
+    titleActions: TitleActions.plain,
+    progressBar: ProgressBarStyle.thick,
+    progressShape: ProgressBarShape.pill,
+    transport: PlayerTransport.pill,
+    volume: false,
+    glassControls: false,
+    bottomRow: PlayerBottomRow.minimal,
+    lyrics: LyricsLayout.bottomCard,
+    badge: QualityBadgePlace.underArtist,
+    visualizer: false,
+  );
+
   static const mobilePlayerPresets = [
+    arcWave,
     aurora,
     prism,
     vinylStudio,

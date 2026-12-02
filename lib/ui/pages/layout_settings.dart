@@ -46,7 +46,7 @@ class NowPlayingSettings extends StatelessWidget {
                 title: const Text('Media Player Presets'),
                 subtitle: Text(
                   mobilePlayerPresetName() == null
-                      ? '8 gaya (Aurora, Prism, Zen, Vinyl Studio, Waveform Pro…)'
+                      ? '13 gaya (Crescent, Aurora, Prism, Vinyl Studio, Cassette Tape…)'
                       : tr.matchesPreset('${mobilePlayerPresetName()}'),
                   style: muted,
                 ),

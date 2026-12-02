@@ -319,7 +319,13 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                           ValueListenableBuilder(
                             valueListenable: expandedMode,
                             builder: (context, mode, _) =>
-                                const {ExpandedMode.visualizer, ExpandedMode.hifi, ExpandedMode.ambient}.contains(mode)
+                                const {
+                                  ExpandedMode.visualizer,
+                                  ExpandedMode.hifi,
+                                  ExpandedMode.ambient,
+                                  ExpandedMode.deck,
+                                  ExpandedMode.kinetic,
+                                }.contains(mode)
                                 ? const SizedBox(height: 16)
                                 : const Padding(
                                     padding: EdgeInsets.fromLTRB(32, 8, 32, 16),

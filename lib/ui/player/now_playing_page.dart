@@ -28,6 +28,7 @@ import 'player_common.dart' show ArtistLinks;
 import 'player_glass.dart';
 import 'player_parts.dart';
 import 'expanded_modes.dart' show CassetteDeck, CdDiscDeck, DeskClock, PolaroidFrame, VinylDeck;
+import 'arc_wave_player.dart';
 import 'player_styles_page.dart';
 import 'video_full_view.dart';
 
@@ -118,9 +119,16 @@ class NowPlayingPage extends StatelessWidget {
               },
           child: Scaffold(
             backgroundColor: colors.background,
-            // A touch on the top half (the cover or the video) brings the Song / Video switch back; buttons below
-            // don't. Listened to, not taken: the touch still reaches whatever is there.
-            body: Listener(
+            // Editorial curved-arc player mode: full-bleed diagonal artwork, curved seek bar & live lyrics.
+            body: LayoutPrefs.instance.playerCover == PlayerCover.arcWave && !sideways
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      VideoRotateWatcher(track: track),
+                      ArcWavePlayer(track: track, accent: accent),
+                    ],
+                  )
+                : Listener(
               behavior: HitTestBehavior.translucent,
               onPointerDown: (e) {
                 if (e.localPosition.dy < MediaQuery.sizeOf(context).height / 2) _AutoHideState.reveal.value++;

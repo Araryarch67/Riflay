@@ -384,13 +384,12 @@ class _SearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // On glass: the glass's own haze and small corners, as the panels around it.
+    // Material You pill search bar: 56 high, tonal fill, full stadium pill even on glass.
     final glass = AppColors.glass;
-    final pill = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(glass ? 10 : 500)),
+    const pill = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(500)),
       borderSide: BorderSide.none,
     );
-    // A Material 3 search bar, as on the Search page: 56 high, a tonal pill with no outline.
     return TextField(
       key: SettingsPage.searchKey,
       controller: controller,
@@ -401,8 +400,8 @@ class _SearchField extends StatelessWidget {
         hintText: tr.searchSettings,
         hintStyle: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
         prefixIcon: Padding(
-          padding: const EdgeInsets.only(left: 4),
-          child: Icon(Icons.search_rounded, color: scheme.onSurface),
+          padding: const EdgeInsets.only(left: 8, right: 4),
+          child: Icon(Icons.search_rounded, color: scheme.onSurfaceVariant),
         ),
         suffixIcon: ListenableBuilder(
           listenable: controller,
@@ -411,7 +410,9 @@ class _SearchField extends StatelessWidget {
               : IconButton(tooltip: tr.clear, onPressed: controller.clear, icon: const Icon(Icons.close_rounded)),
         ),
         filled: true,
-        fillColor: glass ? AppColors.tile : scheme.surfaceContainerHigh,
+        fillColor: glass
+            ? Color.lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, 0.18)!.withValues(alpha: 0.44)
+            : scheme.surfaceContainerHigh,
         hoverColor: scheme.onSurface.withValues(alpha: 0.08),
         contentPadding: const EdgeInsets.symmetric(vertical: 16),
         border: pill,
@@ -469,15 +470,9 @@ class _SettingsGroups extends StatelessWidget {
     final labelStyle = Theme.of(context).textTheme.labelLarge
         ?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700);
 
-    Widget section(String heading, List<Widget> rows) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          child: Text(heading, style: labelStyle),
-        ),
-        SettingsCard(children: rows),
-      ],
+    Widget sectionHeader(String heading) => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      child: Text(heading, style: labelStyle),
     );
 
     final c = PlayerScope.of(context);
@@ -486,88 +481,159 @@ class _SettingsGroups extends StatelessWidget {
       builder: (context, _) {
         final audio = c.audio;
         final soundStatus = audio.bitPerfect
-            ? 'BIT-PERFECT'
+            ? 'Bit-Perfect'
             : audio.eqEnabled
-            ? '${eqPresetLabel(audio.eqPreset)} · ${audio.preamp.toStringAsFixed(1)} DB'
+            ? '${eqPresetLabel(audio.eqPreset)} · ${audio.preamp.toStringAsFixed(1)} dB'
             : audio.crossfeedActive
-            ? 'CROSSFEED'
-            : 'HI-FI ENGINE';
+            ? 'Crossfeed'
+            : 'Hi-Fi Engine';
         final lookStatus = mobilePlayerPresetName() ?? Appearance.instance.theme.label;
-        final libStatus = '${c.library.length} LAGU · ${c.playlists.length} PLAYLIST';
-        final accStatus = c.ytMusic.isSignedIn ? (c.ytMusic.accountName ?? 'YOUTUBE MUSIC') : 'SYNC & AKUN';
+        final libStatus = '${c.library.length} lagu · ${c.playlists.length} playlist';
+        final accStatus = c.ytMusic.isSignedIn ? (c.ytMusic.accountName ?? 'YouTube Music') : 'Sync & Akun';
 
-        (String, VisualCardArt, bool) groupMeta(SettingsGroup g) => switch (g) {
-          SettingsGroup.sound => (soundStatus, VisualCardArt.eqSliders, audio.eqEnabled || audio.bitPerfect),
-          SettingsGroup.look => (lookStatus, VisualCardArt.palette, true),
-          SettingsGroup.library => (libStatus, VisualCardArt.downloads, c.library.isNotEmpty),
-          SettingsGroup.accounts => (accStatus, VisualCardArt.cloudSync, c.ytMusic.isSignedIn),
+        (String, VisualCardArt, VisualCardTone, bool) groupMeta(SettingsGroup g) => switch (g) {
+          SettingsGroup.sound => (
+            soundStatus,
+            VisualCardArt.eqSliders,
+            VisualCardTone.primary,
+            audio.eqEnabled || audio.bitPerfect || audio.crossfeedActive,
+          ),
+          SettingsGroup.look => (lookStatus, VisualCardArt.palette, VisualCardTone.secondary, true),
+          SettingsGroup.library => (libStatus, VisualCardArt.downloads, VisualCardTone.tertiary, c.library.isNotEmpty),
+          SettingsGroup.accounts => (
+            accStatus,
+            VisualCardArt.cloudSync,
+            VisualCardTone.primary,
+            c.ytMusic.isSignedIn,
+          ),
         };
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-              child: Text(tr.settingsGroupGeneral, style: labelStyle),
+            SuggestedSettingsCard(
+              heading: 'Suggested settings',
+              items: [
+                SuggestedSettingItem(
+                  title: SettingsTopic.nowPlaying.label,
+                  trail: '${tr.navSettings} › ${SettingsGroup.look.label}',
+                  art: VisualCardArt.playerPhone,
+                  tone: VisualCardTone.primary,
+                  onTap: () => shell.open(
+                    const SettingsTopicPage(section: SettingsTopic.nowPlaying),
+                    location: SettingsTopic.nowPlaying.location,
+                  ),
+                ),
+                SuggestedSettingItem(
+                  title: SettingsTopic.appearance.label,
+                  trail: '${tr.navSettings} › ${SettingsGroup.look.label}',
+                  art: VisualCardArt.palette,
+                  tone: VisualCardTone.secondary,
+                  onTap: () => shell.open(
+                    const SettingsTopicPage(section: SettingsTopic.appearance),
+                    location: SettingsTopic.appearance.location,
+                  ),
+                ),
+              ],
             ),
-            for (final (i, g) in SettingsGroup.values.where((g) => g.sections.isNotEmpty).indexed) ...[
-              if (i > 0) const SizedBox(height: 10),
-              () {
-                final (status, art, active) = groupMeta(g);
-                return VisualSettingCard(
-                  title: g.label,
-                  status: status,
-                  art: art,
-                  active: active,
-                  compact: i >= 2,
-                  onTap: () => shell.open(SettingsGroupPage(group: g), location: g.location),
-                );
-              }(),
-            ],
+            const SizedBox(height: 14),
+            MascotSettingBanner(
+              title: SettingsTopic.sources.label,
+              subtitle: 'Monochrome, SoundCloud & SpotiFLAC extensions',
+              badge: lookStatus,
+              onTap: () => shell.open(
+                const SettingsTopicPage(section: SettingsTopic.sources),
+                location: SettingsTopic.sources.location,
+              ),
+            ),
             const SizedBox(height: 22),
-            section(tr.settingsGroupDevices, [
-              _SettingsRow(
-                icon: Icons.group_outlined,
-                title: tr.listenTogether,
-                summary: tr.listenTogetherSummary,
-                onTap: () => shell.open(const ListenTogetherPage(), location: Locations.listen),
-              ),
-              _SettingsRow(
-                icon: Icons.settings_remote_rounded,
-                title: tr.connectTitle,
-                summary: tr.connectSummary,
-                onTap: () => shell.open(const ConnectPage(), location: Locations.settingsTopic('connect')),
-              ),
-              _SettingsRow(
-                icon: Icons.directions_car_rounded,
-                title: tr.androidAutoTitle,
-                summary: tr.androidAutoSummary,
-                onTap: () => shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
-              ),
-              if (hasKeyboardShortcuts)
-                _SettingsRow(
-                  icon: Icons.keyboard_outlined,
-                  title: tr.keyboardShortcuts,
-                  summary: tr.keyboardShortcutsSummary,
-                  onTap: () => showShortcutsDialog(context),
+            sectionHeader(tr.settingsGroupGeneral),
+            VisualSettingGroup(
+              children: [
+                for (final (i, g) in SettingsGroup.values.where((g) => g.sections.isNotEmpty).indexed)
+                  () {
+                    final (status, art, tone, active) = groupMeta(g);
+                    return VisualSettingCard(
+                      title: g.label,
+                      subtitle: g.summary,
+                      status: status,
+                      art: art,
+                      tone: tone,
+                      active: active,
+                      compact: i >= 2,
+                      onTap: () => shell.open(SettingsGroupPage(group: g), location: g.location),
+                    );
+                  }(),
+              ],
+            ),
+            const SizedBox(height: 24),
+            sectionHeader(tr.settingsGroupDevices),
+            VisualSettingGroup(
+              children: [
+                VisualSettingCard(
+                  title: tr.listenTogether,
+                  subtitle: tr.listenTogetherSummary,
+                  status: '',
+                  art: VisualCardArt.listenTogether,
+                  tone: VisualCardTone.secondary,
+                  compact: true,
+                  onTap: () => shell.open(const ListenTogetherPage(), location: Locations.listen),
                 ),
-            ]),
-            const SizedBox(height: 20),
-            section(tr.settingsGroupSystem, [
-              if (!Host.isWeb)
-                _SettingsRow(
-                  icon: Icons.battery_saver_outlined,
-                  title: tr.settingsPower,
-                  summary: SystemTray.offered ? tr.settingsPowerSummaryTray : tr.settingsPowerSummary,
-                  onTap: () => shell.open(const SettingsPowerPage(), location: Locations.settingsTopic('power')),
+                VisualSettingCard(
+                  title: tr.connectTitle,
+                  subtitle: tr.connectSummary,
+                  status: '',
+                  art: VisualCardArt.connect,
+                  tone: VisualCardTone.primary,
+                  compact: true,
+                  onTap: () => shell.open(const ConnectPage(), location: Locations.settingsTopic('connect')),
                 ),
-              _SettingsRow(
-                icon: Icons.info_outline_rounded,
-                title: tr.about,
-                summary: tr.aboutSummary,
-                onTap: () => shell.open(const SettingsAboutPage(), location: Locations.settingsTopic('about')),
-              ),
-            ]),
+                VisualSettingCard(
+                  title: tr.androidAutoTitle,
+                  subtitle: tr.androidAutoSummary,
+                  status: '',
+                  art: VisualCardArt.androidAuto,
+                  tone: VisualCardTone.tertiary,
+                  compact: true,
+                  onTap: () => shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
+                ),
+                if (hasKeyboardShortcuts)
+                  VisualSettingCard(
+                    title: tr.keyboardShortcuts,
+                    subtitle: tr.keyboardShortcutsSummary,
+                    status: '',
+                    art: VisualCardArt.playback,
+                    tone: VisualCardTone.secondary,
+                    compact: true,
+                    onTap: () => showShortcutsDialog(context),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            sectionHeader(tr.settingsGroupSystem),
+            VisualSettingGroup(
+              children: [
+                if (!Host.isWeb)
+                  VisualSettingCard(
+                    title: tr.settingsPower,
+                    subtitle: SystemTray.offered ? tr.settingsPowerSummaryTray : tr.settingsPowerSummary,
+                    status: '',
+                    art: VisualCardArt.power,
+                    tone: VisualCardTone.tertiary,
+                    compact: true,
+                    onTap: () => shell.open(const SettingsPowerPage(), location: Locations.settingsTopic('power')),
+                  ),
+                VisualSettingCard(
+                  title: tr.about,
+                  subtitle: tr.aboutSummary,
+                  status: '',
+                  art: VisualCardArt.about,
+                  tone: VisualCardTone.primary,
+                  compact: true,
+                  onTap: () => shell.open(const SettingsAboutPage(), location: Locations.settingsTopic('about')),
+                ),
+              ],
+            ),
           ],
         );
       },
@@ -649,98 +715,119 @@ class SettingsGroupPage extends StatelessWidget {
           BetaFeatures.instance,
         ]),
         builder: (context, _) {
-          // Expressive M3 Visual Hub for Sound & Look & Feel groups
+          // Material You Expressive Visual Hub for Sound & Look & Feel groups
           if (group == SettingsGroup.sound) {
             final audio = c.audio;
             final activeFx = <String>[
-              if (audio.crossfeedActive) 'CROSSFEED',
-              if (audio.virtualSpeakersActive) 'VIRTUAL',
-              if (audio.monoActive) 'MONO',
-              if (audio.convolutionActive) 'ROOM EQ',
+              if (audio.crossfeedActive) 'Crossfeed',
+              if (audio.virtualSpeakersActive) 'Virtual',
+              if (audio.monoActive) 'Mono',
+              if (audio.convolutionActive) 'Room EQ',
             ];
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            return VisualSettingGroup(
               children: [
-                if (AudioEngine.supported || AudioEngine.webEffects) ...[
+                if (AudioEngine.supported || AudioEngine.webEffects)
                   VisualSettingCard(
                     title: tr.equalizer,
+                    subtitle: '10-band parametric EQ & preamp',
                     status: audio.eqEnabled
-                        ? '${eqPresetLabel(audio.eqPreset)} · ${audio.preamp.toStringAsFixed(1)} DB'
-                        : 'OFF',
+                        ? '${eqPresetLabel(audio.eqPreset)} · ${audio.preamp.toStringAsFixed(1)} dB'
+                        : 'Off',
                     art: VisualCardArt.eqSliders,
+                    tone: VisualCardTone.primary,
                     active: audio.eqEnabled && !audio.bitPerfect,
+                    showChevron: false,
                     onTap: () => shell.open(const EqualizerPage()),
                   ),
-                  const SizedBox(height: 12),
-                ],
-                for (final s in group.sections) ...[
+                for (final s in group.sections)
                   () {
-                    final (status, art, active, compact) = switch (s) {
+                    final (status, art, tone, active, compact) = switch (s) {
                       SettingsTopic.dsp => (
-                        activeFx.isEmpty ? 'DSP & SPATIAL' : activeFx.join(', '),
+                        activeFx.isEmpty ? 'DSP & Spatial' : activeFx.join(', '),
                         VisualCardArt.fxOutline,
+                        VisualCardTone.secondary,
                         activeFx.isNotEmpty || audio.eqEnabled,
                         false,
                       ),
                       SettingsTopic.advanced => (
-                        audio.bitPerfect ? 'BIT-PERFECT' : 'HI-FI · AUTO',
+                        audio.bitPerfect ? 'Bit-Perfect' : 'Hi-Fi · Auto',
                         VisualCardArt.soundwave,
+                        VisualCardTone.tertiary,
                         audio.bitPerfect,
                         true,
                       ),
                       SettingsTopic.playback => (
-                        audio.crossfade ? 'CROSSFADE ${audio.crossfadeSeconds}S' : 'GAPLESS · AUTO',
+                        audio.crossfade ? 'Crossfade ${audio.crossfadeSeconds}s' : 'Gapless · Auto',
                         VisualCardArt.crossfade,
+                        VisualCardTone.primary,
                         audio.crossfade,
                         true,
                       ),
-                      _ => (s.summary, VisualCardArt.playback, false, true),
+                      _ => ('', VisualCardArt.playback, VisualCardTone.secondary, false, true),
                     };
                     return VisualSettingCard(
                       title: s.label,
+                      subtitle: s.summary,
                       status: status,
                       art: art,
+                      tone: tone,
                       active: active,
                       compact: compact,
                       onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
                     );
                   }(),
-                  const SizedBox(height: 12),
-                ],
               ],
             );
           }
 
           if (group == SettingsGroup.look) {
-            final npPreset = mobilePlayerPresetName() ?? playerPresetName() ?? 'CUSTOM';
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            final npPreset = mobilePlayerPresetName() ?? playerPresetName() ?? 'Custom';
+            return VisualSettingGroup(
               children: [
-                for (final (i, s) in group.sections.indexed) ...[
-                  if (i > 0) const SizedBox(height: 12),
+                for (final s in group.sections)
                   () {
-                    final (status, art, active, compact) = switch (s) {
-                      SettingsTopic.nowPlaying => (npPreset, VisualCardArt.playerPhone, true, false),
-                      SettingsTopic.appearance => (
-                        Appearance.instance.theme.label,
-                        VisualCardArt.palette,
+                    final (status, art, tone, active, compact) = switch (s) {
+                      SettingsTopic.nowPlaying => (
+                        npPreset,
+                        VisualCardArt.playerPhone,
+                        VisualCardTone.primary,
                         true,
                         false,
                       ),
-                      SettingsTopic.lyrics => ('SYNCED & TRANSLATION', VisualCardArt.soundwave, false, true),
-                      SettingsTopic.layout => ('TABS · HOME · RAIL', VisualCardArt.crossfade, false, true),
-                      _ => (s.summary, VisualCardArt.playback, false, true),
+                      SettingsTopic.appearance => (
+                        Appearance.instance.theme.label,
+                        VisualCardArt.palette,
+                        VisualCardTone.secondary,
+                        true,
+                        false,
+                      ),
+                      SettingsTopic.lyrics => (
+                        'Synced & Translation',
+                        VisualCardArt.soundwave,
+                        VisualCardTone.tertiary,
+                        false,
+                        true,
+                      ),
+                      SettingsTopic.layout => (
+                        'Tabs · Home · Rail',
+                        VisualCardArt.crossfade,
+                        VisualCardTone.primary,
+                        false,
+                        true,
+                      ),
+                      _ => ('', VisualCardArt.playback, VisualCardTone.secondary, false, true),
                     };
                     return VisualSettingCard(
                       title: s.label,
+                      subtitle: s.summary,
                       status: status,
                       art: art,
+                      tone: tone,
                       active: active,
                       compact: compact,
                       onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
                     );
                   }(),
-                ],
               ],
             );
           }
@@ -753,19 +840,14 @@ class SettingsGroupPage extends StatelessWidget {
                   icon: s.icon,
                   title: s.label,
                   summary: c.ytMusic.isSignedIn ? tr.signedInAs(c.ytMusic.accountName ?? 'YouTube Music') : s.summary,
-                  leading: CircleAvatar(
-                    radius: 20,
-                    backgroundColor: AppColors.hover,
-                    // Decoded at the avatar's size, not whatever resolution the account photo is served at.
-                    foregroundImage: c.ytMusic.avatarUrl == null
-                        ? null
-                        : ResizeImage(NetworkImage(c.ytMusic.avatarUrl!), width: 72, allowUpscaling: false),
-                    child: Icon(s.icon, color: AppColors.textSecondary, size: 20),
+                  leading: _ServiceLeadingBadge(
+                    avatarUrl: c.ytMusic.avatarUrl,
+                    brand: _ServiceBrand.youtubeMusic,
                   ),
                   onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
                 )
               else if (s == SettingsTopic.spotify)
-                // Spotify account: shows signed-in user just like YouTube Music, opens full Spotify library & playback.
+                // Spotify account: shows real Spotify profile photo when signed in, or official Spotify mark.
                 _SettingsRow(
                   icon: s.icon,
                   title: s.label,
@@ -774,18 +856,27 @@ class SettingsGroupPage extends StatelessWidget {
                             ? tr.signedInAs(SpotifyAccount.instance.name!)
                             : tr.signedInToSpotify)
                       : s.summary,
-                  leading: CircleAvatar(
-                    radius: 20,
-                    backgroundColor: SpotifyAccount.instance.isSignedIn
-                        ? const Color(0xFF1DB954).withValues(alpha: 0.18)
-                        : AppColors.hover,
-                    child: Icon(
-                      Icons.graphic_eq_rounded,
-                      color: SpotifyAccount.instance.isSignedIn ? const Color(0xFF1DB954) : AppColors.textSecondary,
-                      size: 20,
-                    ),
+                  leading: _ServiceLeadingBadge(
+                    avatarUrl: SpotifyAccount.instance.avatarUrl,
+                    brand: _ServiceBrand.spotify,
                   ),
                   onTap: () => shell.open(const SpotifyPage(), location: Locations.spotify),
+                )
+              else if (s == SettingsTopic.scrobbling)
+                _SettingsRow(
+                  icon: s.icon,
+                  title: s.label,
+                  summary: s.summary,
+                  leading: const _ServiceLeadingBadge(brand: _ServiceBrand.lastfm),
+                  onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
+                )
+              else if (s == SettingsTopic.integrations)
+                _SettingsRow(
+                  icon: s.icon,
+                  title: s.label,
+                  summary: s.summary,
+                  leading: const _ServiceLeadingBadge(brand: _ServiceBrand.discord),
+                  onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
                 )
               else
                 _SettingsRow(
@@ -1407,4 +1498,163 @@ class _StartupSectionState extends State<_StartupSection> {
       ],
     );
   }
+}
+
+enum _ServiceBrand { youtubeMusic, spotify, lastfm, discord }
+
+/// Official brand mark (40x40 rounded badge) or user profile avatar with a small brand dot.
+class _ServiceLeadingBadge extends StatelessWidget {
+  const _ServiceLeadingBadge({required this.brand, this.avatarUrl});
+
+  final _ServiceBrand brand;
+  final String? avatarUrl;
+
+  Color get _brandColor => switch (brand) {
+    _ServiceBrand.youtubeMusic => const Color(0xFFFF0000),
+    _ServiceBrand.spotify => const Color(0xFF1DB954),
+    _ServiceBrand.lastfm => const Color(0xFFD51007),
+    _ServiceBrand.discord => const Color(0xFF5865F2),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    if (avatarUrl != null && avatarUrl!.isNotEmpty) {
+      return SizedBox(
+        width: 40,
+        height: 40,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: _brandColor.withValues(alpha: 0.18),
+              foregroundImage: ResizeImage(NetworkImage(avatarUrl!), width: 80, allowUpscaling: false),
+              child: _BrandMark(brand: brand, size: 40),
+            ),
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                width: 15,
+                height: 15,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _brandColor,
+                  border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return _BrandMark(brand: brand, size: 40);
+  }
+}
+
+class _BrandMark extends StatelessWidget {
+  const _BrandMark({required this.brand, required this.size});
+
+  final _ServiceBrand brand;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: size,
+      child: switch (brand) {
+        _ServiceBrand.discord => Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF5865F2),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          alignment: Alignment.center,
+          child: const Icon(Icons.discord, color: Colors.white, size: 22),
+        ),
+        _ServiceBrand.lastfm => Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFD51007),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          alignment: Alignment.center,
+          child: const Text(
+            'as',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1.2,
+              height: 1,
+            ),
+          ),
+        ),
+        _ServiceBrand.spotify => CustomPaint(painter: _SpotifyMarkPainter()),
+        _ServiceBrand.youtubeMusic => CustomPaint(painter: _YouTubeMusicMarkPainter()),
+      },
+    );
+  }
+}
+
+class _SpotifyMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, h), Radius.circular(w * 0.28)),
+      Paint()..color = const Color(0xFF1DB954),
+    );
+    final wave = Paint()
+      ..color = Colors.black
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    // Three signature Spotify curved acoustic arcs.
+    final arcs = [
+      (y: 0.36, span: 0.56, lift: 0.08, width: 0.085),
+      (y: 0.53, span: 0.46, lift: 0.065, width: 0.075),
+      (y: 0.69, span: 0.36, lift: 0.05, width: 0.065),
+    ];
+    for (final a in arcs) {
+      wave.strokeWidth = w * a.width;
+      final left = w * (0.5 - a.span / 2);
+      final right = w * (0.5 + a.span / 2);
+      final y = h * a.y;
+      final path = Path()
+        ..moveTo(left, y + h * 0.015)
+        ..quadraticBezierTo(w * 0.48, y - h * a.lift, right, y + h * 0.04);
+      canvas.drawPath(path, wave);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _YouTubeMusicMarkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final c = Offset(w / 2, h / 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, h), Radius.circular(w * 0.28)),
+      Paint()..color = const Color(0xFFFF0000),
+    );
+    canvas.drawCircle(
+      c,
+      w * 0.31,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.055,
+    );
+    final tri = Path()
+      ..moveTo(c.dx - w * 0.08, c.dy - h * 0.14)
+      ..lineTo(c.dx + w * 0.15, c.dy)
+      ..lineTo(c.dx - w * 0.08, c.dy + h * 0.14)
+      ..close();
+    canvas.drawPath(tri, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

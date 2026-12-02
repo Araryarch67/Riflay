@@ -124,6 +124,16 @@ class LibrarySettings extends StatelessWidget {
                     value: watch.keepUpToDate,
                     onChanged: watch.setKeepUpToDate,
                   ),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.radar_rounded),
+                    title: const Text('Auto scan only chosen folders'),
+                    subtitle: Text(
+                      'Restrict Auto scan to the folders listed below instead of scanning the whole device',
+                      style: muted,
+                    ),
+                    value: watch.autoScanOnlyWatched,
+                    onChanged: watch.setAutoScanOnlyWatched,
+                  ),
                   ListTile(
                     leading: const Icon(Icons.refresh_rounded),
                     title: Text(tr.checkNow),
@@ -142,8 +152,39 @@ class LibrarySettings extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.folder_rounded),
                       title: Text(dir, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      trailing: TextButton(onPressed: () => watch.forget(dir), child: Text(tr.stopWatching)),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Hide folder & remove from library',
+                            icon: const Icon(Icons.visibility_off_outlined),
+                            onPressed: () => watch.hideFolder(dir),
+                          ),
+                          TextButton(onPressed: () => watch.forget(dir), child: Text(tr.stopWatching)),
+                        ],
+                      ),
                     ),
+                  if (watch.hiddenFolders.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Text(
+                        'Hidden folders (excluded from auto scan)',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    for (final hidden in watch.hiddenFolders)
+                      ListTile(
+                        leading: const Icon(Icons.folder_off_outlined),
+                        title: Text(hidden, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        trailing: TextButton(
+                          onPressed: () => watch.unhideFolder(hidden),
+                          child: const Text('Restore'),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),

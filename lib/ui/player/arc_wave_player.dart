@@ -1,0 +1,868 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../models/track.dart';
+import '../../services/language.dart';
+import '../../services/layout_prefs.dart';
+import '../../services/lyrics.dart';
+import '../../services/lyrics_translation.dart';
+import '../../services/player_controller.dart';
+import '../../services/video_mode.dart';
+import '../shell_scope.dart';
+import '../widgets/controls.dart';
+import '../widgets/marquee_text.dart';
+import '../widgets/video_mode.dart';
+import 'player_parts.dart';
+
+/// Editorial Material You Now Playing screen inspired by curved-arc players:
+/// full-bleed top artwork sliced by a sweeping diagonal Bezier arc, an interactive
+/// curved progress bar hugging the arc, live synced lyrics with romanization on
+/// the left, and a vertical stack of translucent pill transport buttons on the right.
+class ArcWavePlayer extends StatelessWidget {
+  const ArcWavePlayer({super.key, required this.track, required this.accent});
+
+  final Track? track;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = Color.lerp(accent, const Color(0xFF181116), 0.34)!;
+    final mid = Color.lerp(accent, const Color(0xFF120C10), 0.48)!;
+    final bot = Color.lerp(accent, const Color(0xFF0A0709), 0.62)!;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final h = constraints.maxHeight;
+        final pad = MediaQuery.paddingOf(context);
+        // Curve geometry shared between the artwork clip and the interactive arc seek bar.
+        final startY = h * 0.525;
+        final ctrlX = w * 0.58;
+        final ctrlY = h * 0.545;
+        final endY = h * 0.345;
+
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [top, mid, bot],
+              stops: const [0.0, 0.55, 1.0],
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. Edge-to-edge top artwork (or music video) clipped by the sweeping diagonal arc.
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: h * 0.58,
+                child: ClipPath(
+                  clipper: _DiagonalArcClipper(
+                    startY: startY,
+                    ctrlX: ctrlX,
+                    ctrlY: ctrlY,
+                    endY: endY,
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (track != null)
+                        Artwork(track: track, size: math.max(w, h * 0.58), radius: 0)
+                      else
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [accent.withValues(alpha: 0.7), mid],
+                            ),
+                          ),
+                        ),
+                      if (track != null && !LayoutPrefs.lightweight)
+                        ListenableBuilder(
+                          listenable: VideoMode.instance,
+                          builder: (context, _) => VideoMode.instance.videoOf(track) != null && VideoMode.instance.on
+                              ? VideoBackground(track: track)
+                              : const SizedBox.shrink(),
+                        ),
+                      // Soft top vignette so the status bar, handle pill & chevron stay legible.
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x5A000000), Colors.transparent, Color(0x28000000)],
+                            stops: [0.0, 0.28, 1.0],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // 2. Interactive curved arc seek bar: exact parallel offset (+22px) of the cover's Bezier arc.
+              // Smoothly hides when playback is paused.
+              Positioned.fill(
+                child: _CurvedArcSeekBar(
+                  startY: startY + 22,
+                  ctrlX: ctrlX,
+                  ctrlY: ctrlY + 22,
+                  endY: endY + 22,
+                ),
+              ),
+
+              // 3. Bottom-left live synced lyrics + track title & artist.
+              Positioned(
+                left: 24,
+                right: 92,
+                top: startY + 46,
+                bottom: pad.bottom + 24,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => ShellScope.of(context).openLyrics(),
+                        child: track != null
+                            ? _ArcLiveLyrics(track: track!)
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      track?.artist ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withValues(alpha: 0.72),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    MarqueeText(
+                      track?.title ?? tr.nothingPlaying,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 4. Bottom-right vertical stack of translucent Material You transport pills.
+              Positioned(
+                right: 18,
+                bottom: pad.bottom + 22,
+                child: _VerticalTransportPills(track: track),
+              ),
+
+              // 5. Top drag handle + More menu + dismiss chevron (placed last in Stack so always clickable!).
+              Positioned(
+                left: 16,
+                right: 12,
+                top: pad.top + 8,
+                child: SizedBox(
+                  height: 44,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      IgnorePointer(
+                        child: Container(
+                          width: 44,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.72),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const PlayerMoreAction(
+                              look: PartLook.plain,
+                              size: 40,
+                              iconSize: 22,
+                              glass: false,
+                            ),
+                            IconButton(
+                              tooltip: tr.close,
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 26),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DiagonalArcClipper extends CustomClipper<Path> {
+  const _DiagonalArcClipper({
+    required this.startY,
+    required this.ctrlX,
+    required this.ctrlY,
+    required this.endY,
+  });
+
+  final double startY;
+  final double ctrlX;
+  final double ctrlY;
+  final double endY;
+
+  @override
+  Path getClip(Size size) => Path()
+    ..moveTo(0, 0)
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width, endY)
+    ..quadraticBezierTo(ctrlX, ctrlY, 0, startY)
+    ..close();
+
+  @override
+  bool shouldReclip(_DiagonalArcClipper old) =>
+      old.startY != startY || old.ctrlX != ctrlX || old.ctrlY != ctrlY || old.endY != endY;
+}
+
+class _CurvedArcSeekBar extends StatefulWidget {
+  const _CurvedArcSeekBar({
+    required this.startY,
+    required this.ctrlX,
+    required this.ctrlY,
+    required this.endY,
+  });
+
+  final double startY;
+  final double ctrlX;
+  final double ctrlY;
+  final double endY;
+
+  @override
+  State<_CurvedArcSeekBar> createState() => _CurvedArcSeekBarState();
+}
+
+class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
+  double? _scrub;
+
+  String _fmt(Duration d) {
+    final total = d.inSeconds.clamp(0, 359999);
+    final m = total ~/ 60;
+    final s = total % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  static const _trimStart = 0.16;
+  static const _trimEnd = 0.85;
+
+  /// Builds the full-width Bezier curve (exact parallel copy of [_DiagonalArcClipper]).
+  Path _fullArcPath(double width) => Path()
+    ..moveTo(0, widget.startY)
+    ..quadraticBezierTo(widget.ctrlX, widget.ctrlY, width, widget.endY);
+
+  /// Evaluates the full-width quadratic Bezier curve at parameter [t] in `0..1`.
+  Offset _pointAt(double t, double width) {
+    final p0 = Offset(0, widget.startY);
+    final p1 = Offset(widget.ctrlX, widget.ctrlY);
+    final p2 = Offset(width, widget.endY);
+    final mt = 1 - t;
+    return Offset(
+      mt * mt * p0.dx + 2 * mt * t * p1.dx + t * t * p2.dx,
+      mt * mt * p0.dy + 2 * mt * t * p1.dy + t * t * p2.dy,
+    );
+  }
+
+  bool _isNearCurve(Offset pos, double width) {
+    final t = (pos.dx / width).clamp(0.0, 1.0);
+    final curvePt = _pointAt(t, width);
+    return (pos.dy - curvePt.dy).abs() <= 36;
+  }
+
+  double _fractionFor(Offset pos, double width) {
+    final leftX = _pointAt(_trimStart, width).dx;
+    final rightX = _pointAt(_trimEnd, width).dx;
+    return ((pos.dx - leftX) / math.max(1.0, rightX - leftX)).clamp(0.0, 1.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PlayerScope.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final fullPath = _fullArcPath(w);
+        final metrics = fullPath.computeMetrics().toList();
+        final metric = metrics.isNotEmpty ? metrics.first : null;
+        final totalLen = metric?.length ?? 1.0;
+        final startTangent = metric?.getTangentForOffset(totalLen * _trimStart);
+        final endTangent = metric?.getTangentForOffset(totalLen * _trimEnd);
+        final leftPt = startTangent?.position ?? _pointAt(_trimStart, w);
+        final rightPt = endTangent?.position ?? _pointAt(_trimEnd, w);
+        // Tangent angle at the right end so the duration label sits neatly parallel to the curve.
+        final endAngle = endTangent != null ? -endTangent.angle : -0.45;
+
+        return PlayerSelect<bool>(
+          select: (p) => p.isPlaying,
+          builder: (context, playing, _) {
+            final visible = playing || _scrub != null;
+            return StreamBuilder<Duration>(
+              stream: c.smoothPosition(),
+              initialData: c.position,
+              builder: (context, snap) {
+                final dur = c.duration ?? Duration.zero;
+                final pos = snap.data ?? c.position;
+                final totalMs = dur.inMilliseconds;
+                final progress = _scrub ?? (totalMs > 0 ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0);
+                final shownPos = _scrub != null && totalMs > 0
+                    ? Duration(milliseconds: (_scrub! * totalMs).round())
+                    : pos;
+
+                return AnimatedOpacity(
+                  opacity: visible ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  child: IgnorePointer(
+                    ignoring: !visible,
+                    child: Stack(
+                      children: [
+                        // Non-blocking hit area strictly around the curved track.
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onHorizontalDragStart: (d) {
+                              if (totalMs <= 0 || !_isNearCurve(d.localPosition, w)) return;
+                              setState(() => _scrub = _fractionFor(d.localPosition, w));
+                            },
+                            onHorizontalDragUpdate: (d) {
+                              if (_scrub == null) return;
+                              setState(() => _scrub = _fractionFor(d.localPosition, w));
+                            },
+                            onHorizontalDragEnd: (_) {
+                              final target = _scrub;
+                              setState(() => _scrub = null);
+                              if (target != null && totalMs > 0) {
+                                c.seek(Duration(milliseconds: (target * totalMs).round()));
+                              }
+                            },
+                            onTapUp: (d) {
+                              if (totalMs <= 0 || !_isNearCurve(d.localPosition, w)) return;
+                              final f = _fractionFor(d.localPosition, w);
+                              c.seek(Duration(milliseconds: (f * totalMs).round()));
+                            },
+                            child: CustomPaint(
+                              painter: _ArcTrackPainter(
+                                fullPath: fullPath,
+                                trimStart: _trimStart,
+                                trimEnd: _trimEnd,
+                                progress: progress,
+                                scrubbing: _scrub != null,
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Left elapsed timestamp aligned cleanly with the start of the arc.
+                        Positioned(
+                          left: math.max(18.0, leftPt.dx - 44),
+                          top: leftPt.dy - 8,
+                          child: IgnorePointer(
+                            child: Text(
+                              _fmt(shownPos),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white.withValues(alpha: 0.9),
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Right total duration timestamp aligned parallel to the end of the arc.
+                        Positioned(
+                          left: math.min(w - 44, rightPt.dx + 8),
+                          top: rightPt.dy - 14,
+                          child: IgnorePointer(
+                            child: Transform.rotate(
+                              angle: endAngle,
+                              child: Text(
+                                _fmt(dur),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _ArcTrackPainter extends CustomPainter {
+  const _ArcTrackPainter({
+    required this.fullPath,
+    required this.trimStart,
+    required this.trimEnd,
+    required this.progress,
+    required this.scrubbing,
+  });
+
+  final Path fullPath;
+  final double trimStart;
+  final double trimEnd;
+  final double progress;
+  final bool scrubbing;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final metrics = fullPath.computeMetrics().toList();
+    if (metrics.isEmpty) return;
+    final metric = metrics.first;
+    final startLen = metric.length * trimStart;
+    final endLen = metric.length * trimEnd;
+    final span = math.max(1.0, endLen - startLen);
+
+    final trackPath = metric.extractPath(startLen, endLen);
+    final trackPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.28)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = scrubbing ? 7.0 : 5.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(trackPath, trackPaint);
+
+    if (progress <= 0.002) return;
+    final activeEnd = startLen + span * progress.clamp(0.0, 1.0);
+    final activePath = metric.extractPath(startLen, activeEnd);
+
+    final activePaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = scrubbing ? 7.4 : 5.6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(activePath, activePaint);
+
+    if (scrubbing) {
+      final tangent = metric.getTangentForOffset(activeEnd);
+      if (tangent != null) {
+        canvas.drawCircle(tangent.position, 6.5, Paint()..color = Colors.white);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ArcTrackPainter old) =>
+      old.progress != progress || old.scrubbing != scrubbing || old.fullPath != fullPath;
+}
+
+class _ArcLiveLyrics extends StatefulWidget {
+  const _ArcLiveLyrics({required this.track});
+
+  final Track track;
+
+  @override
+  State<_ArcLiveLyrics> createState() => _ArcLiveLyricsState();
+}
+
+class _ArcLiveLyricsState extends State<_ArcLiveLyrics> {
+  List<LyricLine> _lines = const [];
+  List<LineExtras>? _extras;
+  bool _asked = false;
+  int _gen = 0;
+  int _index = -1;
+  StreamSubscription<Duration>? _ticks;
+  String? _for;
+
+  @override
+  void initState() {
+    super.initState();
+    LyricsTranslation.romanize.addListener(_onRomanizeChanged);
+  }
+
+  void _onRomanizeChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _loadExtras();
+  }
+
+  void _loadExtras() {
+    if (_asked || _lines.isEmpty || !_lines.any((l) => LyricsTranslation.hasNonLatin(l.text))) return;
+    _asked = true;
+    final gen = _gen;
+    LyricsTranslation.of(_lines.map((l) => l.text).toList()).then(
+      (extras) {
+        if (mounted && gen == _gen) setState(() => _extras = extras);
+      },
+      onError: (_) {
+        if (mounted && gen == _gen) _asked = false;
+      },
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ticks ??= PlayerScope.read(context).lyricsPosition().listen(_at);
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_ArcLiveLyrics old) {
+    super.didUpdateWidget(old);
+    _load();
+  }
+
+  void _load() {
+    final track = widget.track;
+    if (track.id == _for) return;
+    _for = track.id;
+    _gen++;
+    _asked = false;
+    _extras = null;
+    _lines = LyricsService.loaded(track)?.lines ?? const [];
+    _index = -1;
+    _at(PlayerScope.read(context).position);
+    _loadExtras();
+    LyricsService.forPlayback(track, null).then((l) {
+      if (!mounted || _for != track.id) return;
+      setState(() => _lines = l.lines);
+      _at(PlayerScope.read(context).position);
+      _loadExtras();
+    }, onError: (_) {});
+  }
+
+  void _at(Duration pos) {
+    var i = -1;
+    for (var n = 0; n < _lines.length && _lines[n].time <= pos; n++) {
+      i = n;
+    }
+    if (i != _index) setState(() => _index = i);
+  }
+
+  @override
+  void dispose() {
+    LyricsTranslation.romanize.removeListener(_onRomanizeChanged);
+    _ticks?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_lines.isEmpty) {
+      return Align(
+        alignment: Alignment.topLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(
+            tr.lyrics,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: Colors.white.withValues(alpha: 0.32),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final idx = _index < 0 ? 0 : _index;
+    final currentLine = _lines[idx];
+    final current = currentLine.text.trim();
+    final next1 = idx + 1 < _lines.length ? _lines[idx + 1].text.trim() : '';
+    final next2 = idx + 2 < _lines.length ? _lines[idx + 2].text.trim() : '';
+    final rom = (idx >= 0 && idx < (_extras?.length ?? 0)) ? _extras![idx].romanized?.trim() : null;
+    final c = PlayerScope.read(context);
+    final lineStartMs = currentLine.time.inMilliseconds;
+    final lineEndMs = currentLine.end?.inMilliseconds ??
+        (idx + 1 < _lines.length ? _lines[idx + 1].time.inMilliseconds : lineStartMs + 4000);
+    final lineSpanMs = math.max(400, lineEndMs - lineStartMs);
+
+    Widget glideLine({
+      required String keyId,
+      required Widget child,
+      Duration duration = const Duration(milliseconds: 420),
+    }) => AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: Curves.easeOutQuart,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: Alignment.topLeft,
+        children: [...previousChildren, ?currentChild],
+      ),
+      transitionBuilder: (child, animation) {
+        final isIncoming = child.key == ValueKey(keyId);
+        final offset = Tween<Offset>(
+          begin: isIncoming ? const Offset(0, 0.32) : const Offset(0, -0.26),
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: offset, child: child),
+        );
+      },
+      child: KeyedSubtree(key: ValueKey(keyId), child: child),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (current.isNotEmpty)
+          glideLine(
+            keyId: 'arc-cur-$idx',
+            child: StreamBuilder<Duration>(
+              stream: c.smoothPosition(),
+              initialData: c.position,
+              builder: (context, snap) {
+                final posMs = (snap.data ?? c.position).inMilliseconds;
+                final sweep = ((posMs - lineStartMs) / lineSpanMs).clamp(0.0, 1.0);
+                final lead = (sweep + 0.14).clamp(0.0, 1.0);
+                return ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (bounds) => LinearGradient(
+                    colors: [
+                      Colors.white,
+                      Colors.white,
+                      Colors.white.withValues(alpha: 0.56),
+                      Colors.white.withValues(alpha: 0.56),
+                    ],
+                    stops: [0.0, sweep, lead, 1.0],
+                  ).createShader(bounds),
+                  child: Text(
+                    current,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 27,
+                      height: 1.22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.45,
+                      color: Colors.white,
+                      shadows: [
+                        Shadow(color: Colors.white.withValues(alpha: 0.24), blurRadius: 16),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        if (next1.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          glideLine(
+            keyId: 'arc-next1-$idx',
+            duration: const Duration(milliseconds: 460),
+            child: Text(
+              next1,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 20,
+                height: 1.25,
+                fontWeight: FontWeight.w700,
+                color: Colors.white.withValues(alpha: 0.42),
+              ),
+            ),
+          ),
+        ],
+        if (next2.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          glideLine(
+            keyId: 'arc-next2-$idx',
+            duration: const Duration(milliseconds: 500),
+            child: Text(
+              next2,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 18,
+                height: 1.25,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.26),
+              ),
+            ),
+          ),
+        ],
+        if (rom != null && rom.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          glideLine(
+            keyId: 'arc-rom-$idx',
+            duration: const Duration(milliseconds: 380),
+            child: Text(
+              rom,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.35,
+                fontWeight: FontWeight.w500,
+                color: Colors.white.withValues(alpha: 0.72),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _VerticalTransportPills extends StatelessWidget {
+  const _VerticalTransportPills({required this.track});
+
+  final Track? track;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PlayerScope.of(context);
+    final shell = ShellScope.of(context);
+
+    return PlayerSelect<({bool playing, bool loading, bool canPlay, bool hasQueue, bool hasNext})>(
+      select: (p) => (
+        playing: p.isPlaying,
+        loading: p.isBuffering && p.showsPlaying,
+        canPlay: p.currentTrack != null,
+        hasQueue: p.queue.isNotEmpty,
+        hasNext: p.hasNext,
+      ),
+      builder: (context, t, _) {
+        final topButton = track != null && track!.isRemote && c.ytMusic.canEdit
+            ? PlayerLike(
+                track: track!,
+                builder: (context, liked, toggle) => _ArcPillButton(
+                  icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
+                  highlighted: liked,
+                  onTap: toggle,
+                ),
+              )
+            : _ArcPillButton(
+                icon: Icons.queue_music_rounded,
+                tooltip: tr.queue,
+                onTap: shell.openQueue,
+              );
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            topButton,
+            const SizedBox(height: 10),
+            _ArcPillButton(
+              icon: Icons.fast_rewind_rounded,
+              tooltip: tr.previous,
+              onTap: t.hasQueue ? c.previous : null,
+            ),
+            const SizedBox(height: 10),
+            _ArcPillButton(
+              icon: t.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              tooltip: t.playing ? tr.pause : tr.play,
+              loading: t.loading,
+              highlighted: t.playing,
+              iconSize: 26,
+              onTap: t.canPlay ? c.togglePlay : null,
+            ),
+            const SizedBox(height: 10),
+            _ArcPillButton(
+              icon: Icons.fast_forward_rounded,
+              tooltip: tr.next,
+              onTap: t.hasNext ? c.next : null,
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ArcPillButton extends StatefulWidget {
+  const _ArcPillButton({
+    required this.icon,
+    required this.tooltip,
+    this.onTap,
+    this.loading = false,
+    this.highlighted = false,
+    this.iconSize = 22,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final bool loading;
+  final bool highlighted;
+  final double iconSize;
+
+  @override
+  State<_ArcPillButton> createState() => _ArcPillButtonState();
+}
+
+class _ArcPillButtonState extends State<_ArcPillButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    final bg = Colors.white.withValues(alpha: widget.highlighted ? 0.28 : 0.16);
+    return Tooltip(
+      message: widget.tooltip,
+      child: AnimatedScale(
+        scale: _pressed ? 0.90 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        child: Material(
+          color: bg,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onHighlightChanged: (v) {
+              if (_pressed != v) setState(() => _pressed = v);
+            },
+            onTap: widget.onTap,
+            child: SizedBox(
+              width: 54,
+              height: 44,
+              child: Center(
+                child: widget.loading
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                      )
+                    : Icon(
+                        widget.icon,
+                        size: widget.iconSize,
+                        color: Colors.white.withValues(alpha: enabled ? 0.96 : 0.38),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

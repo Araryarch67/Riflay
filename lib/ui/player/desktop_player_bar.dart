@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -832,16 +833,24 @@ class DesktopMorePopover extends StatelessWidget {
           ],
         ];
 
-        return Material(
-          color: AppColors.elevated,
-          elevation: 14,
-          shadowColor: Colors.black.withValues(alpha: 0.55),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.25)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
+        final menuFill = AppColors.glass
+            ? AppColors.glassPopup
+            : Color.lerp(AppColors.menu, cs.surfaceContainerHigh, 0.35)!;
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+            child: Material(
+              color: menuFill,
+              elevation: 14,
+              shadowColor: Colors.black.withValues(alpha: 0.55),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+                side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.28)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -923,7 +932,9 @@ class DesktopMorePopover extends StatelessWidget {
               ],
             ),
           ),
-        );
+        ),
+      ),
+    );
       },
     );
   }
