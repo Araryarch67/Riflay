@@ -31,23 +31,25 @@ class TopBarSurface extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: colors.glass
-              // The glass's own strength, fading out under the bar.
+              // Soft progressive fade so scrolled covers melt seamlessly under the header.
               ? [
                   tint.withValues(alpha: tint.a * opacity),
-                  tint.withValues(alpha: tint.a * 0.7 * opacity),
+                  tint.withValues(alpha: tint.a * 0.65 * opacity),
                   tint.withValues(alpha: 0),
                 ]
               : [
-                  tint.withValues(alpha: 0.88 * opacity),
-                  Color.lerp(tint, colors.panel, 0.45)!.withValues(alpha: 0.72 * opacity),
-                  colors.panel.withValues(alpha: 0.22 * opacity),
+                  tint.withValues(alpha: 0.90 * opacity),
+                  Color.lerp(tint, colors.panel, 0.5)!.withValues(alpha: 0.65 * opacity),
+                  colors.panel.withValues(alpha: 0),
                 ],
-          stops: const [0, 0.72, 1],
+          stops: const [0, 0.62, 1],
         ),
       ),
     );
     if (!blurBehind || LayoutPrefs.lightweight || DebugSwitches.noGlassTopBar) return gradient;
-    final sigma = Appearance.instance.glass ? Appearance.instance.blur.clamp(10.0, 24.0) : 16.0;
+    final maxSigma = Appearance.instance.glass ? Appearance.instance.blur.clamp(12.0, 24.0) : 16.0;
+    final sigma = maxSigma * opacity;
+    if (sigma < 0.25) return gradient;
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),

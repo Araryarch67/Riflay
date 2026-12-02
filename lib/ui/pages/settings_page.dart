@@ -302,22 +302,20 @@ class _SettingsRow extends StatelessWidget {
     required this.title,
     required this.summary,
     required this.onTap,
-    this.leading,
   });
 
   final IconData icon;
   final String title;
   final String summary;
   final VoidCallback onTap;
-  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      // Material 3: the destination's icon on a tonal circle.
-      leading: leading ?? SettingsIcon(icon),
+      // Material 3: the destination's icon on a tonal squircle.
+      leading: SettingsIcon(icon),
       title: Text(title, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 2),
@@ -460,24 +458,23 @@ class _SearchResults extends StatelessWidget {
   }
 }
 
-/// Material 3 grouped settings home: General, Devices & controls, and System cards.
+/// Material 3 grouped settings home: organized into clear sections per domain.
 class _SettingsGroups extends StatelessWidget {
   const _SettingsGroups();
 
   @override
   Widget build(BuildContext context) {
     final shell = ShellScope.of(context);
-    final labelStyle = Theme.of(context).textTheme.labelLarge
-        ?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700);
-
-    Widget sectionHeader(String heading) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-      child: Text(heading, style: labelStyle),
-    );
-
     final c = PlayerScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([c.audio, Appearance.instance, LayoutPrefs.instance, c.ytMusic]),
+      listenable: Listenable.merge([
+        c.audio,
+        Appearance.instance,
+        LayoutPrefs.instance,
+        c.ytMusic,
+        SpotifyAccount.instance,
+        BetaFeatures.instance,
+      ]),
       builder: (context, _) {
         final audio = c.audio;
         final soundStatus = audio.bitPerfect
@@ -489,24 +486,51 @@ class _SettingsGroups extends StatelessWidget {
             : 'Hi-Fi Engine';
         final lookStatus = mobilePlayerPresetName() ?? Appearance.instance.theme.label;
         final libStatus = '${c.library.length} lagu · ${c.playlists.length} playlist';
-        final accStatus = c.ytMusic.isSignedIn ? (c.ytMusic.accountName ?? 'YouTube Music') : 'Sync & Akun';
+        final accStatus = c.ytMusic.isSignedIn
+            ? (c.ytMusic.accountName ?? 'YouTube Music')
+            : SpotifyAccount.instance.isSignedIn
+            ? (SpotifyAccount.instance.name ?? 'Spotify')
+            : 'Sync & Akun';
 
-        (String, VisualCardArt, VisualCardTone, bool) groupMeta(SettingsGroup g) => switch (g) {
-          SettingsGroup.sound => (
-            soundStatus,
-            VisualCardArt.eqSliders,
-            VisualCardTone.primary,
-            audio.eqEnabled || audio.bitPerfect || audio.crossfeedActive,
-          ),
-          SettingsGroup.look => (lookStatus, VisualCardArt.palette, VisualCardTone.secondary, true),
-          SettingsGroup.library => (libStatus, VisualCardArt.downloads, VisualCardTone.tertiary, c.library.isNotEmpty),
-          SettingsGroup.accounts => (
-            accStatus,
-            VisualCardArt.cloudSync,
-            VisualCardTone.primary,
-            c.ytMusic.isSignedIn,
-          ),
-        };
+        VisualSettingCard groupCard(SettingsGroup g, {bool compact = false}) {
+          final (status, art, tone, active) = switch (g) {
+            SettingsGroup.sound => (
+              soundStatus,
+              VisualCardArt.eqSliders,
+              VisualCardTone.primary,
+              audio.eqEnabled || audio.bitPerfect || audio.crossfeedActive,
+            ),
+            SettingsGroup.look => (lookStatus, VisualCardArt.palette, VisualCardTone.secondary, true),
+            SettingsGroup.library => (
+              libStatus,
+              VisualCardArt.downloads,
+              VisualCardTone.tertiary,
+              c.library.isNotEmpty,
+            ),
+            SettingsGroup.accounts => (
+              accStatus,
+              VisualCardArt.cloudSync,
+              VisualCardTone.primary,
+              c.ytMusic.isSignedIn || SpotifyAccount.instance.isSignedIn,
+            ),
+          };
+          return VisualSettingCard(
+            title: g.label,
+            subtitle: g.summary,
+            status: status,
+            art: art,
+            tone: tone,
+            active: active,
+            compact: compact,
+            onTap: () => shell.open(SettingsGroupPage(group: g), location: g.location),
+          );
+        }
+
+        final availableGroups = SettingsGroup.values.where((g) => g.sections.isNotEmpty).toSet();
+        final hasAudioLook =
+            availableGroups.contains(SettingsGroup.sound) || availableGroups.contains(SettingsGroup.look);
+        final hasLibAcc =
+            availableGroups.contains(SettingsGroup.library) || availableGroups.contains(SettingsGroup.accounts);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -539,100 +563,128 @@ class _SettingsGroups extends StatelessWidget {
             const SizedBox(height: 14),
             MascotSettingBanner(
               title: SettingsTopic.sources.label,
-              subtitle: 'Monochrome, SoundCloud & SpotiFLAC extensions',
-              badge: lookStatus,
+              subtitle: 'JioSaavn, Monochrome, SoundCloud & SpotiFLAC',
+              badge: 'Extensions',
               onTap: () => shell.open(
                 const SettingsTopicPage(section: SettingsTopic.sources),
                 location: SettingsTopic.sources.location,
               ),
             ),
             const SizedBox(height: 22),
-            sectionHeader(tr.settingsGroupGeneral),
-            VisualSettingGroup(
-              children: [
-                for (final (i, g) in SettingsGroup.values.where((g) => g.sections.isNotEmpty).indexed)
-                  () {
-                    final (status, art, tone, active) = groupMeta(g);
-                    return VisualSettingCard(
-                      title: g.label,
-                      subtitle: g.summary,
-                      status: status,
-                      art: art,
-                      tone: tone,
-                      active: active,
-                      compact: i >= 2,
-                      onTap: () => shell.open(SettingsGroupPage(group: g), location: g.location),
-                    );
-                  }(),
-              ],
-            ),
-            const SizedBox(height: 24),
-            sectionHeader(tr.settingsGroupDevices),
-            VisualSettingGroup(
-              children: [
-                VisualSettingCard(
-                  title: tr.listenTogether,
-                  subtitle: tr.listenTogetherSummary,
-                  status: '',
-                  art: VisualCardArt.listenTogether,
-                  tone: VisualCardTone.secondary,
-                  compact: true,
-                  onTap: () => shell.open(const ListenTogetherPage(), location: Locations.listen),
+            if (hasAudioLook)
+              SettingsSection(
+                title: 'Audio & Appearance',
+                icon: Icons.auto_awesome_rounded,
+                child: VisualSettingGroup(
+                  children: [
+                    if (availableGroups.contains(SettingsGroup.sound)) groupCard(SettingsGroup.sound),
+                    if (availableGroups.contains(SettingsGroup.look)) groupCard(SettingsGroup.look),
+                  ],
                 ),
-                VisualSettingCard(
-                  title: tr.connectTitle,
-                  subtitle: tr.connectSummary,
-                  status: '',
-                  art: VisualCardArt.connect,
-                  tone: VisualCardTone.primary,
-                  compact: true,
-                  onTap: () => shell.open(const ConnectPage(), location: Locations.settingsTopic('connect')),
+              ),
+            if (hasLibAcc)
+              SettingsSection(
+                title: 'Library & Accounts',
+                icon: Icons.library_music_rounded,
+                child: VisualSettingGroup(
+                  children: [
+                    if (availableGroups.contains(SettingsGroup.library))
+                      groupCard(SettingsGroup.library, compact: true),
+                    if (availableGroups.contains(SettingsGroup.accounts))
+                      groupCard(SettingsGroup.accounts, compact: true),
+                  ],
                 ),
-                VisualSettingCard(
-                  title: tr.androidAutoTitle,
-                  subtitle: tr.androidAutoSummary,
-                  status: '',
-                  art: VisualCardArt.androidAuto,
-                  tone: VisualCardTone.tertiary,
-                  compact: true,
-                  onTap: () => shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
-                ),
-                if (hasKeyboardShortcuts)
+              ),
+            SettingsSection(
+              title: tr.settingsGroupDevices,
+              icon: Icons.devices_rounded,
+              child: VisualSettingGroup(
+                children: [
                   VisualSettingCard(
-                    title: tr.keyboardShortcuts,
-                    subtitle: tr.keyboardShortcutsSummary,
+                    title: tr.listenTogether,
+                    subtitle: tr.listenTogetherSummary,
                     status: '',
-                    art: VisualCardArt.playback,
+                    art: VisualCardArt.listenTogether,
                     tone: VisualCardTone.secondary,
                     compact: true,
-                    onTap: () => showShortcutsDialog(context),
+                    onTap: () => shell.open(const ListenTogetherPage(), location: Locations.listen),
                   ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            sectionHeader(tr.settingsGroupSystem),
-            VisualSettingGroup(
-              children: [
-                if (!Host.isWeb)
                   VisualSettingCard(
-                    title: tr.settingsPower,
-                    subtitle: SystemTray.offered ? tr.settingsPowerSummaryTray : tr.settingsPowerSummary,
+                    title: tr.connectTitle,
+                    subtitle: tr.connectSummary,
                     status: '',
-                    art: VisualCardArt.power,
+                    art: VisualCardArt.connect,
+                    tone: VisualCardTone.primary,
+                    compact: true,
+                    onTap: () => shell.open(const ConnectPage(), location: Locations.settingsTopic('connect')),
+                  ),
+                  VisualSettingCard(
+                    title: tr.androidAutoTitle,
+                    subtitle: tr.androidAutoSummary,
+                    status: '',
+                    art: VisualCardArt.androidAuto,
                     tone: VisualCardTone.tertiary,
                     compact: true,
-                    onTap: () => shell.open(const SettingsPowerPage(), location: Locations.settingsTopic('power')),
+                    onTap: () => shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
                   ),
-                VisualSettingCard(
-                  title: tr.about,
-                  subtitle: tr.aboutSummary,
-                  status: '',
-                  art: VisualCardArt.about,
-                  tone: VisualCardTone.primary,
-                  compact: true,
-                  onTap: () => shell.open(const SettingsAboutPage(), location: Locations.settingsTopic('about')),
-                ),
-              ],
+                  if (hasKeyboardShortcuts)
+                    VisualSettingCard(
+                      title: tr.keyboardShortcuts,
+                      subtitle: tr.keyboardShortcutsSummary,
+                      status: '',
+                      art: VisualCardArt.playback,
+                      icon: Icons.keyboard_rounded,
+                      tone: VisualCardTone.secondary,
+                      compact: true,
+                      onTap: () => showShortcutsDialog(context),
+                    ),
+                ],
+              ),
+            ),
+            SettingsSection(
+              title: tr.settingsGroupSystem,
+              icon: Icons.tune_rounded,
+              child: VisualSettingGroup(
+                children: [
+                  if (!Host.isWeb)
+                    VisualSettingCard(
+                      title: tr.settingsPower,
+                      subtitle: SystemTray.offered ? tr.settingsPowerSummaryTray : tr.settingsPowerSummary,
+                      status: '',
+                      art: VisualCardArt.power,
+                      tone: VisualCardTone.tertiary,
+                      compact: true,
+                      onTap: () => shell.open(const SettingsPowerPage(), location: Locations.settingsTopic('power')),
+                    ),
+                  if (SettingsTopic.beta.available)
+                    () {
+                      final activeCount = BetaFeature.values.where(BetaFeatures.instance.isOn).length;
+                      return VisualSettingCard(
+                        title: SettingsTopic.beta.label,
+                        subtitle: SettingsTopic.beta.summary,
+                        status: activeCount > 0 ? '$activeCount active' : '',
+                        art: VisualCardArt.power,
+                        icon: Icons.science_rounded,
+                        tone: VisualCardTone.secondary,
+                        active: activeCount > 0,
+                        compact: true,
+                        onTap: () => shell.open(
+                          const SettingsTopicPage(section: SettingsTopic.beta),
+                          location: SettingsTopic.beta.location,
+                        ),
+                      );
+                    }(),
+                  VisualSettingCard(
+                    title: tr.about,
+                    subtitle: tr.aboutSummary,
+                    status: 'v$appVersion',
+                    art: VisualCardArt.about,
+                    tone: VisualCardTone.primary,
+                    compact: true,
+                    onTap: () => shell.open(const SettingsAboutPage(), location: Locations.settingsTopic('about')),
+                  ),
+                ],
+              ),
             ),
           ],
         );
@@ -689,7 +741,7 @@ class SettingsAboutPage extends StatelessWidget {
   );
 }
 
-/// One group: its sections as rows, each opening its page.
+/// One group: its sections organized into clear M3 Expressive config hubs.
 class SettingsGroupPage extends StatelessWidget {
   const SettingsGroupPage({super.key, required this.group});
 
@@ -707,6 +759,7 @@ class SettingsGroupPage extends StatelessWidget {
       crumbs: [_settingsCrumb],
       child: ListenableBuilder(
         listenable: Listenable.merge([
+          c,
           c.ytMusic,
           c.audio,
           Appearance.instance,
@@ -715,7 +768,10 @@ class SettingsGroupPage extends StatelessWidget {
           BetaFeatures.instance,
         ]),
         builder: (context, _) {
-          // Material You Expressive Visual Hub for Sound & Look & Feel groups
+          final available = group.sections.toSet();
+          void openTopic(SettingsTopic s) => shell.open(SettingsTopicPage(section: s), location: s.location);
+
+          // ── 1. Sound ────────────────────────────────────────────────────────────────
           if (group == SettingsGroup.sound) {
             final audio = c.audio;
             final activeFx = <String>[
@@ -724,166 +780,404 @@ class SettingsGroupPage extends StatelessWidget {
               if (audio.monoActive) 'Mono',
               if (audio.convolutionActive) 'Room EQ',
             ];
-            return VisualSettingGroup(
+            final hasProcessing =
+                AudioEngine.supported || AudioEngine.webEffects || available.contains(SettingsTopic.dsp);
+            final hasPlaybackOut =
+                available.contains(SettingsTopic.playback) || available.contains(SettingsTopic.advanced);
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (AudioEngine.supported || AudioEngine.webEffects)
-                  VisualSettingCard(
-                    title: tr.equalizer,
-                    subtitle: '10-band parametric EQ & preamp',
-                    status: audio.eqEnabled
-                        ? '${eqPresetLabel(audio.eqPreset)} · ${audio.preamp.toStringAsFixed(1)} dB'
-                        : 'Off',
-                    art: VisualCardArt.eqSliders,
-                    tone: VisualCardTone.primary,
-                    active: audio.eqEnabled && !audio.bitPerfect,
-                    showChevron: false,
-                    onTap: () => shell.open(const EqualizerPage()),
+                if (hasProcessing)
+                  SettingsSection(
+                    title: 'Audio Processing',
+                    icon: Icons.equalizer_rounded,
+                    child: VisualSettingGroup(
+                      children: [
+                        if (AudioEngine.supported || AudioEngine.webEffects)
+                          VisualSettingCard(
+                            title: tr.equalizer,
+                            subtitle: '10-band parametric EQ & preamp',
+                            status: audio.eqEnabled
+                                ? '${eqPresetLabel(audio.eqPreset)} · ${audio.preamp.toStringAsFixed(1)} dB'
+                                : 'Off',
+                            art: VisualCardArt.eqSliders,
+                            tone: VisualCardTone.primary,
+                            active: audio.eqEnabled && !audio.bitPerfect,
+                            onTap: () => shell.open(const EqualizerPage()),
+                          ),
+                        if (available.contains(SettingsTopic.dsp))
+                          VisualSettingCard(
+                            title: SettingsTopic.dsp.label,
+                            subtitle: SettingsTopic.dsp.summary,
+                            status: activeFx.isEmpty ? 'DSP & Spatial' : activeFx.join(', '),
+                            art: VisualCardArt.fxOutline,
+                            tone: VisualCardTone.secondary,
+                            active: activeFx.isNotEmpty || audio.eqEnabled,
+                            onTap: () => openTopic(SettingsTopic.dsp),
+                          ),
+                      ],
+                    ),
                   ),
-                for (final s in group.sections)
-                  () {
-                    final (status, art, tone, active, compact) = switch (s) {
-                      SettingsTopic.dsp => (
-                        activeFx.isEmpty ? 'DSP & Spatial' : activeFx.join(', '),
-                        VisualCardArt.fxOutline,
-                        VisualCardTone.secondary,
-                        activeFx.isNotEmpty || audio.eqEnabled,
-                        false,
-                      ),
-                      SettingsTopic.advanced => (
-                        audio.bitPerfect ? 'Bit-Perfect' : 'Hi-Fi · Auto',
-                        VisualCardArt.soundwave,
-                        VisualCardTone.tertiary,
-                        audio.bitPerfect,
-                        true,
-                      ),
-                      SettingsTopic.playback => (
-                        audio.crossfade ? 'Crossfade ${audio.crossfadeSeconds}s' : 'Gapless · Auto',
-                        VisualCardArt.crossfade,
-                        VisualCardTone.primary,
-                        audio.crossfade,
-                        true,
-                      ),
-                      _ => ('', VisualCardArt.playback, VisualCardTone.secondary, false, true),
-                    };
-                    return VisualSettingCard(
-                      title: s.label,
-                      subtitle: s.summary,
-                      status: status,
-                      art: art,
-                      tone: tone,
-                      active: active,
-                      compact: compact,
-                      onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
-                    );
-                  }(),
+                if (hasPlaybackOut)
+                  SettingsSection(
+                    title: 'Playback & Output',
+                    icon: Icons.speaker_group_rounded,
+                    child: VisualSettingGroup(
+                      children: [
+                        if (available.contains(SettingsTopic.playback))
+                          VisualSettingCard(
+                            title: SettingsTopic.playback.label,
+                            subtitle: SettingsTopic.playback.summary,
+                            status: audio.crossfade ? 'Crossfade ${audio.crossfadeSeconds}s' : 'Gapless · Auto',
+                            art: VisualCardArt.crossfade,
+                            tone: VisualCardTone.primary,
+                            active: audio.crossfade,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.playback),
+                          ),
+                        if (available.contains(SettingsTopic.advanced))
+                          VisualSettingCard(
+                            title: SettingsTopic.advanced.label,
+                            subtitle: SettingsTopic.advanced.summary,
+                            status: audio.bitPerfect ? 'Bit-Perfect' : 'Hi-Fi · Auto',
+                            art: VisualCardArt.soundwave,
+                            tone: VisualCardTone.tertiary,
+                            active: audio.bitPerfect,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.advanced),
+                          ),
+                      ],
+                    ),
+                  ),
               ],
             );
           }
 
+          // ── 2. Look & feel ──────────────────────────────────────────────────────────
           if (group == SettingsGroup.look) {
             final npPreset = mobilePlayerPresetName() ?? playerPresetName() ?? 'Custom';
-            return VisualSettingGroup(
+            final hasThemeText =
+                available.contains(SettingsTopic.appearance) || available.contains(SettingsTopic.text);
+            final hasPlayerLyrics =
+                available.contains(SettingsTopic.nowPlaying) || available.contains(SettingsTopic.lyrics);
+            final hasNav = available.contains(SettingsTopic.layout);
+            final hasBeta = available.contains(SettingsTopic.beta);
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final s in group.sections)
-                  () {
-                    final (status, art, tone, active, compact) = switch (s) {
-                      SettingsTopic.nowPlaying => (
-                        npPreset,
-                        VisualCardArt.playerPhone,
-                        VisualCardTone.primary,
-                        true,
-                        false,
-                      ),
-                      SettingsTopic.appearance => (
-                        Appearance.instance.theme.label,
-                        VisualCardArt.palette,
-                        VisualCardTone.secondary,
-                        true,
-                        false,
-                      ),
-                      SettingsTopic.lyrics => (
-                        'Synced & Translation',
-                        VisualCardArt.soundwave,
-                        VisualCardTone.tertiary,
-                        false,
-                        true,
-                      ),
-                      SettingsTopic.layout => (
-                        'Tabs · Home · Rail',
-                        VisualCardArt.crossfade,
-                        VisualCardTone.primary,
-                        false,
-                        true,
-                      ),
-                      _ => ('', VisualCardArt.playback, VisualCardTone.secondary, false, true),
-                    };
-                    return VisualSettingCard(
-                      title: s.label,
-                      subtitle: s.summary,
-                      status: status,
-                      art: art,
-                      tone: tone,
-                      active: active,
-                      compact: compact,
-                      onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
-                    );
-                  }(),
+                if (hasThemeText)
+                  SettingsSection(
+                    title: 'Theme & Typography',
+                    icon: Icons.palette_rounded,
+                    child: VisualSettingGroup(
+                      children: [
+                        if (available.contains(SettingsTopic.appearance))
+                          VisualSettingCard(
+                            title: SettingsTopic.appearance.label,
+                            subtitle: SettingsTopic.appearance.summary,
+                            status: Appearance.instance.theme.label,
+                            art: VisualCardArt.palette,
+                            tone: VisualCardTone.secondary,
+                            active: true,
+                            onTap: () => openTopic(SettingsTopic.appearance),
+                          ),
+                        if (available.contains(SettingsTopic.text))
+                          VisualSettingCard(
+                            title: SettingsTopic.text.label,
+                            subtitle: SettingsTopic.text.summary,
+                            status: '',
+                            art: VisualCardArt.palette,
+                            icon: Icons.translate_rounded,
+                            tone: VisualCardTone.tertiary,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.text),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (hasPlayerLyrics)
+                  SettingsSection(
+                    title: 'Player & Lyrics',
+                    icon: Icons.play_circle_rounded,
+                    child: VisualSettingGroup(
+                      children: [
+                        if (available.contains(SettingsTopic.nowPlaying))
+                          VisualSettingCard(
+                            title: SettingsTopic.nowPlaying.label,
+                            subtitle: SettingsTopic.nowPlaying.summary,
+                            status: npPreset,
+                            art: VisualCardArt.playerPhone,
+                            tone: VisualCardTone.primary,
+                            active: true,
+                            onTap: () => openTopic(SettingsTopic.nowPlaying),
+                          ),
+                        if (available.contains(SettingsTopic.lyrics))
+                          VisualSettingCard(
+                            title: SettingsTopic.lyrics.label,
+                            subtitle: SettingsTopic.lyrics.summary,
+                            status: 'Synced & Translation',
+                            art: VisualCardArt.soundwave,
+                            icon: Icons.lyrics_rounded,
+                            tone: VisualCardTone.tertiary,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.lyrics),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (hasNav)
+                  SettingsSection(
+                    title: 'Navigation & Layout',
+                    icon: Icons.dashboard_customize_rounded,
+                    child: VisualSettingGroup(
+                      children: [
+                        VisualSettingCard(
+                          title: SettingsTopic.layout.label,
+                          subtitle: SettingsTopic.layout.summary,
+                          status: 'Tabs · Home · Rail',
+                          art: VisualCardArt.crossfade,
+                          icon: Icons.dashboard_customize_rounded,
+                          tone: VisualCardTone.primary,
+                          compact: true,
+                          onTap: () => openTopic(SettingsTopic.layout),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (hasBeta)
+                  SettingsSection(
+                    title: 'Experimental',
+                    icon: Icons.science_rounded,
+                    child: VisualSettingGroup(
+                      children: [
+                        () {
+                          final activeCount = BetaFeature.values.where(BetaFeatures.instance.isOn).length;
+                          return VisualSettingCard(
+                            title: SettingsTopic.beta.label,
+                            subtitle: SettingsTopic.beta.summary,
+                            status: activeCount > 0 ? '$activeCount active' : 'Off',
+                            art: VisualCardArt.power,
+                            icon: Icons.science_rounded,
+                            tone: VisualCardTone.secondary,
+                            active: activeCount > 0,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.beta),
+                          );
+                        }(),
+                      ],
+                    ),
+                  ),
               ],
             );
           }
 
-          return SettingsCard(
-          children: [
-            for (final s in group.sections)
-              if (s == SettingsTopic.account)
-                _SettingsRow(
-                  icon: s.icon,
-                  title: s.label,
-                  summary: c.ytMusic.isSignedIn ? tr.signedInAs(c.ytMusic.accountName ?? 'YouTube Music') : s.summary,
-                  leading: _ServiceLeadingBadge(
-                    avatarUrl: c.ytMusic.avatarUrl,
-                    brand: _ServiceBrand.youtubeMusic,
+          // ── 3. Library & downloads ──────────────────────────────────────────────────
+          if (group == SettingsGroup.library) {
+            final hasLocalOffline =
+                available.contains(SettingsTopic.library) ||
+                available.contains(SettingsTopic.downloads) ||
+                available.contains(SettingsTopic.storage);
+            final hasHistoryData =
+                available.contains(SettingsTopic.history) ||
+                available.contains(SettingsTopic.privacy) ||
+                available.contains(SettingsTopic.backup);
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (hasLocalOffline)
+                  SettingsSection(
+                    title: 'Local Library & Offline',
+                    icon: Icons.folder_rounded,
+                    child: VisualSettingGroup(
+                      children: [
+                        if (available.contains(SettingsTopic.library))
+                          VisualSettingCard(
+                            title: SettingsTopic.library.label,
+                            subtitle: SettingsTopic.library.summary,
+                            status: '${c.library.length} lagu',
+                            art: VisualCardArt.downloads,
+                            icon: Icons.folder_rounded,
+                            tone: VisualCardTone.primary,
+                            active: c.library.isNotEmpty,
+                            onTap: () => openTopic(SettingsTopic.library),
+                          ),
+                        if (available.contains(SettingsTopic.downloads))
+                          VisualSettingCard(
+                            title: SettingsTopic.downloads.label,
+                            subtitle: SettingsTopic.downloads.summary,
+                            status: '',
+                            art: VisualCardArt.downloads,
+                            icon: Icons.download_rounded,
+                            tone: VisualCardTone.secondary,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.downloads),
+                          ),
+                        if (available.contains(SettingsTopic.storage))
+                          VisualSettingCard(
+                            title: SettingsTopic.storage.label,
+                            subtitle: SettingsTopic.storage.summary,
+                            status: '',
+                            art: VisualCardArt.downloads,
+                            icon: Icons.storage_rounded,
+                            tone: VisualCardTone.tertiary,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.storage),
+                          ),
+                      ],
+                    ),
                   ),
-                  onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
-                )
-              else if (s == SettingsTopic.spotify)
-                // Spotify account: shows real Spotify profile photo when signed in, or official Spotify mark.
-                _SettingsRow(
-                  icon: s.icon,
-                  title: s.label,
-                  summary: SpotifyAccount.instance.isSignedIn
-                      ? (SpotifyAccount.instance.name != null
-                            ? tr.signedInAs(SpotifyAccount.instance.name!)
-                            : tr.signedInToSpotify)
-                      : s.summary,
-                  leading: _ServiceLeadingBadge(
-                    avatarUrl: SpotifyAccount.instance.avatarUrl,
-                    brand: _ServiceBrand.spotify,
+                if (hasHistoryData)
+                  SettingsSection(
+                    title: 'History, Privacy & Backup',
+                    icon: Icons.history_rounded,
+                    child: VisualSettingGroup(
+                      children: [
+                        if (available.contains(SettingsTopic.history))
+                          VisualSettingCard(
+                            title: SettingsTopic.history.label,
+                            subtitle: SettingsTopic.history.summary,
+                            status: 'Wrap & Stats',
+                            art: VisualCardArt.playback,
+                            icon: Icons.history_rounded,
+                            tone: VisualCardTone.primary,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.history),
+                          ),
+                        if (available.contains(SettingsTopic.privacy))
+                          VisualSettingCard(
+                            title: SettingsTopic.privacy.label,
+                            subtitle: SettingsTopic.privacy.summary,
+                            status: '',
+                            art: VisualCardArt.about,
+                            icon: Icons.privacy_tip_rounded,
+                            tone: VisualCardTone.secondary,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.privacy),
+                          ),
+                        if (available.contains(SettingsTopic.backup))
+                          VisualSettingCard(
+                            title: SettingsTopic.backup.label,
+                            subtitle: SettingsTopic.backup.summary,
+                            status: 'Export · Restore',
+                            art: VisualCardArt.cloudSync,
+                            icon: Icons.settings_backup_restore_rounded,
+                            tone: VisualCardTone.tertiary,
+                            compact: true,
+                            onTap: () => openTopic(SettingsTopic.backup),
+                          ),
+                      ],
+                    ),
                   ),
-                  onTap: () => shell.open(const SpotifyPage(), location: Locations.spotify),
-                )
-              else if (s == SettingsTopic.scrobbling)
-                _SettingsRow(
-                  icon: s.icon,
-                  title: s.label,
-                  summary: s.summary,
-                  leading: const _ServiceLeadingBadge(brand: _ServiceBrand.lastfm),
-                  onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
-                )
-              else if (s == SettingsTopic.integrations)
-                _SettingsRow(
-                  icon: s.icon,
-                  title: s.label,
-                  summary: s.summary,
-                  leading: const _ServiceLeadingBadge(brand: _ServiceBrand.discord),
-                  onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
-                )
-              else
-                _SettingsRow(
-                  icon: s.icon,
-                  title: s.label,
-                  summary: s.summary,
-                  onTap: () => shell.open(SettingsTopicPage(section: s), location: s.location),
+              ],
+            );
+          }
+
+          // ── 4. Accounts & services ──────────────────────────────────────────────────
+          final hasStreaming =
+              available.contains(SettingsTopic.account) || available.contains(SettingsTopic.spotify);
+          final hasSocial =
+              available.contains(SettingsTopic.scrobbling) || available.contains(SettingsTopic.integrations);
+          final hasExtensions = available.contains(SettingsTopic.sources);
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (hasStreaming)
+                SettingsSection(
+                  title: 'Streaming Accounts',
+                  icon: Icons.manage_accounts_rounded,
+                  child: VisualSettingGroup(
+                    children: [
+                      if (available.contains(SettingsTopic.account))
+                        VisualSettingCard(
+                          title: SettingsTopic.account.label,
+                          subtitle: c.ytMusic.isSignedIn
+                              ? tr.signedInAs(c.ytMusic.accountName ?? 'YouTube Music')
+                              : SettingsTopic.account.summary,
+                          status: c.ytMusic.isSignedIn ? 'Connected' : 'Sign in',
+                          art: VisualCardArt.cloudSync,
+                          tone: VisualCardTone.primary,
+                          active: c.ytMusic.isSignedIn,
+                          leading: _ServiceLeadingBadge(
+                            avatarUrl: c.ytMusic.avatarUrl,
+                            brand: _ServiceBrand.youtubeMusic,
+                          ),
+                          onTap: () => openTopic(SettingsTopic.account),
+                        ),
+                      if (available.contains(SettingsTopic.spotify))
+                        VisualSettingCard(
+                          title: SettingsTopic.spotify.label,
+                          subtitle: SpotifyAccount.instance.isSignedIn
+                              ? (SpotifyAccount.instance.name != null
+                                    ? tr.signedInAs(SpotifyAccount.instance.name!)
+                                    : tr.signedInToSpotify)
+                              : SettingsTopic.spotify.summary,
+                          status: SpotifyAccount.instance.isSignedIn ? 'Connected' : 'Import',
+                          art: VisualCardArt.cloudSync,
+                          tone: VisualCardTone.secondary,
+                          active: SpotifyAccount.instance.isSignedIn,
+                          leading: _ServiceLeadingBadge(
+                            avatarUrl: SpotifyAccount.instance.avatarUrl,
+                            brand: _ServiceBrand.spotify,
+                          ),
+                          onTap: () => shell.open(const SpotifyPage(), location: Locations.spotify),
+                        ),
+                    ],
+                  ),
+                ),
+              if (hasSocial)
+                SettingsSection(
+                  title: 'Scrobbling & Presence',
+                  icon: Icons.sensors_rounded,
+                  child: VisualSettingGroup(
+                    children: [
+                      if (available.contains(SettingsTopic.scrobbling))
+                        VisualSettingCard(
+                          title: SettingsTopic.scrobbling.label,
+                          subtitle: SettingsTopic.scrobbling.summary,
+                          status: '',
+                          art: VisualCardArt.cloudSync,
+                          tone: VisualCardTone.tertiary,
+                          compact: true,
+                          leading: const _ServiceLeadingBadge(brand: _ServiceBrand.lastfm),
+                          onTap: () => openTopic(SettingsTopic.scrobbling),
+                        ),
+                      if (available.contains(SettingsTopic.integrations))
+                        VisualSettingCard(
+                          title: SettingsTopic.integrations.label,
+                          subtitle: SettingsTopic.integrations.summary,
+                          status: c.discordEnabled ? 'Active' : 'Off',
+                          art: VisualCardArt.cloudSync,
+                          tone: VisualCardTone.primary,
+                          active: c.discordEnabled,
+                          compact: true,
+                          leading: const _ServiceLeadingBadge(brand: _ServiceBrand.discord),
+                          onTap: () => openTopic(SettingsTopic.integrations),
+                        ),
+                    ],
+                  ),
+                ),
+              if (hasExtensions)
+                SettingsSection(
+                  title: 'Extensions & Sources',
+                  icon: Icons.extension_rounded,
+                  child: VisualSettingGroup(
+                    children: [
+                      VisualSettingCard(
+                        title: SettingsTopic.sources.label,
+                        subtitle: SettingsTopic.sources.summary,
+                        status: 'Extensions',
+                        art: VisualCardArt.downloads,
+                        icon: Icons.extension_rounded,
+                        tone: VisualCardTone.secondary,
+                        compact: true,
+                        onTap: () => openTopic(SettingsTopic.sources),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           );

@@ -30,6 +30,7 @@ import '../widgets/controls.dart';
 import '../widgets/editable_title.dart';
 import '../widgets/about_artist.dart';
 import '../widgets/page_scaffold.dart';
+import '../widgets/parallax.dart';
 import '../widgets/shelf.dart';
 import '../widgets/track_row.dart';
 import '../widgets/track_selection.dart';
@@ -759,20 +760,28 @@ class _Header extends StatelessWidget {
       if (total.isNotEmpty) total,
     ].join(' • ');
 
+    final artSize = shell.compact ? 200.0 : 220.0;
     final image = Container(
+      width: artSize,
+      height: artSize,
       decoration: BoxDecoration(
         shape: isArtist ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: isArtist ? null : BorderRadius.circular(6),
         boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 48, offset: Offset(0, 4))],
       ),
-      child: isAll
-          ? PlaylistArtwork(
-              coverKey: collection.coverKey,
-              fallback: CoverMosaic(tracks: collection.tracks, size: shell.compact ? 200 : 220, radius: 6),
-              size: shell.compact ? 200 : 220,
-              radius: 6,
-            )
-          : Artwork(track: collection.cover, size: shell.compact ? 200 : 220, radius: 6, circle: isArtist),
+      clipBehavior: Clip.antiAlias,
+      child: ScrollParallax(
+        maxShift: 14,
+        scale: 1.12,
+        child: isAll
+            ? PlaylistArtwork(
+                coverKey: collection.coverKey,
+                fallback: CoverMosaic(tracks: collection.tracks, size: artSize, radius: 6),
+                size: artSize,
+                radius: 6,
+              )
+            : Artwork(track: collection.cover, size: artSize, radius: 6, circle: isArtist),
+      ),
     );
 
     final art = Stack(

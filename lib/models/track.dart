@@ -110,6 +110,33 @@ class Track {
   );
 
   /// [id]'s prefix for a SoundCloud track; the rest is SoundCloud's numeric track id.
+  /// A JioSaavn track that streams on demand via `JiosaavnAudioSource`.
+  factory Track.jiosaavn({
+    required String songId,
+    required String title,
+    required String artist,
+    String? album,
+    Duration? duration,
+    String? artworkUrl,
+    String? permaUrl,
+    String? encryptedMediaUrl,
+    bool has320kbps = true,
+  }) => Track(
+    id: '$jiosaavnPrefix$songId',
+    uri: Uri.parse(permaUrl ?? 'https://www.jiosaavn.com/song/$songId'),
+    title: title,
+    artist: artist,
+    album: album,
+    duration: duration,
+    tagged: true,
+    sourceUrl: permaUrl ?? 'https://www.jiosaavn.com/song/$songId',
+    artworkUrl: artworkUrl,
+    audioQuality: has320kbps ? 'AAC 320 kbps' : 'AAC 160 kbps',
+    extensionData: encryptedMediaUrl != null ? {'jiosaavnEncryptedUrl': encryptedMediaUrl} : null,
+  );
+
+  static const jiosaavnPrefix = 'js:';
+
   static const soundcloudPrefix = 'sc:';
 
   /// A Spotify track that streams from the signed-in Premium account (see `SpotifyBridge`). [trackId] is
@@ -318,6 +345,10 @@ class Track {
 
   String? get soundcloudId => id.startsWith(soundcloudPrefix) ? id.substring(soundcloudPrefix.length) : null;
 
+  String? get jiosaavnId => id.startsWith(jiosaavnPrefix) ? id.substring(jiosaavnPrefix.length) : null;
+
+  String? get jiosaavnEncryptedUrl => extensionData?['jiosaavnEncryptedUrl'] as String?;
+
   String? get spotifyId => id.startsWith(spotifyPrefix) ? id.substring(spotifyPrefix.length) : null;
 
   String? get monochromeId => id.startsWith('monochrome:') ? id.substring('monochrome:'.length) : null;
@@ -346,7 +377,12 @@ class Track {
   }
 
   bool get streams =>
-      isRemote || soundcloudId != null || monochromeId != null || extensionId != null || spotifyId != null;
+      isRemote ||
+      soundcloudId != null ||
+      jiosaavnId != null ||
+      monochromeId != null ||
+      extensionId != null ||
+      spotifyId != null;
 
   /// Where this song comes from, for the mark beside it.
   TrackSource get source => extensionId != null
@@ -355,6 +391,8 @@ class Track {
       ? TrackSource.monochrome
       : soundcloudId != null
       ? TrackSource.soundcloud
+      : jiosaavnId != null
+      ? TrackSource.jiosaavn
       : spotifyId != null
       ? TrackSource.spotify
       : isRemote
@@ -453,7 +491,7 @@ class Track {
   }
 }
 
-enum TrackSource { device, youtubeMusic, soundcloud, monochrome, extension, spotify }
+enum TrackSource { device, youtubeMusic, soundcloud, jiosaavn, monochrome, extension, spotify }
 
 /// Album order: disc, then track number, title as a tiebreak for untagged files.
 int compareAlbumOrder(Track a, Track b) {

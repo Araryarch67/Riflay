@@ -20,12 +20,14 @@ import 'search_parts.dart';
 enum SearchSource {
   youtubeMusic,
   soundcloud,
+  jiosaavn,
   monochrome,
   extensions;
 
   String get label => switch (this) {
     youtubeMusic => tr.sourceYoutubeMusic,
     soundcloud => tr.sourceSoundcloud,
+    jiosaavn => 'JioSaavn',
     monochrome => tr.sourceMonochrome,
     extensions => Spotiflac.instance.selectedName,
   };
@@ -33,15 +35,17 @@ enum SearchSource {
   String get command => switch (this) {
     youtubeMusic => ':yt',
     soundcloud => ':sc',
+    jiosaavn => ':js',
     monochrome => ':mc',
     extensions => '',
   };
 
   static ({SearchSource source, String query})? readCommand(String text) {
-    final match = RegExp(r'^\s*:(yt|sc|mc)(?:\s+|$)', caseSensitive: false).firstMatch(text);
+    final match = RegExp(r'^\s*:(yt|sc|js|mc)(?:\s+|$)', caseSensitive: false).firstMatch(text);
     if (match == null) return null;
     final source = switch (match[1]!.toLowerCase()) {
       'sc' => soundcloud,
+      'js' => jiosaavn,
       'mc' => monochrome,
       _ => youtubeMusic,
     };
@@ -63,6 +67,7 @@ enum SearchSource {
   static List<SearchSource> get available => [
     youtubeMusic,
     if (Features.soundcloud && MusicSources.instance.soundcloud) soundcloud,
+    if (MusicSources.instance.jiosaavn) jiosaavn,
     if (MusicSources.instance.monochrome) monochrome,
     if (Spotiflac.instance.searchProviders.isNotEmpty) extensions,
   ];
@@ -140,6 +145,7 @@ class _SearchSourceButtonState extends State<SearchSourceButton> {
     final icon = switch (value.$1) {
       SearchSource.youtubeMusic => Icons.play_circle_outline_rounded,
       SearchSource.soundcloud => Icons.cloud_outlined,
+      SearchSource.jiosaavn => Icons.music_note_rounded,
       SearchSource.monochrome => Icons.graphic_eq_rounded,
       SearchSource.extensions => Icons.extension_outlined,
     };

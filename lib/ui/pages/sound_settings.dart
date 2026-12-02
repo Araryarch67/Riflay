@@ -37,101 +37,161 @@ class PlaybackSettings extends StatelessWidget {
     final muted = settingsMuted(context);
     return ListenableBuilder(
       listenable: Listenable.merge([c, c.audio, MusicSources.instance]),
-      builder: (context, _) => SettingsCard(
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SettingTile(
-            icon: Icons.high_quality,
-            title: Text(tr.streamQuality),
-            control: OptionPicker<int>(
-              value: MusicSources.instance.audioCap,
-              options: [
-                (0, tr.adaptive),
-                for (final n in [64, 128, 256]) (n, '≤ $n kbps'),
-              ],
-              onChanged: MusicSources.instance.dataSaver ? null : MusicSources.instance.setAudioCap,
-            ),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.data_saver_on),
-            title: Text(tr.streamSaver),
-            value: MusicSources.instance.dataSaver,
-            onChanged: MusicSources.instance.setDataSaver,
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.radio_rounded),
-            title: Text(tr.autoplay),
-            subtitle: Text(tr.autoplayKeepGoing),
-            value: c.autoplay,
-            onChanged: c.setAutoplay,
-          ),
-          SettingTile(
-            icon: Icons.fast_forward_rounded,
-            title: Text(tr.seekStep),
-            subtitle: Text(tr.seekStepHint, style: muted),
-            control: OptionPicker<int>(
-              value: c.seekStepSeconds,
-              options: [
-                for (final step in PlayerController.seekSteps) (step, step == 0 ? tr.off : tr.seekStepSeconds(step)),
-              ],
-              onChanged: c.setSeekStepSeconds,
-            ),
-          ),
-          if (AudioEngine.supported)
-            SwitchListTile(
-              secondary: const Icon(Icons.join_inner_rounded),
-              title: Text(tr.gaplessPlayback),
-              subtitle: Text(tr.gaplessPlaybackSubtitle),
-              value: c.audio.gapless,
-              onChanged: c.audio.setGapless,
-            ),
-          if (AudioEngine.hasSkipSilence)
-            SwitchListTile(
-              secondary: const Icon(Icons.fast_forward_rounded),
-              title: Text(tr.skipSilence),
-              subtitle: Text(c.audio.bitPerfect ? tr.offWhileBitPerfect : tr.skipSilenceSubtitle),
-              value: c.audio.skipSilence && !c.audio.bitPerfect,
-              onChanged: c.audio.bitPerfect ? null : c.audio.setSkipSilence,
-            ),
-          if (AudioEngine.supported) ...[
-            SwitchListTile(
-              secondary: const Icon(Icons.compare_arrows_rounded),
-              title: Text(tr.crossfade),
-              subtitle: Text(c.audio.crossfadeBlock ?? tr.crossfadeSubtitle, style: muted),
-              value: c.audio.crossfade,
-              onChanged: c.audio.crossfadeBlock != null ? null : c.audio.setCrossfade,
-            ),
-            if (c.audio.crossfade && c.audio.crossfadeBlock == null) ...[
-              SettingTile(
-                icon: Icons.timelapse_rounded,
-                title: Text(tr.fadeLength),
-                control: SizedBox(
-                  width: 220,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Slider(
-                          value: c.audio.crossfadeSeconds.toDouble(),
-                          min: CrossfadeRules.minSeconds.toDouble(),
-                          max: CrossfadeRules.maxSeconds.toDouble(),
-                          divisions: CrossfadeRules.maxSeconds - CrossfadeRules.minSeconds,
-                          label: '${c.audio.crossfadeSeconds} s',
-                          onChanged: (v) => c.audio.setCrossfadeSeconds(v.round()),
-                        ),
-                      ),
-                      SizedBox(width: 40, child: Text('${c.audio.crossfadeSeconds} s', style: muted)),
+          SettingsSection(
+            title: 'Streaming & Bandwidth',
+            icon: Icons.wifi_tethering_rounded,
+            child: SettingsCard(
+              children: [
+                SettingTile(
+                  icon: Icons.high_quality,
+                  title: Text(tr.streamQuality),
+                  control: OptionPicker<int>(
+                    value: MusicSources.instance.audioCap,
+                    options: [
+                      (0, tr.adaptive),
+                      for (final n in [64, 128, 256]) (n, '≤ $n kbps'),
                     ],
+                    onChanged: MusicSources.instance.dataSaver ? null : MusicSources.instance.setAudioCap,
                   ),
                 ),
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.album_outlined),
-                title: Text(tr.skipForAlbums),
-                subtitle: Text(tr.skipForAlbumsSubtitle, style: muted),
-                value: c.audio.crossfadeSkipAlbums,
-                onChanged: c.audio.setCrossfadeSkipAlbums,
-              ),
-            ],
-          ],
+                SwitchListTile(
+                  secondary: const Icon(Icons.data_saver_on),
+                  title: Text(tr.streamSaver),
+                  value: MusicSources.instance.dataSaver,
+                  onChanged: MusicSources.instance.setDataSaver,
+                ),
+              ],
+            ),
+          ),
+          SettingsSection(
+            title: 'Queue & Controls',
+            icon: Icons.queue_music_rounded,
+            child: SettingsCard(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.radio_rounded),
+                  title: Text(tr.autoplay),
+                  subtitle: Text(tr.autoplayKeepGoing),
+                  value: c.autoplay,
+                  onChanged: c.setAutoplay,
+                ),
+                SettingTile(
+                  icon: Icons.fast_forward_rounded,
+                  title: Text(tr.seekStep),
+                  subtitle: Text(tr.seekStepHint, style: muted),
+                  control: OptionPicker<int>(
+                    value: c.seekStepSeconds,
+                    options: [
+                      for (final step in PlayerController.seekSteps) (step, step == 0 ? tr.off : tr.seekStepSeconds(step)),
+                    ],
+                    onChanged: c.setSeekStepSeconds,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SettingsSection(
+            title: 'Track Transitions',
+            icon: Icons.compare_arrows_rounded,
+            child: SettingsCard(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.graphic_eq_rounded),
+                  title: const Text('Fade on pause & resume'),
+                  subtitle: Text(
+                    c.audio.bitPerfect
+                        ? tr.offWhileBitPerfect
+                        : 'Smoothly fade volume out when pausing and back in when resuming',
+                    style: muted,
+                  ),
+                  value: c.fadeOnPause && !c.audio.bitPerfect,
+                  onChanged: c.audio.bitPerfect ? null : c.setFadeOnPause,
+                ),
+                if (c.fadeOnPause && !c.audio.bitPerfect)
+                  SettingTile(
+                    icon: Icons.timelapse_rounded,
+                    title: const Text('Pause fade length'),
+                    control: SizedBox(
+                      width: 220,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Slider(
+                              value: c.fadeOnPauseMs.toDouble(),
+                              min: PlayerController.minFadeOnPauseMs.toDouble(),
+                              max: PlayerController.maxFadeOnPauseMs.toDouble(),
+                              divisions: 13,
+                              label: '${c.fadeOnPauseMs} ms',
+                              onChanged: (v) => c.setFadeOnPauseMs((v / 50).round() * 50),
+                            ),
+                          ),
+                          SizedBox(width: 48, child: Text('${c.fadeOnPauseMs} ms', style: muted)),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (AudioEngine.supported)
+                  SwitchListTile(
+                    secondary: const Icon(Icons.join_inner_rounded),
+                    title: Text(tr.gaplessPlayback),
+                    subtitle: Text(tr.gaplessPlaybackSubtitle),
+                    value: c.audio.gapless,
+                    onChanged: c.audio.setGapless,
+                  ),
+                if (AudioEngine.hasSkipSilence)
+                  SwitchListTile(
+                    secondary: const Icon(Icons.fast_forward_rounded),
+                    title: Text(tr.skipSilence),
+                    subtitle: Text(c.audio.bitPerfect ? tr.offWhileBitPerfect : tr.skipSilenceSubtitle),
+                    value: c.audio.skipSilence && !c.audio.bitPerfect,
+                    onChanged: c.audio.bitPerfect ? null : c.audio.setSkipSilence,
+                  ),
+                if (AudioEngine.supported) ...[
+                  SwitchListTile(
+                    secondary: const Icon(Icons.compare_arrows_rounded),
+                    title: Text(tr.crossfade),
+                    subtitle: Text(c.audio.crossfadeBlock ?? tr.crossfadeSubtitle, style: muted),
+                    value: c.audio.crossfade,
+                    onChanged: c.audio.crossfadeBlock != null ? null : c.audio.setCrossfade,
+                  ),
+                  if (c.audio.crossfade && c.audio.crossfadeBlock == null) ...[
+                    SettingTile(
+                      icon: Icons.timelapse_rounded,
+                      title: Text(tr.fadeLength),
+                      control: SizedBox(
+                        width: 220,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Slider(
+                                value: c.audio.crossfadeSeconds.toDouble(),
+                                min: CrossfadeRules.minSeconds.toDouble(),
+                                max: CrossfadeRules.maxSeconds.toDouble(),
+                                divisions: CrossfadeRules.maxSeconds - CrossfadeRules.minSeconds,
+                                label: '${c.audio.crossfadeSeconds} s',
+                                onChanged: (v) => c.audio.setCrossfadeSeconds(v.round()),
+                              ),
+                            ),
+                            SizedBox(width: 40, child: Text('${c.audio.crossfadeSeconds} s', style: muted)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.album_outlined),
+                      title: Text(tr.skipForAlbums),
+                      subtitle: Text(tr.skipForAlbumsSubtitle, style: muted),
+                      value: c.audio.crossfadeSkipAlbums,
+                      onChanged: c.audio.setCrossfadeSkipAlbums,
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -157,233 +217,258 @@ class DspSettings extends StatelessWidget {
         String lockedNote(String normal) => locked ? tr.offWhileBitPerfect : normal;
         // The web build has the equalizer, crossfeed and mono audio (Web Audio); the rest needs mpv.
         final native = AudioEngine.supported;
-        return SettingsCard(
+        if (!native && !AudioEngine.webEffects) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (native || AudioEngine.webEffects) ...[
-              ListTile(
-                leading: const Icon(Icons.equalizer_rounded),
-                title: Text(tr.equalizer),
-                subtitle: Text(
-                  lockedNote(
-                    audio.eqActive
-                        ? eqPresetLabel(audio.eqPreset)
-                        : audio.preamp < 0
-                        ? '${eqPresetLabel(audio.eqPreset)} (${audio.preamp.toStringAsFixed(1)} dB)'
-                        : tr.off,
+            SettingsSection(
+              title: 'Tone & Dynamics',
+              icon: Icons.equalizer_rounded,
+              child: SettingsCard(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.equalizer_rounded),
+                    title: Text(tr.equalizer),
+                    subtitle: Text(
+                      lockedNote(
+                        audio.eqActive
+                            ? eqPresetLabel(audio.eqPreset)
+                            : audio.preamp < 0
+                            ? '${eqPresetLabel(audio.eqPreset)} (${audio.preamp.toStringAsFixed(1)} dB)'
+                            : tr.off,
+                      ),
+                      style: muted,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => shell.open(const EqualizerPage()),
                   ),
-                  style: muted,
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => shell.open(const EqualizerPage()),
+                  if (native) ...[
+                    SettingTile(
+                      icon: Icons.graphic_eq_rounded,
+                      title: Text(tr.volumeLeveling),
+                      subtitle: Text(lockedNote(tr.volumeLevelingSubtitle), style: muted),
+                      control: OptionPicker<VolumeLeveling>(
+                        value: audio.leveling,
+                        onChanged: locked ? null : audio.setLeveling,
+                        options: [for (final v in VolumeLeveling.values) (v, v.label)],
+                      ),
+                    ),
+                    if (audio.leveling != VolumeLeveling.off)
+                      SettingTile(
+                        icon: Icons.volume_up_outlined,
+                        title: Text(tr.loudnessTarget),
+                        control: OptionPicker<int>(
+                          value: audio.levelingTarget,
+                          onChanged: locked ? null : audio.setLevelingTarget,
+                          options: [
+                            for (var lu = -30; lu <= -7; lu++) (lu, '$lu LUFS (${lu - (-18) > 0 ? "+" : ""}${lu + 18} dB)'),
+                          ],
+                        ),
+                      ),
+                    if (audio.leveling != VolumeLeveling.off && AudioAnalysis.supported) const _MeasureLoudness(),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.speed),
+                      title: Text(tr.varispeed),
+                      value: audio.varispeed,
+                      onChanged: locked ? null : audio.setVarispeed,
+                    ),
+                  ],
+                ],
               ),
-              if (native) ...[
-                SettingTile(
-                  icon: Icons.graphic_eq_rounded,
-                  title: Text(tr.volumeLeveling),
-                  subtitle: Text(lockedNote(tr.volumeLevelingSubtitle), style: muted),
-                  control: OptionPicker<VolumeLeveling>(
-                    value: audio.leveling,
-                    onChanged: locked ? null : audio.setLeveling,
-                    options: [for (final v in VolumeLeveling.values) (v, v.label)],
-                  ),
-                ),
-                if (audio.leveling != VolumeLeveling.off)
+            ),
+            SettingsSection(
+              title: 'Spatial & Headphones',
+              icon: Icons.headphones_rounded,
+              child: SettingsCard(
+                children: [
+                  if (native) ...[
+                    SwitchListTile(
+                      secondary: const Icon(Icons.spatial_audio_rounded),
+                      title: Text(tr.virtualSpeakers),
+                      subtitle: Text(lockedNote(monoOn ? tr.offWhileMono : tr.virtualSpeakersSubtitle), style: muted),
+                      value: speakersOn,
+                      onChanged: locked || monoOn ? null : audio.setVirtualSpeakers,
+                    ),
+                    if (audio.virtualSpeakers)
+                      _DspSlider(
+                        title: tr.virtualSpeakerLevel,
+                        description: tr.virtualSpeakerLevelBody,
+                        value: audio.virtualSpeakerGain,
+                        min: -12,
+                        max: 6,
+                        defaultValue: 0,
+                        label: '${audio.virtualSpeakerGain.toStringAsFixed(1)} dB',
+                        onChanged: locked || monoOn ? null : audio.setVirtualSpeakerGain,
+                      ),
+                    if (audio.virtualSpeakers)
+                      SwitchListTile(
+                        secondary: const Icon(Icons.surround_sound_rounded),
+                        title: Text(tr.surroundUpmix),
+                        subtitle: Text(lockedNote(monoOn ? tr.offWhileMono : tr.surroundUpmixSubtitle), style: muted),
+                        value: audio.surroundUpmix && speakersOn,
+                        onChanged: locked || monoOn ? null : audio.setSurroundUpmix,
+                      ),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.speaker_rounded),
+                      title: Text(tr.bassManagement),
+                      subtitle: Text(lockedNote(tr.bassManagementSubtitle), style: muted),
+                      value: audio.bassManagement && !locked,
+                      onChanged: locked ? null : audio.setBassManagement,
+                    ),
+                    if (audio.bassManagement)
+                      _DspSlider(
+                        title: tr.bassCrossover,
+                        description: tr.bassCrossoverBody,
+                        value: audio.bassCrossover,
+                        min: AudioEngine.minBassCrossover,
+                        max: AudioEngine.maxBassCrossover,
+                        defaultValue: AudioEngine.defaultBassCrossover,
+                        label: '${audio.bassCrossover.round()} Hz',
+                        onChanged: locked ? null : audio.setBassCrossover,
+                      ),
+                  ],
                   SettingTile(
-                    icon: Icons.volume_up_outlined,
-                    title: Text(tr.loudnessTarget),
-                    control: OptionPicker<int>(
-                      value: audio.levelingTarget,
-                      onChanged: locked ? null : audio.setLevelingTarget,
-                      options: [
-                        for (var lu = -30; lu <= -7; lu++) (lu, '$lu LUFS (${lu - (-18) > 0 ? "+" : ""}${lu + 18} dB)'),
-                      ],
+                    icon: Icons.headphones_rounded,
+                    title: Text(tr.headphoneCrossfeed),
+                    subtitle: Text(
+                      lockedNote(
+                        monoOn
+                            ? tr.offWhileMono
+                            : speakersOn
+                            ? tr.crossfeedNotNeeded
+                            : tr.crossfeedSubtitle,
+                      ),
+                      style: muted,
+                    ),
+                    control: SizedBox(
+                      width: 200,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Slider(
+                              value: audio.crossfeed,
+                              divisions: 10,
+                              onChanged: locked || monoOn || speakersOn ? null : audio.setCrossfeed,
+                            ),
+                          ),
+                          SizedBox(
+                            width: 40,
+                            child: Text(
+                              audio.crossfeed == 0 ? tr.off : '${(audio.crossfeed * 100).round()}%',
+                              style: muted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.speed),
-                  title: Text(tr.varispeed),
-                  value: audio.varispeed,
-                  onChanged: locked ? null : audio.setVarispeed,
-                ),
-                if (audio.leveling != VolumeLeveling.off && AudioAnalysis.supported) const _MeasureLoudness(),
-                SwitchListTile(
-                  secondary: const Icon(Icons.spatial_audio_rounded),
-                  title: Text(tr.virtualSpeakers),
-                  subtitle: Text(lockedNote(monoOn ? tr.offWhileMono : tr.virtualSpeakersSubtitle), style: muted),
-                  value: speakersOn,
-                  onChanged: locked || monoOn ? null : audio.setVirtualSpeakers,
-                ),
-                if (audio.virtualSpeakers)
-                  _DspSlider(
-                    title: tr.virtualSpeakerLevel,
-                    description: tr.virtualSpeakerLevelBody,
-                    value: audio.virtualSpeakerGain,
-                    min: -12,
-                    max: 6,
-                    defaultValue: 0,
-                    label: '${audio.virtualSpeakerGain.toStringAsFixed(1)} dB',
-                    onChanged: locked || monoOn ? null : audio.setVirtualSpeakerGain,
+                  if (audio.crossfeed > 0)
+                    _DspSlider(
+                      title: tr.crossfeedSoundstage,
+                      description: tr.crossfeedSoundstageBody,
+                      value: audio.crossfeedRange,
+                      min: 0,
+                      max: 1,
+                      defaultValue: 0.5,
+                      label: '${(audio.crossfeedRange * 100).round()}%',
+                      onChanged: locked || monoOn || speakersOn ? null : audio.setCrossfeedRange,
+                    ),
+                  SettingTile(
+                    icon: Icons.hearing_rounded,
+                    title: Text(tr.monoAudio),
+                    subtitle: Text(lockedNote(tr.monoAudioSubtitle), style: muted),
+                    control: OptionPicker<MonoAudio>(
+                      value: locked ? MonoAudio.off : audio.mono,
+                      onChanged: locked ? null : audio.setMono,
+                      options: [for (final m in MonoAudio.values) (m, m.label)],
+                    ),
                   ),
-                if (audio.virtualSpeakers)
-                  SwitchListTile(
-                    secondary: const Icon(Icons.surround_sound_rounded),
-                    title: Text(tr.surroundUpmix),
-                    subtitle: Text(lockedNote(monoOn ? tr.offWhileMono : tr.surroundUpmixSubtitle), style: muted),
-                    value: audio.surroundUpmix && speakersOn,
-                    onChanged: locked || monoOn ? null : audio.setSurroundUpmix,
-                  ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.speaker_rounded),
-                  title: Text(tr.bassManagement),
-                  subtitle: Text(lockedNote(tr.bassManagementSubtitle), style: muted),
-                  value: audio.bassManagement && !locked,
-                  onChanged: locked ? null : audio.setBassManagement,
-                ),
-                if (audio.bassManagement)
-                  _DspSlider(
-                    title: tr.bassCrossover,
-                    description: tr.bassCrossoverBody,
-                    value: audio.bassCrossover,
-                    min: AudioEngine.minBassCrossover,
-                    max: AudioEngine.maxBassCrossover,
-                    defaultValue: AudioEngine.defaultBassCrossover,
-                    label: '${audio.bassCrossover.round()} Hz',
-                    onChanged: locked ? null : audio.setBassCrossover,
-                  ),
-              ],
-              SettingTile(
-                icon: Icons.headphones_rounded,
-                title: Text(tr.headphoneCrossfeed),
-                subtitle: Text(
-                  lockedNote(
-                    monoOn
-                        ? tr.offWhileMono
-                        : speakersOn
-                        ? tr.crossfeedNotNeeded
-                        : tr.crossfeedSubtitle,
-                  ),
-                  style: muted,
-                ),
-                control: SizedBox(
-                  width: 200,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Slider(
-                          value: audio.crossfeed,
-                          divisions: 10,
-                          onChanged: locked || monoOn || speakersOn ? null : audio.setCrossfeed,
-                        ),
-                      ),
-                      SizedBox(
-                        width: 40,
-                        child: Text(
-                          audio.crossfeed == 0 ? tr.off : '${(audio.crossfeed * 100).round()}%',
-                          style: muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                ],
               ),
-              if (audio.crossfeed > 0)
-                _DspSlider(
-                  title: tr.crossfeedSoundstage,
-                  description: tr.crossfeedSoundstageBody,
-                  value: audio.crossfeedRange,
-                  min: 0,
-                  max: 1,
-                  defaultValue: 0.5,
-                  label: '${(audio.crossfeedRange * 100).round()}%',
-                  onChanged: locked || monoOn || speakersOn ? null : audio.setCrossfeedRange,
-                ),
-              SettingTile(
-                icon: Icons.hearing_rounded,
-                title: Text(tr.monoAudio),
-                subtitle: Text(lockedNote(tr.monoAudioSubtitle), style: muted),
-                control: OptionPicker<MonoAudio>(
-                  value: locked ? MonoAudio.off : audio.mono,
-                  onChanged: locked ? null : audio.setMono,
-                  options: [for (final m in MonoAudio.values) (m, m.label)],
-                ),
-              ),
-              if (native) ...[
-                if (AudioEngine.pluginBridge != null)
-                  if (AudioEngine.hasPlugins)
+            ),
+            if (native)
+              SettingsSection(
+                title: 'Room Correction & Plugins',
+                icon: Icons.tune_rounded,
+                child: SettingsCard(
+                  children: [
+                    if (AudioEngine.pluginBridge != null)
+                      if (AudioEngine.hasPlugins)
+                        SettingTile(
+                          icon: Icons.extension_outlined,
+                          title: Text(tr.audioPlugins),
+                          subtitle: Text(locked ? tr.offWhileBitPerfect : tr.audioPluginsSubtitle, style: muted),
+                          control: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton(onPressed: locked ? null : audio.editPlugins, child: Text(tr.editInCarla)),
+                              Switch(value: audio.plugins && !locked, onChanged: locked ? null : audio.setPlugins),
+                            ],
+                          ),
+                        )
+                      else
+                        SettingTile(
+                          icon: Icons.extension_outlined,
+                          title: Text(tr.audioPlugins),
+                          subtitle: Text(Host.isWindows ? tr.needsCarlaDownload : tr.needsCarlaInstall, style: muted),
+                          control: TextButton(
+                            onPressed: () => launchUrl(Uri.parse(CarlaLocator.downloadPage)),
+                            child: Text(tr.installCarla),
+                          ),
+                        ),
                     SettingTile(
-                      icon: Icons.extension_outlined,
-                      title: Text(tr.audioPlugins),
-                      subtitle: Text(locked ? tr.offWhileBitPerfect : tr.audioPluginsSubtitle, style: muted),
+                      icon: Icons.surround_sound_rounded,
+                      title: Text(tr.roomCorrection),
+                      subtitle: Text(
+                        locked
+                            ? tr.offWhileBitPerfect
+                            : audio.impulseName == null
+                            ? tr.roomCorrectionSubtitle
+                            : audio.impulseName!,
+                        style: muted,
+                      ),
                       control: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          TextButton(onPressed: locked ? null : audio.editPlugins, child: Text(tr.editInCarla)),
-                          Switch(value: audio.plugins && !locked, onChanged: locked ? null : audio.setPlugins),
+                          TextButton(
+                            onPressed: locked ? null : () => AdvancedAudioSettings._pickImpulse(context, audio),
+                            child: Text(audio.impulseName == null ? tr.chooseFile : tr.change),
+                          ),
+                          Switch(
+                            value: audio.convolution && !locked,
+                            onChanged: locked || audio.impulsePath == null ? null : audio.setConvolution,
+                          ),
                         ],
                       ),
-                    )
-                  else
-                    SettingTile(
-                      icon: Icons.extension_outlined,
-                      title: Text(tr.audioPlugins),
-                      subtitle: Text(Host.isWindows ? tr.needsCarlaDownload : tr.needsCarlaInstall, style: muted),
-                      control: TextButton(
-                        onPressed: () => launchUrl(Uri.parse(CarlaLocator.downloadPage)),
-                        child: Text(tr.installCarla),
-                      ),
                     ),
-                SettingTile(
-                  icon: Icons.surround_sound_rounded,
-                  title: Text(tr.roomCorrection),
-                  subtitle: Text(
-                    locked
-                        ? tr.offWhileBitPerfect
-                        : audio.impulseName == null
-                        ? tr.roomCorrectionSubtitle
-                        : audio.impulseName!,
-                    style: muted,
-                  ),
-                  control: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextButton(
-                        onPressed: locked ? null : () => AdvancedAudioSettings._pickImpulse(context, audio),
-                        child: Text(audio.impulseName == null ? tr.chooseFile : tr.change),
+                    if (audio.impulsePath != null)
+                      _DspSlider(
+                        title: tr.roomCorrectionHeadroom,
+                        description: tr.roomCorrectionHeadroomBody,
+                        value: audio.convolutionGain,
+                        min: -24,
+                        max: 0,
+                        defaultValue: 0,
+                        label: '${audio.convolutionGain.toStringAsFixed(1)} dB',
+                        onChanged: locked || !audio.convolution ? null : audio.setConvolutionGain,
                       ),
-                      Switch(
-                        value: audio.convolution && !locked,
-                        onChanged: locked || audio.impulsePath == null ? null : audio.setConvolution,
-                      ),
-                    ],
-                  ),
+                    ListenableBuilder(
+                      listenable: c,
+                      builder: (context, _) {
+                        final hasTrack = c.currentTrack != null;
+                        return ListTile(
+                          leading: const Icon(Icons.account_tree_outlined),
+                          title: Text(tr.signalPath),
+                          subtitle: Text(hasTrack ? tr.signalPathSubtitle : tr.statsNothingPlaying),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          enabled: hasTrack,
+                          onTap: hasTrack ? () => showSignalPath(context) : null,
+                        );
+                      },
+                    ),
+                  ],
                 ),
-                if (audio.impulsePath != null)
-                  _DspSlider(
-                    title: tr.roomCorrectionHeadroom,
-                    description: tr.roomCorrectionHeadroomBody,
-                    value: audio.convolutionGain,
-                    min: -24,
-                    max: 0,
-                    defaultValue: 0,
-                    label: '${audio.convolutionGain.toStringAsFixed(1)} dB',
-                    onChanged: locked || !audio.convolution ? null : audio.setConvolutionGain,
-                  ),
-                ListenableBuilder(
-                  listenable: c,
-                  builder: (context, _) {
-                    final hasTrack = c.currentTrack != null;
-                    return ListTile(
-                      leading: const Icon(Icons.account_tree_outlined),
-                      title: Text(tr.signalPath),
-                      subtitle: Text(hasTrack ? tr.signalPathSubtitle : tr.statsNothingPlaying),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      enabled: hasTrack,
-                      onTap: hasTrack ? () => showSignalPath(context) : null,
-                    );
-                  },
-                ),
-              ],
-            ],
+              ),
           ],
         );
       },
@@ -697,60 +782,103 @@ TextStyle? settingsMuted(BuildContext context) =>
     Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary);
 
 /// The heading over a group of settings, as Material 3 lists label a section: small, in the theme's primary colour.
-TextStyle? settingsHeading(BuildContext context) =>
-    Theme.of(context).textTheme.titleSmall
-        ?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700);
+TextStyle? settingsHeading(BuildContext context) => Theme.of(context).textTheme.labelLarge?.copyWith(
+  color: Theme.of(context).colorScheme.onSurfaceVariant,
+  fontWeight: FontWeight.w600,
+  letterSpacing: 0.25,
+);
 
 class SettingsSection extends StatelessWidget {
-  const SettingsSection({super.key, required this.title, required this.child, this.trailing});
+  const SettingsSection({
+    super.key,
+    required this.title,
+    required this.child,
+    this.trailing,
+    this.subtitle,
+    this.icon,
+  });
 
   final String title;
   final Widget child;
+
+  /// Optional short description shown directly beneath the section heading.
+  final String? subtitle;
+
+  /// Optional crisp icon leading the section heading.
+  final IconData? icon;
 
   /// At the end of the heading: the section's own action (Reset, Copy).
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 28),
-    child: Column(
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final headerText = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (trailing == null)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 14, color: cs.onSurfaceVariant.withValues(alpha: 0.85)),
+              const SizedBox(width: 7),
+            ],
+            Flexible(child: Text(title, style: settingsHeading(context))),
+          ],
+        ),
+        if (subtitle != null && subtitle!.isNotEmpty) ...[
+          const SizedBox(height: 2),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(title, style: settingsHeading(context)),
-          )
-        else
-          // The same gaps as a heading alone: the button's label on the heading's line, its bottom padding the
-          // heading's 8 px gap to the card.
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: Text(title, style: settingsHeading(context))),
-                TextButtonTheme(
-                  data: TextButtonThemeData(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 28),
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.standard,
-                    ).merge(Theme.of(context).textButtonTheme.style),
-                  ),
-                  child: trailing!,
-                ),
-              ],
+            padding: EdgeInsets.only(left: icon != null ? 21 : 0),
+            child: Text(
+              subtitle!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ),
-        child,
+        ],
       ],
-    ),
-  );
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (trailing == null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: headerText,
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 4, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: headerText),
+                  TextButtonTheme(
+                    data: TextButtonThemeData(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 28),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.standard,
+                      ).merge(Theme.of(context).textButtonTheme.style),
+                    ),
+                    child: trailing!,
+                  ),
+                ],
+              ),
+            ),
+          child,
+        ],
+      ),
+    );
+  }
 }
 
-/// A row's leading icon on a tonal circle, as Material 3 marks a destination or an item in a list.
+/// A row's leading icon on a calm, refined neutral squircle, matching [VisualSettingCard].
 class SettingsIcon extends StatelessWidget {
   const SettingsIcon(this.icon, {super.key});
 
@@ -758,18 +886,22 @@ class SettingsIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme;
     return Container(
       width: 40,
       height: 40,
-      decoration: BoxDecoration(color: scheme.secondaryContainer, shape: BoxShape.circle),
-      child: Icon(icon, size: 22, color: scheme.onSecondaryContainer),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(LayoutPrefs.radius(13)),
+        color: cs.onSurface.withValues(alpha: 0.07),
+        border: Border.all(color: cs.onSurface.withValues(alpha: 0.08), width: 0.75),
+      ),
+      child: Icon(icon, size: 19, color: cs.onSurface.withValues(alpha: 0.88)),
     );
   }
 }
 
-/// Rows as a Material 3 segmented list: each row on its own tonal surface a hairline from the next, the group's
-/// outer corners large and the corners between rows small (both follow Settings › Layout › Corners).
+/// Rows as a clean, refined Material 3 segmented list: calm neutral or translucent glass surfaces
+/// with hairline borders, large outer corners and small inner corners.
 class SettingsCard extends StatelessWidget {
   const SettingsCard({super.key, required this.children});
 
@@ -778,22 +910,32 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final outer = Radius.circular(LayoutPrefs.radius(24));
-    final inner = Radius.circular(LayoutPrefs.radius(6));
+    final inner = Radius.circular(LayoutPrefs.radius(7));
     final last = children.length - 1;
     final cs = Theme.of(context).colorScheme;
+    final isGlass = AppColors.glass;
+    final rowBg = isGlass ? cs.surfaceContainerHigh.withValues(alpha: 0.36) : cs.surfaceContainerLow;
+    final borderColor = cs.onSurface.withValues(alpha: 0.07);
+
     return ListTileTheme(
       iconColor: cs.onSurfaceVariant,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
       child: Column(
         children: [
           for (final (i, row) in children.indexed) ...[
             if (i > 0) const SizedBox(height: 3),
-            Material(
-              color: cs.surfaceContainerLow,
-              borderRadius: BorderRadius.vertical(top: i == 0 ? outer : inner, bottom: i == last ? outer : inner),
+            Container(
+              decoration: BoxDecoration(
+                color: rowBg,
+                borderRadius: BorderRadius.vertical(top: i == 0 ? outer : inner, bottom: i == last ? outer : inner),
+                border: Border.all(color: borderColor, width: 0.75),
+              ),
               clipBehavior: Clip.antiAlias,
-              // Full width whatever the row; a row narrower than the group stays centred.
-              child: Align(heightFactor: 1, child: row),
+              child: Material(
+                type: MaterialType.transparency,
+                // Full width whatever the row; a row narrower than the group stays centred.
+                child: Align(heightFactor: 1, child: row),
+              ),
             ),
           ],
         ],

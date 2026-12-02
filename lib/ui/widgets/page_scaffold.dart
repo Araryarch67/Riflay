@@ -96,13 +96,15 @@ class _PageScaffoldState extends State<PageScaffold> {
     final history = shell.history;
     final brand = widget.brand && shell.compact && !hasCustomTitleBar;
     final showBar = !widget.hideToolbar && (history != null || canPop || widget.actions.isNotEmpty || brand);
-    final barOpacity = (widget.overHero ? (_offset - 240) / 60 : (_offset - 180) / 80).clamp(0.0, 1.0);
+    // Progressive blur kicks in smoothly right as content starts sliding under the header,
+    // while hero pages wait until the hero artwork has mostly scrolled away.
+    final barOpacity = (widget.overHero ? (_offset - 180) / 80 : (_offset - 8) / 64).clamp(0.0, 1.0);
     final phoneGlass =
         shell.compact &&
         LayoutPrefs.instance.tabBar == TabBarStyle.glass &&
         !LayoutPrefs.lightweight &&
         !DebugSwitches.noGlassTopBar;
-    final phoneBlur = (Appearance.instance.glass ? Appearance.instance.blur.clamp(18.0, 40.0) : 24.0) * barOpacity;
+    final phoneBlur = (Appearance.instance.glass ? Appearance.instance.blur.clamp(16.0, 32.0) : 20.0) * barOpacity;
     const barHeight = 56.0;
     final topInset = shell.compact ? MediaQuery.paddingOf(context).top : 0.0;
 
@@ -120,8 +122,11 @@ class _PageScaffoldState extends State<PageScaffold> {
               height: 420,
               child: AnimatedBuilder(
                 animation: _scroll,
-                builder: (context, wash) =>
-                    Transform.translate(offset: Offset(0, _scroll.hasClients ? -_scroll.offset : 0), child: wash),
+                builder: (context, wash) => Transform.translate(
+                  // Subtle 0.42x parallax depth on the ambient header colour wash.
+                  offset: Offset(0, _scroll.hasClients ? -_scroll.offset * 0.42 : 0),
+                  child: wash,
+                ),
                 // Its own layer: scrolling moves it, never repaints it.
                 child: RepaintBoundary(
                   child: AnimatedContainer(

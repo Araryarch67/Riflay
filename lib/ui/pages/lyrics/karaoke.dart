@@ -177,11 +177,34 @@ class KaraokeLineState extends State<KaraokeLine> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final text = widget.words.map((w) => w.text).join();
+    // Flatten any embedded `\n` inside a single LyricWord into separate sequential
+    // sub-words so multi-line karaoke tokens sweep top-to-bottom sequentially, never in parallel.
+    final flatWords = <LyricWord>[];
+    for (final w in widget.words) {
+      if (!w.text.contains('\n')) {
+        flatWords.add(w);
+        continue;
+      }
+      final parts = w.text.split('\n');
+      final totalLen = parts.fold<int>(0, (s, p) => s + math.max(1, p.trim().length));
+      final spanUs = (w.end - w.start).inMicroseconds;
+      var cursor = 0;
+      for (var i = 0; i < parts.length; i++) {
+        final chunk = i < parts.length - 1 ? '${parts[i]}\n' : parts[i];
+        final len = math.max(1, parts[i].trim().length);
+        final st = w.start.inMicroseconds + (spanUs * cursor / totalLen).round();
+        cursor += len;
+        final en = i == parts.length - 1
+            ? w.end.inMicroseconds
+            : w.start.inMicroseconds + (spanUs * cursor / totalLen).round();
+        flatWords.add(LyricWord(Duration(microseconds: st), Duration(microseconds: math.max(st + 1, en)), chunk));
+      }
+    }
+    final text = flatWords.map((w) => w.text).join();
     final align = widget.textAlign ?? _textAlign;
     final style = DefaultTextStyle.of(context).style;
     final next = _KaraokePainter(
-      words: widget.words,
+      words: flatWords,
       text: text,
       style: style.copyWith(color: widget.sungColor, shadows: const []),
       align: align,

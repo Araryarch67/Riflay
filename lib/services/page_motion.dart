@@ -59,19 +59,23 @@ abstract final class PageMotion {
     final cachedChild = RepaintBoundary(child: child);
     // Drive curve tweens directly: no per-build CurvedAnimation listeners to leak.
     Animation<double> curve(Curve c) => animation.drive(CurveTween(curve: c));
-    // Pages are see-through over the blurred cover, so the page underneath has to go, or the two read as one
-    // stacked on the other: it fades out in the first half while the new one comes in.
+    // Lightweight parallax exit: outgoing page glides gently back while fading out (pure GPU).
+    final outEase = secondary.drive(CurveTween(curve: const Cubic(0.2, 0.9, 0.25, 1)));
     Widget leaving(Widget body) => player
         ? body
         : FadeTransition(
             opacity: secondary.drive(
-              Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: const Interval(0, 0.5, curve: Curves.easeOut))),
+              Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: const Interval(0, 0.55, curve: Curves.easeOut))),
             ),
-            child: body,
+            child: SlideTransition(
+              position: outEase.drive(Tween(begin: Offset.zero, end: const Offset(-0.025, 0))),
+              child: body,
+            ),
           );
     if (reduced) return leaving(FadeTransition(opacity: curve(Curves.easeOut), child: cachedChild));
-    final ease = curve(const Cubic(0.22, 1, 0.36, 1));
-    final fade = curve(const Interval(0, 0.8, curve: Curves.easeOutCubic));
+    // Crisp, responsive expo-out curve: instantaneous start, silk-smooth settle.
+    final ease = curve(const Cubic(0.2, 0.9, 0.25, 1));
+    final fade = curve(const Interval(0, 0.78, curve: Curves.easeOutCubic));
     Widget slide(Offset from, {Widget? body}) => SlideTransition(
       position: ease.drive(Tween(begin: from, end: Offset.zero)),
       child: body ?? cachedChild,
@@ -81,18 +85,22 @@ abstract final class PageMotion {
       child: body ?? cachedChild,
     );
     final Widget incoming = switch (style) {
-      PageMotionStyle.classic =>
-        player ? slide(const Offset(0, 1)) : FadeTransition(opacity: fade, child: slide(const Offset(0.03, 0))),
+      PageMotionStyle.classic => player
+          ? slide(const Offset(0, 1))
+          : FadeTransition(
+              opacity: fade,
+              child: slide(const Offset(0.036, 0)),
+            ),
       PageMotionStyle.glide => FadeTransition(
         opacity: fade,
-        child: slide(player ? const Offset(0, 0.09) : const Offset(0.065, 0.015), body: scale(0.985)),
+        child: slide(player ? const Offset(0, 0.06) : const Offset(0.045, 0)),
       ),
       PageMotionStyle.fadeThrough => FadeTransition(
-        opacity: curve(const Interval(0.25, 1, curve: Curves.easeOutCubic)),
-        child: scale(0.975),
+        opacity: curve(const Interval(0.18, 1, curve: Curves.easeOutCubic)),
+        child: scale(0.988),
       ),
-      PageMotionStyle.zoom => FadeTransition(opacity: fade, child: scale(0.94)),
-      PageMotionStyle.slide => ClipRect(child: slide(player ? const Offset(0, 0.22) : const Offset(0.16, 0))),
+      PageMotionStyle.zoom => FadeTransition(opacity: fade, child: scale(0.965)),
+      PageMotionStyle.slide => ClipRect(child: slide(player ? const Offset(0, 0.16) : const Offset(0.10, 0))),
       PageMotionStyle.reveal ||
       PageMotionStyle.circularReveal ||
       PageMotionStyle.wipe ||

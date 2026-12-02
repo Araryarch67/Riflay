@@ -211,8 +211,10 @@ class _SearchPageState extends State<SearchPage> {
       ? SearchSource.current.value
       : SearchSource.youtubeMusic;
   bool get _onSoundcloud => _source == SearchSource.soundcloud;
+  bool get _onJiosaavn => _source == SearchSource.jiosaavn;
   bool get _onMonochrome => _source == SearchSource.monochrome;
   bool get _onYoutube => _source == SearchSource.youtubeMusic;
+  Future<List<Track>>? _jiosaavn;
   Future<List<Track>>? _monochrome;
   Future<List<Track>>? _extensionResults;
   String? _extensionSelection;
@@ -286,6 +288,7 @@ class _SearchPageState extends State<SearchPage> {
       setState(() {
         _youtube = _all = _only = _top = null;
         _soundcloud = _soundcloudShelves = null;
+        _jiosaavn = null;
         _videoTracks = const [];
         _videoLoading = false;
       });
@@ -327,8 +330,16 @@ class _SearchPageState extends State<SearchPage> {
       return;
     }
     _monochrome = null;
+    _jiosaavn = null;
     if (_onMonochrome) {
       _monochrome = c.monochrome.search(q, limit: 50)..ignore();
+      _youtube = _all = _only = _top = null;
+      _soundcloud = null;
+      _soundcloudShelves = null;
+      return;
+    }
+    if (_onJiosaavn) {
+      _jiosaavn = c.jiosaavn.search(q, limit: 30)..ignore();
       _youtube = _all = _only = _top = null;
       _soundcloud = null;
       _soundcloudShelves = null;
@@ -723,6 +734,17 @@ class _SearchPageState extends State<SearchPage> {
           ..._library(c, results, shell),
         ] else if (_onMonochrome) ...[
           if (searching) MonochromeSection(future: _monochrome),
+          ..._library(c, results, shell),
+        ] else if (_onJiosaavn) ...[
+          if (searching)
+            MonochromeSection(
+              future: _jiosaavn,
+              source: 'JioSaavn',
+              onRetry: () {
+                final q = _query.trim();
+                if (q.length >= 2) setState(() => _searchYoutube(q));
+              },
+            ),
           ..._library(c, results, shell),
         ] else if (_onSoundcloud) ...[
           if (searching) SoundcloudSection(future: _soundcloud, count: 10, title: tr.songs),

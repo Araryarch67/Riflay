@@ -555,7 +555,13 @@ abstract final class LyricsService {
 
   static Future<({Lyrics lyrics, bool missed})> _find(Track track) async {
     if (await localForTrack(track) case final local?) return (lyrics: local, missed: false);
-    if (await LyricsCache.read(track) case final kept?) return (lyrics: kept, missed: false);
+    if (await LyricsCache.read(track) case final kept?) {
+      // Drop stale cached lyrics from unverifiable fuzzy sources (Better Lyrics / LrcApi)
+      // on cover/channel uploads so previously mismatched songs self-heal automatically.
+      final staleUnverified = isUnverifiableUpload(track) &&
+          (kept.source == 'Better Lyrics' || kept.source == 'LrcApi');
+      if (!staleUnverified) return (lyrics: kept, missed: false);
+    }
     final r = await _online(track);
     if (!r.missed && !r.lyrics.isEmpty) await LyricsCache.write(track, r.lyrics);
     return r;
@@ -777,7 +783,7 @@ abstract final class LyricsService {
     caseSensitive: false,
   );
 
-  static bool _isUnverifiableUpload(Track track) {
+  static bool isUnverifiableUpload(Track track) {
     if (_versionWords.hasMatch(track.title)) return true;
     if (_channelArtistRe.hasMatch(track.artist)) return true;
     // Title embeds the artist/uploader name separated by " - " (e.g. "Overdose - Kobo Kanaeru").
@@ -792,7 +798,7 @@ abstract final class LyricsService {
     if (artist.isEmpty) return null;
     // Better Lyrics does server-side fuzzy matching without returning trackName/artistName
     // for verification; skip cover/channel uploads so we never show another song's lyrics.
-    if (_isUnverifiableUpload(track)) return null;
+    if (isUnverifiableUpload(track)) return null;
     final res = await http.get(
       Uri.https('api.betterlyrics.org', '/getLyrics', {
         's': cleanTitle(track.title),

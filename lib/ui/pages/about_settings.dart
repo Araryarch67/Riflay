@@ -9,6 +9,7 @@ import '../../services/app_updates.dart';
 import '../theme.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_update_tile.dart';
+import '../widgets/onboarding_guide.dart';
 import '../../services/language.dart';
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
 import 'downloaded_tools_page.dart';
@@ -158,6 +159,13 @@ class AboutSettings extends StatelessWidget {
                   onPressed: () => Clipboard.setData(const ClipboardData(text: 'riflay-cli --help')),
                 ),
               ),
+            ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('Panduan & Kustomisasi Awal'),
+              subtitle: Text('Ulangi tutorial tampilan dasar dan gestur hold/swipe', style: muted),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => OnboardingGuide.show(context),
+            ),
             ListTile(
               leading: const Icon(Icons.info_outline_rounded),
               title: Text(tr.version),

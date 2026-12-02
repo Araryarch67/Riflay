@@ -57,6 +57,13 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
                   onChanged: _sources.setSoundcloud,
                 ),
               SwitchListTile(
+                secondary: const Icon(Icons.music_note_rounded),
+                title: Text(tr.sourceInSearch('JioSaavn')),
+                subtitle: Text('Search and stream from JioSaavn (up to 320 kbps AAC)', style: muted),
+                value: _sources.jiosaavn,
+                onChanged: _sources.setJiosaavn,
+              ),
+              SwitchListTile(
                 secondary: const MonochromeMark(size: 24),
                 title: Text(tr.sourceInSearch(tr.sourceMonochrome)),
                 subtitle: Text(tr.monochromePreviewSubtitle, style: muted),

@@ -48,6 +48,8 @@ import 'spoken_word.dart';
 import 'karaoke.dart';
 import 'pcm_decoder.dart';
 import 'soundcloud.dart';
+import 'jiosaavn.dart';
+import 'jiosaavn_audio_source.dart';
 import 'merged_download.dart';
 import 'smart_merge.dart';
 import 'manual_audio.dart';
@@ -1156,6 +1158,49 @@ class PlayerController extends ChangeNotifier {
     await (await SharedPreferences.getInstance()).setInt(_seekStepKey, seconds);
   }
 
+  static const _fadeOnPauseKey = 'playback.fadeOnPause.v1';
+  static const _fadeOnPauseMsKey = 'playback.fadeOnPauseMs.v1';
+  static const minFadeOnPauseMs = 150;
+  static const maxFadeOnPauseMs = 800;
+  bool _fadeOnPause = true;
+  int _fadeOnPauseMs = 300;
+  bool get fadeOnPause => _fadeOnPause;
+  int get fadeOnPauseMs => _fadeOnPauseMs;
+
+  Future<void> setFadeOnPause(bool value) async {
+    if (_fadeOnPause == value) return;
+    _fadeOnPause = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(_fadeOnPauseKey, value);
+  }
+
+  Future<void> setFadeOnPauseMs(int ms) async {
+    final clamped = ms.clamp(minFadeOnPauseMs, maxFadeOnPauseMs);
+    if (_fadeOnPauseMs == clamped) return;
+    _fadeOnPauseMs = clamped;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setInt(_fadeOnPauseMsKey, clamped);
+  }
+
+  int _pauseFadeGen = 0;
+  bool _fadingOut = false;
+
+  bool get _canFadePause =>
+      _fadeOnPause && !casting && !audio.bitPerfect && audio.dopPlaying == null && _level.value > 0.01;
+
+  Future<void> _rampVolume({required double from, required double to, required int durationMs, required int gen}) async {
+    const steps = 12;
+    final stepMs = (durationMs / steps).round().clamp(12, 50);
+    for (var i = 1; i <= steps; i++) {
+      if (_disposed || gen != _pauseFadeGen) return;
+      final t = i / steps;
+      // Smooth ease-out curve for natural perceived loudness transition.
+      final eased = 1 - (1 - t) * (1 - t);
+      await _playAt((from + (to - from) * eased).clamp(0.0, 1.0));
+      if (i < steps) await Future<void>.delayed(Duration(milliseconds: stepMs));
+    }
+  }
+
   Future<void> seekByStep({required bool forward}) async {
     if (_seekStepSeconds == 0) return;
     await seekBy(Duration(seconds: forward ? _seekStepSeconds : -_seekStepSeconds));
@@ -1263,15 +1308,32 @@ class PlayerController extends ChangeNotifier {
     _stall = Timer(const Duration(seconds: 6), () => Connection.instance.check().ignore());
   }
 
-  Future<void> pause() {
+  Future<void> pause() async {
     _bluetoothResume = null;
     _bluetoothPause = null;
     if (_starting || _recovering) _cancelledOpening = true;
     _cancelPlaybackRetry();
+    final gen = ++_pauseFadeGen;
     if (casting) {
       if (_castKeepLocalAudio) unawaited(player.pause());
       return cast.pause();
     }
+    if (_canFadePause && player.playing) {
+      _fadingOut = true;
+      final target = _level.value;
+      await _rampVolume(from: target, to: 0, durationMs: _fadeOnPauseMs, gen: gen);
+      if (_disposed || gen != _pauseFadeGen) {
+        _fadingOut = false;
+        return;
+      }
+      await player.pause();
+      _fadingOut = false;
+      if (!_disposed && gen == _pauseFadeGen) {
+        await _playAt(_level.value);
+      }
+      return;
+    }
+    _fadingOut = false;
     return player.pause();
   }
 
@@ -1377,6 +1439,8 @@ class PlayerController extends ChangeNotifier {
   Future<void> setVolume(double v) {
     v = v.clamp(0, 1);
     if (casting) return cast.setVolume((v * 100).round());
+    _pauseFadeGen++;
+    _fadingOut = false;
     _level.value = v;
     _saveVolume?.cancel();
     _saveVolume = Timer(const Duration(milliseconds: 500), _storeVolume);
@@ -1937,6 +2001,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   late SoundcloudClient _soundcloud;
+  JiosaavnClient jiosaavn = JiosaavnClient.instance;
   Monochrome monochrome = Monochrome.instance;
   StreamSubscription<String>? _soundcloudServed;
   Timer? _soundcloudRefresh;
@@ -2006,7 +2071,12 @@ class PlayerController extends ChangeNotifier {
   /// Returns how many were new.
   Future<int> saveToLibrary(Iterable<Track> tracks) => _addTracks([
     for (final t in tracks)
-      if (t.soundcloudId != null || t.monochromeId != null || t.extensionId != null || t.spotifyId != null) t,
+      if (t.soundcloudId != null ||
+          t.jiosaavnId != null ||
+          t.monochromeId != null ||
+          t.extensionId != null ||
+          t.spotifyId != null)
+        t,
   ]);
 
   /// YouTube Music's own song search first; plain YouTube search if that fails.
@@ -2127,6 +2197,8 @@ class PlayerController extends ChangeNotifier {
     _autoplay = prefs.getBool(_autoplayKey) ?? true;
     final seekStep = prefs.getInt(_seekStepKey);
     _seekStepSeconds = seekSteps.contains(seekStep) ? seekStep! : 5;
+    _fadeOnPause = prefs.getBool(_fadeOnPauseKey) ?? true;
+    _fadeOnPauseMs = (prefs.getInt(_fadeOnPauseMsKey) ?? 300).clamp(minFadeOnPauseMs, maxFadeOnPauseMs);
     final loop = LoopMode.values.asNameMap()[prefs.getString(_loopKey)];
     final level = prefs.getDouble(_volumeKey);
     if (level != null) _level.value = level.clamp(0, 1);
@@ -3095,6 +3167,14 @@ class PlayerController extends ChangeNotifier {
       return merge.streams(matching) ? SmartMergeAudioSource(matching, youtube: own, merge: merge) : own;
     }
     if (t.soundcloudId case final id?) return SoundcloudAudioSource(id, client: soundcloud, tag: identity);
+    if (t.jiosaavnId case final id?) {
+      return JiosaavnAudioSource(
+        id,
+        encryptedMediaUrl: t.jiosaavnEncryptedUrl,
+        client: jiosaavn,
+        tag: identity,
+      );
+    }
     if (t.extensionId != null) return SpotiflacAudioSource(t);
     if (t.spotifyId case final id?) {
       return SpotifyAudioSource(
@@ -3515,7 +3595,7 @@ class PlayerController extends ChangeNotifier {
     } else if (casting) {
       await (cast.playing ? pause() : _play());
     } else if (player.playing && player.processingState != ProcessingState.completed) {
-      await player.pause();
+      await pause();
     } else {
       // At the end of the queue play() would do nothing: the song the player shows (the last one) plays again from its
       // start. Not the queue's first song: Play on a bar showing one song must not start another.
@@ -3736,6 +3816,17 @@ class PlayerController extends ChangeNotifier {
           unawaited(_load([for (final s in state.sequence) s.tag as Track], index, position: player.position));
         }
       }
+      final wasFadingOut = _fadingOut;
+      final gen = ++_pauseFadeGen;
+      _fadingOut = false;
+      if (_canFadePause && !restart && (wasFadingOut || !player.playing)) {
+        final target = _level.value;
+        await _playAt(0);
+        unawaited(player.play());
+        await _rampVolume(from: 0, to: target, durationMs: (_fadeOnPauseMs * 0.7).round(), gen: gen);
+        return;
+      }
+      if (wasFadingOut) await _playAt(_level.value);
       return player.play();
     }
     if (cast.loadedKey != currentTrack?.id) return _castCurrent(play: true);

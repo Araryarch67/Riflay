@@ -24,6 +24,7 @@ import 'app_logo.dart';
 import 'flower_cover.dart';
 import 'monochrome_mark.dart';
 import 'marquee_text.dart';
+import 'parallax.dart';
 import 'playing_motion.dart';
 import 'wavy_seek_track.dart';
 
@@ -85,8 +86,6 @@ class Artwork extends StatelessWidget implements ColorFreeSubtree {
         // Filling the parent: decoded at the size it's drawn, not a guess. A card
         // is smaller than 300 dp (less memory), the full player's cover larger (sharp).
         child = LayoutBuilder(
-          // Keyed like the image, so the cover still fades in over the placeholder.
-          key: ValueKey(t.albumKey ?? t.id),
           builder: (context, c) {
             final side = c.biggest.shortestSide.isFinite ? c.biggest.shortestSide : 300.0;
             // In 64 px steps, so a window being resized doesn't decode every cover again at each width.
@@ -166,8 +165,9 @@ class _CoverImageState extends State<_CoverImage> {
   ArtworkRequest? _request;
   Future<Uint8List?>? _future;
 
-  /// The bytes last drawn, for this song's cover.
+  /// The bytes and key last drawn, so switching tracks cross-dissolves smoothly instead of flashing.
   Uint8List? _shown;
+  String? _shownKey;
   Animation<double>? _routeAnim;
   bool _routeChecked = false;
 
@@ -223,7 +223,6 @@ class _CoverImageState extends State<_CoverImage> {
     super.didUpdateWidget(old);
     final key = widget.track.albumKey ?? widget.track.id;
     if (key != (old.track.albumKey ?? old.track.id) || (old.width <= Metadata.thumbnailSide * 5 ~/ 4) != _small) {
-      if (key != (old.track.albumKey ?? old.track.id)) _shown = null;
       _ask();
     }
   }
@@ -235,27 +234,44 @@ class _CoverImageState extends State<_CoverImage> {
     super.dispose();
   }
 
+  Widget _crossfade(Widget child) => AnimatedSwitcher(
+    duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    layoutBuilder: (currentChild, previousChildren) => Stack(
+      fit: StackFit.expand,
+      children: [...previousChildren, ?currentChild],
+    ),
+    child: child,
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = widget.track;
-    if (_isReady) return _image(_ready(), t);
+    final key = t.albumKey ?? t.id;
+    if (_isReady) return _crossfade(_image(_ready(), t, key));
     // It was cached when asked, so nothing was read, and the cache (bounded) has since let it go: read it again,
     // or the placeholder would stay for good.
     if (_future == null && !_routeSettling) _ask();
     return FutureBuilder<Uint8List?>(
       future: _future,
-      // The picture on screen until the read lands, so a cover read again doesn't blink.
+      // Keep the previous cover visible until the new read lands so transitions never flash grey.
       initialData: _shown,
-      builder: (context, snap) =>
-          AnimatedSwitcher(duration: LayoutPrefs.dur(const Duration(milliseconds: 250)), child: _image(snap.data, t)),
+      builder: (context, snap) {
+        final hasNew = snap.connectionState == ConnectionState.done;
+        final bytes = hasNew ? snap.data : _shown;
+        final drawKey = hasNew ? key : (_shownKey ?? key);
+        return _crossfade(_image(bytes, t, drawKey));
+      },
     );
   }
 
-  Widget _image(Uint8List? bytes, Track t) {
-    if (bytes == null) return widget.placeholder(t);
+  Widget _image(Uint8List? bytes, Track t, String key) {
+    if (bytes == null) return KeyedSubtree(key: const ValueKey('placeholder'), child: widget.placeholder(t));
     _shown = bytes;
+    _shownKey = key;
     return Image(
-      key: ValueKey(t.albumKey ?? t.id),
+      key: ValueKey(key),
       image: ResizeImage(
         MemoryImage(bytes),
         width: widget.width.clamp(1, RenderingMemory.artworkSide),
@@ -1037,6 +1053,7 @@ class MediaCard extends StatefulWidget implements ColorFreeSelf {
 
 class _MediaCardState extends State<MediaCard> {
   bool _hover = false;
+  bool _pressed = false;
 
   // A page that is rebuilt (a colour step, a song change) hands its cards new, equal widgets: the card keeps
   // what it built until something it shows changes. Callbacks are read from [widget] when used.
@@ -1078,6 +1095,8 @@ class _MediaCardState extends State<MediaCard> {
   };
 
   Widget _content(TextTheme text) {
+    const expoOut = Cubic(0.16, 1, 0.3, 1);
+    final moves = LayoutPrefs.moves;
     return MouseRegion(
       onEnter: (_) => setState(() {
         _hover = true;
@@ -1086,58 +1105,95 @@ class _MediaCardState extends State<MediaCard> {
       }),
       onExit: (_) => setState(() {
         _hover = false;
+        _pressed = false;
         SmartMerge.instance.pointerOff();
         _built = null;
       }),
-      child: _HoverFill(
-        hover: _hover,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: () => widget.onTap(),
-            borderRadius: LayoutPrefs.corner(8),
-            hoverColor: Colors.transparent,
-            child: Padding(
-              padding: EdgeInsets.all(LayoutPrefs.dense(10, 6)),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: widget.circle ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-                children: [
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: widget.circle ? BoxShape.circle : BoxShape.rectangle,
-                              borderRadius: widget.circle ? null : LayoutPrefs.corner(6),
-                              boxShadow: const [
-                                BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 4)),
-                              ],
-                            ),
-                            child: Artwork(track: widget.track, radius: 6, circle: widget.circle),
-                          ),
-                        ),
-                        if (widget.onPlay != null)
-                          Positioned(
-                            right: 8,
-                            bottom: 8,
-                            child: AnimatedSlide(
-                              duration: LayoutPrefs.dur(const Duration(milliseconds: 180)),
-                              offset: _hover || !LayoutPrefs.moves ? Offset.zero : const Offset(0, 0.25),
-                              child: AnimatedOpacity(
-                                duration: LayoutPrefs.dur(const Duration(milliseconds: 180)),
-                                opacity: _hover ? 1 : 0,
-                                child: _AccentPlayButton(
-                                  onPressed: widget.onPlay == null ? null : () => widget.onPlay!(),
+      child: AnimatedScale(
+        scale: !moves ? 1.0 : (_pressed ? 0.968 : (_hover ? 1.014 : 1.0)),
+        duration: LayoutPrefs.dur(const Duration(milliseconds: 260)),
+        curve: expoOut,
+        child: _HoverFill(
+          hover: _hover,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () => widget.onTap(),
+              onHighlightChanged: (v) {
+                if (_pressed != v) {
+                  setState(() {
+                    _pressed = v;
+                    _built = null;
+                  });
+                }
+              },
+              borderRadius: LayoutPrefs.corner(10),
+              hoverColor: Colors.transparent,
+              child: Padding(
+                padding: EdgeInsets.all(LayoutPrefs.dense(10, 6)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: widget.circle ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: AnimatedContainer(
+                              duration: LayoutPrefs.dur(const Duration(milliseconds: 280)),
+                              curve: expoOut,
+                              decoration: BoxDecoration(
+                                shape: widget.circle ? BoxShape.circle : BoxShape.rectangle,
+                                borderRadius: widget.circle ? null : LayoutPrefs.corner(8),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Color(_hover ? 0x8A000000 : 0x5A000000),
+                                    blurRadius: _hover ? 32 : 20,
+                                    offset: Offset(0, _hover ? 10 : 4),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: widget.circle ? BorderRadius.circular(999) : LayoutPrefs.corner(8),
+                                child: AnimatedScale(
+                                  scale: _hover && moves ? 1.05 : 1.0,
+                                  duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
+                                  curve: expoOut,
+                                  child: ScrollParallax(
+                                    maxShift: 10,
+                                    scale: 1.12,
+                                    child: Artwork(track: widget.track, radius: 8, circle: widget.circle),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                      ],
+                          if (widget.onPlay != null)
+                            Positioned(
+                              right: 8,
+                              bottom: 8,
+                              child: AnimatedSlide(
+                                duration: LayoutPrefs.dur(const Duration(milliseconds: 260)),
+                                curve: expoOut,
+                                offset: _hover || !moves ? Offset.zero : const Offset(0, 0.28),
+                                child: AnimatedScale(
+                                  duration: LayoutPrefs.dur(const Duration(milliseconds: 260)),
+                                  curve: expoOut,
+                                  scale: _hover || !moves ? 1.0 : 0.84,
+                                  child: AnimatedOpacity(
+                                    duration: LayoutPrefs.dur(const Duration(milliseconds: 200)),
+                                    opacity: _hover ? 1 : 0,
+                                    child: _AccentPlayButton(
+                                      onPressed: widget.onPlay == null ? null : () => widget.onPlay!(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
                   SizedBox(height: LayoutPrefs.dense(10, 6)),
                   // A long name slides to show itself whole (it draws only while it moves); a short one stays put,
                   // centred under a round picture. With a mouse it slides while hovered: a Home page of long names
@@ -1187,6 +1243,7 @@ class _MediaCardState extends State<MediaCard> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -1323,6 +1380,8 @@ class SourceMark extends StatelessWidget {
         ? Icon(Icons.offline_pin_rounded, size: size, color: color)
         : source == TrackSource.soundcloud
         ? Icon(Icons.cloud_rounded, size: size, color: color)
+        : source == TrackSource.jiosaavn
+        ? Icon(Icons.music_note_rounded, size: size, color: color)
         : source == TrackSource.monochrome
         ? MonochromeMark(size: size, color: color)
         : source == TrackSource.extension
@@ -1343,6 +1402,8 @@ class SourceMark extends StatelessWidget {
           ? tr.playsOfflineHere
           : source == TrackSource.soundcloud
           ? tr.streamsFromSoundcloud
+          : source == TrackSource.jiosaavn
+          ? tr.fromSource('JioSaavn')
           : source == TrackSource.monochrome
           ? tr.fromSource('Monochrome')
           : source == TrackSource.spotify

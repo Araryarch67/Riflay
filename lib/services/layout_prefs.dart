@@ -949,18 +949,16 @@ class LayoutPrefs extends ChangeNotifier {
   static Duration pageDuration({bool reverse = false, bool player = false}) {
     final p = instance;
     final base = p.pageMotion == PageMotionStyle.classic
-        ? (player ? (reverse ? 260 : 320) : (reverse ? 180 : 220))
+        ? (player ? (reverse ? 210 : 260) : (reverse ? 150 : 200))
         : (p.pageMotion == PageMotionStyle.circularReveal ||
               p.pageMotion == PageMotionStyle.diamondReveal ||
               p.pageMotion == PageMotionStyle.reveal ||
               p.pageMotion == PageMotionStyle.wipe)
-        ? (reverse ? 480 : 620)
-        : (reverse ? 340 : 440);
+        ? (reverse ? 230 : 300)
+        : (reverse ? 170 : 230);
     final d = dur(Duration(milliseconds: (base * p.pageSpeed.factor).round()));
-    // Frugal Balanced on a computer: the same motion, quicker. Each frame of a page sliding in costs the Linux main
-    // thread ~10 ms (the whole window composited); 440 ms was ~26 frames, a one-sample spike in btop on every page.
     if (frugal) {
-      final most = Duration(milliseconds: reverse ? 120 : 160);
+      final most = Duration(milliseconds: reverse ? 135 : 175);
       return d < most ? d : most;
     }
     return d;
@@ -1517,18 +1515,16 @@ class LayoutPrefs extends ChangeNotifier {
         chipTheme: corner == CornerStyle.square ? base.chipTheme.copyWith(shape: const RoundedRectangleBorder()) : null,
       );
     }
-    if (motionNow != Motion.full || pageMotion != PageMotionStyle.classic || pageSpeed != PageMotionSpeed.balanced) {
-      final builder = PresetPageTransitions(
-        style: pageMotion,
-        duration: pageDuration(),
-        reduced: motionNow == Motion.reduced,
-        disabled: motionNow == Motion.off,
-      );
-      t = t.copyWith(
-        splashFactory: motionNow == Motion.off ? NoSplash.splashFactory : base.splashFactory,
-        pageTransitionsTheme: PageTransitionsTheme(builders: {for (final p in TargetPlatform.values) p: builder}),
-      );
-    }
+    final builder = PresetPageTransitions(
+      style: pageMotion,
+      duration: pageDuration(),
+      reduced: motionNow == Motion.reduced,
+      disabled: motionNow == Motion.off,
+    );
+    t = t.copyWith(
+      splashFactory: motionNow == Motion.off ? NoSplash.splashFactory : base.splashFactory,
+      pageTransitionsTheme: PageTransitionsTheme(builders: {for (final p in TargetPlatform.values) p: builder}),
+    );
     return t;
   }
 }

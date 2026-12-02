@@ -76,35 +76,39 @@ class LibrarySettings extends StatelessWidget {
                 ],
               ),
             ),
-            SettingsCard(
-              children: [
-                SettingTile(
-                  icon: Icons.filter_list,
-                  title: Text(tr.defaultLibraryFilter),
-                  control: OptionPicker<String>(
-                    value: LayoutPrefs.instance.libraryChip,
-                    onChanged: LayoutPrefs.instance.setLibraryChip,
-                    options: [
-                      ('', tr.all),
-                      ('playlists', tr.playlists),
-                      ('downloaded', tr.downloaded),
-                      ('albums', tr.albums),
-                      ('artists', tr.artists),
-                      ('local', tr.local),
-                    ],
+            SettingsSection(
+              title: 'Library View & Collections',
+              icon: Icons.view_list_rounded,
+              child: SettingsCard(
+                children: [
+                  SettingTile(
+                    icon: Icons.filter_list,
+                    title: Text(tr.defaultLibraryFilter),
+                    control: OptionPicker<String>(
+                      value: LayoutPrefs.instance.libraryChip,
+                      onChanged: LayoutPrefs.instance.setLibraryChip,
+                      options: [
+                        ('', tr.all),
+                        ('playlists', tr.playlists),
+                        ('downloaded', tr.downloaded),
+                        ('albums', tr.albums),
+                        ('artists', tr.artists),
+                        ('local', tr.local),
+                      ],
+                    ),
                   ),
-                ),
-                for (final (id, label) in [
-                  ('liked', tr.likedMusic),
-                  ('downloaded', tr.downloaded),
-                  ('top', tr.mostPlayed),
-                ])
-                  SwitchListTile(
-                    title: Text(label),
-                    value: !LayoutPrefs.instance.hiddenCollections.contains(id),
-                    onChanged: (on) => LayoutPrefs.instance.showCollection(id, on),
-                  ),
-              ],
+                  for (final (id, label) in [
+                    ('liked', tr.likedMusic),
+                    ('downloaded', tr.downloaded),
+                    ('top', tr.mostPlayed),
+                  ])
+                    SwitchListTile(
+                      title: Text(label),
+                      value: !LayoutPrefs.instance.hiddenCollections.contains(id),
+                      onChanged: (on) => LayoutPrefs.instance.showCollection(id, on),
+                    ),
+                ],
+              ),
             ),
             SettingsSection(
               title: tr.musicFolders,

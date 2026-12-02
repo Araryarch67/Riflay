@@ -62,6 +62,7 @@ import 'shell/first_frame_gate.dart';
 import 'shell/phone_navigation.dart';
 import 'shell/resize_handle.dart';
 import 'widgets/auto_hide_bar.dart';
+import 'widgets/onboarding_guide.dart';
 import 'widgets/over_video.dart';
 import 'widgets/title_bar.dart';
 
@@ -159,11 +160,13 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     });
     IncomingLinks.instance.listen(_openIncoming);
     // A computer's first start: what it can take decides how much the app moves (lib/services/device_setup.dart).
-    if (DeviceSetup.instance.due) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && DeviceSetup.instance.due) unawaited(showDeviceSetup(context));
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (DeviceSetup.instance.due) {
+        await showDeviceSetup(context);
+      }
+      if (mounted) await OnboardingGuide.offerOnce(context);
+    });
   }
 
   String? _location;
@@ -1137,7 +1140,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         AppAction.seekForward: () => c.seekByStep(forward: true),
         AppAction.volumeUp: () => c.nudgeVolume(0.05),
         AppAction.volumeDown: () => c.nudgeVolume(-0.05),
-        AppAction.search: () => _goSearch(focusInput: true),
+        AppAction.search: () {
+          if (fullScreenPlayer.value) return;
+          _goSearch(focusInput: true);
+        },
         AppAction.back: _history.back,
         AppAction.forward: _history.forward,
         AppAction.pasteLink: _pasteLink,

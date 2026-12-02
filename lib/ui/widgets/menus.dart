@@ -39,9 +39,9 @@ class MenuRow extends StatelessWidget {
   );
 }
 
-/// A choice from a short list: a rounded pill showing the current option,
-/// opening a menu with a check by the selected one. Replaces DropdownButton.
-class OptionPicker<T> extends StatelessWidget {
+/// A choice from a short list: a clean inline label + animated chevron, opening a rounded
+/// Material 3 menu with a full-pill accent highlight on the selected item. Replaces DropdownButton.
+class OptionPicker<T> extends StatefulWidget {
   const OptionPicker({
     super.key,
     required this.value,
@@ -58,69 +58,118 @@ class OptionPicker<T> extends StatelessWidget {
   final double maxWidth;
 
   @override
+  State<OptionPicker<T>> createState() => _OptionPickerState<T>();
+}
+
+class _OptionPickerState<T> extends State<OptionPicker<T>> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final enabled = onChanged != null;
-    final current = options.where((o) => o.$1 == value).firstOrNull?.$2 ?? '';
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final text = theme.textTheme;
+    final enabled = widget.onChanged != null;
+    final current = widget.options.where((o) => o.$1 == widget.value).firstOrNull?.$2 ?? '';
+    final menuRadius = BorderRadius.circular(LayoutPrefs.radius(24));
+
     return MenuAnchor(
-      alignmentOffset: const Offset(0, 6),
-      style: const MenuStyle(maximumSize: WidgetStatePropertyAll(Size(280, 420))),
+      alignmentOffset: const Offset(0, 8),
+      onOpen: () {
+        if (!_open && mounted) setState(() => _open = true);
+      },
+      onClose: () {
+        if (_open && mounted) setState(() => _open = false);
+      },
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(
+          Color.lerp(cs.surfaceContainerLow, cs.surfaceContainerHigh, 0.45),
+        ),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(12),
+        shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.45)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: menuRadius,
+            side: BorderSide(color: cs.onSurface.withValues(alpha: 0.08), width: 0.75),
+          ),
+        ),
+        maximumSize: const WidgetStatePropertyAll(Size(290, 420)),
+      ),
       menuChildren: [
-        for (final (v, label) in options)
-          MenuItemButton(
-            onPressed: () => onChanged?.call(v),
-            style: MenuItemButton.styleFrom(minimumSize: const Size(200, 48)),
-            leadingIcon: SizedBox(
-              width: 20,
-              child: v == value ? Icon(Icons.check_rounded, size: 18, color: AppColors.accent) : null,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 300),
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: text.bodyMedium?.copyWith(
-                  fontWeight: v == value ? FontWeight.w700 : FontWeight.w500,
-                  color: v == value ? AppColors.accent : AppColors.textPrimary,
+        for (final (v, label) in widget.options)
+          () {
+            final selected = v == widget.value;
+            return MenuItemButton(
+              onPressed: () => widget.onChanged?.call(v),
+              style: ButtonStyle(
+                minimumSize: const WidgetStatePropertyAll(Size(220, 46)),
+                padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+                shape: const WidgetStatePropertyAll(StadiumBorder()),
+                backgroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (selected) return cs.primary;
+                  if (states.contains(WidgetState.hovered)) return cs.onSurface.withValues(alpha: 0.07);
+                  if (states.contains(WidgetState.pressed)) return cs.onSurface.withValues(alpha: 0.11);
+                  return Colors.transparent;
+                }),
+                foregroundColor: WidgetStatePropertyAll(selected ? cs.onPrimary : cs.onSurface),
+                overlayColor: WidgetStatePropertyAll(
+                  (selected ? cs.onPrimary : cs.onSurface).withValues(alpha: 0.08),
                 ),
               ),
-            ),
-          ),
+              leadingIcon: SizedBox(
+                width: 20,
+                child: selected ? Icon(Icons.check_rounded, size: 18, color: cs.onPrimary) : null,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 230),
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodyMedium?.copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? cs.onPrimary : cs.onSurface,
+                  ),
+                ),
+              ),
+            );
+          }(),
       ],
       builder: (context, controller, _) => Material(
-        // On glass: the glass's haze (no colour of its own) and small corners.
-        color: (AppColors.glass ? AppColors.tile : AppColors.hover).withValues(
-          alpha: (AppColors.glass ? AppColors.tile.a : 1) * (enabled ? 1 : 0.5),
-        ),
-        shape: AppColors.glass ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)) : const StadiumBorder(),
+        color: _open ? cs.onSurface.withValues(alpha: 0.06) : Colors.transparent,
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: enabled ? () => controller.isOpen ? controller.close() : controller.open() : null,
+          hoverColor: cs.onSurface.withValues(alpha: 0.06),
+          splashColor: cs.onSurface.withValues(alpha: 0.10),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  constraints: BoxConstraints(maxWidth: widget.maxWidth),
                   child: Text(
                     current,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: enabled ? AppColors.textPrimary : AppColors.textMuted,
+                      color: enabled ? cs.onSurface : cs.onSurface.withValues(alpha: 0.42),
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
                 AnimatedRotation(
-                  turns: controller.isOpen ? 0.5 : 0,
+                  turns: _open ? 0.5 : 0,
                   duration: const Duration(milliseconds: 160),
+                  curve: Curves.easeOutCubic,
                   child: Icon(
-                    Icons.expand_more_rounded,
+                    Icons.keyboard_arrow_down_rounded,
                     size: 20,
-                    color: enabled ? AppColors.textSecondary : AppColors.textMuted,
+                    color: enabled ? cs.onSurfaceVariant : cs.onSurface.withValues(alpha: 0.35),
                   ),
                 ),
               ],

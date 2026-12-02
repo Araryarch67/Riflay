@@ -81,35 +81,30 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> {
     final radius = LayoutPrefs.radius(_pressed ? 20 : 28);
     final borderRadius = BorderRadius.circular(radius);
 
-    final startColor = AppColors.glass
-        ? Color.lerp(cs.primaryContainer, cs.primary, _hovered ? 0.26 : 0.14)!.withValues(alpha: 0.44)
-        : Color.lerp(cs.surfaceContainerHigh, cs.primaryContainer, _hovered ? 0.64 : 0.52)!;
-    final endColor = AppColors.glass
-        ? Color.lerp(cs.tertiaryContainer, cs.secondaryContainer, _hovered ? 0.35 : 0.5)!.withValues(alpha: 0.38)
-        : Color.lerp(cs.surfaceContainerHigh, cs.tertiaryContainer, _hovered ? 0.54 : 0.42)!;
+    final bg = AppColors.glass
+        ? cs.surfaceContainerHigh.withValues(alpha: _hovered ? 0.48 : 0.38)
+        : (_hovered ? cs.surfaceContainerHigh : cs.surfaceContainerLow);
+    final border = cs.onSurface.withValues(alpha: _hovered ? 0.14 : 0.07);
 
     return AnimatedScale(
-      scale: _pressed ? 0.982 : 1.0,
-      duration: const Duration(milliseconds: 150),
+      scale: _pressed ? 0.986 : 1.0,
+      duration: const Duration(milliseconds: 110),
       curve: Curves.easeOutCubic,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 150),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           borderRadius: borderRadius,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [startColor, endColor],
-          ),
+          color: bg,
+          border: Border.all(color: border, width: 0.8),
         ),
         clipBehavior: Clip.antiAlias,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
             borderRadius: borderRadius,
-            splashColor: cs.primary.withValues(alpha: 0.14),
-            highlightColor: cs.primaryContainer.withValues(alpha: 0.22),
+            splashColor: cs.onSurface.withValues(alpha: 0.08),
+            highlightColor: cs.onSurface.withValues(alpha: 0.05),
             onHover: (v) {
               if (_hovered != v) setState(() => _hovered = v);
             },
@@ -121,46 +116,24 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> {
               padding: const EdgeInsets.fromLTRB(16, 14, 18, 14),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: RadialGradient(
-                              colors: [
-                                cs.primary.withValues(alpha: _hovered ? 0.28 : 0.18),
-                                cs.primary.withValues(alpha: 0.0),
-                              ],
-                            ),
-                          ),
+                  AnimatedScale(
+                    scale: _hovered ? 1.03 : 1.0,
+                    duration: const Duration(milliseconds: 160),
+                    curve: Curves.easeOutCubic,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.asset(
+                        mascotAsset,
+                        width: 54,
+                        height: 54,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 54,
+                          height: 54,
+                          color: cs.surfaceContainerHighest,
+                          child: Icon(Icons.library_music_rounded, color: cs.onSurface),
                         ),
-                        AnimatedScale(
-                          scale: _hovered ? 1.04 : 1.0,
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
-                            child: Image.asset(
-                              mascotAsset,
-                              width: 56,
-                              height: 56,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Container(
-                                width: 56,
-                                height: 56,
-                                color: cs.primaryContainer,
-                                child: Icon(Icons.library_music_rounded, color: cs.onPrimaryContainer),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -170,9 +143,9 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                           decoration: ShapeDecoration(
-                            color: cs.primaryContainer,
+                            color: cs.onSurface.withValues(alpha: 0.08),
                             shape: const StadiumBorder(),
                           ),
                           child: Text(
@@ -180,8 +153,8 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: text.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: cs.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onSurfaceVariant,
                               letterSpacing: 0.2,
                             ),
                           ),
@@ -191,9 +164,9 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> {
                           widget.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.titleLarge?.copyWith(
+                          style: text.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
+                            letterSpacing: -0.2,
                             color: cs.onSurface,
                           ),
                         ),
@@ -208,15 +181,7 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: cs.surface.withValues(alpha: 0.55),
-                    ),
-                    child: Icon(Icons.arrow_forward_rounded, size: 18, color: cs.onSurface),
-                  ),
+                  Icon(Icons.chevron_right_rounded, size: 22, color: cs.onSurfaceVariant),
                 ],
               ),
             ),
@@ -243,17 +208,20 @@ class SuggestedSettingsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final bg = AppColors.glass
-        ? Color.lerp(cs.surfaceContainerHigh, cs.primaryContainer, 0.20)!.withValues(alpha: 0.42)
-        : cs.surfaceContainerLow;
-    final radius = BorderRadius.circular(LayoutPrefs.radius(26));
+    final bg = AppColors.glass ? cs.surfaceContainerHigh.withValues(alpha: 0.36) : cs.surfaceContainerLow;
+    final radius = BorderRadius.circular(LayoutPrefs.radius(24));
 
-    return Material(
-      color: bg,
-      borderRadius: radius,
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: radius,
+        border: Border.all(color: cs.onSurface.withValues(alpha: 0.07), width: 0.75),
+      ),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -317,6 +285,7 @@ class SuggestedSettingsCard extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -343,6 +312,7 @@ class AnimatedSettingBadge extends StatelessWidget {
   const AnimatedSettingBadge({
     super.key,
     required this.art,
+    this.icon,
     this.tone = VisualCardTone.primary,
     this.size = 46,
     this.active = false,
@@ -351,6 +321,7 @@ class AnimatedSettingBadge extends StatelessWidget {
   });
 
   final VisualCardArt art;
+  final IconData? icon;
   final VisualCardTone tone;
   final double size;
   final bool active;
@@ -377,38 +348,31 @@ class AnimatedSettingBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final (toneContainer, onToneContainer, toneAccent) = switch (tone) {
-      VisualCardTone.primary => (cs.primaryContainer, cs.onPrimaryContainer, cs.primary),
-      VisualCardTone.secondary => (cs.secondaryContainer, cs.onSecondaryContainer, cs.secondary),
-      VisualCardTone.tertiary => (cs.tertiaryContainer, cs.onTertiaryContainer, cs.tertiary),
-    };
-
-    final radius = pressed ? size * 0.28 : (hovered ? size * 0.42 : size * 0.34);
-    final bgStart = Color.lerp(toneContainer, toneAccent, active || hovered ? 0.22 : 0.08)!;
-    final bgEnd = Color.lerp(toneContainer, cs.surfaceContainerHighest, 0.24)!;
+    final radius = pressed ? size * 0.28 : size * 0.32;
+    // Calm, quietly elegant neutral badge — only hints of accent when active.
+    final bg = active
+        ? Color.lerp(cs.surfaceContainerHighest, cs.primary, 0.16)!
+        : cs.onSurface.withValues(alpha: hovered ? 0.12 : 0.07);
+    final fg = active ? cs.primary : cs.onSurface.withValues(alpha: 0.88);
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 150),
       curve: Curves.easeOutCubic,
       width: size,
       height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [bgStart, bgEnd],
-        ),
+        color: bg,
         border: Border.all(
-          color: (hovered ? toneAccent : onToneContainer).withValues(alpha: hovered ? 0.35 : 0.10),
-          width: 0.85,
+          color: (active ? cs.primary : cs.onSurface).withValues(alpha: hovered ? 0.22 : 0.08),
+          width: 0.75,
         ),
       ),
       alignment: Alignment.center,
       child: Icon(
-        _iconFor(art),
-        size: size * 0.50,
-        color: onToneContainer,
+        icon ?? _iconFor(art),
+        size: size * 0.48,
+        color: fg,
       ),
     );
   }
@@ -423,6 +387,8 @@ class VisualSettingCard extends StatefulWidget {
     required this.title,
     required this.status,
     required this.art,
+    this.icon,
+    this.leading,
     this.subtitle,
     this.tone = VisualCardTone.primary,
     this.active = false,
@@ -439,6 +405,12 @@ class VisualSettingCard extends StatefulWidget {
   /// Optional friendly one-line description under the title.
   final String? subtitle;
   final VisualCardArt art;
+
+  /// Optional icon override inside the tonal squircle badge.
+  final IconData? icon;
+
+  /// Optional custom leading widget (e.g. brand avatar/logo) replacing the tonal badge.
+  final Widget? leading;
   final VisualCardTone tone;
   final bool active;
   final bool compact;
@@ -469,36 +441,36 @@ class _VisualSettingCardState extends State<VisualSettingCard> {
     final radius = _pressed ? LayoutPrefs.radius(16) : baseRadius;
     final borderRadius = BorderRadius.circular(radius);
 
-    // Pure Material You tonal surface — luminous translucent tint in Glass/Rails mode,
-    // crisp tonal container in solid mode.
+    // Quiet, refined neutral surface — pure frosted glass in Glass mode, clean elevated card in solid mode.
     final bgColor = AppColors.glass
-        ? Color.lerp(
-            cs.surfaceContainerHigh,
-            toneContainer,
-            _hovered ? 0.36 : 0.22,
-          )!.withValues(alpha: _hovered ? 0.52 : 0.40)
-        : (_hovered ? Color.lerp(cs.surfaceContainerLow, toneContainer, 0.18)! : cs.surfaceContainerLow);
+        ? cs.surfaceContainerHigh.withValues(alpha: _hovered ? 0.48 : 0.36)
+        : (_hovered ? cs.surfaceContainerHigh : cs.surfaceContainerLow);
+    final borderColor = cs.onSurface.withValues(alpha: _hovered ? 0.13 : 0.07);
 
     final pillBg = widget.active
-        ? toneContainer
-        : Color.lerp(cs.surfaceContainerHighest, toneContainer, 0.22)!;
-    final pillFg = widget.active ? onToneContainer : cs.onSurfaceVariant;
+        ? cs.primary.withValues(alpha: 0.14)
+        : cs.onSurface.withValues(alpha: 0.07);
+    final pillFg = widget.active ? cs.primary : cs.onSurfaceVariant;
 
     return AnimatedScale(
-      scale: _pressed ? 0.984 : 1.0,
-      duration: const Duration(milliseconds: 140),
+      scale: _pressed ? 0.986 : 1.0,
+      duration: const Duration(milliseconds: 110),
       curve: Curves.easeOutCubic,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 150),
         curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(color: bgColor, borderRadius: borderRadius),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: borderRadius,
+          border: Border.all(color: borderColor, width: 0.75),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
             borderRadius: borderRadius,
-            splashColor: toneAccent.withValues(alpha: 0.12),
-            highlightColor: toneContainer.withValues(alpha: 0.18),
+            splashColor: cs.onSurface.withValues(alpha: 0.08),
+            highlightColor: cs.onSurface.withValues(alpha: 0.05),
             onHover: (v) {
               if (_hovered != v) setState(() => _hovered = v);
             },
@@ -517,14 +489,17 @@ class _VisualSettingCardState extends State<VisualSettingCard> {
                     scale: _pressed ? 0.94 : (_hovered ? 1.04 : 1.0),
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
-                    child: AnimatedSettingBadge(
-                      art: widget.art,
-                      tone: widget.tone,
-                      size: widget.compact ? 42 : 46,
-                      active: widget.active,
-                      hovered: _hovered,
-                      pressed: _pressed,
-                    ),
+                    child:
+                        widget.leading ??
+                        AnimatedSettingBadge(
+                          art: widget.art,
+                          icon: widget.icon,
+                          tone: widget.tone,
+                          size: widget.compact ? 42 : 46,
+                          active: widget.active,
+                          hovered: _hovered,
+                          pressed: _pressed,
+                        ),
                   ),
                   const SizedBox(width: 15),
                   Expanded(

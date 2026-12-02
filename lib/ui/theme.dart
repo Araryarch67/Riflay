@@ -767,6 +767,11 @@ ThemeData buildAppTheme({String? fontFamily}) {
       ),
     ),
     switchTheme: SwitchThemeData(
+      thumbIcon: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? Icon(Icons.check_rounded, size: 14, color: AppColors.accent)
+            : Icon(Icons.close_rounded, size: 14, color: cs.surfaceContainerHighest),
+      ),
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.disabled)
             ? AppColors.textMuted

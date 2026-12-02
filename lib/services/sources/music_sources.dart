@@ -17,6 +17,7 @@ class MusicSources extends ChangeNotifier {
   // Each version turns every source off once for everyone (v2: they left songs stuck fetching; v3: YouTube
   // Music alone again); older choices are dropped on first start ([_read]).
   static const _soundcloudKey = 'sources.soundcloud.v3';
+  static const _jiosaavnKey = 'sources.jiosaavn.v1';
   static const _monochromeKey = 'sources.monochrome.v3';
   static const _smartMergeKey = 'sources.smartMerge.v3';
   static const _oldKeys = [
@@ -65,6 +66,7 @@ class MusicSources extends ChangeNotifier {
 
   static const cacheChoices = [0, 512, 1024, 2048, 5120];
   bool soundcloud = false;
+  bool jiosaavn = false;
   bool monochrome = false;
 
   /// A YouTube Music song plays from a lossless file of the same recording in the library (see `SmartMerge`). On
@@ -81,6 +83,7 @@ class MusicSources extends ChangeNotifier {
     dataSaver = p.getBool('stream.dataSaver') ?? false;
     YoutubeStream.configurePlayback(audioCap, dataSaver);
     soundcloud = p.getBool(_soundcloudKey) ?? false;
+    jiosaavn = p.getBool(_jiosaavnKey) ?? false;
     monochrome = p.getBool(_monochromeKey) ?? false;
     smartMerge = p.getBool(_smartMergeKey) ?? true;
     for (final old in _oldKeys) {
@@ -99,6 +102,12 @@ class MusicSources extends ChangeNotifier {
     soundcloud = value;
     notifyListeners();
     await (await SharedPreferences.getInstance()).setBool(_soundcloudKey, value);
+  }
+
+  Future<void> setJiosaavn(bool value) async {
+    jiosaavn = value;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setBool(_jiosaavnKey, value);
   }
 
   Future<void> setMonochrome(bool value) async {
@@ -132,7 +141,7 @@ class MusicSources extends ChangeNotifier {
   @visibleForTesting
   void reset() {
     _loading = null;
-    soundcloud = monochrome = false;
+    soundcloud = jiosaavn = monochrome = false;
     smartMerge = true;
   }
 }

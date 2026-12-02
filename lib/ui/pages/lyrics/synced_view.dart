@@ -619,18 +619,21 @@ class _LineSlotState extends State<_LineSlot> {
                     ? estimateLineWords(line, widget.nextLineTime)
                     : const <LyricWord>[]));
     final timed = wantWordSync && words.isNotEmpty;
-    // Split multi-line extras (e.g. romanization + translation) so each line syncs independently
-    // across the full source line duration instead of translation waiting for romanization to finish.
-    final extraParts = timed && widget.extra != null
-        ? [
+    // When `widget.extra` has multiple lines separated by `\n` (e.g. Romanization on line 1
+    // + Translation on line 2), only sync the first line (romanization) word-by-word and
+    // render subsequent lines (translation) as clean readable text so two stacked rows
+    // never sweep left-to-right simultaneously.
+    final rawExtraLines = widget.extra == null
+        ? const <String>[]
+        : [
             for (final part in widget.extra!.split('\n'))
-              if (part.trim().isNotEmpty) _syncExtraWords(part, words),
-          ].where((w) => w.isNotEmpty).toList()
-        : const <List<LyricWord>>[];
+              if (part.trim().isNotEmpty) part,
+          ];
+    final firstExtraWords = timed && rawExtraLines.isNotEmpty ? _syncExtraWords(rawExtraLines.first, words) : const <LyricWord>[];
     Widget? extraKaraoke;
-    if (extraParts.length == 1) {
-      extraKaraoke = KaraokeLine(
-        words: extraParts.first,
+    if (firstExtraWords.isNotEmpty) {
+      final firstWidget = KaraokeLine(
+        words: firstExtraWords,
         textAlign: alignment,
         sungColor: _faded(AppColors.textPrimary),
         position: widget.position,
@@ -638,25 +641,28 @@ class _LineSlotState extends State<_LineSlot> {
         playing: widget.playing,
         trusted: widget.trusted,
       );
-    } else if (extraParts.length > 1) {
-      extraKaraoke = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: _centred || alignment == TextAlign.end
-            ? CrossAxisAlignment.stretch
-            : CrossAxisAlignment.start,
-        children: [
-          for (final words in extraParts)
-            KaraokeLine(
-              words: words,
-              textAlign: alignment,
-              sungColor: _faded(AppColors.textPrimary),
-              position: widget.position,
-              ticks: widget.ticks,
-              playing: widget.playing,
-              trusted: widget.trusted,
-            ),
-        ],
-      );
+      if (rawExtraLines.length == 1) {
+        extraKaraoke = firstWidget;
+      } else {
+        extraKaraoke = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: _centred || alignment == TextAlign.end
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.start,
+          children: [
+            firstWidget,
+            for (final trans in rawExtraLines.skip(1))
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  trans,
+                  textAlign: alignment,
+                  style: TextStyle(color: _faded(AppColors.textPrimary.withValues(alpha: 0.78))),
+                ),
+              ),
+          ],
+        );
+      }
     }
     return _Line(
       text: line.text.isEmpty ? '♪' : line.text,

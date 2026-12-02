@@ -604,6 +604,9 @@ abstract final class MoreLyrics {
 
   /// LrcApi (`api.lrc.cx`): free open-source synced LRC aggregator (global, J-Pop, K-Pop, Indo).
   static Future<Lyrics?> lrcApi(Track track, {http.Client? client}) async {
+    // LrcApi does server-side fuzzy matching and returns raw LRC without verified metadata;
+    // skip cover/channel uploads so it never returns another song by the same channel.
+    if (LyricsService.isUnverifiableUpload(track)) return null;
     final want = _ask(track);
     if (want == null) return null;
     final c = client ?? _http;
@@ -621,6 +624,21 @@ abstract final class MoreLyrics {
     if (res.statusCode != 200) _fail('LrcApi', res);
     final raw = utf8.decode(res.bodyBytes, allowMalformed: true).trim();
     if (raw.isEmpty || raw.startsWith('<')) return null;
-    return _lines(raw, want.title, 'LrcApi');
+    // If the LRC header carries a [ti:...] tag, verify it actually matches our song title.
+    final tiMatch = RegExp(r'^\[ti:([^\]]+)\]', caseSensitive: false, multiLine: true).firstMatch(raw);
+    if (tiMatch != null) {
+      final got = LyricsService.norm(LyricsService.cleanTitle(tiMatch.group(1)!));
+      final exp = LyricsService.norm(want.title);
+      if (got.isNotEmpty && exp.isNotEmpty && got != exp && !got.contains(exp) && !exp.contains(got)) {
+        return null;
+      }
+    }
+    final parsed = _lines(raw, want.title, 'LrcApi');
+    if (parsed == null) return null;
+    final dur = track.duration;
+    if (dur != null && dur.inSeconds > 60 && parsed.lines.isNotEmpty) {
+      if (parsed.lines.last.time.inSeconds > dur.inSeconds + 25) return null;
+    }
+    return parsed;
   }
 }
