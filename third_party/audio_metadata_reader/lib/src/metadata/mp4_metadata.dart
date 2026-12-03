@@ -50,6 +50,10 @@ class Mp4Metadata extends ParserTag {
   /// Ordered chapter list (when chapter boxes are present).
   List<Chapter> chapters;
 
+  /// Riflay: iTunes freeform (`----`, mean `com.apple.iTunes`) items to write, by name; each replaces the item
+  /// of that name (any case), every other one stays.
+  Map<String, String> freeform = {};
+
   /// Build an MP4 metadata object.
   Mp4Metadata({
     this.title,

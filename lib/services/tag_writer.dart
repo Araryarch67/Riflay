@@ -243,8 +243,31 @@ class _Id3Tag {
     frames.insert(at < 0 ? frames.length : at, frame);
   }
 
+  /// Replaces every TXXX frame described [key] (any case) with one holding [value].
+  void _setTxxx(String key, String value) {
+    bool same(_Id3Frame f) {
+      if (f.id != 'TXXX' || f.data.isEmpty || f.flags & 0xff != 0) return false;
+      final body = f.data.sublist(1);
+      final text = switch (f.data[0]) {
+        0 => latin1.decode(body),
+        1 || 2 => _utf16(body, bigEndian: f.data[0] == 2),
+        _ => utf8.decode(body, allowMalformed: true),
+      };
+      return text.split('\u0000').first.toUpperCase() == key.toUpperCase();
+    }
+
+    final at = frames.indexWhere(same);
+    frames.removeWhere(same);
+    // Description and value, NUL between: one encoding byte for both.
+    frames.insert(at < 0 ? frames.length : at, _Id3Frame('TXXX', 0, _encodeText('$key\u0000$value')));
+  }
+
   /// Applies [edit]; [oldTrack] is the file's track ("3/12") when this tag has none (a WAV's INFO).
   void apply(TagEdit edit, {String? oldTrack}) {
+    for (final MapEntry(:key, :value) in edit.extra.entries) {
+      _setTxxx(key, value);
+    }
+    if (edit.onlyExtra) return;
     _set('TIT2', edit.title);
     _set('TPE1', edit.artist);
     _set('TALB', edit.album);
@@ -363,6 +386,10 @@ class _ApeTag {
   }
 
   void apply(TagEdit edit) {
+    for (final MapEntry(:key, :value) in edit.extra.entries) {
+      _set(key, value);
+    }
+    if (edit.onlyExtra) return;
     _set('Title', edit.title);
     _set('Artist', edit.artist);
     _set('Album', edit.album);
@@ -418,6 +445,7 @@ Uint8List? _id3v1(_Source f) {
 
 /// [tag] (ID3v1) with the edited text fields; its genre byte stays.
 Uint8List _editId3v1(Uint8List tag, TagEdit edit) {
+  if (edit.onlyExtra) return tag;
   final out = Uint8List.fromList(tag);
   void put(int at, int length, String? value) {
     final bytes = latin1.encode(String.fromCharCodes((value ?? '').runes.map((r) => r < 0x100 ? r : 0x3f)));
@@ -562,6 +590,13 @@ String? _infoText(List<(String, Uint8List)> entries, String id) => entries
 
 /// A LIST/INFO payload ("INFO" first) with the edited fields; other entries stay.
 Uint8List _editedInfo(List<(String, Uint8List)> entries, TagEdit edit) {
+  if (edit.onlyExtra) {
+    final out = BytesBuilder(copy: false)..add(latin1.encode('INFO'));
+    for (final (id, value) in entries) {
+      out.add(_chunk(id, value, bigEndian: false));
+    }
+    return out.takeBytes();
+  }
   String? old(String id) => _infoText(entries, id);
   void set(String id, String? value) {
     final at = entries.indexWhere((e) => e.$1 == id);
@@ -601,7 +636,7 @@ void _writeAiff(_Source f, RandomAccessFile out, TagEdit edit) {
       'AUTH' => edit.artist,
       _ => '',
     };
-    if (c.id == 'NAME' || c.id == 'AUTH') {
+    if ((c.id == 'NAME' || c.id == 'AUTH') && !edit.onlyExtra) {
       if (text != null) out.writeFromSync(_chunk(c.id, latin1.encode(_latin1(text)), bigEndian: true));
     } else if (c.id == 'ID3 ' && !id3) {
       id3 = true;
@@ -812,6 +847,10 @@ class _Ogg {
       comments.insert(at < 0 ? comments.length : at, utf8.encode('$key=$value'));
     }
 
+    for (final MapEntry(:key, :value) in edit.extra.entries) {
+      set(key.toUpperCase(), value);
+    }
+    if (edit.onlyExtra) return _encodeComments(packet, prefix, vendor, comments, rest);
     set('TITLE', edit.title);
     set('ARTIST', edit.artist);
     set('ALBUM', edit.album);
@@ -834,6 +873,16 @@ class _Ogg {
       set('METADATA_BLOCK_PICTURE', base64.encode(block.takeBytes()), also: {'COVERART', 'COVERARTMIME'});
     }
 
+    return _encodeComments(packet, prefix, vendor, comments, rest);
+  }
+
+  static Uint8List _encodeComments(
+    Uint8List packet,
+    int prefix,
+    List<int> vendor,
+    List<List<int>> comments,
+    List<int> rest,
+  ) {
     final out = BytesBuilder(copy: false)
       ..add(packet.sublist(0, prefix))
       ..add(_le32(vendor.length))

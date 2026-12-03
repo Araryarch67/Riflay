@@ -66,6 +66,13 @@ class TagEdit {
   /// New front cover (replaces every embedded picture); null keeps the current one.
   Uint8List? cover;
   String coverMime = 'image/jpeg';
+
+  /// Free-form fields by name (REPLAYGAIN_TRACK_GAIN, ...): each replaces the field of that name and every other
+  /// stays. ID3 TXXX, Vorbis comment, APE item, MP4 `----` atom.
+  Map<String, String> extra = {};
+
+  /// Writes only [extra]: title, artist and the rest stay exactly as the file has them.
+  bool onlyExtra = false;
 }
 
 /// Reads embedded tags / cover art off the UI thread and caches the results.
@@ -159,6 +166,8 @@ abstract final class Metadata {
       _ when magic.contains('OpusHead') => 'Opus',
       _ when magic.startsWith('OggS') && magic.contains('vorbis') => 'Vorbis',
       _ when bits != null && magic.contains('alac') => 'ALAC',
+      // FLAC in an MP4 box (an .m4a from a lossless store): its sample entry is `fLaC`.
+      _ when magic.contains('ftyp') && magic.contains('fLaC') => 'FLAC',
       _ when magic.contains('ftyp') && magic.contains('mp4a') => 'AAC',
       'ogg' || 'oga' || 'webm' when magic.contains('OpusHead') => 'Opus',
       'ogg' || 'oga' || 'webm' when magic.contains('vorbis') => 'Vorbis',
@@ -295,6 +304,33 @@ abstract final class Metadata {
 
   static void _writeInProcess(String path, File temp, TagEdit edit) {
     File(path).copySync(temp.path);
+    if (edit.onlyExtra) {
+      updateMetadata(temp, (m) {
+        switch (m) {
+          case final VorbisMetadata v:
+            for (final MapEntry(:key, :value) in edit.extra.entries) {
+              switch (key.toUpperCase()) {
+                case 'REPLAYGAIN_TRACK_GAIN':
+                  v.replayGainTrackGain = [value];
+                case 'REPLAYGAIN_TRACK_PEAK':
+                  v.replayGainTrackPeak = [value];
+                case 'REPLAYGAIN_ALBUM_GAIN':
+                  v.replayGainAlbumGain = [value];
+                case 'REPLAYGAIN_ALBUM_PEAK':
+                  v.replayGainAlbumPeak = [value];
+                default:
+                  v.unknowns[key.toUpperCase()] = value;
+              }
+            }
+          case final Mp4Metadata v:
+            v.freeform.addAll(edit.extra);
+          default:
+            throw UnsupportedTagLayout('${m.runtimeType}');
+        }
+      });
+      readMetadata(temp); // must still read back before it replaces the original
+      return;
+    }
     updateMetadata(temp, (m) {
       m.setTitle(edit.title);
       m.setArtist(edit.artist);
@@ -321,7 +357,10 @@ abstract final class Metadata {
   static void _writeWithTagWriter(String path, File temp, TagEdit edit) {
     TagWriter.write(path, temp, edit);
     final check = readMetadata(temp);
-    if (check.title != edit.title || check.discNumber != edit.discNumber) {
+    // Only free-form fields: the title must read back as it was before.
+    final title = edit.onlyExtra ? readMetadata(File(path)).title : edit.title;
+    final disc = edit.onlyExtra ? check.discNumber : edit.discNumber;
+    if (check.title != title || check.discNumber != disc) {
       throw const FileSystemException('The new info didn\'t save correctly; the file was left as it was');
     }
   }

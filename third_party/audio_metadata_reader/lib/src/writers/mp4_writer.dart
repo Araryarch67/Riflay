@@ -411,7 +411,9 @@ class Mp4Writer extends BaseMetadataWriter<Mp4Metadata> {
       final String type = String.fromCharCodes(header.sublist(4));
       // Riflay: the cover is only replaced when a new one is given.
       final owned = _ownedItems.contains(type) ||
-          (type == "covr" && mp4metadata.picture != null);
+          (type == "covr" && mp4metadata.picture != null) ||
+          (type == "----" &&
+              _freeformReplaced(data.sublist(offset + 8, offset + size)));
       if (!owned) ilstBuilder.add(data.sublist(offset, offset + size));
       offset += size;
     }
@@ -455,8 +457,42 @@ class Mp4Writer extends BaseMetadataWriter<Mp4Metadata> {
           "disk", mp4metadata.discNumber!, mp4metadata.totalDiscs));
     }
 
+    for (final e in mp4metadata.freeform.entries) {
+      ilstBuilder.add(_buildFreeformTag(e.key, e.value));
+    }
     return ilstBuilder.toBytes();
   }
+
+  /// Riflay: whether this `----` item's name is one [Mp4Metadata.freeform] replaces.
+  bool _freeformReplaced(Uint8List payload) {
+    if (mp4metadata.freeform.isEmpty) return false;
+    final wanted = {for (final k in mp4metadata.freeform.keys) k.toUpperCase()};
+    var pos = 0;
+    while (pos + 8 <= payload.length) {
+      final size = getUint32(payload.sublist(pos, pos + 4));
+      if (size < 8 || pos + size > payload.length) return false;
+      if (String.fromCharCodes(payload.sublist(pos + 4, pos + 8)) == "name" &&
+          size >= 12) {
+        final name = utf8.decode(payload.sublist(pos + 12, pos + size),
+            allowMalformed: true);
+        return wanted.contains(name.toUpperCase());
+      }
+      pos += size;
+    }
+    return false;
+  }
+
+  /// Riflay: a `----` item: mean `com.apple.iTunes`, [name], UTF-8 [value].
+  Uint8List _buildFreeformTag(String name, String value) => _serializeBox(
+      "----",
+      Uint8List.fromList([
+        ..._serializeBox("mean",
+            Uint8List.fromList([0, 0, 0, 0, ...utf8.encode("com.apple.iTunes")])),
+        ..._serializeBox(
+            "name", Uint8List.fromList([0, 0, 0, 0, ...utf8.encode(name)])),
+        ..._serializeBox("data",
+            Uint8List.fromList([0, 0, 0, 1, 0, 0, 0, 0, ...utf8.encode(value)])),
+      ]));
 
   Uint8List _buildStringTag(String tagType, String value) {
     final valueBytes = utf8.encode(value);

@@ -99,7 +99,7 @@ void main() {
       return [size >> 24, size >> 16 & 255, size >> 8 & 255, size & 255, ...type.codeUnits, ...body];
     }
 
-    test('is found inside moov, and an AAC file is not', () async {
+    test('ALAC or FLAC is found inside moov, and an AAC file is not', () async {
       final alac = File(p.join(dir.path, 'a.m4a'))
         ..writeAsBytesSync([
           ...box('ftyp', 'M4A '.codeUnits),
@@ -110,9 +110,15 @@ void main() {
           ...box('ftyp', 'M4A '.codeUnits),
           ...box('moov', [0, 0, ...'mp4a'.codeUnits]),
         ]);
-      expect(await FlacConvert.isAlac(alac.path), isTrue);
-      expect(await FlacConvert.isAlac(aac.path), isFalse);
-      expect(await FlacConvert.isAlac(p.join(dir.path, 'missing.m4a')), isFalse);
+      final flac = File(p.join(dir.path, 'c.m4a'))
+        ..writeAsBytesSync([
+          ...box('ftyp', 'iso8'.codeUnits),
+          ...box('moov', [0, 0, ...'fLaC'.codeUnits]),
+        ]);
+      expect(await FlacConvert.isLosslessMp4(alac.path), isTrue);
+      expect(await FlacConvert.isLosslessMp4(flac.path), isTrue);
+      expect(await FlacConvert.isLosslessMp4(aac.path), isFalse);
+      expect(await FlacConvert.isLosslessMp4(p.join(dir.path, 'missing.m4a')), isFalse);
     });
   });
 

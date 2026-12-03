@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../models/track.dart';
 import 'ffmpeg.dart';
+import 'metadata.dart' show Metadata, TagEdit;
 
 /// ReplayGain 2.0 reference loudness (-18.0 LUFS per Hydrogenaudio / EBU R128 recommendation).
 const double replayGainReferenceLufs = -18.0;
@@ -68,7 +69,22 @@ class ReplayGainItemResult {
 
 /// Batch ReplayGain / EBU R128 LUFS scanner and lossless tag writer backed by FFmpeg.
 class ReplayGainScanner extends ChangeNotifier {
-  static const supportedExtensions = {'flac', 'mp3', 'ogg', 'oga', 'opus', 'm4a', 'alac', 'wv', 'wav'};
+  /// Every container the in-process tag writers handle ([Metadata.tagFile]).
+  static const supportedExtensions = {
+    'flac',
+    'm4a',
+    'm4b',
+    'mp4',
+    'mp3',
+    'ogg',
+    'oga',
+    'opus',
+    'wav',
+    'aiff',
+    'aif',
+    'wv',
+    'ape',
+  };
 
   bool _running = false;
   bool _cancelled = false;
@@ -212,7 +228,7 @@ class ReplayGainScanner extends ChangeNotifier {
         _currentTitle = track.title;
         notifyListeners();
         try {
-          await _writeTagsLosslessly(ffmpeg, track.path!, m);
+          await _writeTagsLosslessly(track.path!, m);
           _results.add(ReplayGainItemResult(track: track, measurement: m, written: true));
         } catch (e) {
           debugPrint('ReplayGainScanner: write failed for ${track.path}: $e');
@@ -244,37 +260,18 @@ class ReplayGainScanner extends ChangeNotifier {
     return parseEbur128Output(path, '${res.stderr}');
   }
 
-  Future<void> _writeTagsLosslessly(String ffmpeg, String path, ReplayGainMeasurement m) async {
-    final ext = p.extension(path);
-    final dir = p.dirname(path);
-    final base = p.basenameWithoutExtension(path);
-    final tmp = File(p.join(dir, '.$base.riflay_rg_tmp$ext'));
-    try {
-      final args = <String>[
-        '-hide_banner',
-        '-y',
-        '-i',
-        path,
-        '-map',
-        '0',
-        '-c',
-        'copy',
-        '-metadata',
-        'REPLAYGAIN_TRACK_GAIN=${m.trackGainTag}',
-        '-metadata',
-        'REPLAYGAIN_TRACK_PEAK=${m.trackPeakTag}',
-        if (m.albumGainTag != null) ...['-metadata', 'REPLAYGAIN_ALBUM_GAIN=${m.albumGainTag}'],
-        if (m.albumPeakTag != null) ...['-metadata', 'REPLAYGAIN_ALBUM_PEAK=${m.albumPeakTag}'],
-        tmp.path,
-      ];
-      final res = await Process.run(ffmpeg, args);
-      if (res.exitCode != 0 || !tmp.existsSync() || tmp.lengthSync() == 0) {
-        throw ProcessException(ffmpeg, args, '${res.stderr}', res.exitCode);
-      }
-      await tmp.rename(path);
-    } catch (_) {
-      if (tmp.existsSync()) tmp.deleteSync();
-      rethrow;
-    }
-  }
+  /// Writes only the ReplayGain fields, in-process ([Metadata.tagFile]): audio, cover and every other tag stay as
+  /// they are, in any container (an FFmpeg remux picked its muxer from the extension: FLAC in an .m4a failed, and
+  /// the MP4 muxer drops either the cover or the custom fields).
+  Future<void> _writeTagsLosslessly(String path, ReplayGainMeasurement m) => Metadata.tagFile(
+    path,
+    TagEdit()
+      ..onlyExtra = true
+      ..extra = {
+        'REPLAYGAIN_TRACK_GAIN': m.trackGainTag,
+        'REPLAYGAIN_TRACK_PEAK': m.trackPeakTag,
+        'REPLAYGAIN_ALBUM_GAIN': ?m.albumGainTag,
+        'REPLAYGAIN_ALBUM_PEAK': ?m.albumPeakTag,
+      },
+  );
 }

@@ -35,7 +35,7 @@ abstract final class FlacConvert {
   static final _running = <String>{};
 
   /// Whether [t] is a lossy file Riflay could turn into a FLAC, going by its name alone (no disk access, so a menu
-  /// can ask for every row). A song's ALAC inside an .m4a is only found while converting: see [isAlac].
+  /// can ask for every row). A song's ALAC inside an .m4a is only found while converting: see [isLosslessMp4].
   static bool isConvertible(Track t) {
     final path = t.path;
     if (path == null || t.isRemote || t.isCueTrack || SacdDisc.isSacdTrack(t)) return false;
@@ -82,8 +82,9 @@ abstract final class FlacConvert {
     return path;
   }
 
-  /// Whether the .m4a / .mp4 at [path] holds Apple Lossless (its `alac` sample entry), already lossless.
-  static Future<bool> isAlac(String path) async {
+  /// Whether the .m4a / .mp4 at [path] is already lossless: Apple Lossless or FLAC (an `alac` or `fLaC` sample
+  /// entry).
+  static Future<bool> isLosslessMp4(String path) async {
     final ext = p.extension(path).toLowerCase();
     if (ext != '.m4a' && ext != '.mp4' && ext != '.m4b') return false;
     RandomAccessFile? file;
@@ -108,10 +109,14 @@ abstract final class FlacConvert {
           if (size > 64 << 20) return false;
           await file.setPosition(at);
           final moov = await file.read(size);
-          const alac = [0x61, 0x6C, 0x61, 0x63];
-          for (var i = 0; i + 4 <= moov.length; i++) {
-            if (moov[i] == alac[0] && moov[i + 1] == alac[1] && moov[i + 2] == alac[2] && moov[i + 3] == alac[3]) {
-              return true;
+          for (final entry in const [
+            [0x61, 0x6C, 0x61, 0x63], // alac
+            [0x66, 0x4C, 0x61, 0x43], // fLaC
+          ]) {
+            for (var i = 0; i + 4 <= moov.length; i++) {
+              if (moov[i] == entry[0] && moov[i + 1] == entry[1] && moov[i + 2] == entry[2] && moov[i + 3] == entry[3]) {
+                return true;
+              }
             }
           }
           return false;
@@ -153,7 +158,7 @@ abstract final class FlacConvert {
     if (path == null || !isConvertible(track)) throw StateError('${track.id} can\'t be made into a FLAC.');
     final source = File(path);
     if (!source.existsSync()) throw FileSystemException('The song\'s file is missing', path);
-    if (await isAlac(path)) throw const AlreadyLossless();
+    if (await isLosslessMp4(path)) throw const AlreadyLossless();
     final replace = replacesOriginal(track, downloadsDir.path);
     final writable = replace || await _writable(source.parent);
     final target = File(
