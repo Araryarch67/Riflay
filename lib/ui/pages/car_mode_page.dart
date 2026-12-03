@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -440,14 +441,24 @@ class _CarModePageState extends State<CarModePage> {
           foreground: Colors.white,
           onPressed: () => unawaited(c.previous()),
         ),
-        _CarActionButton(
-          icon: c.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          size: 96,
-          iconSize: 54,
-          background: Colors.white,
-          foreground: Colors.black,
-          glow: accent.withValues(alpha: 0.45),
-          onPressed: () => unawaited(c.togglePlay()),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: accent.withValues(alpha: 0.42),
+                blurRadius: 34,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: PlayButton(
+            size: 98,
+            playing: c.isPlaying,
+            color: Colors.white,
+            iconColor: Colors.black,
+            onPressed: () => unawaited(c.togglePlay()),
+          ),
         ),
         _CarActionButton(
           icon: Icons.skip_next_rounded,
@@ -464,40 +475,75 @@ class _CarModePageState extends State<CarModePage> {
   Widget _utilityDock(PlayerController c, Track track, Color accent) {
     final liked = c.ytMusic.isLiked(track);
     final canLike = track.videoId != null && c.ytMusic.canEdit;
+    final items = <({IconData icon, bool active, VoidCallback onPressed})>[
+      if (canLike)
+        (
+          icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          active: liked,
+          onPressed: () => unawaited(c.ytMusic.setLiked(track, !liked)),
+        ),
+      (
+        icon: Icons.shuffle_rounded,
+        active: c.shuffle,
+        onPressed: () => unawaited(c.toggleShuffle()),
+      ),
+      (
+        icon: c.loopMode == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+        active: c.loopMode != LoopMode.off,
+        onPressed: () => unawaited(c.cycleLoopMode()),
+      ),
+      if (c.canSetVolume) ...[
+        (
+          icon: Icons.volume_down_rounded,
+          active: false,
+          onPressed: () => unawaited(c.setVolume((c.volume - 0.1).clamp(0.0, 1.0))),
+        ),
+        (
+          icon: Icons.volume_up_rounded,
+          active: false,
+          onPressed: () => unawaited(c.setVolume((c.volume + 0.1).clamp(0.0, 1.0))),
+        ),
+      ],
+    ];
+
+    const height = 56.0;
+    const gap = 3.0;
+    const outer = Radius.circular(height / 2);
+    const inner = Radius.circular(10);
+
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        if (canLike)
-          _CarToggleButton(
-            icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-            active: liked,
-            accent: accent,
-            onPressed: () => unawaited(c.ytMusic.setLiked(track, !liked)),
-          ),
-        _CarToggleButton(
-          icon: Icons.shuffle_rounded,
-          active: c.shuffle,
-          accent: accent,
-          onPressed: () => unawaited(c.toggleShuffle()),
-        ),
-        _CarToggleButton(
-          icon: c.loopMode == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-          active: c.loopMode != LoopMode.off,
-          accent: accent,
-          onPressed: () => unawaited(c.cycleLoopMode()),
-        ),
-        if (c.canSetVolume) ...[
-          _CarToggleButton(
-            icon: Icons.volume_down_rounded,
-            active: false,
-            accent: accent,
-            onPressed: () => unawaited(c.setVolume((c.volume - 0.1).clamp(0.0, 1.0))),
-          ),
-          _CarToggleButton(
-            icon: Icons.volume_up_rounded,
-            active: false,
-            accent: accent,
-            onPressed: () => unawaited(c.setVolume((c.volume + 0.1).clamp(0.0, 1.0))),
+        for (final (i, item) in items.indexed) ...[
+          if (i > 0) const SizedBox(width: gap),
+          Expanded(
+            child: Material(
+              color: item.active ? accent.withValues(alpha: 0.28) : Colors.white.withValues(alpha: 0.11),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.horizontal(
+                  left: i == 0 ? outer : inner,
+                  right: i == items.length - 1 ? outer : inner,
+                ),
+                side: BorderSide(
+                  color: item.active ? accent.withValues(alpha: 0.55) : Colors.white.withValues(alpha: 0.08),
+                  width: 0.9,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  item.onPressed();
+                },
+                child: SizedBox(
+                  height: height,
+                  child: Icon(
+                    item.icon,
+                    size: 25,
+                    color: item.active ? Colors.white : Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ],
@@ -559,7 +605,6 @@ class _CarActionButton extends StatelessWidget {
     required this.background,
     required this.foreground,
     required this.onPressed,
-    this.glow,
   });
 
   final IconData icon;
@@ -567,19 +612,12 @@ class _CarActionButton extends StatelessWidget {
   final double iconSize;
   final Color background;
   final Color foreground;
-  final Color? glow;
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => SizedBox(
     width: size,
     height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      boxShadow: glow != null && onPressed != null
-          ? [BoxShadow(color: glow!, blurRadius: 28, spreadRadius: 1)]
-          : null,
-    ),
     child: Material(
       color: onPressed == null ? Colors.white10 : background,
       shape: const CircleBorder(),
@@ -588,41 +626,6 @@ class _CarActionButton extends StatelessWidget {
         onTap: onPressed,
         child: Icon(icon, size: iconSize, color: onPressed == null ? Colors.white30 : foreground),
       ),
-    ),
-  );
-}
-
-class _CarToggleButton extends StatelessWidget {
-  const _CarToggleButton({
-    required this.icon,
-    required this.active,
-    required this.accent,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final bool active;
-  final Color accent;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 60,
-    height: 54,
-    child: FilledButton.tonal(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        padding: EdgeInsets.zero,
-        backgroundColor: active ? accent.withValues(alpha: 0.24) : Colors.white.withValues(alpha: 0.10),
-        foregroundColor: active ? accent : Colors.white70,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: active ? accent.withValues(alpha: 0.55) : Colors.white.withValues(alpha: 0.10),
-          ),
-        ),
-      ),
-      child: Icon(icon, size: 26),
     ),
   );
 }

@@ -117,6 +117,7 @@ class AppUpdates {
   /// skip it too: the stable release is a different app, not an update.
   static const _checksAtStart = !bool.fromEnvironment('RIFLAY_NO_UPDATE_CHECK') && !isNightly;
   static const _remindKey = 'updates.remindOnStartup.v1';
+  static const _lastInstalledDigestKey = 'updates.lastInstalledDigest.v1';
   static bool _checkedAtStart = false;
   static int _activeDownloads = 0;
 
@@ -155,7 +156,15 @@ class AppUpdates {
         updates.dispose();
         return;
       }
-      final installerReady = updates.windowsInstaller && updates.assetFor(release) != null;
+      final asset = updates.assetFor(release);
+      final installerReady = updates.windowsInstaller && asset != null;
+      if (asset != null) {
+        final prefs = await SharedPreferences.getInstance();
+        if (prefs.getString(_lastInstalledDigestKey) == asset.sha256Digest) {
+          updates.dispose();
+          return;
+        }
+      }
       if (release.newerThan(updates.installedVersion, build: updates.installedBuild) &&
           (installerReady || !release.patchAbove(updates.installedVersion))) {
         return found(updates, release);
@@ -189,6 +198,7 @@ class AppUpdates {
   final bool android;
   String? _windowsDirectory;
   ({String path, UpdateAsset asset})? _verifiedSetup;
+  String? _verifiedAndroidDigest;
   bool get windowsInstaller => _windowsDirectory != null;
   String installedVersion = appVersion;
   int installedBuild = appBuild;
@@ -377,7 +387,11 @@ class AppUpdates {
         final digest = await sha256.bind(partial.openRead()).first;
         if (digest.toString() != asset.sha256Digest) throw const FormatException('Update checksum mismatch');
         await partial.rename(target.path);
-        if (!android) _verifiedSetup = (path: target.path, asset: asset);
+        if (android) {
+          _verifiedAndroidDigest = asset.sha256Digest;
+        } else {
+          _verifiedSetup = (path: target.path, asset: asset);
+        }
         return target.path;
       } finally {
         if (!closed) await sink.close();
@@ -390,7 +404,13 @@ class AppUpdates {
 
   /// Opens the platform installer. Windows Setup waits for this process to exit before copying files.
   Future<bool> install(String path) async {
-    if (android) return await _channel.invokeMethod<bool>('install', path) ?? false;
+    if (android) {
+      if (_verifiedAndroidDigest case final digest?) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_lastInstalledDigestKey, digest);
+      }
+      return await _channel.invokeMethod<bool>('install', path) ?? false;
+    }
     final setup = _verifiedSetup;
     final directory = _windowsDirectory;
     if (setup == null || path != setup.path || directory == null || await _findWindowsInstall() != directory) {
@@ -401,6 +421,8 @@ class AppUpdates {
         (await sha256.bind(file.openRead()).first).toString() != setup.asset.sha256Digest) {
       throw const FormatException('Setup checksum mismatch');
     }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_lastInstalledDigestKey, setup.asset.sha256Digest);
     await _launchWindowsSetup(path, directory);
     await _quitWindows();
     return true;

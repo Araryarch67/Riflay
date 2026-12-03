@@ -27,7 +27,9 @@ import '../../services/glass_image.dart';
 /// Settings › Look & feel › Now Playing: presets, the cover, the top, the title's buttons, the progress bar, the
 /// controls, Liquid Glass and the visualizer.
 class NowPlayingSettings extends StatelessWidget {
-  const NowPlayingSettings({super.key});
+  const NowPlayingSettings({super.key, this.showPresetsSection = true});
+
+  final bool showPresetsSection;
 
   @override
   Widget build(BuildContext context) {
@@ -38,37 +40,39 @@ class NowPlayingSettings extends StatelessWidget {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Header(tr.presets, hint: 'Pisahkan gaya Media Player (Now Playing) dengan preset tampilan seluruh aplikasi'),
-          SettingsCard(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.play_circle_outline_rounded),
-                title: const Text('Media Player Presets'),
-                subtitle: Text(
-                  mobilePlayerPresetName() == null
-                      ? '13 gaya (Crescent, Aurora, Prism, Vinyl Studio, Cassette Tape…)'
-                      : tr.matchesPreset('${mobilePlayerPresetName()}'),
-                  style: muted,
+          if (showPresetsSection) ...[
+            _Header(tr.presets, hint: 'Pisahkan gaya Media Player (Now Playing) dengan preset tampilan seluruh aplikasi'),
+            SettingsCard(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.play_circle_outline_rounded),
+                  title: const Text('Media Player Presets'),
+                  subtitle: Text(
+                    mobilePlayerPresetName() == null
+                        ? '13 gaya (Crescent, Aurora, Prism, Vinyl Studio, Cassette Tape…)'
+                        : tr.matchesPreset('${mobilePlayerPresetName()}'),
+                    style: muted,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 0))),
                 ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 0))),
-              ),
-              ListTile(
-                leading: const Icon(Icons.auto_awesome_mosaic_rounded),
-                title: Text(tr.presets),
-                subtitle: Text(
-                  playerPresetName() == null ? tr.custom : tr.matchesPreset('${playerPresetName()}'),
-                  style: muted,
+                ListTile(
+                  leading: const Icon(Icons.auto_awesome_mosaic_rounded),
+                  title: Text(tr.presets),
+                  subtitle: Text(
+                    playerPresetName() == null ? tr.custom : tr.matchesPreset('${playerPresetName()}'),
+                    style: muted,
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 1))),
                 ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 1))),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
           _Header(tr.nowPlayingTitle, hint: tr.fullScreenPlayerHint),
           SettingsCard(
             children: [

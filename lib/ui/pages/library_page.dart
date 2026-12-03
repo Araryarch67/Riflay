@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'downloads_page.dart' show DownloadsSection;
 import 'home_page.dart' show openHomeArtist;
@@ -27,6 +28,7 @@ import '../playlist_import.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
+import '../widgets/grain_overlay.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/track_row.dart' show TrackRow;
 import 'blend_playlist_page.dart';
@@ -395,22 +397,53 @@ class _LibraryListState extends State<LibraryList> {
         if (!matches(entry.title)) continue;
         final pinned = prefs.pinnedPlaylists.contains(entry.key);
         final destination = widget.full && entry.online ? onlinePlaylistRows : playlistRows;
-        destination.add(
-          entry.row(
-            widget.collapsed
-                ? null
-                : PopupMenuButton<VoidCallback>(
-                    tooltip: tr.playlistOptions,
-                    icon: Icon(pinned ? Icons.push_pin_rounded : Icons.more_horiz_rounded, size: 18),
-                    onSelected: (action) => action(),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: () => prefs.togglePinnedPlaylist(entry.key),
-                        child: Text(pinned ? tr.unpinPlaylist : tr.pinPlaylist),
-                      ),
-                    ],
+        void openOptions() {
+          HapticFeedback.mediumImpact();
+          showModalBottomSheet<void>(
+            context: context,
+            showDragHandle: true,
+            builder: (sheetCtx) => SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    leading: Icon(pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded),
+                    title: Text(pinned ? tr.unpinPlaylist : tr.pinPlaylist),
+                    subtitle: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () {
+                      Navigator.of(sheetCtx).pop();
+                      prefs.togglePinnedPlaylist(entry.key);
+                    },
                   ),
-          ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final row = entry.row(
+          (widget.collapsed || useGrid)
+              ? null
+              : PopupMenuButton<VoidCallback>(
+                  tooltip: tr.playlistOptions,
+                  icon: Icon(pinned ? Icons.push_pin_rounded : Icons.more_horiz_rounded, size: 18),
+                  onSelected: (action) => action(),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: () => prefs.togglePinnedPlaylist(entry.key),
+                      child: Text(pinned ? tr.unpinPlaylist : tr.pinPlaylist),
+                    ),
+                  ],
+                ),
+        );
+        destination.add(
+          widget.collapsed
+              ? row
+              : GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onLongPress: openOptions,
+                  child: row,
+                ),
         );
       }
     }
@@ -1856,12 +1889,10 @@ class _IconArt extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final glass = LayoutPrefs.instance.coverGlass;
     if (grid) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: glass ? cs.onSurface.withValues(alpha: 0.14) : cs.secondaryContainer.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(18),
-          border: glass ? Border.all(color: cs.onSurface.withValues(alpha: 0.10)) : null,
-        ),
+      final fill = glass ? cs.onSurface.withValues(alpha: 0.14) : cs.secondaryContainer.withValues(alpha: 0.85);
+      final stroke = glass ? cs.onSurface.withValues(alpha: 0.12) : cs.onSecondaryContainer.withValues(alpha: 0.08);
+      return CustomPaint(
+        painter: _FlowerSquarePainter(fill: fill, stroke: stroke),
         child: Center(child: Icon(icon, size: 36, color: glass ? cs.onSurface : cs.onSecondaryContainer)),
       );
     }
@@ -1881,6 +1912,55 @@ class _IconArt extends StatelessWidget {
 }
 
 /// A library entry that isn't a [Collection] (YouTube Music playlists, "New playlist").
+class _FlowerSquarePainter extends CustomPainter {
+  const _FlowerSquarePainter({required this.fill, required this.stroke});
+
+  final Color fill;
+  final Color stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    // Material 3 Expressive soft-scalloped square: stays unmistakably square (superellipse n=4.2)
+    // with a gentle 4-petal organic curve along each side.
+    final half = size.shortestSide / 2 - 1.0;
+    const steps = 128;
+    const n = 4.2;
+    const petalAmp = 0.045;
+    final path = Path();
+    for (var i = 0; i <= steps; i++) {
+      final theta = (i / steps) * math.pi * 2;
+      final cosT = math.cos(theta);
+      final sinT = math.sin(theta);
+      final superR = 1.0 / math.pow(math.pow(cosT.abs(), n) + math.pow(sinT.abs(), n), 1.0 / n);
+      final scallop = 1.0 + petalAmp * math.cos(4 * (theta - math.pi / 4));
+      final r = half * (superR / (1.0 + petalAmp)) * scallop;
+      final x = cx + r * cosT;
+      final y = cy + r * sinT;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    path.close();
+
+    canvas.drawPath(path, Paint()..color = fill);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = stroke
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.85,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FlowerSquarePainter oldDelegate) =>
+      fill != oldDelegate.fill || stroke != oldDelegate.stroke;
+}
+
 class _SimpleRow extends StatelessWidget {
   const _SimpleRow({
     required this.collapsed,
@@ -2014,7 +2094,6 @@ class _LibraryGridCardState extends State<_LibraryGridCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final compact = ShellScope.of(context).compact;
     final moves = LayoutPrefs.moves && !MediaQuery.disableAnimationsOf(context);
     final artwork = IconTheme.merge(data: const IconThemeData(size: 36), child: widget.art);
@@ -2032,11 +2111,8 @@ class _LibraryGridCardState extends State<_LibraryGridCard> {
                   ? Center(child: AspectRatio(aspectRatio: 1, child: artwork))
                   : ClipRRect(
                       borderRadius: compact ? BorderRadius.circular(18) : LayoutPrefs.corner(12),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (moves)
-                            ValueListenableBuilder<Set<WidgetState>>(
+                      child: moves
+                          ? ValueListenableBuilder<Set<WidgetState>>(
                               valueListenable: _states,
                               builder: (context, states, child) {
                                 final pressed = states.contains(WidgetState.pressed);
@@ -2049,20 +2125,7 @@ class _LibraryGridCardState extends State<_LibraryGridCard> {
                               },
                               child: artwork,
                             )
-                          else
-                            artwork,
-                          if (widget.action case final action?)
-                            PositionedDirectional(
-                              end: 4,
-                              top: 4,
-                              child: Material(
-                                color: colors.surfaceContainerHighest,
-                                shape: const CircleBorder(),
-                                child: action,
-                              ),
-                            ),
-                        ],
-                      ),
+                          : artwork,
                     ),
             ),
             SizedBox(height: compact ? 8 : 10),
@@ -2196,13 +2259,18 @@ class LibraryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.background,
-      child: SafeArea(
-        bottom: false,
-        child: LibraryList(
-          full: !ShellScope.of(context).compact,
-          initialFilter: initialFilter,
-          initialQuery: initialQuery,
-        ),
+      child: Stack(
+        children: [
+          const Positioned.fill(child: GrainOverlay()),
+          SafeArea(
+            bottom: false,
+            child: LibraryList(
+              full: !ShellScope.of(context).compact,
+              initialFilter: initialFilter,
+              initialQuery: initialQuery,
+            ),
+          ),
+        ],
       ),
     );
   }

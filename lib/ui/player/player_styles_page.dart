@@ -216,16 +216,37 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
     });
   }
 
-  void _edit() {
+  Future<void> _edit() async {
+    _warmRun++;
+    final basePreset = _presets[_index];
+    if (!basePreset.matches(_prefs)) {
+      await basePreset.apply(_prefs);
+    }
+    if (!mounted) return;
     _keep = true;
+    final shell = ShellScope.of(context);
+    final player = PlayerScope.read(context);
     final navigator = Navigator.of(context);
     navigator.pop();
     navigator.push(
       MaterialPageRoute<void>(
-        builder: (context) => Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: RiflayAppBar(title: Text(tr.nowPlayingTitle)),
-          body: const SingleChildScrollView(padding: EdgeInsets.fromLTRB(16, 8, 16, 32), child: NowPlayingSettings()),
+        builder: (_) => PlayerScope(
+          controller: player,
+          child: ShellScope(
+            compact: shell.compact,
+            width: shell.width,
+            history: shell.history,
+            open: shell.open,
+            openCollection: shell.openCollection,
+            openQueue: shell.openQueue,
+            openNowPlaying: shell.openNowPlaying,
+            openLyrics: shell.openLyrics,
+            openDownloads: shell.openDownloads,
+            importFromYoutube: shell.importFromYoutube,
+            addFiles: shell.addFiles,
+            addFolder: shell.addFolder,
+            child: _PlayerCustomEditorPage(basePresetName: basePreset.name),
+          ),
         ),
       ),
     );
@@ -340,6 +361,107 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PlayerCustomEditorPage extends StatefulWidget {
+  const _PlayerCustomEditorPage({required this.basePresetName});
+
+  final String basePresetName;
+
+  @override
+  State<_PlayerCustomEditorPage> createState() => _PlayerCustomEditorPageState();
+}
+
+class _PlayerCustomEditorPageState extends State<_PlayerCustomEditorPage> {
+  bool _compactPreview = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final screenH = MediaQuery.sizeOf(context).height;
+    final previewH = _compactPreview ? (screenH * 0.24).clamp(160.0, 220.0) : (screenH * 0.36).clamp(230.0, 340.0);
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([LayoutPrefs.instance, Appearance.instance]),
+      builder: (context, _) {
+        final matched = mobilePlayerPresetName();
+        final subtitle = matched ?? '${tr.custom} • dari ${widget.basePresetName}';
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          appBar: RiflayAppBar(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(tr.nowPlayingTitle, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text(subtitle, style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+              ],
+            ),
+            actions: [
+              IconButton(
+                tooltip: _compactPreview ? 'Perbesar preview' : 'Perkecil preview',
+                icon: Icon(_compactPreview ? Icons.unfold_more_rounded : Icons.unfold_less_rounded),
+                onPressed: () => setState(() => _compactPreview = !_compactPreview),
+              ),
+              IconButton(
+                tooltip: tr.saveAsPreset,
+                icon: const Icon(Icons.bookmark_add_outlined),
+                onPressed: () => savePresetFromCurrent(context),
+              ),
+            ],
+          ),
+          body: Column(
+            children: [
+              // Pinned live preview stage: reflects every edit instantaneously.
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                height: previewH,
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerLowest.withValues(alpha: 0.72),
+                  border: Border(bottom: BorderSide(color: cs.onSurface.withValues(alpha: 0.08), width: 0.75)),
+                ),
+                child: Center(
+                  child: AspectRatio(
+                    aspectRatio: 9 / 16,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: cs.onSurface.withValues(alpha: 0.16), width: 1.0),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            blurRadius: 24,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: const IgnorePointer(
+                        child: FittedBox(
+                          fit: BoxFit.cover,
+                          child: LivePreview(canvas: Size(390, 844), child: NowPlayingPage()),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(16, 10, 16, 32),
+                  child: NowPlayingSettings(showPresetsSection: false),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

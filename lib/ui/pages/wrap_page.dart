@@ -686,7 +686,7 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               SizedBox(
-                                width: 64,
+                                width: 72,
                                 child: _index < _cards.length - 1
                                     ? Column(
                                         mainAxisSize: MainAxisSize.min,
@@ -704,7 +704,22 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
                                           ),
                                         ],
                                       )
-                                    : null,
+                                    : Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Play again',
+                                            style: TextStyle(color: Colors.white, fontSize: 12),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          _RoundButton(
+                                            tooltip: 'Play again',
+                                            icon: Icons.replay_rounded,
+                                            onTap: () => _go(0),
+                                          ),
+                                        ],
+                                      ),
                               ),
                               Expanded(
                                 child: Center(
@@ -723,41 +738,40 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
                               const SizedBox(width: 64),
                             ],
                           ),
-                          const SizedBox(height: 14),
-                          // This chapter's cards, one mark each; the one up fills as its time runs.
-                          AnimatedBuilder(
-                            animation: _storyTimer,
-                            builder: (context, _) => Row(
-                              children: [
-                                for (var j = 0; j < _cardsIn(_chapter); j++)
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(2),
-                                        // A plain line: Material's indicator adds a stop dot at its end.
-                                        child: Container(
-                                          height: 3,
-                                          color: Colors.white.withValues(alpha: 0.25),
-                                          alignment: Alignment.centerLeft,
-                                          child: FractionallySizedBox(
-                                            widthFactor: switch (_chapterStart[_chapter] + j) {
-                                              final k when k < _index => 1.0,
-                                              final k when k > _index => 0.0,
-                                              _ =>
-                                                _index == _cards.length - 1 || _quizzes.contains(_index)
-                                                    ? 1.0
-                                                    : _storyTimer.value,
-                                            },
-                                            child: const ColoredBox(color: Colors.white),
+                          if (_index < _cards.length - 1) ...[
+                            const SizedBox(height: 14),
+                            // This chapter's cards, one mark each; the one up fills as its time runs.
+                            AnimatedBuilder(
+                              animation: _storyTimer,
+                              builder: (context, _) => Row(
+                                children: [
+                                  for (var j = 0; j < _cardsIn(_chapter); j++)
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(2),
+                                          // A plain line: Material's indicator adds a stop dot at its end.
+                                          child: Container(
+                                            height: 3,
+                                            color: Colors.white.withValues(alpha: 0.25),
+                                            alignment: Alignment.centerLeft,
+                                            child: FractionallySizedBox(
+                                              widthFactor: switch (_chapterStart[_chapter] + j) {
+                                                final k when k < _index => 1.0,
+                                                final k when k > _index => 0.0,
+                                                _ => _quizzes.contains(_index) ? 1.0 : _storyTimer.value,
+                                              },
+                                              child: const ColoredBox(color: Colors.white),
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

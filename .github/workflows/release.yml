@@ -609,9 +609,11 @@ jobs:
           # The title carries pubspec.yaml's build (v1.9.0+126): the app updates when it is higher than its own.
           build=$(grep -m1 '^version:' pubspec.yaml | cut -s -d+ -f2 | tr -d '[:space:]')
           title="$RIFLAY_RELEASE_TAG${build:++$build}"
-          # A rerun updates the notes without turning an already published release back into a draft.
+          # A rerun updates the notes without turning an already published release back into a draft,
+          # and keeps the old title until the new platform binaries finish uploading (checksums job),
+          # so users never see an update prompt before the new installer/APK is actually ready.
           if gh release view "$RIFLAY_RELEASE_TAG" > /dev/null 2>&1; then
-            gh release edit "$RIFLAY_RELEASE_TAG" --title "$title" --notes-file release.md
+            gh release edit "$RIFLAY_RELEASE_TAG" --notes-file release.md
           else
             # A release candidate (v1.3.0-rc1) is a pre-release: never the latest, so the app's update check and
             # the package managers keep offering the last stable version.
@@ -683,12 +685,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           pattern: checksums-*
           path: checksums
           merge-multiple: true
-      - name: Combined checksums
+      - name: Combined checksums & advertise build
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -697,6 +700,10 @@ jobs:
           LC_ALL=C sort -k2 checksums/SHA256SUMS-* > SHA256SUMS
           test -s SHA256SUMS
           gh release upload "$RIFLAY_RELEASE_TAG" SHA256SUMS --clobber
+          # Only advertise the new +build in the release title now that the new binaries are live.
+          build=$(grep -m1 '^version:' pubspec.yaml | cut -s -d+ -f2 | tr -d '[:space:]')
+          title="$RIFLAY_RELEASE_TAG${build:++$build}"
+          gh release edit "$RIFLAY_RELEASE_TAG" --title "$title"
 
   package-manifests:
     # Package managers need their desktop files; Android and iOS do not delay these updates. A release candidate

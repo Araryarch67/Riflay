@@ -226,7 +226,21 @@ class NowPlayingPage extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        const Positioned.fill(child: GrainOverlay()),
+                        Positioned.fill(
+                          child: (coverPage || look == NowPlayingBackground.blurredCover)
+                              // Keep the artwork crisp on top; fade grain gently onto the lower controls area only.
+                              ? ShaderMask(
+                                  shaderCallback: (bounds) => const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [Colors.transparent, Colors.transparent, Colors.white],
+                                    stops: [0.0, 0.52, 0.84],
+                                  ).createShader(bounds),
+                                  blendMode: BlendMode.dstIn,
+                                  child: const GrainOverlay(),
+                                )
+                              : const GrainOverlay(),
+                        ),
                         OverPicture(
                           enabled:
                               coverPage ||
