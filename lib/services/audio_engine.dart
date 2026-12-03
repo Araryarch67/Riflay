@@ -583,6 +583,25 @@ class AudioEngine extends ChangeNotifier {
   /// Stereo range of the crossfeed processor (0..1).
   double crossfeedRange = 0.5;
 
+  /// Clip protection by true peak: the limiter runs on a 4× oversampled signal (2× past 96 kHz), so it also
+  /// catches the peaks between samples a DAC rebuilds, not only the samples. Off by default: the round trip
+  /// through the resampler changes every sample, so a song is no longer untouched.
+  bool truePeakLimiter = false;
+
+  /// The decoded song's rate, which the oversampling goes back to.
+  int? sourceRate;
+
+  bool get truePeakLimiterActive => truePeakLimiter && hasOutputChoice && !bitPerfect && (sourceRate ?? 0) > 0;
+
+  /// -0.5 dBTP ceiling: room for the downsampling filter's own ripple.
+  String get _truePeakChain {
+    final rate = sourceRate!;
+    final up = rate * (rate <= 96000 ? 4 : 2);
+    final q = (_resamplerOptions ?? '').replaceAll(',', ':');
+    final o = q.isEmpty ? '' : ':$q';
+    return '@truepeak:lavfi=[aresample=$up$o,alimiter=limit=0.944:level=0:latency=1,aresample=$rate$o]';
+  }
+
   /// Output trim for the virtual speaker simulation, in dB.
   double virtualSpeakerGain = 0;
 
@@ -1131,6 +1150,7 @@ class AudioEngine extends ChangeNotifier {
       );
       passthrough = j['passthrough'] as bool? ?? passthrough;
       crossfeedRange = ((j['crossfeedRange'] as num?)?.toDouble() ?? 0.5).clamp(0, 1);
+      truePeakLimiter = j['truePeakLimiter'] as bool? ?? false;
       virtualSpeakerGain = ((j['virtualSpeakerGain'] as num?)?.toDouble() ?? 0).clamp(-12, 6);
       convolutionGain = ((j['convolutionGain'] as num?)?.toDouble() ?? 0).clamp(-24, 0);
       mono = MonoAudio.values.asNameMap()[j['mono']] ?? mono;
@@ -1225,6 +1245,7 @@ class AudioEngine extends ChangeNotifier {
       'pitch': pitch,
       'virtualSpeakers': virtualSpeakers,
       'crossfeedRange': crossfeedRange,
+      'truePeakLimiter': truePeakLimiter,
       'virtualSpeakerGain': virtualSpeakerGain,
       'surroundUpmix': surroundUpmix,
       'bassManagement': bassManagement,
@@ -1319,6 +1340,7 @@ class AudioEngine extends ChangeNotifier {
   Future<void> setBuffer(BufferSize v) => _set(() => buffer = v, reopen: true);
   Future<void> setCrossfeed(double v) => _set(() => crossfeed = v.clamp(0, 1));
   Future<void> setCrossfeedRange(double v) => _set(() => crossfeedRange = v.clamp(0, 1));
+  Future<void> setTruePeakLimiter(bool v) => _set(() => truePeakLimiter = v);
   Future<void> setVirtualSpeakerGain(double v) => _set(() => virtualSpeakerGain = v.clamp(-12, 6));
   Future<void> setConvolutionGain(double v) => _set(() => convolutionGain = v.clamp(-24, 0));
   Future<void> setMono(MonoAudio v) => _set(() => mono = v);
@@ -1806,7 +1828,10 @@ class AudioEngine extends ChangeNotifier {
       // Past the volume: at a lower level nothing reaches full scale, and it has nothing to do.
       // `latency` keeps its look-ahead from delaying the song and lets it hand on the song's
       // last milliseconds at the end (gapless); `level=0`, or it would raise everything to the limit.
-      if (clipGuardActive) '@limiter:lavfi=[alimiter=limit=1:level=0:latency=1]',
+      if (truePeakLimiterActive)
+        _truePeakChain
+      else if (clipGuardActive)
+        '@limiter:lavfi=[alimiter=limit=1:level=0:latency=1]',
       if (visualizerActive) _currentVisualizerFilter,
       // Float output for mpv's volume (lossless: the system mixer works in float anyway).
       if (_volumeAtOutput) '@output:format=format=double',
@@ -1875,9 +1900,11 @@ class AudioEngine extends ChangeNotifier {
     _channelsSub?.cancel();
     _channelsSub = player.stream.audioParams.listen((a) {
       final n = a.channelCount;
-      if (n == null || n <= 0 || n == sourceChannels) return;
+      final rate = a.sampleRate;
+      if ((n == null || n <= 0 || n == sourceChannels) && (rate == null || rate <= 0 || rate == sourceRate)) return;
       final before = filterChain;
-      sourceChannels = n;
+      if (n != null && n > 0) sourceChannels = n;
+      if (rate != null && rate > 0) sourceRate = rate;
       if (filterChain != before && !_disposed && identical(_native, p)) {
         _setChain(p).catchError((Object e) => debugPrint('Virtual speakers\' room: $e'));
       }
@@ -2675,6 +2702,7 @@ class AudioEngine extends ChangeNotifier {
         ).allMatches(af).where((m) => !const {'volume', 'limiter', 'output'}.contains(m[1])))
           switch (m[1]) {
             'eq' => tr.equalizer,
+            'truepeak' => tr.truePeakLimiter,
             'preamp' => tr.fxEqHeadroom,
             'crossfeed' => tr.headphoneCrossfeed,
             'hrtf' => tr.fxHrtf,

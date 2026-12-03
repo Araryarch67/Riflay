@@ -6757,6 +6757,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get csvReadFailed => 'Use a CSV with title and artist columns.';
 
   @override
+  String get truePeakLimiter => 'True-peak limiter';
+
+  @override
+  String get truePeakLimiterSubtitle =>
+      'Oversamples 4× so the limiter also catches peaks between samples, with a −0.5 dBTP ceiling. Uses more CPU, and every sample is resampled, so songs are no longer bit-exact.';
+
+  @override
+  String get kwTruePeakLimiter => 'oversampling, clipping, inter-sample peaks, limiter, dBTP, transparent';
+
+  @override
   String get loudnessTarget => 'Volume level to aim for';
 
   @override

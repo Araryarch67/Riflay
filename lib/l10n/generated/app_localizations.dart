@@ -12123,6 +12123,24 @@ abstract class AppLocalizations {
   /// **'Use a CSV with title and artist columns.'**
   String get csvReadFailed;
 
+  /// No description provided for @truePeakLimiter.
+  ///
+  /// In en, this message translates to:
+  /// **'True-peak limiter'**
+  String get truePeakLimiter;
+
+  /// No description provided for @truePeakLimiterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Oversamples 4× so the limiter also catches peaks between samples, with a −0.5 dBTP ceiling. Uses more CPU, and every sample is resampled, so songs are no longer bit-exact.'**
+  String get truePeakLimiterSubtitle;
+
+  /// No description provided for @kwTruePeakLimiter.
+  ///
+  /// In en, this message translates to:
+  /// **'oversampling, clipping, inter-sample peaks, limiter, dBTP, transparent'**
+  String get kwTruePeakLimiter;
+
   /// No description provided for @loudnessTarget.
   ///
   /// In en, this message translates to:

@@ -268,6 +268,13 @@ class DspSettings extends StatelessWidget {
                       ),
                     if (audio.leveling != VolumeLeveling.off && AudioAnalysis.supported) const _MeasureLoudness(),
                     SwitchListTile(
+                      secondary: const Icon(Icons.vertical_align_top_rounded),
+                      title: Text(tr.truePeakLimiter),
+                      subtitle: Text(lockedNote(tr.truePeakLimiterSubtitle), style: muted),
+                      value: audio.truePeakLimiter && !locked,
+                      onChanged: locked ? null : audio.setTruePeakLimiter,
+                    ),
+                    SwitchListTile(
                       secondary: const Icon(Icons.speed),
                       title: Text(tr.varispeed),
                       value: audio.varispeed,

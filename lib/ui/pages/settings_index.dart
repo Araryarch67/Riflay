@@ -174,6 +174,14 @@ abstract final class SettingsOptions {
     ),
     // Sound › Sound effects
     SettingsOption('equalizer', .dsp, (t) => t.equalizer, find: (t) => t.kwEqualizer),
+    SettingsOption(
+      'truePeakLimiter',
+      .dsp,
+      (t) => t.truePeakLimiter,
+      subtitle: (t) => t.truePeakLimiterSubtitle,
+      find: (t) => t.kwTruePeakLimiter,
+      available: _native,
+    ),
     SettingsOption('loudnessTarget', .dsp, (t) => t.loudnessTarget, parent: 'volumeLeveling', available: _native),
     SettingsOption(
       'volumeLeveling',

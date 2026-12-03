@@ -6548,6 +6548,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get csvReadFailed => 'タイトルとアーティスト列のあるCSVを選んでください。';
 
   @override
+  String get truePeakLimiter => 'トゥルーピーク・リミッター';
+
+  @override
+  String get truePeakLimiterSubtitle =>
+      '4倍オーバーサンプリングでサンプル間のピークも抑えます(上限 −0.5 dBTP)。CPU をより使い、すべてのサンプルがリサンプルされるためビット単位で同一ではなくなります。';
+
+  @override
+  String get kwTruePeakLimiter => 'オーバーサンプリング, クリップ, サンプル間ピーク, リミッター, dBTP';
+
+  @override
   String get loudnessTarget => '曲の音量をそろえる基準';
 
   @override

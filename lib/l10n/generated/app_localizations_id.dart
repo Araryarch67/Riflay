@@ -6694,6 +6694,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get csvReadFailed => 'Gunakan CSV dengan kolom judul dan artis.';
 
   @override
+  String get truePeakLimiter => 'Limiter true-peak';
+
+  @override
+  String get truePeakLimiterSubtitle =>
+      'Oversampling 4× agar limiter juga menangkap puncak di antara sampel, dengan batas −0,5 dBTP. Memakai CPU lebih banyak, dan semua sampel di-resample, jadi lagu tidak lagi bit-exact.';
+
+  @override
+  String get kwTruePeakLimiter => 'oversampling, clipping, puncak antar-sampel, limiter, dBTP, transparan';
+
+  @override
   String get loudnessTarget => 'Volume yang dituju';
 
   @override
