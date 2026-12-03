@@ -548,8 +548,11 @@ class _SearchPageState extends State<SearchPage> {
     final page = PageScaffold(
       transparent: widget.popup,
       hideToolbar: widget.popup,
-      onRefresh: !widget.popup && searching
+      // Keep onRefresh stably attached so typing past 2 chars never swaps
+      // CustomScrollView <-> RefreshIndicator and dismisses the mobile keyboard.
+      onRefresh: !widget.popup
           ? () async {
+              if (_query.trim().length < 2) return;
               _submit(_query);
               await Future<void>.delayed(const Duration(milliseconds: 300));
             }

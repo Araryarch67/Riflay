@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../models/track.dart';
 import '../../services/language.dart';
@@ -14,20 +15,93 @@ import '../shell_scope.dart';
 import '../widgets/controls.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/video_mode.dart';
+import 'more_sheet.dart';
 import 'player_parts.dart';
+import 'video_full_view.dart';
 
 /// Editorial Material You Now Playing screen inspired by curved-arc players:
 /// full-bleed top artwork sliced by a sweeping diagonal Bezier arc, an interactive
 /// curved progress bar hugging the arc, live synced lyrics with romanization on
 /// the left, and a vertical stack of translucent pill transport buttons on the right.
-class ArcWavePlayer extends StatelessWidget {
+///
+/// Gestures:
+/// - Top artwork: swipe left/right for next/previous track, double-tap for full-screen MV or play/pause.
+/// - Bottom stage: swipe up or swipe left for Queue, swipe right or tap lyrics for Lyrics, tap title/artist for More sheet.
+class ArcWavePlayer extends StatefulWidget {
   const ArcWavePlayer({super.key, required this.track, required this.accent});
 
   final Track? track;
   final Color accent;
 
   @override
+  State<ArcWavePlayer> createState() => _ArcWavePlayerState();
+}
+
+class _ArcWavePlayerState extends State<ArcWavePlayer> {
+  Offset? _bottomDownPos;
+  DateTime? _bottomDownTime;
+
+  void _onArtworkHorizontalEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 260) return;
+    final c = PlayerScope.read(context);
+    if (v < 0 && c.hasNext) {
+      HapticFeedback.lightImpact();
+      c.next();
+    } else if (v > 0 && c.queue.isNotEmpty) {
+      HapticFeedback.lightImpact();
+      c.previous();
+    }
+  }
+
+  void _onArtworkDoubleTap() {
+    final track = widget.track;
+    if (track == null) return;
+    HapticFeedback.lightImpact();
+    if (!LayoutPrefs.lightweight && VideoMode.instance.on && VideoMode.instance.videoOf(track) != null) {
+      openVideoFullView(context);
+    } else {
+      PlayerScope.read(context).togglePlay();
+    }
+  }
+
+  void _onBottomHorizontalEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 260) return;
+    final shell = ShellScope.of(context);
+    HapticFeedback.selectionClick();
+    if (v < 0) {
+      shell.openQueue();
+    } else {
+      shell.openLyrics();
+    }
+  }
+
+  void _onBottomPointerDown(PointerDownEvent e) {
+    _bottomDownPos = e.position;
+    _bottomDownTime = DateTime.now();
+  }
+
+  void _onBottomPointerUp(PointerUpEvent e) {
+    final start = _bottomDownPos;
+    final startTime = _bottomDownTime;
+    _bottomDownPos = null;
+    _bottomDownTime = null;
+    if (start == null || startTime == null) return;
+    final elapsedMs = DateTime.now().difference(startTime).inMilliseconds;
+    if (elapsedMs > 450) return;
+    final delta = e.position - start;
+    // Fast upward flick opens Queue without competing with parent NowPlayingPage's swipe-down dismiss.
+    if (delta.dy < -65 && delta.dy.abs() > delta.dx.abs() * 1.4) {
+      HapticFeedback.selectionClick();
+      ShellScope.of(context).openQueue();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final track = widget.track;
+    final accent = widget.accent;
     final top = Color.lerp(accent, const Color(0xFF181116), 0.34)!;
     final mid = Color.lerp(accent, const Color(0xFF120C10), 0.48)!;
     final bot = Color.lerp(accent, const Color(0xFF0A0709), 0.62)!;
@@ -56,52 +130,58 @@ class ArcWavePlayer extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               // 1. Edge-to-edge top artwork (or music video) clipped by the sweeping diagonal arc.
+              // Supports swipe left/right to skip tracks and double-tap for full-screen MV / play-pause.
               Positioned(
                 left: 0,
                 right: 0,
                 top: 0,
                 height: h * 0.58,
-                child: ClipPath(
-                  clipper: _DiagonalArcClipper(
-                    startY: startY,
-                    ctrlX: ctrlX,
-                    ctrlY: ctrlY,
-                    endY: endY,
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (track != null)
-                        Artwork(track: track, size: math.max(w, h * 0.58), radius: 0)
-                      else
-                        DecoratedBox(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragEnd: _onArtworkHorizontalEnd,
+                  onDoubleTap: _onArtworkDoubleTap,
+                  child: ClipPath(
+                    clipper: _DiagonalArcClipper(
+                      startY: startY,
+                      ctrlX: ctrlX,
+                      ctrlY: ctrlY,
+                      endY: endY,
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (track != null)
+                          Artwork(track: track, size: math.max(w, h * 0.58), radius: 0)
+                        else
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [accent.withValues(alpha: 0.7), mid],
+                              ),
+                            ),
+                          ),
+                        if (track != null && !LayoutPrefs.lightweight)
+                          ListenableBuilder(
+                            listenable: VideoMode.instance,
+                            builder: (context, _) => VideoMode.instance.videoOf(track) != null && VideoMode.instance.on
+                                ? VideoBackground(track: track)
+                                : const SizedBox.shrink(),
+                          ),
+                        // Soft top vignette so the status bar, handle pill & chevron stay legible.
+                        const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [accent.withValues(alpha: 0.7), mid],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0x5A000000), Colors.transparent, Color(0x28000000)],
+                              stops: [0.0, 0.28, 1.0],
                             ),
                           ),
                         ),
-                      if (track != null && !LayoutPrefs.lightweight)
-                        ListenableBuilder(
-                          listenable: VideoMode.instance,
-                          builder: (context, _) => VideoMode.instance.videoOf(track) != null && VideoMode.instance.on
-                              ? VideoBackground(track: track)
-                              : const SizedBox.shrink(),
-                        ),
-                      // Soft top vignette so the status bar, handle pill & chevron stay legible.
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0x5A000000), Colors.transparent, Color(0x28000000)],
-                            stops: [0.0, 0.28, 1.0],
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -118,45 +198,68 @@ class ArcWavePlayer extends StatelessWidget {
               ),
 
               // 3. Bottom-left live synced lyrics + track title & artist.
+              // Gestures: tap lyrics -> Lyrics, swipe right -> Lyrics, swipe left / swipe up -> Queue, tap title -> More sheet.
               Positioned(
                 left: 24,
                 right: 92,
                 top: startY + 46,
                 bottom: pad.bottom + 24,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => ShellScope.of(context).openLyrics(),
-                        child: track != null
-                            ? _ArcLiveLyrics(track: track!)
-                            : const SizedBox.shrink(),
-                      ),
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: _onBottomPointerDown,
+                  onPointerUp: _onBottomPointerUp,
+                  onPointerCancel: (_) {
+                    _bottomDownPos = null;
+                    _bottomDownTime = null;
+                  },
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragEnd: _onBottomHorizontalEnd,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => ShellScope.of(context).openLyrics(),
+                            child: track != null
+                                ? _ArcLiveLyrics(track: track)
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: track != null ? () => showPlayerMore(context, closePlayer: true) : null,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                track?.artist ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              MarqueeText(
+                                track?.title ?? tr.nothingPlaying,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      track?.artist ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.72),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    MarqueeText(
-                      track?.title ?? tr.nothingPlaying,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
 
