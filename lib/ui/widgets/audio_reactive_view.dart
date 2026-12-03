@@ -144,7 +144,8 @@ class _AudioReactiveViewState extends State<AudioReactiveView> with WidgetsBindi
   @override
   void deactivate() {
     _attached = false;
-    _stop();
+    // The subtree is coming down mid-build: clearing would rebuild its listeners then.
+    _stop(clear: false);
     super.deactivate();
   }
 
@@ -155,12 +156,12 @@ class _AudioReactiveViewState extends State<AudioReactiveView> with WidgetsBindi
     // Dependencies are refreshed before the next build.
   }
 
-  void _stop() {
+  void _stop({bool clear = true}) {
     final release = _release;
     _release = null;
     release?.call();
     _halt();
-    _levels.clear();
+    if (clear) _levels.clear();
   }
 
   @override

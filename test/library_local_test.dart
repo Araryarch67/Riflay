@@ -436,10 +436,11 @@ void main() {
     expect(selected(tr.all), isTrue, reason: 'nothing before All');
   });
 
-  testWidgets('Library › Local lists the music folders and Downloaded, and a folder opens its songs', (tester) async {
+  testWidgets('Library › Local browses the music folders, and a folder page shows its songs', (tester) async {
     final c = await _controller(tester);
-    final opened = <Collection>[];
-    await tester.pumpWidget(_app(c, const LibraryList(), openCollection: opened.add));
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(c, const LibraryList()));
     await tester.pump();
 
     // Everything: no folder rows.
@@ -450,16 +451,19 @@ void main() {
     await tester.pump();
     expect(find.text('Rock'), findsOneWidget);
     expect(find.text('Jazz'), findsOneWidget);
-    expect(find.text('Folder • 3 songs'), findsOneWidget);
-    expect(find.text('Downloaded'), findsNWidgets(2), reason: 'its chip and its row');
+    expect(find.textContaining('1 folder • 3 songs'), findsOneWidget, reason: 'Rock holds Live and three songs');
     expect(find.text('All Songs'), findsNothing);
 
+    // Local is a file explorer: a folder opens in place, its songs listed.
     await tester.tap(find.text('Rock'));
-    expect(opened.single.kind, CollectionKind.folder);
-    expect(opened.single.tracks.map((t) => t.title), ['Live rock song', 'First rock song', 'Second rock song']);
+    await tester.pump();
+    expect(find.text('First rock song'), findsOneWidget);
+    expect(find.text('Live'), findsOneWidget);
 
-    // The folder's page shows the songs in it.
-    await tester.pumpWidget(_app(c, CollectionPage(collection: opened.single)));
+    // The folder's own page shows every song in it, the subfolder's too.
+    final rock = c.folderAt(p.normalize('/music/Rock'))!;
+    expect(rock.kind, CollectionKind.folder);
+    await tester.pumpWidget(_app(c, CollectionPage(collection: rock)));
     await tester.pump();
     expect(find.text('First rock song'), findsOneWidget);
     expect(find.text('Live rock song'), findsOneWidget);

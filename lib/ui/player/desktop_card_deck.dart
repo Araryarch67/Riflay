@@ -1275,12 +1275,16 @@ class _ContinuePlayingRail extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'Continue Playing',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white.withValues(alpha: 0.94),
+                        Flexible(
+                          child: Text(
+                            tr.continuePlaying,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white.withValues(alpha: 0.94),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 4),

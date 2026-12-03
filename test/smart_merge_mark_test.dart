@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/smart_merge.dart';
 import 'package:riflay/services/sources/music_sources.dart';
+import 'package:riflay/ui/widgets/app_logo.dart';
 import 'package:riflay/ui/widgets/controls.dart';
 
 void main() {
@@ -48,7 +49,7 @@ void main() {
     expect(opacity.opacity, inExclusiveRange(0, 1));
     await tester.pumpAndSettle();
     expect(find.text('own'), findsNothing);
-    expect(find.byIcon(Icons.library_music_rounded), findsOneWidget);
+    expect(find.byType(AppLogo), findsOneWidget, reason: "the library's own mark");
   });
 
   testWidgets('a streaming source joins the mark, and giving up on it goes back', (tester) async {

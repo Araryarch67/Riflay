@@ -57,6 +57,7 @@ void main() {
     await tester.pumpAndSettle();
     final moved = tester.getRect(find.text('Row 3')).top;
     expect(moved, lessThan(top + 3 * 60 + 100), reason: 'the page did scroll');
-    expect(tester.getRect(wash).top, lessThan(top - 100), reason: 'the wash went up with it, not held in place');
+    // Up with it at a slower, parallax pace (0.42x), not held in place.
+    expect(tester.getRect(wash).top, lessThan(top - 60), reason: 'the wash went up with it, not held in place');
   });
 }

@@ -9533,4 +9533,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingGuide => 'Guide & first setup';
+
+  @override
+  String get continuePlaying => 'Continue Playing';
+
+  @override
+  String get heatmapTapHint => 'Tap any day to see what you played';
 }

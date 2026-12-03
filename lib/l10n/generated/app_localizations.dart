@@ -17156,6 +17156,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Guide & first setup'**
   String get onboardingGuide;
+
+  /// No description provided for @continuePlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Playing'**
+  String get continuePlaying;
+
+  /// No description provided for @heatmapTapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap any day to see what you played'**
+  String get heatmapTapHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

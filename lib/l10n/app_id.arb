@@ -2862,5 +2862,7 @@
   "mediaPlayerPresets": "Preset Media Player",
   "estimateWordSync": "Animasi kata demi kata (LRC biasa)",
   "estimateWordSyncSubtitle": "Perkirakan timing kata pada lirik LRC biasa agar mengalir halus sampai baris berikutnya.",
-  "onboardingGuide": "Panduan & Kustomisasi Awal"
+  "onboardingGuide": "Panduan & Kustomisasi Awal",
+  "continuePlaying": "Lanjutkan Memutar",
+  "heatmapTapHint": "Ketuk hari mana saja untuk melihat yang kamu putar"
 }

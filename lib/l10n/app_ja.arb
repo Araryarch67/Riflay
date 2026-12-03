@@ -2855,5 +2855,7 @@
   "mediaPlayerPresets": "メディアプレーヤーのプリセット",
   "estimateWordSync": "行同期の歌詞も単語ごとになめらかに",
   "estimateWordSyncSubtitle": "行同期のLRCで単語のタイミングを推定し、次の行までなめらかに流します。",
-  "onboardingGuide": "ガイドと初期設定"
+  "onboardingGuide": "ガイドと初期設定",
+  "continuePlaying": "再生を続ける",
+  "heatmapTapHint": "日付をタップすると再生した曲が見られます"
 }

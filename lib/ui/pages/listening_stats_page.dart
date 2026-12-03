@@ -652,11 +652,15 @@ class _ListeningHeatmapState extends State<_ListeningHeatmap> {
             const SizedBox(height: 10),
             Row(
               children: [
-                Text(
-                  'Tap any day to see what you played',
-                  style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                Expanded(
+                  child: Text(
+                    tr.heatmapTapHint,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Text(tr.heatmapLess, style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10)),
                 const SizedBox(width: 4),
                 for (final c in [

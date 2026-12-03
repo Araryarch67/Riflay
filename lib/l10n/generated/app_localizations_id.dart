@@ -9471,4 +9471,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get onboardingGuide => 'Panduan & Kustomisasi Awal';
+
+  @override
+  String get continuePlaying => 'Lanjutkan Memutar';
+
+  @override
+  String get heatmapTapHint => 'Ketuk hari mana saja untuk melihat yang kamu putar';
 }

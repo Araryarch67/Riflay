@@ -164,8 +164,10 @@ void main() {
       await tester.tap(play);
       await tester.tap(find.widgetWithText(OutlinedButton, tr.addToQueue));
       await tester.pump();
-      expect(c.played.single, isNotEmpty);
-      expect(c.queued.single, c.played.single);
+      // The draw starts playing by itself (with follow-ups after it); Play plays just the draw.
+      expect(c.played, hasLength(2));
+      expect(c.played.first.take(c.played.last.length), c.played.last);
+      expect(c.queued.single, c.played.last);
       expect(find.text(tr.gachaAddedToQueue), findsOneWidget);
     }
     await finish(tester, c);

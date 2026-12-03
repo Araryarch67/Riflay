@@ -4693,5 +4693,7 @@
   "mediaPlayerPresets": "Media Player Presets",
   "estimateWordSync": "Smooth word animation for line-synced lyrics",
   "estimateWordSyncSubtitle": "Estimates word timing on line-synced LRC so lines glide smoothly into the next.",
-  "onboardingGuide": "Guide & first setup"
+  "onboardingGuide": "Guide & first setup",
+  "continuePlaying": "Continue Playing",
+  "heatmapTapHint": "Tap any day to see what you played"
 }

@@ -73,7 +73,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(SpotiflacNotice), findsOneWidget);
+    expect(find.byType(SpotiflacNotice), findsNWidgets(2), reason: 'the third-party risk and the download-only notes');
+    expect(find.text(tr.spotiflacThirdPartyRisk), findsOneWidget);
     expect(find.text(tr.spotiflacDownloadOnly), findsOneWidget);
     final loadRepository = find.widgetWithText(FilledButton, tr.spotiflacLoadRepository);
     expect(tester.widget<FilledButton>(loadRepository).onPressed, isNull);

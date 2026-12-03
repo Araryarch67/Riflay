@@ -158,108 +158,114 @@ class _QueuePageState extends State<QueuePage> {
         SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(tr.queue, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                ),
-                if (!guest && current != null) ...[
-                  IconButton.filledTonal(
-                    tooltip: tr.regenerateQueue,
-                    icon: const Icon(Icons.refresh_rounded),
-                    onPressed: c.regenerating
-                        ? null
-                        : () async {
-                            final ok = await c.regenerateQueue();
-                            if (!ok && context.mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(SnackBar(content: Text(tr.queueRefreshFailed)));
-                            }
-                          },
+            child: LayoutBuilder(
+              // Beside a video or in a narrow panel the labelled Save button leaves the title no room.
+              builder: (context, box) => Row(
+                children: [
+                  Expanded(
+                    child: Text(tr.queue, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
                   ),
-                  const SizedBox(width: 6),
-                ],
-                if (!guest && upNext.length > 1) ...[
-                  PopupMenuButton<_QueueSortMode>(
-                    tooltip: tr.smartSortQueue,
-                    onSelected: (mode) => _smartSortQueue(context, c, upNext, mode),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: _QueueSortMode.energyUp,
-                        child: MenuRow(leading: Icon(Icons.trending_up_rounded), title: Text(tr.sortEnergyUp)),
-                      ),
-                      PopupMenuItem(
-                        value: _QueueSortMode.energyDown,
-                        child: MenuRow(leading: Icon(Icons.trending_down_rounded), title: Text(tr.sortWindDown)),
-                      ),
-                      PopupMenuDivider(),
-                      PopupMenuItem(
-                        value: _QueueSortMode.durationAsc,
-                        child: MenuRow(leading: Icon(Icons.timer_outlined), title: Text(tr.sortShortestFirst)),
-                      ),
-                      PopupMenuItem(
-                        value: _QueueSortMode.durationDesc,
-                        child: MenuRow(leading: Icon(Icons.hourglass_bottom_rounded), title: Text(tr.sortLongestFirst)),
-                      ),
-                      PopupMenuItem(
-                        value: _QueueSortMode.artist,
-                        child: MenuRow(leading: Icon(Icons.person_outline_rounded), title: Text('Artist A–Z')),
-                      ),
-                      PopupMenuItem(
-                        value: _QueueSortMode.title,
-                        child: MenuRow(leading: Icon(Icons.sort_by_alpha_rounded), title: Text('Title A–Z')),
-                      ),
-                    ],
-                    child: IgnorePointer(
-                      child: IconButton.filledTonal(
-                        tooltip: tr.smartSortQueue,
-                        icon: const Icon(Icons.sort_rounded),
-                        onPressed: () {},
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (!guest && upNext.isNotEmpty) ...[
-                  IconButton.filledTonal(
-                    tooltip: tr.clearUpcomingQueue,
-                    icon: const Icon(Icons.playlist_remove_rounded),
-                    onPressed: () async {
-                      final clear = await confirmDialog(
-                        context,
-                        title: tr.clearUpcomingQueueQuestion,
-                        body: tr.clearUpcomingQueueBody,
-                        confirmLabel: tr.clear,
-                        destructive: true,
-                      );
-                      if (!clear || !context.mounted) return;
-                      try {
-                        await c.clearUpcomingQueue();
-                      } catch (e) {
-                        debugPrint('Clear upcoming queue: $e');
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.clearQueueFailed)));
-                        }
-                      }
-                    },
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                if (current != null || upNext.isNotEmpty)
-                  // The song playing and everything after it, autoplay included: what the page shows.
-                  if (shell.compact)
+                  if (!guest && current != null) ...[
                     IconButton.filledTonal(
-                      tooltip: tr.saveAsPlaylist,
-                      onPressed: () => createPlaylist(context, tracks: [?current, ...upNext]),
-                      icon: const Icon(Icons.playlist_add_rounded),
-                    )
-                  else
-                    FilledButton.tonalIcon(
-                      onPressed: () => createPlaylist(context, tracks: [?current, ...upNext]),
-                      icon: const Icon(Icons.playlist_add_rounded),
-                      label: Text(tr.saveAsPlaylist),
+                      tooltip: tr.regenerateQueue,
+                      icon: const Icon(Icons.refresh_rounded),
+                      onPressed: c.regenerating
+                          ? null
+                          : () async {
+                              final ok = await c.regenerateQueue();
+                              if (!ok && context.mounted) {
+                                ScaffoldMessenger.of(context)
+                                    .showSnackBar(SnackBar(content: Text(tr.queueRefreshFailed)));
+                              }
+                            },
                     ),
-              ],
+                    const SizedBox(width: 6),
+                  ],
+                  if (!guest && upNext.length > 1) ...[
+                    PopupMenuButton<_QueueSortMode>(
+                      tooltip: tr.smartSortQueue,
+                      onSelected: (mode) => _smartSortQueue(context, c, upNext, mode),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: _QueueSortMode.energyUp,
+                          child: MenuRow(leading: Icon(Icons.trending_up_rounded), title: Text(tr.sortEnergyUp)),
+                        ),
+                        PopupMenuItem(
+                          value: _QueueSortMode.energyDown,
+                          child: MenuRow(leading: Icon(Icons.trending_down_rounded), title: Text(tr.sortWindDown)),
+                        ),
+                        PopupMenuDivider(),
+                        PopupMenuItem(
+                          value: _QueueSortMode.durationAsc,
+                          child: MenuRow(leading: Icon(Icons.timer_outlined), title: Text(tr.sortShortestFirst)),
+                        ),
+                        PopupMenuItem(
+                          value: _QueueSortMode.durationDesc,
+                          child: MenuRow(
+                            leading: Icon(Icons.hourglass_bottom_rounded),
+                            title: Text(tr.sortLongestFirst),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: _QueueSortMode.artist,
+                          child: MenuRow(leading: Icon(Icons.person_outline_rounded), title: Text('Artist A–Z')),
+                        ),
+                        PopupMenuItem(
+                          value: _QueueSortMode.title,
+                          child: MenuRow(leading: Icon(Icons.sort_by_alpha_rounded), title: Text('Title A–Z')),
+                        ),
+                      ],
+                      child: IgnorePointer(
+                        child: IconButton.filledTonal(
+                          tooltip: tr.smartSortQueue,
+                          icon: const Icon(Icons.sort_rounded),
+                          onPressed: () {},
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (!guest && upNext.isNotEmpty) ...[
+                    IconButton.filledTonal(
+                      tooltip: tr.clearUpcomingQueue,
+                      icon: const Icon(Icons.playlist_remove_rounded),
+                      onPressed: () async {
+                        final clear = await confirmDialog(
+                          context,
+                          title: tr.clearUpcomingQueueQuestion,
+                          body: tr.clearUpcomingQueueBody,
+                          confirmLabel: tr.clear,
+                          destructive: true,
+                        );
+                        if (!clear || !context.mounted) return;
+                        try {
+                          await c.clearUpcomingQueue();
+                        } catch (e) {
+                          debugPrint('Clear upcoming queue: $e');
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.clearQueueFailed)));
+                          }
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (current != null || upNext.isNotEmpty)
+                    // The song playing and everything after it, autoplay included: what the page shows.
+                    if (shell.compact || box.maxWidth < 480)
+                      IconButton.filledTonal(
+                        tooltip: tr.saveAsPlaylist,
+                        onPressed: () => createPlaylist(context, tracks: [?current, ...upNext]),
+                        icon: const Icon(Icons.playlist_add_rounded),
+                      )
+                    else
+                      FilledButton.tonalIcon(
+                        onPressed: () => createPlaylist(context, tracks: [?current, ...upNext]),
+                        icon: const Icon(Icons.playlist_add_rounded),
+                        label: Text(tr.saveAsPlaylist),
+                      ),
+                ],
+              ),
             ),
           ),
         ),

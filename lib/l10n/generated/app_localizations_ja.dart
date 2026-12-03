@@ -9270,4 +9270,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboardingGuide => 'ガイドと初期設定';
+
+  @override
+  String get continuePlaying => '再生を続ける';
+
+  @override
+  String get heatmapTapHint => '日付をタップすると再生した曲が見られます';
 }
