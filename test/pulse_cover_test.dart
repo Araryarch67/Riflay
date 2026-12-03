@@ -148,8 +148,9 @@ void main() {
     levels.addBands(List.filled(VisualizerLevels.samples, 0.8));
     levels.beat = 0.6;
     final orbit = await render(style: VisualizerStyle.orbit, name: 'orbit-cover');
+    // A petal's tip (the top one) against the valley beside it: six petals, so half a petal is π/6.
     expect(
-      edge(orbit, 0) - edge(orbit, math.pi / 24),
+      edge(orbit, -math.pi / 2) - edge(orbit, -math.pi / 2 + math.pi / 6),
       greaterThan(3),
       reason: 'Orbit must clip the artwork to its flower contour too',
     );
@@ -184,7 +185,7 @@ void main() {
     expect(quietOrbit, resting, reason: 'The resting cover must not change shape across styles');
     expect(await render(style: VisualizerStyle.petals, name: 'petals-resting'), resting);
     expect(
-      edge(quietOrbit, 0) - edge(quietOrbit, math.pi / 24),
+      edge(quietOrbit, -math.pi / 2) - edge(quietOrbit, -math.pi / 2 + math.pi / 6),
       greaterThanOrEqualTo(2),
       reason: 'The resting Orbit canvas should retain its flower shape',
     );

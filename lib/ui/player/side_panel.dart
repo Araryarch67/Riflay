@@ -126,8 +126,10 @@ class NowPlayingSidePanel extends StatelessWidget {
               builder: (context, _) {
                 // The cover as the panel's top (Cover: Background), or the music video there when Video is picked:
                 // the song on its foot, then About the artist and what is next. Otherwise the classic card.
+                // Crescent is a full-bleed cover in Now Playing too: here it takes the same edge-to-edge top.
                 final hero =
                     LayoutPrefs.instance.playerCover == PlayerCover.background ||
+                    LayoutPrefs.instance.playerCover == PlayerCover.arcWave ||
                     (LayoutPrefs.instance.playerCover != PlayerCover.logo &&
                         VideoMode.instance.showsAsBackground(track));
                 return hero

@@ -11,16 +11,22 @@ import 'playing_motion.dart';
 abstract final class FlowerContour {
   /// With a [motion] clock the petals turn slowly and their depth ripples; at rest it is the plain flower.
   ///
-  /// [scalloped] is the flower of a small cover (the mini player's): fewer, deeper petals, so they still read at 40 px.
+  /// Six soft petals, a clover: many more and the edge reads as a gear. [scalloped] is the flower of a small cover
+  /// (the mini player's): the same six, a touch deeper, so they still read at 40 px.
   static double radius(double side, double phase, {MotionClock? motion, bool scalloped = false}) {
-    final petals = scalloped ? 10 : 24;
-    final depth = scalloped ? 0.045 : 0.018;
-    if (motion == null) return side * (0.35 + depth * (1 + math.cos(phase * petals)) / 2);
+    const petals = 6;
+    // The tips stay where they always were ([peak]); the valleys between them are cut in.
+    final depth = scalloped ? 0.06 : 0.045;
+    final base = peak(scalloped: scalloped) - depth;
+    if (motion == null) return side * (base + depth * (1 + math.cos(phase * petals)) / 2);
     final spin = motion.time * 0.15;
     // The ripple fades with the clock, so a pause settles back to evenly deep petals.
     final ripple = 1 + 0.45 * motion.eased * math.sin(motion.time * 1.7 + phase * 3);
-    return side * (0.35 + depth * (1 + math.cos((phase - spin) * petals)) / 2 * ripple);
+    return side * (base + depth * (1 + math.cos((phase - spin) * petals)) / 2 * ripple);
   }
+
+  /// How far a petal's tip reaches, against the side: what a box must leave room for so no tip is cut off.
+  static double peak({bool scalloped = false}) => scalloped ? 0.395 : 0.368;
 
   static double coverRadius(
     double side,
@@ -37,7 +43,8 @@ abstract final class FlowerContour {
     final r = shape == VisualizerCoverShape.flower
         ? radius(side, phase, motion: clock, scalloped: scalloped) + motion * (0.7 + 0.3 * math.cos(phase * 2))
         : squareRadius(side * 0.368 + motion, math.min(12, side * 0.03), phase);
-    return r * (fit ? 0.5 / 0.368 : 1);
+    // Fitted, the widest point reaches the box's edge: the petal tips for the flower, the side for the square.
+    return r * (fit ? 0.5 / (shape == VisualizerCoverShape.flower ? peak(scalloped: scalloped) : 0.368) : 1);
   }
 
   /// Distance along a ray to a rounded square, including its corner arcs.

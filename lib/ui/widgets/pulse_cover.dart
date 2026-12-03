@@ -96,7 +96,7 @@ class _PulseContour {
     // troughs follow each audio band instead of just brightening its edge.
     final gap = side * 0.012 + thickness;
     final base = coverShape == VisualizerCoverShape.flower
-        ? side * 0.368
+        ? side * FlowerContour.peak()
         : FlowerContour.coverRadius(side, phase, shape: coverShape);
     final available = math.max(0.0, outerRadius(side, phase, 0.48) - thickness - base - gap);
     // Uneven, overlapping lobes avoid the uniformly spaced flower/sine look.

@@ -10,6 +10,7 @@ import 'internet_radio_page.dart';
 import 'jellyfin_page.dart';
 import 'spotiflac_page.dart';
 import 'subsonic_page.dart';
+import '../widgets/brand_logo.dart';
 import '../widgets/monochrome_mark.dart';
 import '../widgets/network_proxy_settings.dart';
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
@@ -50,7 +51,7 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
             children: [
               if (Features.soundcloud)
                 SwitchListTile(
-                  secondary: const Icon(Icons.cloud_outlined),
+                  secondary: const BrandLogo(Brand.soundcloud),
                   title: Text(tr.sourceInSearch(tr.sourceSoundcloud)),
                   subtitle: Text(tr.sourceSearchToggleSubtitle, style: muted),
                   value: _sources.soundcloud,
@@ -104,14 +105,14 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
                   onTap: () => ShellScope.of(context).open(const SpotiflacPage()),
                 ),
               ListTile(
-                leading: const Icon(Icons.dns_outlined),
+                leading: const BrandLogo(Brand.navidrome),
                 title: Text(tr.subsonicTitle),
                 subtitle: Text(tr.subsonicSubtitle, style: muted),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => ShellScope.of(context).open(const SubsonicPage()),
               ),
               ListTile(
-                leading: const Icon(Icons.hub_outlined),
+                leading: const BrandLogo(Brand.jellyfin),
                 title: Text(tr.jellyfinTitle),
                 subtitle: Text(tr.jellyfinSubtitle, style: muted),
                 trailing: const Icon(Icons.chevron_right),
