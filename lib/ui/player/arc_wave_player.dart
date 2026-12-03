@@ -15,6 +15,7 @@ import '../shell_scope.dart';
 import '../widgets/controls.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/video_mode.dart';
+import 'kinetic_lyrics_mode.dart';
 import 'more_sheet.dart';
 import 'player_parts.dart';
 import 'video_full_view.dart';
@@ -285,7 +286,12 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
                             behavior: HitTestBehavior.opaque,
                             onTap: () => ShellScope.of(context).openLyrics(),
                             child: track != null
-                                ? _ArcLiveLyrics(track: track)
+                                ? KineticLyricsMode(
+                                    track: track,
+                                    accent: accent,
+                                    embedded: true,
+                                    compact: true,
+                                  )
                                 : const SizedBox.shrink(),
                           ),
                         ),

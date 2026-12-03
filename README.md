@@ -37,32 +37,6 @@ Smart Merge and bit-perfect playback on supported devices.
 >
 > **[Keep Android Open](https://keepandroidopen.org).**
 
-<div align="center">
-
-https://github.com/user-attachments/assets/5d0f0612-4322-425e-bbbf-79baeace47be
-
-<sub>Riflay, in its element. Turn the sound on.</sub>
-
-<br>
-
-![Riflay music player on desktop, with a local music library, playlists and playback controls](docs/screenshots/home.webp)
-
-| ![Riflay full-screen music player](docs/screenshots/fullscreen.webp) | ![Riflay synced lyrics view](docs/screenshots/lyrics.webp) |
-|---|---|
-| ![Riflay hi-fi signal path and lossless audio details](docs/screenshots/signal-path.webp) | ![Riflay listening statistics](docs/screenshots/stats.webp) |
-| ![Riflay settings](docs/screenshots/settings.webp) | ![Riflay sound settings and audio processing](docs/screenshots/sound.webp) |
-
-<p>
-  <img src="docs/screenshots/phone-home.webp" alt="Riflay on a phone: Home with the Liquid glass tab bar" width="260">
-  <img src="docs/screenshots/phone.webp" alt="Riflay on a phone: the Liquid Kawaii player" width="260">
-  <img src="docs/screenshots/phone-library.webp" alt="Riflay on a phone: Library" width="260">
-  <img src="docs/screenshots/phone-settings.webp" alt="Riflay on a phone: Settings" width="260">
-</p>
-
-<sub>On a phone, in the Liquid Kawaii preset (Settings › Look & feel › Pages & navigation › Player presets).</sub>
-
-</div>
-
 ## Features
 
 | Area | Feature | What it does | Where |
@@ -245,6 +219,14 @@ Riflay builds on the work of:
 | [akagi](https://github.com/z0orb/akagi) | Ideas behind playlist reordering and Downloads storage overview (re-implemented, no code copied) | MIT |
 | [liquid_glass_renderer](https://github.com/whynotmake-it/flutter_liquid_glass/tree/main/packages/liquid_glass_renderer) | The phone's Liquid glass tab bar | Apache-2.0 |
 | Apple Music on iOS 26 | Idea behind the Liquid glass tab bar that shrinks to one row on scroll and carries the search field (re-implemented, no code copied) | — |
+
+### App inspirations & credits
+
+Riflay's design language, player layouts, and feature ideas take inspiration from these awesome open-source music players (all features in Riflay are independently implemented in Flutter, with no code copied):
+
+- **[Mochy Music](https://github.com/realidkroo/Mochy-Music)** — inspiration for expressive player layouts, visual polish, and fluid customization.
+- **[ArchiveTune](https://github.com/rukamori/ArchiveTune)** — inspiration for bridging local libraries with YouTube Music, modular customization, and refined Material UI.
+- **[Metrolist](https://github.com/MetrolistGroup/Metrolist)** — inspiration for Material 3 Expressive styling, cross-platform YouTube Music workflows, and social listening features.
 
 ### Special thanks
 

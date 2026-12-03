@@ -23,13 +23,17 @@ class KineticLyricsMode extends StatefulWidget {
     required this.track,
     required this.accent,
     this.embedded = false,
+    this.compact = false,
   });
 
   final Track track;
   final Color accent;
 
-  /// True when embedded right beside the cover inside [DesktopCardDeckMode].
+  /// True when embedded right beside the cover inside [DesktopCardDeckMode] or [ArcWavePlayer].
   final bool embedded;
+
+  /// Compact typography & top-left alignment for mobile Crescent player's lyrics stage.
+  final bool compact;
 
   @override
   State<KineticLyricsMode> createState() => _KineticLyricsModeState();
@@ -153,44 +157,100 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
   }
 
   /// Combines consecutive syllable-timed [LyricWord]s that lack trailing whitespace
-  /// into complete words so Wrap never splits one word into separate syllables.
-  static List<LyricWord> _mergeSyllables(List<LyricWord> raw) {
-    if (raw.length <= 1) return raw;
-    final merged = <LyricWord>[];
+  /// into complete words, while preserving explicit `\n` line breaks as separate rows
+  /// so top lines finish animating before bottom lines start.
+  static List<List<LyricWord>> _mergeSyllableRows(List<LyricWord> raw) {
+    if (raw.isEmpty) return const [];
+    final rows = <List<LyricWord>>[];
+    var currentRow = <LyricWord>[];
     final buf = StringBuffer();
     Duration? start;
     var end = Duration.zero;
+
+    void flushWord() {
+      if (buf.isNotEmpty && start != null) {
+        final combined = buf.toString().trim();
+        if (combined.isNotEmpty) {
+          currentRow.add(LyricWord(start!, end, combined));
+        }
+      }
+      buf.clear();
+      start = null;
+      end = Duration.zero;
+    }
+
+    void flushRow() {
+      flushWord();
+      if (currentRow.isNotEmpty) {
+        rows.add(currentRow);
+        currentRow = <LyricWord>[];
+      }
+    }
+
     for (final w in raw) {
       if (w.text.isEmpty) continue;
+      if (w.text.contains('\n')) {
+        final parts = w.text.split('\n');
+        for (var p = 0; p < parts.length; p++) {
+          final part = parts[p];
+          if (part.isNotEmpty) {
+            start ??= w.start;
+            end = w.end > end ? w.end : end;
+            buf.write(part);
+            if (RegExp(r'\s$').hasMatch(part)) flushWord();
+          }
+          if (p < parts.length - 1) flushRow();
+        }
+        continue;
+      }
       start ??= w.start;
       end = w.end > end ? w.end : end;
       buf.write(w.text);
-      if (RegExp(r'\s$').hasMatch(w.text)) {
-        final combined = buf.toString().trim();
-        if (combined.isNotEmpty) {
-          merged.add(LyricWord(start, end, combined));
-        }
-        buf.clear();
-        start = null;
-        end = Duration.zero;
-      }
+      if (RegExp(r'\s$').hasMatch(w.text)) flushWord();
     }
-    if (buf.isNotEmpty && start != null) {
-      final combined = buf.toString().trim();
-      if (combined.isNotEmpty) {
-        merged.add(LyricWord(start, end, combined));
-      }
-    }
-    return merged.isEmpty ? raw : merged;
+    flushRow();
+    return rows.isEmpty ? [raw] : rows;
+  }
+
+  /// Splits plain lyric text into explicit `\n` rows so each row animates sequentially top-to-bottom.
+  static List<String> _splitLines(String text) {
+    final lines = text
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    return lines.isEmpty ? [text.trim()] : lines;
   }
 
   @override
   Widget build(BuildContext context) {
-    final align = widget.embedded ? Alignment.centerLeft : Alignment.center;
-    final cross = widget.embedded ? CrossAxisAlignment.start : CrossAxisAlignment.center;
-    final textAlign = widget.embedded ? TextAlign.left : TextAlign.center;
+    final compact = widget.compact;
+    final align = compact
+        ? Alignment.topLeft
+        : (widget.embedded ? Alignment.centerLeft : Alignment.center);
+    final cross = (widget.embedded || compact) ? CrossAxisAlignment.start : CrossAxisAlignment.center;
+    final textAlign = (widget.embedded || compact) ? TextAlign.left : TextAlign.center;
+    final pad = compact
+        ? const EdgeInsets.only(top: 6)
+        : EdgeInsets.symmetric(horizontal: widget.embedded ? 8 : 56, vertical: 16);
 
     if (_lines.isEmpty) {
+      if (compact) {
+        return Align(
+          alignment: Alignment.topLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              tr.lyrics,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: Colors.white.withValues(alpha: 0.32),
+              ),
+            ),
+          ),
+        );
+      }
       return Align(
         alignment: align,
         child: Column(
@@ -223,89 +283,103 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
 
     final idx = _index < 0 ? 0 : _index;
     final currentLine = _lines[idx];
-    final nextText = idx + 1 < _lines.length ? _lines[idx + 1].text.trim() : '';
+    final nextText = idx + 1 < _lines.length ? _lines[idx + 1].text.trim().replaceAll('\n', ' ') : '';
     final rom = (idx >= 0 && idx < (_extras?.length ?? 0)) ? _extras![idx].romanized?.trim() : null;
     final hasWordByWord = currentLine.words.isNotEmpty;
 
-    // Non word-by-word tracks: calm, consistent left-anchored synced lyrics (never shifts horizontally!).
+    // Non word-by-word tracks: sequential top-to-bottom kinetic entrance (top row finishes before bottom row!).
     if (!hasWordByWord) {
+      final subLines = _splitLines(currentLine.text);
+      final rowCount = subLines.length;
       return Align(
         alignment: align,
         child: SizedBox(
           width: double.infinity,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: widget.embedded ? 8 : 56, vertical: 16),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 360),
-              switchInCurve: Curves.easeOutQuart,
-              switchOutCurve: Curves.easeInCubic,
-              layoutBuilder: (currentChild, previousChildren) => Stack(
-                alignment: widget.embedded ? Alignment.centerLeft : Alignment.center,
-                children: [...previousChildren, ?currentChild],
-              ),
-              transitionBuilder: (child, anim) {
-                final isIncoming = child.key == ValueKey('plain-lyric-$idx');
-                return FadeTransition(
-                  opacity: anim,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: isIncoming ? const Offset(0, 0.22) : const Offset(0, -0.18),
-                      end: Offset.zero,
-                    ).animate(anim),
-                    child: child,
-                  ),
-                );
-              },
-              child: SizedBox(
-                key: ValueKey('plain-lyric-$idx'),
-                width: double.infinity,
-                child: Column(
+            padding: pad,
+            child: AnimatedBuilder(
+              animation: _lineAnim,
+              builder: (context, _) {
+                final v = _lineAnim.value;
+                return Column(
+                  key: ValueKey('plain-lyric-$idx'),
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: cross,
                   children: [
-                    Text(
-                      currentLine.text.trim(),
-                      textAlign: textAlign,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: widget.embedded ? 27 : 38,
-                        height: 1.24,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: Colors.white,
+                    for (var r = 0; r < rowCount; r++) ...[
+                      Builder(
+                        builder: (context) {
+                          // Stagger each \n line sequentially: top line finishes before bottom line starts.
+                          final seg = 1.0 / math.max(1, rowCount);
+                          final start = (r * seg * 0.72).clamp(0.0, 0.72);
+                          final end = (start + math.max(0.42, seg)).clamp(start + 0.1, 1.0);
+                          final localT = ((v - start) / (end - start)).clamp(0.0, 1.0);
+                          final eased = Curves.easeOutQuart.transform(localT);
+                          return Opacity(
+                            opacity: eased,
+                            child: Transform.translate(
+                              offset: Offset(0, (1.0 - eased) * 14.0),
+                              child: Text(
+                                subLines[r],
+                                textAlign: textAlign,
+                                maxLines: rowCount > 1 ? 2 : 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: compact ? 22 : (widget.embedded ? 27 : 38),
+                                  height: 1.24,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ),
+                      if (r < rowCount - 1) const SizedBox(height: 4),
+                    ],
                     if (rom != null && rom.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        rom,
-                        textAlign: textAlign,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: widget.embedded ? 14 : 16,
-                          color: Colors.white.withValues(alpha: 0.72),
-                        ),
+                      SizedBox(height: compact ? 8 : 10),
+                      Builder(
+                        builder: (context) {
+                          // Romanization enters gently after the main line finishes.
+                          final romT = Curves.easeOutCubic.transform(((v - 0.45) / 0.55).clamp(0.0, 1.0));
+                          return Opacity(
+                            opacity: romT,
+                            child: Transform.translate(
+                              offset: Offset(0, (1.0 - romT) * 8.0),
+                              child: Text(
+                                rom,
+                                textAlign: textAlign,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: compact ? 12.5 : (widget.embedded ? 14 : 16),
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                     if (nextText.isNotEmpty) ...[
-                      const SizedBox(height: 12),
+                      SizedBox(height: compact ? 10 : 12),
                       Text(
                         nextText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: textAlign,
                         style: TextStyle(
-                          fontSize: widget.embedded ? 17.5 : 22,
+                          fontSize: compact ? 15 : (widget.embedded ? 17.5 : 22),
                           fontWeight: FontWeight.w600,
                           color: Colors.white.withValues(alpha: 0.36),
                         ),
                       ),
                     ],
                   ],
-                ),
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -313,22 +387,23 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     }
 
     // Word-by-word timed lyrics: 60/120fps butter-smooth Kinetic Motion Graphics!
-    // Merge syllable-timed tokens that have no trailing whitespace into whole words so
-    // a single word is never broken into separate floating syllables.
-    final words = _mergeSyllables(currentLine.words);
+    // Preserve explicit \n breaks as distinct rows so top rows complete before bottom rows begin.
+    final wordRows = _mergeSyllableRows(currentLine.words);
+    final allWords = [for (final r in wordRows) ...r];
     final styleIndex = idx % 4;
-    final heroWord = words.reduce((a, b) => a.text.trim().length >= b.text.trim().length ? a : b).text.trim();
+    final heroWord = allWords.reduce((a, b) => a.text.trim().length >= b.text.trim().length ? a : b).text.trim();
 
     return AnimatedBuilder(
       animation: _lineAnim,
       builder: (context, _) {
         final t = Curves.easeOutExpo.transform(_lineAnim.value);
-        final tilt = widget.embedded ? 0.0 : (1.0 - t) * (idx.isEven ? -0.032 : 0.032);
+        final tilt = (widget.embedded || compact) ? 0.0 : (1.0 - t) * (idx.isEven ? -0.032 : 0.032);
+        var runningWordIndex = 0;
 
         return Stack(
           fit: StackFit.expand,
           children: [
-            if (!widget.embedded && heroWord.isNotEmpty)
+            if (!widget.embedded && !compact && heroWord.isNotEmpty)
               Positioned.fill(
                 child: IgnorePointer(
                   child: Center(
@@ -352,52 +427,58 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
               child: SizedBox(
                 width: double.infinity,
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: widget.embedded ? 8 : 56, vertical: 16),
+                  padding: pad,
                   child: Transform.rotate(
                     angle: tilt,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: cross,
                       children: [
-                        Wrap(
-                          alignment: widget.embedded ? WrapAlignment.start : WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: widget.embedded ? 8 : 14,
-                          runSpacing: widget.embedded ? 4 : 8,
-                          children: [
-                            for (final (wi, w) in words.indexed)
-                              _TimedKineticWord(
-                                word: w,
-                                wordIndex: wi,
-                                posMs: _smoothPosMs,
-                                styleIndex: styleIndex,
-                                embedded: widget.embedded,
-                                isHero: w.text.trim() == heroWord && words.length > 2,
-                                accent: widget.accent,
-                              ),
-                          ],
-                        ),
+                        for (var r = 0; r < wordRows.length; r++) ...[
+                          Wrap(
+                            alignment: (widget.embedded || compact) ? WrapAlignment.start : WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: compact ? 6 : (widget.embedded ? 8 : 14),
+                            runSpacing: compact ? 2 : (widget.embedded ? 4 : 8),
+                            children: [
+                              for (final w in wordRows[r])
+                                _TimedKineticWord(
+                                  word: w,
+                                  wordIndex: runningWordIndex++,
+                                  posMs: _smoothPosMs,
+                                  styleIndex: styleIndex,
+                                  embedded: widget.embedded || compact,
+                                  compact: compact,
+                                  isHero: w.text.trim() == heroWord && allWords.length > 2,
+                                  accent: widget.accent,
+                                ),
+                            ],
+                          ),
+                          if (r < wordRows.length - 1) SizedBox(height: compact ? 4 : 8),
+                        ],
                         if (rom != null && rom.isNotEmpty) ...[
-                          const SizedBox(height: 12),
+                          SizedBox(height: compact ? 8 : 12),
                           Text(
                             rom,
                             textAlign: textAlign,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: widget.embedded ? 13.5 : 15.5,
+                              fontSize: compact ? 12.5 : (widget.embedded ? 13.5 : 15.5),
                               fontWeight: FontWeight.w500,
                               color: Colors.white.withValues(alpha: 0.72),
                             ),
                           ),
                         ],
                         if (nextText.isNotEmpty) ...[
-                          SizedBox(height: widget.embedded ? 14 : 24),
+                          SizedBox(height: compact ? 10 : (widget.embedded ? 14 : 24)),
                           Text(
                             nextText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: textAlign,
                             style: TextStyle(
-                              fontSize: widget.embedded ? 16.5 : 18,
+                              fontSize: compact ? 14.5 : (widget.embedded ? 16.5 : 18),
                               fontWeight: FontWeight.w600,
                               color: Colors.white.withValues(alpha: 0.36),
                             ),
@@ -423,6 +504,7 @@ class _TimedKineticWord extends StatelessWidget {
     required this.posMs,
     required this.styleIndex,
     required this.embedded,
+    this.compact = false,
     required this.isHero,
     required this.accent,
   });
@@ -432,6 +514,7 @@ class _TimedKineticWord extends StatelessWidget {
   final int posMs;
   final int styleIndex;
   final bool embedded;
+  final bool compact;
   final bool isHero;
   final Color accent;
 
@@ -457,7 +540,9 @@ class _TimedKineticWord extends StatelessWidget {
       _ => (0.0, (1.0 - easeOut) * 12.0, 0.92 + 0.08 * easeOut),
     };
 
-    final baseSize = embedded ? (isHero ? 34.0 : 27.0) : (isHero ? 58.0 : 44.0);
+    final baseSize = compact
+        ? (isHero ? 26.0 : 21.5)
+        : (embedded ? (isHero ? 34.0 : 27.0) : (isHero ? 58.0 : 44.0));
     final alpha = 0.24 + 0.76 * easeOut;
     final textColor = isHero
         ? Color.lerp(Colors.white, accent, 0.34 * easeOut)!.withValues(alpha: alpha)
