@@ -13,6 +13,7 @@ import '../../services/play_history.dart';
 import '../../services/player_controller.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
+import '../widgets/flower_cover.dart';
 import '../widgets/page_scaffold.dart';
 
 /// Music Gacha: roll two dice, hop round the board and play what the space lands on.
@@ -230,7 +231,7 @@ class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStat
         return Offset((col + 0.5) * cell, (row + 0.5) * cell);
       }
 
-      final pawn = cell * 0.42;
+      final pawn = cell * 0.5;
       return Stack(
         children: [
           for (final (i, space) in MusicGacha.board.indexed)
@@ -448,33 +449,34 @@ class _Pawn extends StatelessWidget {
   final double squash;
 
   @override
-  Widget build(BuildContext context) => Transform.scale(
-    scaleX: 1 - squash * 0.12,
-    scaleY: 1 + squash * 0.12,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          center: const Alignment(-0.35, -0.4),
-          colors: [Color.lerp(AppColors.accent, Colors.white, 0.45)!, AppColors.accent],
-        ),
-        border: Border.all(color: AppColors.onAccent, width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: 6 + squash * 8,
-            offset: Offset(0, 3 + squash * 6),
+  Widget build(BuildContext context) {
+    // M3 Expressive: the app's scalloped flower in the accent, a contrasting disc inside, lifted higher while it jumps.
+    return Transform.rotate(
+      angle: squash * math.pi / 6,
+      child: Transform.scale(
+        scaleX: 1 - squash * 0.12,
+        scaleY: 1 + squash * 0.12,
+        child: PhysicalShape(
+          clipper: FlowerClipper(fit: true, scalloped: true),
+          color: AppColors.accent,
+          elevation: 3 + squash * 6,
+          shadowColor: Colors.black.withValues(alpha: 0.55),
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.onAccent),
+              child: FittedBox(
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Icon(Icons.headphones_rounded, color: AppColors.accent),
+                ),
+              ),
+            ),
           ),
-        ],
-      ),
-      child: FittedBox(
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Icon(Icons.music_note_rounded, color: AppColors.onAccent),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Die extends StatelessWidget {

@@ -93,11 +93,9 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
     if (seeds.isNotEmpty) {
       final fetched = await Future.wait<List<Track>>([
         for (final seed in seeds)
-          RadioQueue.load(
-            seed,
-            searchSongs: c.ytMusic.searchSongs,
-            upNext: c.ytMusic.upNext,
-          ).timeout(const Duration(seconds: 8), onTimeout: () => const <Track>[]).catchError((Object _) => const <Track>[]),
+          RadioQueue.load(seed, searchSongs: c.ytMusic.searchSongs, upNext: c.ytMusic.upNext)
+              .timeout(const Duration(seconds: 8), onTimeout: () => const <Track>[])
+              .catchError((Object _) => const <Track>[]),
       ]);
       for (final list in fetched) {
         onlineCandidates.addAll(list);
@@ -212,8 +210,9 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
         ),
       ],
       slivers: [
+        // Exactly the space left under the header: the deck fits on screen, so a swipe never needs a scroll first.
         SliverFillRemaining(
-          hasScrollBody: false,
+          hasScrollBody: true,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             child: _loading
@@ -282,7 +281,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 400),
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           SegmentedButton<DiscoveryMode>(
                             showSelectedIcon: false,
@@ -317,108 +316,127 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          GestureDetector(
-                            onHorizontalDragUpdate: (d) => setState(() => _dragDx += d.delta.dx),
-                            onHorizontalDragEnd: (d) {
-                              if (_dragDx > 90 || (d.primaryVelocity ?? 0) > 500) {
-                                _advance(liked: true);
-                              } else if (_dragDx < -90 || (d.primaryVelocity ?? 0) < -500) {
-                                _advance(liked: false);
-                              } else {
-                                setState(() => _dragDx = 0);
-                              }
-                            },
-                            child: Transform.translate(
-                              offset: Offset(_dragDx, 0),
-                              child: Transform.rotate(
-                                angle: swipeRatio * 0.08,
-                                child: Card.filled(
-                                  margin: EdgeInsets.zero,
-                                  color: cs.surfaceContainerLow,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(28),
-                                    side: swipeRatio.abs() > 0.2
-                                        ? BorderSide(color: swipeRatio > 0 ? cs.primary : cs.error, width: 2)
-                                        : BorderSide.none,
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(20),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Stack(
-                                          children: [
-                                            AspectRatio(
-                                              aspectRatio: 1,
-                                              child: ClipRRect(
-                                                borderRadius: BorderRadius.circular(20),
-                                                child: Artwork(track: track, size: null),
-                                              ),
-                                            ),
-                                            if (swipeRatio.abs() > 0.25)
-                                              Positioned(
-                                                top: 14,
-                                                left: swipeRatio > 0 ? 14 : null,
-                                                right: swipeRatio < 0 ? 14 : null,
-                                                child: Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                                  decoration: BoxDecoration(
-                                                    color: swipeRatio > 0 ? cs.primaryContainer : cs.errorContainer,
-                                                    borderRadius: BorderRadius.circular(999),
-                                                  ),
-                                                  child: Text(
-                                                    swipeRatio > 0 ? 'LIKE' : 'SKIP',
-                                                    style: text.labelLarge?.copyWith(
-                                                      fontWeight: FontWeight.w900,
-                                                      color: swipeRatio > 0
-                                                          ? cs.onPrimaryContainer
-                                                          : cs.onErrorContainer,
+                          Flexible(
+                            child: GestureDetector(
+                              onHorizontalDragUpdate: (d) => setState(() => _dragDx += d.delta.dx),
+                              onHorizontalDragEnd: (d) {
+                                if (_dragDx > 90 || (d.primaryVelocity ?? 0) > 500) {
+                                  _advance(liked: true);
+                                } else if (_dragDx < -90 || (d.primaryVelocity ?? 0) < -500) {
+                                  _advance(liked: false);
+                                } else {
+                                  setState(() => _dragDx = 0);
+                                }
+                              },
+                              child: Transform.translate(
+                                offset: Offset(_dragDx, 0),
+                                child: Transform.rotate(
+                                  angle: swipeRatio * 0.08,
+                                  child: Card.filled(
+                                    margin: EdgeInsets.zero,
+                                    color: cs.surfaceContainerLow,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(28),
+                                      side: swipeRatio.abs() > 0.2
+                                          ? BorderSide(color: swipeRatio > 0 ? cs.primary : cs.error, width: 2)
+                                          : BorderSide.none,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(20),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          // Square cover, shrinking only when the screen is too short for the whole card.
+                                          Flexible(
+                                            child: Center(
+                                              heightFactor: 1,
+                                              child: AspectRatio(
+                                                aspectRatio: 1,
+                                                child: Stack(
+                                                  children: [
+                                                    Positioned.fill(
+                                                      child: ClipRRect(
+                                                        borderRadius: BorderRadius.circular(20),
+                                                        child: Artwork(track: track, size: null),
+                                                      ),
                                                     ),
-                                                  ),
+                                                    if (swipeRatio.abs() > 0.25)
+                                                      Positioned(
+                                                        top: 14,
+                                                        left: swipeRatio > 0 ? 14 : null,
+                                                        right: swipeRatio < 0 ? 14 : null,
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(
+                                                            horizontal: 14,
+                                                            vertical: 6,
+                                                          ),
+                                                          decoration: BoxDecoration(
+                                                            color: swipeRatio > 0
+                                                                ? cs.primaryContainer
+                                                                : cs.errorContainer,
+                                                            borderRadius: BorderRadius.circular(999),
+                                                          ),
+                                                          child: Text(
+                                                            swipeRatio > 0 ? 'LIKE' : 'SKIP',
+                                                            style: text.labelLarge?.copyWith(
+                                                              fontWeight: FontWeight.w900,
+                                                              color: swipeRatio > 0
+                                                                  ? cs.onPrimaryContainer
+                                                                  : cs.onErrorContainer,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
                                                 ),
                                               ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 16),
-                                        if (_currentScored?.reason case final reason?) ...[
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: cs.secondaryContainer.withValues(alpha: 0.8),
-                                              borderRadius: BorderRadius.circular(999),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(Icons.auto_awesome_rounded, size: 13, color: cs.onSecondaryContainer),
-                                                const SizedBox(width: 5),
-                                                Text(
-                                                  reason,
-                                                  style: text.labelSmall?.copyWith(
-                                                    color: cs.onSecondaryContainer,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ],
                                             ),
                                           ),
-                                          const SizedBox(height: 8),
+                                          const SizedBox(height: 16),
+                                          if (_currentScored?.reason case final reason?) ...[
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: cs.secondaryContainer.withValues(alpha: 0.8),
+                                                borderRadius: BorderRadius.circular(999),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.auto_awesome_rounded,
+                                                    size: 13,
+                                                    color: cs.onSecondaryContainer,
+                                                  ),
+                                                  const SizedBox(width: 5),
+                                                  Text(
+                                                    reason,
+                                                    style: text.labelSmall?.copyWith(
+                                                      color: cs.onSecondaryContainer,
+                                                      fontWeight: FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                          ],
+                                          Text(
+                                            track.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            track.artist,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                                          ),
                                         ],
-                                        Text(
-                                          track.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          track.artist,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 ),
