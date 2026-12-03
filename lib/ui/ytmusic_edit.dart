@@ -390,8 +390,9 @@ Future<void> addToPlaylist(BuildContext context, List<Track> tracks) async {
   }
 }
 
-SnackBar _playlistToast(String message, VoidCallback? open) =>
-    open == null ? SnackBar(content: Text(message)) : LinkedToast(message, label: tr.openPlaylist, open: open);
+SnackBar _playlistToast(String message, VoidCallback? open) => open == null
+    ? SnackBar(content: Text(message))
+    : LinkedToast(message, label: tr.openPlaylist, open: open, icon: Icons.playlist_add_check_rounded);
 
 Future<void> removeFromPlaylist(BuildContext context, Track track) async {
   final scope = PlaylistEditScope.maybeOf(context);

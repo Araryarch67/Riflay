@@ -146,6 +146,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         LinkedToast(
           note.title,
           label: tr.navDownloads,
+          icon: Icons.download_done_rounded,
           open: () {
             if (mounted) _openDownloads();
           },

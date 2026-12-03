@@ -133,7 +133,8 @@ class _TrackRowState extends State<TrackRow> {
         final current = widget.currentOccurrence ?? (c.currentTrack?.id == t.id);
         return (current, current && c.showsPlaying, t.streams && !c.isOffline(t), c.isCachedOnly(t), c.qualityOf(t));
       },
-      builder: (context, s, _) => _row(context, isCurrent: s.$1, playing: s.$2, online: s.$3, cached: s.$4, quality: s.$5),
+      builder: (context, s, _) =>
+          _row(context, isCurrent: s.$1, playing: s.$2, online: s.$3, cached: s.$4, quality: s.$5),
     );
   }
 
@@ -579,7 +580,7 @@ class TrackMenuButton extends StatelessWidget {
     messenger.showSnackBar(
       openQueue == null
           ? SnackBar(content: Text(done), duration: const Duration(seconds: 2))
-          : LinkedToast(done, label: tr.openQueue, open: openQueue),
+          : LinkedToast(done, label: tr.openQueue, open: openQueue, icon: Icons.queue_music_rounded),
     );
   }
 
