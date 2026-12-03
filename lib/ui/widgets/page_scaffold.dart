@@ -8,6 +8,7 @@ import '../debug_switches.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import 'app_logo.dart';
+import 'grain_overlay.dart';
 import 'smooth_scroll.dart';
 import '../../services/language.dart';
 import 'title_bar.dart' show hasCustomTitleBar;
@@ -147,6 +148,7 @@ class _PageScaffoldState extends State<PageScaffold> {
                 ),
               ),
             ),
+          if (!widget.transparent) const Positioned.fill(child: GrainOverlay()),
           Builder(
             builder: (context) {
               final cs = Theme.of(context).colorScheme;

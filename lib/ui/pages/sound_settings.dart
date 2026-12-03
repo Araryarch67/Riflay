@@ -23,6 +23,7 @@ import '../theme.dart';
 import '../widgets/menus.dart';
 import '../widgets/device_profiles_sheet.dart';
 import '../widgets/signal_path.dart';
+import '../widgets/visual_setting_card.dart' show FourPetalBadge;
 import 'equalizer_page.dart';
 import 'abx_test_page.dart';
 import 'lossless_check_page.dart';
@@ -864,7 +865,7 @@ class SettingsSection extends StatelessWidget {
   }
 }
 
-/// A row's leading icon on a calm, refined neutral squircle, matching [VisualSettingCard].
+/// A row's leading icon on a Material 3 Expressive 4-petal flower badge, matching [VisualSettingCard].
 class SettingsIcon extends StatelessWidget {
   const SettingsIcon(this.icon, {super.key});
 
@@ -873,15 +874,12 @@ class SettingsIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(LayoutPrefs.radius(13)),
-        color: cs.onSurface.withValues(alpha: 0.07),
-        border: Border.all(color: cs.onSurface.withValues(alpha: 0.08), width: 0.75),
-      ),
-      child: Icon(icon, size: 19, color: cs.onSurface.withValues(alpha: 0.88)),
+    return FourPetalBadge(
+      icon: icon,
+      size: 42,
+      backgroundColor: cs.onSurface.withValues(alpha: 0.08),
+      borderColor: cs.onSurface.withValues(alpha: 0.09),
+      iconColor: cs.onSurface.withValues(alpha: 0.90),
     );
   }
 }

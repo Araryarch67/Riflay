@@ -218,6 +218,13 @@ class AppearanceSettings extends StatelessWidget {
             value: look.glass,
             onChanged: look.setGlass,
           ),
+          SwitchListTile(
+            secondary: const Icon(Icons.grain_rounded),
+            title: const Text('Tekstur grain'),
+            subtitle: Text('Lapisan film grain halus di atas latar solid & gradasi agar terasa lebih hidup', style: muted),
+            value: look.grain,
+            onChanged: look.setGrain,
+          ),
           if (Features.desktopLayout)
             SwitchListTile(
               secondary: const Icon(Icons.view_sidebar_outlined),

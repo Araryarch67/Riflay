@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../services/layout_prefs.dart';
@@ -348,34 +350,111 @@ class AnimatedSettingBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final radius = pressed ? size * 0.28 : size * 0.32;
-    // Calm, quietly elegant neutral badge — only hints of accent when active.
     final bg = active
         ? Color.lerp(cs.surfaceContainerHighest, cs.primary, 0.16)!
-        : cs.onSurface.withValues(alpha: hovered ? 0.12 : 0.07);
-    final fg = active ? cs.primary : cs.onSurface.withValues(alpha: 0.88);
+        : cs.onSurface.withValues(alpha: hovered ? 0.12 : 0.08);
+    final border = (active ? cs.primary : cs.onSurface).withValues(alpha: hovered ? 0.24 : 0.09);
+    final fg = active ? cs.primary : cs.onSurface.withValues(alpha: 0.90);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      curve: Curves.easeOutCubic,
+    return FourPetalBadge(
+      icon: icon ?? _iconFor(art),
+      size: size,
+      backgroundColor: bg,
+      borderColor: border,
+      iconColor: fg,
+      hovered: hovered,
+      pressed: pressed,
+    );
+  }
+}
+
+/// Material 3 Expressive 4-petal scalloped flower badge (smooth quatrefoil / 4-leaf clover).
+class FourPetalBadge extends StatelessWidget {
+  const FourPetalBadge({
+    super.key,
+    required this.icon,
+    this.size = 44,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.iconColor,
+    this.hovered = false,
+    this.pressed = false,
+  });
+
+  final IconData icon;
+  final double size;
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color iconColor;
+  final bool hovered;
+  final bool pressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        color: bg,
-        border: Border.all(
-          color: (active ? cs.primary : cs.onSurface).withValues(alpha: hovered ? 0.22 : 0.08),
-          width: 0.75,
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Icon(
-        icon ?? _iconFor(art),
-        size: size * 0.48,
-        color: fg,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AnimatedRotation(
+            turns: pressed ? -0.03 : (hovered ? 0.05 : 0.0),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: CustomPaint(
+              size: Size.square(size),
+              painter: _FourPetalFlowerPainter(fill: backgroundColor, stroke: borderColor),
+            ),
+          ),
+          Icon(icon, size: size * 0.44, color: iconColor),
+        ],
       ),
     );
   }
+}
+
+class _FourPetalFlowerPainter extends CustomPainter {
+  const _FourPetalFlowerPainter({required this.fill, required this.stroke});
+
+  final Color fill;
+  final Color stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    // Material 3 Expressive 4-petal flower: r(theta) = baseR * (1 + amp * cos(4 * theta)),
+    // rotated by pi/4 so the 4 plush petals sit symmetrically on the diagonals.
+    const amp = 0.135;
+    final baseR = (size.shortestSide / 2 - 0.8) / (1 + amp);
+    const steps = 96;
+    final path = Path();
+    for (var i = 0; i <= steps; i++) {
+      final theta = (i / steps) * math.pi * 2;
+      final r = baseR * (1 + amp * math.cos(4 * (theta - math.pi / 4)));
+      final x = cx + r * math.cos(theta);
+      final y = cy + r * math.sin(theta);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    path.close();
+
+    canvas.drawPath(path, Paint()..color = fill);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = stroke
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.85,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FourPetalFlowerPainter oldDelegate) =>
+      fill != oldDelegate.fill || stroke != oldDelegate.stroke;
 }
 
 /// Clean, Awwwards-grade Material You rounded pill-card with a bespoke animated
@@ -425,17 +504,10 @@ class _VisualSettingCardState extends State<VisualSettingCard> {
   bool _pressed = false;
   bool _hovered = false;
 
-  (Color container, Color onContainer, Color accent) _toneColors(ColorScheme cs) => switch (widget.tone) {
-    VisualCardTone.primary => (cs.primaryContainer, cs.onPrimaryContainer, cs.primary),
-    VisualCardTone.secondary => (cs.secondaryContainer, cs.onSecondaryContainer, cs.secondary),
-    VisualCardTone.tertiary => (cs.tertiaryContainer, cs.onTertiaryContainer, cs.tertiary),
-  };
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final (toneContainer, onToneContainer, toneAccent) = _toneColors(cs);
 
     final baseRadius = LayoutPrefs.radius(widget.compact ? 22 : 24);
     final radius = _pressed ? LayoutPrefs.radius(16) : baseRadius;
@@ -446,11 +518,6 @@ class _VisualSettingCardState extends State<VisualSettingCard> {
         ? cs.surfaceContainerHigh.withValues(alpha: _hovered ? 0.48 : 0.36)
         : (_hovered ? cs.surfaceContainerHigh : cs.surfaceContainerLow);
     final borderColor = cs.onSurface.withValues(alpha: _hovered ? 0.13 : 0.07);
-
-    final pillBg = widget.active
-        ? cs.primary.withValues(alpha: 0.14)
-        : cs.onSurface.withValues(alpha: 0.07);
-    final pillFg = widget.active ? cs.primary : cs.onSurfaceVariant;
 
     return AnimatedScale(
       scale: _pressed ? 0.986 : 1.0,
@@ -529,40 +596,6 @@ class _VisualSettingCardState extends State<VisualSettingCard> {
                       ],
                     ),
                   ),
-                  if (widget.status.isNotEmpty) ...[
-                    const SizedBox(width: 10),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 132),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: ShapeDecoration(color: pillBg, shape: const StadiumBorder()),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (widget.active) ...[
-                              Container(
-                                width: 6,
-                                height: 6,
-                                margin: const EdgeInsets.only(right: 5),
-                                decoration: BoxDecoration(shape: BoxShape.circle, color: toneAccent),
-                              ),
-                            ],
-                            Flexible(
-                              child: Text(
-                                widget.status,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: pillFg,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
                   if (widget.showChevron) ...[
                     const SizedBox(width: 6),
                     Icon(

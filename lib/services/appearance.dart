@@ -988,6 +988,7 @@ class Appearance extends ChangeNotifier {
 
   /// Frosted, see-through player bar, mini player and tab bar.
   bool glass = false;
+  bool grain = true;
 
   /// Blur radius of the frosted panels (18: frosted, with what is behind still showing).
   double blur = 18;
@@ -1070,6 +1071,7 @@ class Appearance extends ChangeNotifier {
       _palette = null;
       nowPlaying = NowPlayingBackground.values.asNameMap()[j['nowPlaying']] ?? nowPlaying;
       glass = j['glass'] as bool? ?? glass;
+    grain = j['grain'] as bool? ?? grain;
       blur = (j['blur'] as num?)?.toDouble().clamp(4, 48) ?? blur;
       componentOpacity = hasComponentOpacity ? (j['componentOpacity'] as num?)?.toDouble().clamp(0.3, 1) ?? 1 : 1;
       windowOpacity = hasWindowOpacity ? (j['windowOpacity'] as num?)?.toDouble().clamp(0.5, 1) ?? 1 : 1;
@@ -1110,6 +1112,7 @@ class Appearance extends ChangeNotifier {
         'customText': customText?.toARGB32(),
         'nowPlaying': nowPlaying.name,
         'glass': glass,
+    'grain': grain,
         'blur': blur,
         'windowOpacity': windowOpacity,
         'componentOpacity': componentOpacity,
@@ -1194,6 +1197,7 @@ class Appearance extends ChangeNotifier {
       coverStrength = 1;
       nowPlaying = NowPlayingBackground.color;
       glass = false;
+    grain = true;
       blur = 18;
       windowOpacity = 1;
       componentOpacity = 1;
@@ -1210,6 +1214,7 @@ class Appearance extends ChangeNotifier {
 
   Future<void> setNowPlaying(NowPlayingBackground v) => _set(() => nowPlaying = v);
   Future<void> setGlass(bool v) => _set(() => glass = v);
+  Future<void> setGrain(bool v) => _set(() => grain = v);
   Future<void> setBlur(double v) => _set(() => blur = v);
   Future<void> setComponentOpacity(double v) =>
       _set(() => componentOpacity = hasComponentOpacity ? v.clamp(0.3, 1) : 1);
