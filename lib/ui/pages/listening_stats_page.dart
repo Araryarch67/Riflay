@@ -5,7 +5,6 @@ import '../../services/listening_stats.dart';
 import '../../services/play_history.dart';
 import '../../services/player_controller.dart';
 import '../../services/wrap.dart';
-import '../navigation.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
@@ -178,10 +177,10 @@ class _ListeningStatsPageState extends State<ListeningStatsPage> {
                           art: const _Glyph(Icons.celebration_outlined),
                           title: tr.wrapMonthInMusic(y.name),
                           subtitle: y.year == now.year ? tr.thisYearUpToNow : y.label,
-                          onTap: () => shell.open(
+                          onTap: () => openWrap(
+                            context,
                             // The running year: its Wrap up to this moment.
                             WrapPage(month: y, history: widget.history, now: y.year == now.year ? now : null),
-                            location: Locations.wrap,
                           ),
                         ),
                     ],
@@ -195,9 +194,9 @@ class _ListeningStatsPageState extends State<ListeningStatsPage> {
                       title: tr.wrapSoFar(thisMonth.name),
                       subtitle: soFarReady ? tr.thisMonthUpToNow : tr.playFewSongsWrapShort,
                       onTap: soFarReady
-                          ? () => shell.open(
+                          ? () => openWrap(
+                              context,
                               WrapPage(month: thisMonth, history: widget.history, now: widget.now ?? DateTime.now()),
-                              location: Locations.wrap,
                             )
                           : null,
                     ),
@@ -206,10 +205,7 @@ class _ListeningStatsPageState extends State<ListeningStatsPage> {
                         art: const _Glyph(Icons.auto_awesome_motion_outlined),
                         title: tr.wrapMonthInMusic(m.name),
                         subtitle: m.label,
-                        onTap: () => shell.open(
-                          WrapPage(month: m, history: widget.history),
-                          location: Locations.wrap,
-                        ),
+                        onTap: () => openWrap(context, WrapPage(month: m, history: widget.history)),
                       ),
                   ],
                 ),

@@ -36,39 +36,26 @@ WrapData _march() {
 void main() {
   group('the list of themes', () {
     test('is saved by name, and those names never change', () {
-      // A renamed value would lose what people picked: add new names, never rename these.
-      expect(WrapTheme.values.map((t) => t.name), [
-        'cover',
-        'coverColors',
-        'neon',
-        'vaporwave',
-        'editorial',
-        'cassette',
-        'vinyl',
-        'poster',
-        'mono',
-        'pastel',
-        'galaxy',
-        'riso',
-        'terminal',
-      ]);
+      // A renamed value would lose what people picked: add new names, never rename these (a removed one reads as aurora).
+      expect(WrapTheme.values.map((t) => t.name), ['aurora', 'mono', 'vinyl']);
       for (final t in WrapTheme.values) {
         expect(WrapTheme.parse(t.name), t);
       }
     });
 
-    test('anything unknown reads as the original look', () {
-      expect(WrapTheme.parse(null), WrapTheme.cover);
-      expect(WrapTheme.parse(''), WrapTheme.cover);
-      expect(WrapTheme.parse('a theme from a newer app'), WrapTheme.cover);
+    test('anything unknown reads as the story look', () {
+      expect(WrapTheme.parse(null), WrapTheme.aurora);
+      expect(WrapTheme.parse(''), WrapTheme.aurora);
+      expect(WrapTheme.parse('a theme from a newer app'), WrapTheme.aurora);
+      expect(WrapTheme.parse('vaporwave'), WrapTheme.aurora, reason: 'a theme since taken out');
     });
 
     test('the choice is kept', () async {
       SharedPreferences.setMockInitialValues({});
-      await WrapTheme.choose(WrapTheme.riso);
-      expect(WrapTheme.chosen.value, WrapTheme.riso);
-      expect((await SharedPreferences.getInstance()).getString('wrap.theme'), 'riso');
-      await WrapTheme.choose(WrapTheme.cover);
+      await WrapTheme.choose(WrapTheme.mono);
+      expect(WrapTheme.chosen.value, WrapTheme.mono);
+      expect((await SharedPreferences.getInstance()).getString('wrap.theme.v2'), 'mono');
+      await WrapTheme.choose(WrapTheme.aurora);
     });
 
     testWidgets('every theme has its own name in English, Indonesian and Japanese', (tester) async {
@@ -80,7 +67,7 @@ void main() {
         expect(names.toSet(), hasLength(names.length), reason: language.name);
       }
       await tester.runAsync(() => Language.instance.set(AppLanguage.english));
-      expect(WrapTheme.poster.label, '80s poster');
+      expect(WrapTheme.mono.label, 'Monochrome');
     });
   });
 
@@ -150,7 +137,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    tearDown(() => WrapTheme.chosen.value = WrapTheme.cover);
+    tearDown(() => WrapTheme.chosen.value = WrapTheme.aurora);
 
     testWidgets('lays every card out in every theme', (tester) async {
       await open(tester);
@@ -173,21 +160,23 @@ void main() {
 
     testWidgets('the picker previews every theme and keeps the one picked', (tester) async {
       await open(tester);
-      await tester.tap(find.byTooltip('Theme'));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Theme'));
       await tester.pumpAndSettle();
       expect(find.text('Wrap theme'), findsOneWidget);
       for (final t in WrapTheme.values) {
         await tester.scrollUntilVisible(find.text(t.label), 100, scrollable: find.byType(Scrollable).last);
         expect(find.text(t.label), findsOneWidget);
       }
-      await tester.tap(find.text('Galaxy'));
+      await tester.tap(find.text('Vinyl'));
       await tester.pumpAndSettle();
       expect(find.text('Wrap theme'), findsNothing);
-      expect(WrapTheme.chosen.value, WrapTheme.galaxy);
-      expect((await SharedPreferences.getInstance()).getString('wrap.theme'), 'galaxy');
+      expect(WrapTheme.chosen.value, WrapTheme.vinyl);
+      expect((await SharedPreferences.getInstance()).getString('wrap.theme.v2'), 'vinyl');
       // The card on screen (and so the saved or shared image) is drawn in it.
       final scope = tester.widget<WrapLookScope>(find.byType(WrapLookScope).first);
-      expect(scope.look.theme, WrapTheme.galaxy);
+      expect(scope.look.theme, WrapTheme.vinyl);
       await tester.pumpWidget(const SizedBox());
       // The cover's colours are looked up when the picker opens: let that run out too.
       await tester.pump(const Duration(minutes: 2));

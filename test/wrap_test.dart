@@ -216,9 +216,8 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pumpAndSettle();
       }
-      // The summary carries the streak as a flame on a pill.
-      expect(find.text('12 days in a row'), findsOneWidget);
-      expect(find.byType(StreakFlame), findsOneWidget);
+      // The summary keeps to words: no flame, no pill.
+      expect(find.byType(StreakFlame), findsNothing);
       // Let the last card's timers run out before the test ends.
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 10));
@@ -400,6 +399,10 @@ void main() {
       // Tap on the right of the card: next.
       await tester.tapAt(const Offset(380, 400));
       await tester.pumpAndSettle();
+      // A line that builds up to the number first.
+      expect(find.text('Music filled a lot of your March'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
       expect(find.text('You listened for'), findsOneWidget);
       expect(find.text('Your March in music'), findsNothing);
 
@@ -418,7 +421,7 @@ void main() {
       }
       expect(find.text('March 2026'), findsOneWidget);
       expect(find.textContaining('Top song: hit'), findsOneWidget);
-      expect(find.text('Save image'), findsOneWidget);
+      expect(find.text('Share this story'), findsOneWidget);
     });
 
     testWidgets('the story\'s top-song card names the song and its plays', (tester) async {
@@ -429,7 +432,8 @@ void main() {
           home: WrapStory(data: d, trackFor: (s) => s.toTrack()),
         ),
       );
-      for (var i = 0; i < 3; i++) {
+      // Past the opening, the time and the songs played, each with the line that builds up to it.
+      for (var i = 0; i < 5; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pumpAndSettle();
       }

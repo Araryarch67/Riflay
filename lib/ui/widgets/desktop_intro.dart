@@ -194,6 +194,57 @@ class _DesktopIntroState extends State<DesktopIntro> with TickerProviderStateMix
   }
 }
 
+/// The launch intro's mark on its own, played once up to fully formed and left there (no zoom out, no app): for
+/// openings elsewhere, like a Wrap's first card. [size] is the box the ring and mark are drawn in.
+class LogoIntroMark extends StatefulWidget {
+  const LogoIntroMark({super.key, this.size = 220});
+
+  final double size;
+
+  @override
+  State<LogoIntroMark> createState() => _LogoIntroMarkState();
+}
+
+class _LogoIntroMarkState extends State<LogoIntroMark> with SingleTickerProviderStateMixin {
+  late final _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: _hold),
+  )..forward();
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const style = AppIconStyle.original;
+    final accent = LauncherLogo.accentFor(style, AppColors.of(context).accent);
+    return SizedBox.square(
+      dimension: widget.size,
+      child: FittedBox(
+        child: SizedBox.square(
+          dimension: 360,
+          child: AnimatedBuilder(
+            animation: _clock,
+            builder: (context, _) => CustomPaint(
+              painter: _IntroPainter(
+                ms: _clock.value * _hold,
+                breath: 0,
+                light: Colors.white,
+                accent: accent,
+                shadow: false,
+                chevron: LauncherLogo.chevronFor(style),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The impact's kick: a damped spring (overshoots, dips once, settles).
 double _punch(double ms) {
   final t = _seg(ms, _impact, _impact + 380);

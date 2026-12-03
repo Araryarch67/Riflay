@@ -48,6 +48,7 @@ class OptionPicker<T> extends StatefulWidget {
     required this.options,
     required this.onChanged,
     this.maxWidth = 240,
+    this.controller,
   });
 
   final T value;
@@ -56,6 +57,23 @@ class OptionPicker<T> extends StatefulWidget {
   /// Null disables the picker.
   final ValueChanged<T>? onChanged;
   final double maxWidth;
+
+  /// Opens and closes the menu from outside too (a whole settings row tapped).
+  final MenuController? controller;
+
+  /// Whether it can be changed (asked here: read from outside as `OptionPicker<dynamic>`, [onChanged] fails
+  /// its type check).
+  bool get enabled => onChanged != null;
+
+  /// This picker, opened and closed by [c] as well.
+  OptionPicker<T> withController(MenuController c) => OptionPicker<T>(
+    key: key,
+    value: value,
+    options: options,
+    onChanged: onChanged,
+    maxWidth: maxWidth,
+    controller: c,
+  );
 
   @override
   State<OptionPicker<T>> createState() => _OptionPickerState<T>();
@@ -74,6 +92,7 @@ class _OptionPickerState<T> extends State<OptionPicker<T>> {
     final menuRadius = BorderRadius.circular(LayoutPrefs.radius(24));
 
     return MenuAnchor(
+      controller: widget.controller,
       alignmentOffset: const Offset(0, 8),
       onOpen: () {
         if (!_open && mounted) setState(() => _open = true);
@@ -82,9 +101,7 @@ class _OptionPickerState<T> extends State<OptionPicker<T>> {
         if (_open && mounted) setState(() => _open = false);
       },
       style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(
-          Color.lerp(cs.surfaceContainerLow, cs.surfaceContainerHigh, 0.45),
-        ),
+        backgroundColor: WidgetStatePropertyAll(Color.lerp(cs.surfaceContainerLow, cs.surfaceContainerHigh, 0.45)),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(12),
         shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.45)),
@@ -114,9 +131,7 @@ class _OptionPickerState<T> extends State<OptionPicker<T>> {
                   return Colors.transparent;
                 }),
                 foregroundColor: WidgetStatePropertyAll(selected ? cs.onPrimary : cs.onSurface),
-                overlayColor: WidgetStatePropertyAll(
-                  (selected ? cs.onPrimary : cs.onSurface).withValues(alpha: 0.08),
-                ),
+                overlayColor: WidgetStatePropertyAll((selected ? cs.onPrimary : cs.onSurface).withValues(alpha: 0.08)),
               ),
               leadingIcon: SizedBox(
                 width: 20,

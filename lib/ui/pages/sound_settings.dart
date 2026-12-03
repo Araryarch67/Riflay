@@ -85,7 +85,8 @@ class PlaybackSettings extends StatelessWidget {
                   control: OptionPicker<int>(
                     value: c.seekStepSeconds,
                     options: [
-                      for (final step in PlayerController.seekSteps) (step, step == 0 ? tr.off : tr.seekStepSeconds(step)),
+                      for (final step in PlayerController.seekSteps)
+                        (step, step == 0 ? tr.off : tr.seekStepSeconds(step)),
                     ],
                     onChanged: c.setSeekStepSeconds,
                   ),
@@ -261,7 +262,8 @@ class DspSettings extends StatelessWidget {
                           value: audio.levelingTarget,
                           onChanged: locked ? null : audio.setLevelingTarget,
                           options: [
-                            for (var lu = -30; lu <= -7; lu++) (lu, '$lu LUFS (${lu - (-18) > 0 ? "+" : ""}${lu + 18} dB)'),
+                            for (var lu = -30; lu <= -7; lu++)
+                              (lu, '$lu LUFS (${lu - (-18) > 0 ? "+" : ""}${lu + 18} dB)'),
                           ],
                         ),
                       ),
@@ -782,21 +784,11 @@ TextStyle? settingsMuted(BuildContext context) =>
     Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary);
 
 /// The heading over a group of settings, as Material 3 lists label a section: small, in the theme's primary colour.
-TextStyle? settingsHeading(BuildContext context) => Theme.of(context).textTheme.labelLarge?.copyWith(
-  color: Theme.of(context).colorScheme.onSurfaceVariant,
-  fontWeight: FontWeight.w600,
-  letterSpacing: 0.25,
-);
+TextStyle? settingsHeading(BuildContext context) => Theme.of(context).textTheme.labelLarge
+    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600, letterSpacing: 0.25);
 
 class SettingsSection extends StatelessWidget {
-  const SettingsSection({
-    super.key,
-    required this.title,
-    required this.child,
-    this.trailing,
-    this.subtitle,
-    this.icon,
-  });
+  const SettingsSection({super.key, required this.title, required this.child, this.trailing, this.subtitle, this.icon});
 
   final String title;
   final Widget child;
@@ -831,10 +823,7 @@ class SettingsSection extends StatelessWidget {
           const SizedBox(height: 2),
           Padding(
             padding: EdgeInsets.only(left: icon != null ? 21 : 0),
-            child: Text(
-              subtitle!,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
+            child: Text(subtitle!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           ),
         ],
       ],
@@ -846,10 +835,7 @@ class SettingsSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (trailing == null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-              child: headerText,
-            )
+            Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 10), child: headerText)
           else
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 4, 8),
@@ -959,7 +945,7 @@ class RoutePickerButton extends StatelessWidget {
   );
 }
 
-class SettingTile extends StatelessWidget {
+class SettingTile extends StatefulWidget {
   const SettingTile({super.key, required this.title, this.subtitle, required this.control, this.icon, this.leading});
 
   final IconData? icon;
@@ -971,26 +957,44 @@ class SettingTile extends StatelessWidget {
   final Widget control;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => constraints.maxWidth >= 520
-        ? ListTile(
-            leading: leading ?? (icon == null ? null : Icon(icon)),
-            title: title,
-            subtitle: subtitle,
-            trailing: control,
-          )
-        : ListTile(
-            leading: leading ?? (icon == null ? null : Icon(icon)),
-            title: title,
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ?subtitle,
-                Align(alignment: Alignment.centerLeft, child: control),
-              ],
+  State<SettingTile> createState() => _SettingTileState();
+}
+
+class _SettingTileState extends State<SettingTile> {
+  /// A dropdown's menu, so a tap anywhere on the row opens it (where the dropdown is).
+  final _menu = MenuController();
+
+  @override
+  Widget build(BuildContext context) {
+    final picker = switch (widget.control) {
+      final OptionPicker p => p,
+      _ => null,
+    };
+    final open = picker?.enabled != true ? null : () => _menu.isOpen ? _menu.close() : _menu.open();
+    final control = picker?.withController(_menu) ?? widget.control;
+    return LayoutBuilder(
+      // A dropdown is small enough to sit on the right even on a narrow page; wider controls go under the words.
+      builder: (context, constraints) => constraints.maxWidth >= 520 || picker != null
+          ? ListTile(
+              leading: widget.leading ?? (widget.icon == null ? null : Icon(widget.icon)),
+              title: widget.title,
+              subtitle: widget.subtitle,
+              trailing: control,
+              onTap: open,
+            )
+          : ListTile(
+              leading: widget.leading ?? (widget.icon == null ? null : Icon(widget.icon)),
+              title: widget.title,
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ?widget.subtitle,
+                  Align(alignment: Alignment.centerLeft, child: control),
+                ],
+              ),
             ),
-          ),
-  );
+    );
+  }
 }
 
 /// Android: Direct USB's beta switch ([BetaFeature.directUsb]), and the option itself once it is on. Turning the

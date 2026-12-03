@@ -12,6 +12,9 @@ import '../../services/discord_presence.dart';
 import '../../services/lyrics.dart';
 import '../../services/player_controller.dart';
 import '../../services/spotify_account.dart';
+import '../../services/play_history.dart';
+import '../../services/wrap.dart';
+import 'wrap_page.dart';
 import '../../services/system_tray.dart';
 import '../navigation.dart';
 import '../shell_scope.dart';
@@ -297,12 +300,7 @@ _Crumb get _settingsCrumb => _Crumb(tr.navSettings, const SettingsPage(), Locati
 
 /// A row that opens another page of settings: icon, title, one plain line, chevron.
 class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({
-    required this.icon,
-    required this.title,
-    required this.summary,
-    required this.onTap,
-  });
+  const _SettingsRow({required this.icon, required this.title, required this.summary, required this.onTap});
 
   final IconData icon;
   final String title;
@@ -355,6 +353,15 @@ class _SettingsPageState extends State<SettingsPage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_freshWrap() case final month?) ...[
+          MascotSettingBanner(
+            title: 'Your ${month.name} Wrapped is here',
+            subtitle: 'Replay your month in music, story by story',
+            badge: 'Wrapped',
+            onTap: () => openWrap(context, WrapPage(month: month)),
+          ),
+          const SizedBox(height: 16),
+        ],
         _SearchField(controller: _query, onSubmitted: _openFirst),
         const SizedBox(height: 16),
         ListenableBuilder(
@@ -365,6 +372,14 @@ class _SettingsPageState extends State<SettingsPage> {
       ],
     ),
   );
+
+  /// Last month, in the first week of a new one, when it has enough plays for a Wrap.
+  static WrapMonth? _freshWrap([DateTime? now]) {
+    now ??= DateTime.now();
+    if (now.day > 7) return null;
+    final last = WrapMonth.of(now).previous;
+    return MonthlyWrap.playsIn(PlayHistory.instance, last) >= MonthlyWrap.minPlays ? last : null;
+  }
 
   void _openFirst(String query) {
     final first = searchSettings(query).firstOrNull;
@@ -384,10 +399,7 @@ class _SearchField extends StatelessWidget {
     final scheme = theme.colorScheme;
     // Material You pill search bar: 56 high, tonal fill, full stadium pill even on glass.
     final glass = AppColors.glass;
-    const pill = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(500)),
-      borderSide: BorderSide.none,
-    );
+    const pill = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(500)), borderSide: BorderSide.none);
     return TextField(
       key: SettingsPage.searchKey,
       controller: controller,
@@ -625,7 +637,8 @@ class _SettingsGroups extends StatelessWidget {
                     art: VisualCardArt.androidAuto,
                     tone: VisualCardTone.tertiary,
                     compact: true,
-                    onTap: () => shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
+                    onTap: () =>
+                        shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
                   ),
                   if (hasKeyboardShortcuts)
                     VisualSettingCard(
@@ -857,8 +870,7 @@ class SettingsGroupPage extends StatelessWidget {
           // ── 2. Look & feel ──────────────────────────────────────────────────────────
           if (group == SettingsGroup.look) {
             final npPreset = mobilePlayerPresetName() ?? playerPresetName() ?? 'Custom';
-            final hasThemeText =
-                available.contains(SettingsTopic.appearance) || available.contains(SettingsTopic.text);
+            final hasThemeText = available.contains(SettingsTopic.appearance) || available.contains(SettingsTopic.text);
             final hasPlayerLyrics =
                 available.contains(SettingsTopic.nowPlaying) || available.contains(SettingsTopic.lyrics);
             final hasNav = available.contains(SettingsTopic.layout);
@@ -1076,8 +1088,7 @@ class SettingsGroupPage extends StatelessWidget {
           }
 
           // ── 4. Accounts & services ──────────────────────────────────────────────────
-          final hasStreaming =
-              available.contains(SettingsTopic.account) || available.contains(SettingsTopic.spotify);
+          final hasStreaming = available.contains(SettingsTopic.account) || available.contains(SettingsTopic.spotify);
           final hasSocial =
               available.contains(SettingsTopic.scrobbling) || available.contains(SettingsTopic.integrations);
           final hasExtensions = available.contains(SettingsTopic.sources);
@@ -1858,18 +1869,12 @@ class _BrandMark extends StatelessWidget {
       dimension: size,
       child: switch (brand) {
         _ServiceBrand.discord => Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF5865F2),
-            borderRadius: BorderRadius.circular(11),
-          ),
+          decoration: BoxDecoration(color: const Color(0xFF5865F2), borderRadius: BorderRadius.circular(11)),
           alignment: Alignment.center,
           child: const Icon(Icons.discord, color: Colors.white, size: 22),
         ),
         _ServiceBrand.lastfm => Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFFD51007),
-            borderRadius: BorderRadius.circular(11),
-          ),
+          decoration: BoxDecoration(color: const Color(0xFFD51007), borderRadius: BorderRadius.circular(11)),
           alignment: Alignment.center,
           child: const Text(
             'as',

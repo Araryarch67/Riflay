@@ -954,12 +954,12 @@ class PlayerBottomButtons extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final glass = LayoutPrefs.instance.playerGlassControls;
-        const height = 48.0, gap = 2.0;
-        final more = withMore ? height + 12 : 0.0;
-        final width = math.min(64.0, (box.maxWidth - more - 4 * gap) / 5);
+        const height = 40.0, gap = 2.0, iconSize = 19.0;
+        final more = withMore ? height + 10 : 0.0;
+        final width = math.min(52.0, (box.maxWidth - more - 4 * gap) / 5);
         final colors = PlayerGlassSurface.colorsOf(context, enabled: glass);
         final outer = Radius.circular(height / 2);
-        final inner = Radius.circular(math.min(height / 2, LayoutPrefs.radius(8)));
+        final inner = Radius.circular(math.min(height / 2, LayoutPrefs.radius(7)));
         Widget piece(int i, IconData icon, String tooltip, VoidCallback? onTap, {bool lit = false}) {
           final shape = RoundedRectangleBorder(
             borderRadius: BorderRadius.horizontal(left: i == 0 ? outer : inner, right: i == 4 ? outer : inner),
@@ -980,7 +980,7 @@ class PlayerBottomButtons extends StatelessWidget {
                 child: SizedBox(
                   width: width,
                   height: height,
-                  child: Icon(icon, size: 22, color: onTap == null ? ink.withValues(alpha: 0.38) : ink),
+                  child: Icon(icon, size: iconSize, color: onTap == null ? ink.withValues(alpha: 0.38) : ink),
                 ),
               ),
             ),
@@ -1079,7 +1079,7 @@ class PlayerBottomButtons extends StatelessWidget {
                 children: [
                   group,
                   const Spacer(),
-                  if (withMore) const PlayerMoreAction(size: height, icon: Icons.more_vert_rounded),
+                  if (withMore) const PlayerMoreAction(size: height, iconSize: iconSize, icon: Icons.more_vert_rounded),
                 ],
               );
             },

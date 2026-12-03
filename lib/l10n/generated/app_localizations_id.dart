@@ -4046,6 +4046,52 @@ class AppLocalizationsId extends AppLocalizations {
   String get wrapThemeTerminal => 'Terminal';
 
   @override
+  String get wrapThemeAurora => 'Aurora';
+
+  @override
+  String get wrapNext => 'Berikutnya';
+
+  @override
+  String get wrapShareStory => 'Bagikan story ini';
+
+  @override
+  String wrapSetupTime(String month) {
+    return 'Musik mengisi banyak waktumu di $month';
+  }
+
+  @override
+  String get wrapSetupTimeSub => 'Kami mencatatnya.';
+
+  @override
+  String get wrapSetupSong => 'Ada satu lagu yang terus kamu putar';
+
+  @override
+  String get wrapSetupSongSub => 'Tebak yang mana?';
+
+  @override
+  String get wrapSetupArtist => 'Dan satu artis paling menonjol';
+
+  @override
+  String get wrapSetupArtistSub => 'Kamu pasti sudah tahu siapa.';
+
+  @override
+  String get wrapQuizRight => 'Tepat sekali.';
+
+  @override
+  String get wrapQuizWrong => 'Belum tepat.';
+
+  @override
+  String get wrapSetupAge => 'Berapa umur selera musikmu?';
+
+  @override
+  String get wrapSetupAgeSub => 'Coba tebak.';
+
+  @override
+  String wrapQuizYears(int age) {
+    return '$age tahun';
+  }
+
+  @override
   String get wrapNewThisMonth => 'Baru bulan ini';
 
   @override

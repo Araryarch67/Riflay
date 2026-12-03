@@ -3958,6 +3958,52 @@ class AppLocalizationsJa extends AppLocalizations {
   String get wrapThemeTerminal => 'ターミナル';
 
   @override
+  String get wrapThemeAurora => 'オーロラ';
+
+  @override
+  String get wrapNext => '次へ';
+
+  @override
+  String get wrapShareStory => 'このストーリーをシェア';
+
+  @override
+  String wrapSetupTime(String month) {
+    return '$monthは音楽とたくさん過ごしました';
+  }
+
+  @override
+  String get wrapSetupTimeSub => 'ちゃんと数えておきました。';
+
+  @override
+  String get wrapSetupSong => '何度も戻ってきた曲がひとつ';
+
+  @override
+  String get wrapSetupSongSub => 'どの曲かわかりますか？';
+
+  @override
+  String get wrapSetupArtist => 'そして際立ったアーティストがひとり';
+
+  @override
+  String get wrapSetupArtistSub => 'もうわかりますよね。';
+
+  @override
+  String get wrapQuizRight => '正解です。';
+
+  @override
+  String get wrapQuizWrong => 'おしい。';
+
+  @override
+  String get wrapSetupAge => 'あなたの音楽の好みは何歳？';
+
+  @override
+  String get wrapSetupAgeSub => '予想してみて。';
+
+  @override
+  String wrapQuizYears(int age) {
+    return '$age歳';
+  }
+
+  @override
   String get wrapNewThisMonth => '今月の新顔';
 
   @override

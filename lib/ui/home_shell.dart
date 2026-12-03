@@ -156,7 +156,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     // Tapping "Your <Month> in music is ready" opens that Wrap.
     DownloadNotifications.registerOpenWrap((key) {
       final month = WrapMonth.parse(key);
-      if (mounted && month != null) _open(WrapPage(month: month), location: Locations.wrap);
+      if (mounted && month != null) openWrap(context, WrapPage(month: month));
     });
     IncomingLinks.instance.listen(_openIncoming);
     // A computer's first start: what it can take decides how much the app moves (lib/services/device_setup.dart).

@@ -1962,6 +1962,34 @@
   "wrapThemeGalaxy": "Galaxy",
   "wrapThemeRiso": "Risograph",
   "wrapThemeTerminal": "Terminal",
+  "wrapThemeAurora": "Aurora",
+  "wrapNext": "Next",
+  "wrapShareStory": "Share this story",
+  "wrapSetupTime": "Music filled a lot of your {month}",
+  "@wrapSetupTime": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "wrapSetupTimeSub": "We kept count.",
+  "wrapSetupSong": "One song kept coming back",
+  "wrapSetupSongSub": "Guess which?",
+  "wrapSetupArtist": "And one artist stood out",
+  "wrapSetupArtistSub": "You already know who.",
+  "wrapQuizRight": "You got it.",
+  "wrapQuizWrong": "Not quite.",
+  "wrapSetupAge": "How old is your taste in music?",
+  "wrapSetupAgeSub": "Take a guess.",
+  "wrapQuizYears": "{age} years",
+  "@wrapQuizYears": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
   "wrapNewThisMonth": "New this month",
   "wrapYearlyKicker": "Your yearly Wrap",
   "wrapNewThisYear": "New this year",

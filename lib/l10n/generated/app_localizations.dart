@@ -7491,6 +7491,90 @@ abstract class AppLocalizations {
   /// **'Terminal'**
   String get wrapThemeTerminal;
 
+  /// No description provided for @wrapThemeAurora.
+  ///
+  /// In en, this message translates to:
+  /// **'Aurora'**
+  String get wrapThemeAurora;
+
+  /// No description provided for @wrapNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get wrapNext;
+
+  /// No description provided for @wrapShareStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this story'**
+  String get wrapShareStory;
+
+  /// No description provided for @wrapSetupTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Music filled a lot of your {month}'**
+  String wrapSetupTime(String month);
+
+  /// No description provided for @wrapSetupTimeSub.
+  ///
+  /// In en, this message translates to:
+  /// **'We kept count.'**
+  String get wrapSetupTimeSub;
+
+  /// No description provided for @wrapSetupSong.
+  ///
+  /// In en, this message translates to:
+  /// **'One song kept coming back'**
+  String get wrapSetupSong;
+
+  /// No description provided for @wrapSetupSongSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Guess which?'**
+  String get wrapSetupSongSub;
+
+  /// No description provided for @wrapSetupArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'And one artist stood out'**
+  String get wrapSetupArtist;
+
+  /// No description provided for @wrapSetupArtistSub.
+  ///
+  /// In en, this message translates to:
+  /// **'You already know who.'**
+  String get wrapSetupArtistSub;
+
+  /// No description provided for @wrapQuizRight.
+  ///
+  /// In en, this message translates to:
+  /// **'You got it.'**
+  String get wrapQuizRight;
+
+  /// No description provided for @wrapQuizWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Not quite.'**
+  String get wrapQuizWrong;
+
+  /// No description provided for @wrapSetupAge.
+  ///
+  /// In en, this message translates to:
+  /// **'How old is your taste in music?'**
+  String get wrapSetupAge;
+
+  /// No description provided for @wrapSetupAgeSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a guess.'**
+  String get wrapSetupAgeSub;
+
+  /// No description provided for @wrapQuizYears.
+  ///
+  /// In en, this message translates to:
+  /// **'{age} years'**
+  String wrapQuizYears(int age);
+
   /// No description provided for @wrapNewThisMonth.
   ///
   /// In en, this message translates to:

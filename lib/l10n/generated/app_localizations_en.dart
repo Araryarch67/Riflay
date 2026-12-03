@@ -4058,6 +4058,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wrapThemeTerminal => 'Terminal';
 
   @override
+  String get wrapThemeAurora => 'Aurora';
+
+  @override
+  String get wrapNext => 'Next';
+
+  @override
+  String get wrapShareStory => 'Share this story';
+
+  @override
+  String wrapSetupTime(String month) {
+    return 'Music filled a lot of your $month';
+  }
+
+  @override
+  String get wrapSetupTimeSub => 'We kept count.';
+
+  @override
+  String get wrapSetupSong => 'One song kept coming back';
+
+  @override
+  String get wrapSetupSongSub => 'Guess which?';
+
+  @override
+  String get wrapSetupArtist => 'And one artist stood out';
+
+  @override
+  String get wrapSetupArtistSub => 'You already know who.';
+
+  @override
+  String get wrapQuizRight => 'You got it.';
+
+  @override
+  String get wrapQuizWrong => 'Not quite.';
+
+  @override
+  String get wrapSetupAge => 'How old is your taste in music?';
+
+  @override
+  String get wrapSetupAgeSub => 'Take a guess.';
+
+  @override
+  String wrapQuizYears(int age) {
+    return '$age years';
+  }
+
+  @override
   String get wrapNewThisMonth => 'New this month';
 
   @override
