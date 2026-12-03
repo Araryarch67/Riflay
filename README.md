@@ -45,12 +45,25 @@ Smart Merge and bit-perfect playback on supported devices.
 |---|---|
 | ![Riflay hi-fi signal path and lossless audio details](docs/screenshots/signal-path.webp) | ![Riflay listening statistics](docs/screenshots/stats.webp) |
 | ![Riflay settings](docs/screenshots/settings.webp) | ![Riflay dynamic theme from the album cover](docs/screenshots/dynamic-theme.webp) |
+| ![Riflay theme and colour settings](docs/screenshots/appearance.webp) | ![Riflay smart playlists](docs/screenshots/smart-playlists.webp) |
+| ![Riflay sleep timer](docs/screenshots/sleep-timer.webp) | ![Riflay Listen together](docs/screenshots/listen-together.webp) |
+| ![Riflay Download as dialog, audio or video](docs/screenshots/download-as.webp) | ![Riflay on a tablet, light theme](docs/screenshots/tablet.webp) |
+| ![Riflay Orbit visualizer](docs/screenshots/visualizer-desktop-orbit.webp) | ![Riflay Petals visualizer](docs/screenshots/visualizer-desktop-petals.webp) |
+| ![Riflay compact player bar](docs/screenshots/desktop-bar-compact.webp) | ![Riflay minimal player bar](docs/screenshots/desktop-bar-minimal.webp) |
 
 <p>
   <img src="docs/screenshots/phone-home.webp" alt="Riflay on a phone: Home" width="200">
   <img src="docs/screenshots/phone.webp" alt="Riflay on a phone: the player" width="200">
   <img src="docs/screenshots/phone-library.webp" alt="Riflay on a phone: Library" width="200">
   <img src="docs/screenshots/phone-settings.webp" alt="Riflay on a phone: Settings" width="200">
+</p>
+
+<p>
+  <img src="docs/screenshots/phone-bar-dock.webp" alt="Riflay on a phone: Dock" width="200">
+  <img src="docs/screenshots/phone-bar-glass.webp" alt="Riflay on a phone: Glass" width="200">
+  <img src="docs/screenshots/phone-bar-capsule.webp" alt="Riflay on a phone: Capsule" width="200">
+  <img src="docs/screenshots/phone-bar-material.webp" alt="Riflay on a phone: Material" width="200">
+  <img src="docs/screenshots/visualizer-phone-orbit.webp" alt="Riflay on a phone: Orbit visualizer" width="200">
 </p>
 
 <sub>Songs, artists and covers in the screenshots are made up.</sub>
