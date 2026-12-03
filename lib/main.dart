@@ -550,7 +550,10 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
               disableAnimations: LayoutPrefs.effectiveMotion != Motion.full,
               textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(1) * _appearance.textScale),
             ),
-            child: TickerMode(enabled: _animate, child: child!),
+            child: TickerMode(
+              enabled: _animate,
+              child: ToastIsland(child: child!),
+            ),
           );
           // The title bar sits above every route (including full-screen ones like Now Playing).
           // Component opacity lives in the panel, card and menu colours ([AppColors]), so text,

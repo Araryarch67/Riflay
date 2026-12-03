@@ -1,13 +1,10 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../../services/layout_prefs.dart';
-import '../theme.dart';
 
 /// A toast that opens the page associated with its message.
 class LinkedToast extends SnackBar {
-  LinkedToast(String message, {super.key, required String label, required this.open})
+  LinkedToast(String message, {super.key, required String label, required this.open, this.icon})
     : super(
         content: Text(message),
         action: SnackBarAction(label: label, onPressed: open),
@@ -15,9 +12,10 @@ class LinkedToast extends SnackBar {
       );
 
   final VoidCallback open;
+  final IconData? icon;
 }
 
-/// Applies the app's glass surface to the existing ScaffoldMessenger queue and actions.
+/// The app's ScaffoldMessenger: every `showSnackBar` in the app lands here and is drawn by [ToastIsland].
 class GlassToastMessenger extends ScaffoldMessenger {
   const GlassToastMessenger({super.key, required super.child});
 
@@ -25,132 +23,253 @@ class GlassToastMessenger extends ScaffoldMessenger {
   ScaffoldMessengerState createState() => _GlassToastMessengerState();
 }
 
+/// Keeps the framework's queue, timers, accessibility timing and hide/remove/clear as they are; Scaffolds only get
+/// an empty stand-in, and the toast itself goes to the island. A new toast replaces the one on screen.
 class _GlassToastMessengerState extends ScaffoldMessengerState {
+  final _queue = <SnackBar>[];
+  Animation<double>? _animation;
+
+  /// The toast on screen and whether it is opening/open (false while it hides).
+  final island = ValueNotifier<(SnackBar?, bool)>((null, false));
+
+  void _sync([Object? _]) =>
+      island.value = (_queue.firstOrNull, _queue.isNotEmpty && (_animation?.status.isForwardOrCompleted ?? false));
+
   @override
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showSnackBar(
     SnackBar snackBar, {
     AnimationStyle? snackBarAnimationStyle,
   }) {
-    final mq = MediaQuery.maybeOf(context);
-    final screenH = mq?.size.height ?? 800.0;
-    final screenW = mq?.size.width ?? 400.0;
-    final topPad = mq?.padding.top ?? 0.0;
-    final bottomInset = mq?.viewInsets.bottom ?? 0.0;
-    // Float cleanly near the top of the window so toasts never cover bottom inputs,
-    // keyboards, or navigation bars, and stay visually consistent everywhere.
-    final availH = (screenH - bottomInset).clamp(240.0, screenH);
-    final bottomMargin = (availH - topPad - 108.0).clamp(16.0, availH - 72.0);
-    final sideMargin = screenW > 560 ? ((screenW - 460) / 2).clamp(16.0, 400.0) : 16.0;
-    return super.showSnackBar(
-      SnackBar(
-        content: _GlassToastFace(snackBar),
-        behavior: SnackBarBehavior.floating,
-        margin: EdgeInsets.fromLTRB(sideMargin, 0, sideMargin, bottomMargin),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        padding: EdgeInsets.zero,
-        duration: snackBar.duration,
-        persist: snackBar.persist,
-        showCloseIcon: false,
-        dismissDirection: DismissDirection.up,
-        hitTestBehavior: snackBar.hitTestBehavior,
-        onVisible: snackBar.onVisible,
-      ),
+    final replacing = _queue.isNotEmpty;
+    _queue.add(snackBar);
+    final controller = super.showSnackBar(
+      _StandIn(snackBar, (animation) {
+        if (identical(animation, _animation)) return;
+        _animation?.removeStatusListener(_sync);
+        _animation = animation..addStatusListener(_sync);
+      }),
       snackBarAnimationStyle: snackBarAnimationStyle,
     );
+    controller.closed.then((_) {
+      _queue.remove(snackBar);
+      if (mounted) _sync();
+    });
+    if (replacing) removeCurrentSnackBar();
+    _sync();
+    return controller;
+  }
+
+  @override
+  void dispose() {
+    _animation?.removeStatusListener(_sync);
+    island.dispose();
+    super.dispose();
   }
 }
 
-class _GlassToastFace extends StatelessWidget {
-  const _GlassToastFace(this.toast);
+/// What the Scaffold draws in place of the toast: nothing, but it carries the timing the messenger reads.
+class _StandIn extends SnackBar {
+  _StandIn(SnackBar toast, this.onAnimation)
+    : super(
+        content: const SizedBox.shrink(),
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.zero,
+        padding: EdgeInsets.zero,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        duration: toast.duration,
+        persist: toast.persist,
+        dismissDirection: DismissDirection.none,
+        onVisible: toast.onVisible,
+      );
 
-  final SnackBar toast;
+  final void Function(Animation<double>) onAnimation;
+
+  @override
+  SnackBar withAnimation(Animation<double> newAnimation, {Key? fallbackKey}) {
+    onAnimation(newAnimation);
+    return super.withAnimation(newAnimation, fallbackKey: fallbackKey);
+  }
+}
+
+/// A Dynamic Island-style pill hanging from the top centre of [child] (under the desktop title bar, below the
+/// status bar/notch on phones) that springs open with each toast and morphs from one message to the next.
+class ToastIsland extends StatefulWidget {
+  const ToastIsland({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<ToastIsland> createState() => _ToastIslandState();
+}
+
+class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStateMixin {
+  late final _open = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+    reverseDuration: const Duration(milliseconds: 220),
+  );
+  late final _grow = CurvedAnimation(parent: _open, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
+  _GlassToastMessengerState? _messenger;
+
+  /// Kept after the messenger lets go, so the pill still has words while it closes.
+  SnackBar? _toast;
+
+  bool get _still => !LayoutPrefs.moves || MediaQuery.disableAnimationsOf(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger is! _GlassToastMessengerState || identical(messenger, _messenger)) return;
+    _messenger?.island.removeListener(_sync);
+    _messenger = messenger..island.addListener(_sync);
+    _sync();
+  }
+
+  void _sync() {
+    if (!mounted) return;
+    final (toast, open) = _messenger!.island.value;
+    if (toast != null && !identical(toast, _toast)) setState(() => _toast = toast);
+    if (_still) {
+      _open.value = open ? 1 : 0;
+    } else if (open) {
+      _open.forward();
+    } else {
+      _open.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _messenger?.island.removeListener(_sync);
+    _grow.dispose();
+    _open.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final theme = Theme.of(context).snackBarTheme;
-    final radius = BorderRadius.circular(LayoutPrefs.radius(14));
-    final glass = !LayoutPrefs.lightweight;
-    // Over the cover's glass the panels are see-through, and a toast in their colour was too: there it is dark
-    // smoked glass with white words, whatever the theme, so it reads over any picture.
-    final smoked = AppColors.glass;
-    final shape = RoundedRectangleBorder(
-      borderRadius: radius,
-      side: BorderSide(color: smoked ? Colors.white.withValues(alpha: 0.14) : colors.border),
+    final top = MediaQuery.paddingOf(context).top + 8;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        Positioned(
+          top: top,
+          left: 12,
+          right: 12,
+          child: AnimatedBuilder(
+            animation: _open,
+            builder: (context, face) => _open.isDismissed || _toast == null
+                ? const SizedBox.shrink()
+                : Align(alignment: Alignment.topCenter, child: face),
+            child: _pill(context),
+          ),
+        ),
+      ],
     );
-    final action = toast.action;
-    final linked = toast is LinkedToast ? toast as LinkedToast : null;
-    final content = Material(
-      color: smoked
-          ? Colors.black.withValues(alpha: glass ? .62 : .88)
-          : colors.elevated.withValues(alpha: glass ? .82 : .96),
-      shape: shape,
-      child: InkWell(
-        onTap: linked == null
-            ? null
-            : () {
-                ScaffoldMessenger.of(context).hideCurrentSnackBar(reason: SnackBarClosedReason.action);
-                linked.open();
-              },
-        borderRadius: radius,
-        child: Padding(
-          padding: toast.padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final text = Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: smoked
-                    ? DefaultTextStyle.merge(
-                        style: const TextStyle(color: Colors.white),
-                        child: IconTheme.merge(
-                          data: const IconThemeData(color: Colors.white),
-                          child: toast.content,
-                        ),
-                      )
-                    : toast.content,
-              );
-              final buttons = [
-                ?action,
-                if (toast.showCloseIcon ?? theme.showCloseIcon ?? false)
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    color: smoked ? Colors.white70 : toast.closeIconColor ?? theme.closeIconColor,
-                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                    onPressed: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
-                  ),
-              ];
-              if (buttons.isEmpty) return text;
-              if (box.maxWidth < 290 || MediaQuery.textScalerOf(context).scale(14) > 18) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    text,
-                    Wrap(alignment: WrapAlignment.end, children: buttons),
-                  ],
-                );
-              }
-              return Row(
-                children: [
-                  Expanded(child: text),
-                  const SizedBox(width: 8),
-                  ...buttons,
-                ],
-              );
-            },
+  }
+
+  Widget _pill(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    // Dark whatever the theme, like the hardware it borrows from, tinted with the app's accent.
+    final fill = Color.alphaBlend(scheme.primary.withValues(alpha: .16), const Color(0xF20B0B0F));
+    final tint = Color.lerp(scheme.primary, Colors.white, .45)!;
+    final radius = BorderRadius.circular(LayoutPrefs.radius(24));
+    final move = _still ? Duration.zero : const Duration(milliseconds: 280);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 460),
+      child: AnimatedBuilder(
+        animation: _grow,
+        builder: (context, face) {
+          final t = _grow.value;
+          return Material(
+            color: fill,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            elevation: 6 * t.clamp(0.0, 1.0),
+            shadowColor: Colors.black,
+            child: Align(
+              alignment: Alignment.topCenter,
+              // easeOutBack overshoots past 1: the pill bulges a little before settling, like a spring.
+              widthFactor: (0.3 + 0.7 * t).clamp(0.3, 1.2),
+              heightFactor: t.clamp(0.0, 1.2),
+              child: Opacity(opacity: ((t - 0.35) / 0.65).clamp(0.0, 1.0), child: face),
+            ),
+          );
+        },
+        child: AnimatedSize(
+          duration: move,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: move,
+            layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
+            child: KeyedSubtree(key: ObjectKey(_toast), child: _face(context, tint)),
           ),
         ),
       ),
     );
-    return ClipRRect(
-      borderRadius: radius,
-      child: glass
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: smoked ? 20 : 14, sigmaY: smoked ? 20 : 14),
-              child: content,
-            )
-          : content,
+  }
+
+  Widget _face(BuildContext context, Color tint) {
+    final toast = _toast;
+    if (toast == null) return const SizedBox.shrink();
+    final messenger = ScaffoldMessenger.of(context);
+    final linked = toast is LinkedToast ? toast : null;
+    final theme = Theme.of(context);
+    final buttons = [
+      ?toast.action,
+      if (toast.showCloseIcon ?? theme.snackBarTheme.showCloseIcon ?? false)
+        IconButton(
+          icon: const Icon(Icons.close_rounded),
+          color: Colors.white70,
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          onPressed: () => messenger.hideCurrentSnackBar(),
+        ),
+    ];
+    return Theme(
+      data: theme.copyWith(snackBarTheme: theme.snackBarTheme.copyWith(actionTextColor: tint)),
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        child: GestureDetector(
+          onVerticalDragEnd: (d) {
+            if ((d.primaryVelocity ?? 0) < -100) messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.swipe);
+          },
+          child: InkWell(
+            onTap: linked == null
+                ? null
+                : () {
+                    messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.action);
+                    linked.open();
+                  },
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(linked?.icon == null ? 18 : 14, 6, buttons.isEmpty ? 18 : 6, 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (linked?.icon case final icon?) ...[Icon(icon, size: 20, color: tint), const SizedBox(width: 10)],
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: DefaultTextStyle.merge(
+                        style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
+                        child: IconTheme.merge(
+                          data: const IconThemeData(color: Colors.white),
+                          child: toast.content,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (buttons.isNotEmpty) ...[const SizedBox(width: 4), ...buttons],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

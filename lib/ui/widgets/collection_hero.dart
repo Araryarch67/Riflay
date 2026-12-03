@@ -173,9 +173,14 @@ class CollectionHero extends StatelessWidget {
                         onTap: () {
                           c.addToQueue(tracks);
                           final shell = ShellScope.of(context);
-                          ScaffoldMessenger.of(
-                            context,
-                          ).showSnackBar(LinkedToast(tr.toastAddedToQueue, label: tr.openQueue, open: shell.openQueue));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            LinkedToast(
+                              tr.toastAddedToQueue,
+                              label: tr.openQueue,
+                              open: shell.openQueue,
+                              icon: Icons.queue_music_rounded,
+                            ),
+                          );
                         },
                       ),
                     if ((collection.kind == CollectionKind.remote ||

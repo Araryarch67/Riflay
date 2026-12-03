@@ -178,7 +178,12 @@ class _TrackSelectionBarState extends State<TrackSelectionBar> {
                         messenger.showSnackBar(
                           shell == null
                               ? SnackBar(content: Text(tr.toastAddedToQueue))
-                              : LinkedToast(tr.toastAddedToQueue, label: tr.openQueue, open: shell.openQueue),
+                              : LinkedToast(
+                                  tr.toastAddedToQueue,
+                                  label: tr.openQueue,
+                                  open: shell.openQueue,
+                                  icon: Icons.queue_music_rounded,
+                                ),
                         );
                       },
                       icon: const Icon(Icons.queue_music_rounded),
