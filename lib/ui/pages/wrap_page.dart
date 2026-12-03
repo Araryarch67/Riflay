@@ -763,15 +763,51 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
                     ),
                   ],
                 );
-                // One tree either way: moving the story between two would attach its PageController twice.
-                return Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: fill ? 0 : 16),
-                    child: AspectRatio(
-                      aspectRatio: fill ? box.maxWidth / box.maxHeight : 9 / 16,
-                      child: ClipRRect(borderRadius: BorderRadius.circular(fill ? 0 : 18), child: stage),
+                // A wide window: the card's own light, blurred, fills the room round it, and big arrows beside it
+                // step through (pointing the way the next card comes).
+                final cardWidth = (box.maxHeight - 32) * 9 / 16;
+                final side = (box.maxWidth - cardWidth) / 2;
+                Widget step(int to, bool forward) {
+                  final across = to >= 0 && to < _cards.length && _chapterOf[to] == _chapter;
+                  return _RoundButton(
+                    tooltip: forward ? tr.next : tr.previous,
+                    icon: forward
+                        ? (across ? Icons.arrow_forward_rounded : Icons.arrow_downward_rounded)
+                        : (across ? Icons.arrow_back_rounded : Icons.arrow_upward_rounded),
+                    onTap: () => _go(to),
+                  );
+                }
+
+                // One tree either way (placeholders, not missing children): moving the story to another place in
+                // the tree would attach its PageController twice.
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (fill)
+                      const SizedBox.shrink()
+                    else
+                      _Ambient(
+                        look: WrapLook.of(_theme, accent: accent, index: _index),
+                        index: _index,
+                      ),
+                    Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: fill ? 0 : 16),
+                        child: AspectRatio(
+                          aspectRatio: fill ? box.maxWidth / box.maxHeight : 9 / 16,
+                          child: ClipRRect(borderRadius: BorderRadius.circular(fill ? 0 : 18), child: stage),
+                        ),
+                      ),
                     ),
-                  ),
+                    if (fill || side < 96 || _index == 0)
+                      const SizedBox.shrink()
+                    else
+                      Positioned(left: side - 80, top: box.maxHeight / 2 - 24, child: step(_index - 1, false)),
+                    if (fill || side < 96 || _index == _cards.length - 1)
+                      const SizedBox.shrink()
+                    else
+                      Positioned(right: side - 80, top: box.maxHeight / 2 - 24, child: step(_index + 1, true)),
+                  ],
                 );
               },
             ),
@@ -1031,6 +1067,33 @@ class _Backdrop extends CustomPainter {
 
   @override
   bool shouldRepaint(_Backdrop old) => old.base != base || old.glow != glow || old.seed != seed;
+}
+
+/// Round a story shown on a wide window: [look]'s background for card [index], blurred far out and dimmed, so
+/// the room takes the card's colours. Crossfades as the card changes; drawn once per card, not per frame.
+class _Ambient extends StatelessWidget {
+  const _Ambient({required this.look, required this.index});
+
+  final WrapLook look;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 700),
+    child: KeyedSubtree(
+      key: ValueKey((index, look.theme)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 70, sigmaY: 70, tileMode: TileMode.decal),
+            child: CustomPaint(painter: WrapBackdrop(look, seed: index)),
+          ),
+          ColoredBox(color: Colors.black.withValues(alpha: 0.45)),
+        ],
+      ),
+    ),
+  );
 }
 
 /// A dark round button over the story.
