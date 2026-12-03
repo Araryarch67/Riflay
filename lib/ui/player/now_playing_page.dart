@@ -433,6 +433,7 @@ class NowPlayingPage extends StatelessWidget {
                               final switchRow = showsVideo && VideoMode.native && LayoutPrefs.instance.showVideoSwitch
                                   ? nativeVideoSwitchRow
                                   : 0.0;
+                              final volumeRowH = LayoutPrefs.instance.showVolumeRow ? playerVolumeRowHeight : 0.0;
                               final art =
                                   (largeCover
                                       ? math.min(
@@ -443,7 +444,7 @@ class NowPlayingPage extends StatelessWidget {
                                                   : showBadge
                                                   ? 344
                                                   : 328) -
-                                              playerVolumeRowHeight -
+                                              volumeRowH -
                                               stripHeight,
                                         )
                                       : math.min(
@@ -454,7 +455,7 @@ class NowPlayingPage extends StatelessWidget {
                                                   : showBadge
                                                   ? 380
                                                   : 364) -
-                                              playerVolumeRowHeight -
+                                              volumeRowH -
                                               stripHeight,
                                         )) -
                                   switchRow;
@@ -488,7 +489,7 @@ class NowPlayingPage extends StatelessWidget {
                                     const TransportControls(large: true),
                                     const SizedBox(height: 4),
                                     const _SecondaryRow(),
-                                    const PlayerVolumeRow(),
+                                    if (LayoutPrefs.instance.showVolumeRow) const PlayerVolumeRow(),
                                     const SizedBox(height: 8),
                                   ],
                                 ),

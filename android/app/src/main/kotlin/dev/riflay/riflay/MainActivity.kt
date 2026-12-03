@@ -70,8 +70,6 @@ class MainActivity : AudioServiceActivity() {
         DirectUsb.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         PowerControl(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AndroidOutput(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
-        // The player's volume slider is the phone's media volume (lib/services/system_volume.dart).
-        SystemVolume(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         AndroidVideoEncoder(flutterEngine.dartExecutor.binaryMessenger)
         HumSearchHost(this, flutterEngine.dartExecutor.binaryMessenger)
         // The process ends with the engine: mpv players left without Dart crash on their next event.

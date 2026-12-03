@@ -19,7 +19,6 @@ import '../platform/host.dart';
 import '../platform/network.dart';
 import 'ab_loop.dart';
 import 'audio_engine.dart';
-import 'system_volume.dart';
 import 'listen_together/listen_together.dart';
 import 'cast.dart';
 import 'crossfade.dart';
@@ -1426,34 +1425,14 @@ class PlayerController extends ChangeNotifier {
   /// halfway is only −6 dB, and all the audible change is crammed into the
   /// bottom of the slider. A cast device's volume is its own 0-100 scale,
   /// already shaped by the device.
-  double get volume => casting
-      ? (cast.volume ?? 0) / 100
-      : _phoneVolume
-      ? SystemVolume.instance.level.value
-      : _level.value;
+  double get volume => casting ? (cast.volume ?? 0) / 100 : _level.value;
 
-  /// What the slider shows: the phone's media volume in [_phoneVolume] mode, otherwise this device's level.
-  ValueListenable<double> get volumeLevel => _shown;
-  final _shown = ValueNotifier<double>(1);
-
-  /// This device's own level: the one every song plays at and the next launch starts from. Only [setVolume]
-  /// changes it, so just_audio's own volume (which its interruption handling doubles on Android once a
-  /// notification has ducked it) can't drift from the slider. Held at full while the phone's volume rules.
+  /// This device's [volume]: the one level the slider shows, every song plays
+  /// at and the next launch starts from. Only [setVolume] changes it, so
+  /// just_audio's own volume (which its interruption handling doubles on
+  /// Android once a notification has ducked it) can't drift from the slider.
+  ValueListenable<double> get volumeLevel => _level;
   final _level = ValueNotifier<double>(1);
-
-  /// On a phone the slider is the media volume, one control with the volume keys; the app's own gain stays at
-  /// full so the music isn't turned down twice. Not to a bit-perfect DAC (Android holds it at full volume: the
-  /// app's level is the only one there) nor while casting (the speaker has its own).
-  bool get _phoneVolume => SystemVolume.instance.available && !casting && !audio.bitPerfect && !audio.directUsbWanted;
-
-  void _syncShown() {
-    final phone = _phoneVolume;
-    if (phone && _level.value != 1) {
-      _level.value = 1;
-      _playAt(1).ignore();
-    }
-    _shown.value = phone ? SystemVolume.instance.level.value : _level.value;
-  }
 
   static double levelOfGain(double gain) => gain <= 0 ? 0 : math.pow(gain.clamp(0, 1), 1 / 3).toDouble();
   static double gainOfLevel(double level) => math.pow(level.clamp(0, 1), 3).toDouble();
@@ -1463,7 +1442,6 @@ class PlayerController extends ChangeNotifier {
   Future<void> setVolume(double v) {
     v = v.clamp(0, 1);
     if (casting) return cast.setVolume((v * 100).round());
-    if (_phoneVolume) return SystemVolume.instance.set(v);
     _pauseFadeGen++;
     _fadingOut = false;
     _level.value = v;
@@ -2250,13 +2228,6 @@ class PlayerController extends ChangeNotifier {
     unawaited(LyricsService.loadBetterLyricsKey());
     audio.addListener(notifyListeners);
     audio.addListener(_followOutput);
-    // The slider's level: the phone's media volume or this device's own, whichever rules now.
-    _level.addListener(_syncShown);
-    SystemVolume.instance.level.addListener(_syncShown);
-    audio.addListener(_syncShown);
-    addListener(_syncShown); // casting starts and stops
-    unawaited(SystemVolume.instance.start().then((_) => _syncShown()));
-    _syncShown();
     // The output at start keeps the saved level, so moving to another one later has something to come back to.
     _followOutput();
     _dopWasActive = audio.dopActive;
@@ -4206,9 +4177,7 @@ class PlayerController extends ChangeNotifier {
     if (_recentsTimer != null) _storeRecents().ignore();
     _saveTimer?.cancel();
     if (_savePending) _save().ignore();
-    SystemVolume.instance.level.removeListener(_syncShown);
     _level.dispose();
-    _shown.dispose();
     super.dispose();
   }
 }
