@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../services/hum_search.dart';
 import '../../../services/ui_beat.dart';
 import '../../theme.dart';
+import '../../../services/language.dart' show tr;
 
 /// Opens the Humming & Sing-to-Search modal and returns the chosen search query (if any).
 Future<String?> showHumSearchSheet(BuildContext context) {
@@ -181,7 +182,7 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
         content: TextField(
           controller: ctrl,
           decoration: InputDecoration(
-            hintText: 'api.audd.io token',
+            hintText: tr.auddToken,
             helperText: id
                 ? 'Kosongkan untuk pakai kuota publik, atau isi token gratis dari audd.io.'
                 : 'Leave blank for public trial, or enter your free token from audd.io.',

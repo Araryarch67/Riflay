@@ -537,7 +537,7 @@ class _RemotePanelState extends State<_RemotePanel> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Audio output', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                      Text(tr.audioOutput, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
                       Text(
                         both
@@ -556,10 +556,10 @@ class _RemotePanelState extends State<_RemotePanel> {
                               icon: const Icon(Icons.computer_rounded, size: 18),
                               label: Text('$hostName only'),
                             ),
-                            const ButtonSegment(
+                            ButtonSegment(
                               value: true,
                               icon: Icon(Icons.devices_rounded, size: 18),
-                              label: Text('PC + This device'),
+                              label: Text(tr.connectPcAndThisDevice),
                             ),
                           ],
                           selected: {both},

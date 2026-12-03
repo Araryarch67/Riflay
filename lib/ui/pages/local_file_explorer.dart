@@ -490,7 +490,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                             valueListenable: c.autoScanning,
                             builder: (context, scanning, _) => IconButton(
                               visualDensity: VisualDensity.compact,
-                              tooltip: 'Auto scan',
+                              tooltip: tr.autoScan,
                               onPressed: scanning ? null : () => runLocalAutoScan(context, c),
                               icon: scanning
                                   ? const SizedBox.square(

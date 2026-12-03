@@ -270,11 +270,11 @@ extension on _DeviceSetupPageState {
                 listenable: Appearance.instance,
                 builder: (context, _) => SegmentedButton<ThemeBrightness>(
                   showSelectedIcon: false,
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: ThemeBrightness.dark,
                       icon: Icon(Icons.dark_mode_outlined, size: 18),
-                      label: Text('Dark'),
+                      label: Text(tr.modeDark),
                     ),
                     ButtonSegment(
                       value: ThemeBrightness.black,
@@ -284,7 +284,7 @@ extension on _DeviceSetupPageState {
                     ButtonSegment(
                       value: ThemeBrightness.light,
                       icon: Icon(Icons.light_mode_outlined, size: 18),
-                      label: Text('Light'),
+                      label: Text(tr.modeLight),
                     ),
                   ],
                   selected: {Appearance.instance.brightness},

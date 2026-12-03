@@ -181,31 +181,25 @@ class _QueuePageState extends State<QueuePage> {
                 ],
                 if (!guest && upNext.length > 1) ...[
                   PopupMenuButton<_QueueSortMode>(
-                    tooltip: 'Smart sort queue',
+                    tooltip: tr.smartSortQueue,
                     onSelected: (mode) => _smartSortQueue(context, c, upNext, mode),
-                    itemBuilder: (_) => const [
+                    itemBuilder: (_) => [
                       PopupMenuItem(
                         value: _QueueSortMode.energyUp,
-                        child: MenuRow(
-                          leading: Icon(Icons.trending_up_rounded),
-                          title: Text('Energy ramp up (Chill → Hype)'),
-                        ),
+                        child: MenuRow(leading: Icon(Icons.trending_up_rounded), title: Text(tr.sortEnergyUp)),
                       ),
                       PopupMenuItem(
                         value: _QueueSortMode.energyDown,
-                        child: MenuRow(
-                          leading: Icon(Icons.trending_down_rounded),
-                          title: Text('Wind down (Hype → Chill)'),
-                        ),
+                        child: MenuRow(leading: Icon(Icons.trending_down_rounded), title: Text(tr.sortWindDown)),
                       ),
                       PopupMenuDivider(),
                       PopupMenuItem(
                         value: _QueueSortMode.durationAsc,
-                        child: MenuRow(leading: Icon(Icons.timer_outlined), title: Text('Shortest first')),
+                        child: MenuRow(leading: Icon(Icons.timer_outlined), title: Text(tr.sortShortestFirst)),
                       ),
                       PopupMenuItem(
                         value: _QueueSortMode.durationDesc,
-                        child: MenuRow(leading: Icon(Icons.hourglass_bottom_rounded), title: Text('Longest first')),
+                        child: MenuRow(leading: Icon(Icons.hourglass_bottom_rounded), title: Text(tr.sortLongestFirst)),
                       ),
                       PopupMenuItem(
                         value: _QueueSortMode.artist,
@@ -218,7 +212,7 @@ class _QueuePageState extends State<QueuePage> {
                     ],
                     child: IgnorePointer(
                       child: IconButton.filledTonal(
-                        tooltip: 'Smart sort queue',
+                        tooltip: tr.smartSortQueue,
                         icon: const Icon(Icons.sort_rounded),
                         onPressed: () {},
                       ),
@@ -571,5 +565,5 @@ Future<void> _smartSortQueue(BuildContext context, PlayerController c, List<Trac
     _QueueSortMode.artist => 'Artist A–Z',
     _QueueSortMode.title => 'Title A–Z',
   };
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Queue sorted: $label')));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.queueSorted(label))));
 }

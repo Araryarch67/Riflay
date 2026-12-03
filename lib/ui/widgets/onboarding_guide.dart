@@ -11,6 +11,7 @@ import '../../services/layout_prefs.dart';
 import '../pages/settings_page.dart';
 import '../shell_scope.dart';
 import 'app_logo.dart';
+import '../../services/language.dart' show tr;
 
 /// Interactive first-launch welcome & basic customization guide.
 ///
@@ -151,7 +152,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
                             visualDensity: VisualDensity.compact,
                             foregroundColor: cs.onSurfaceVariant,
                           ),
-                          child: const Text('Lewati'),
+                          child: Text(tr.skip),
                         ),
                       ],
                     ),
@@ -200,16 +201,16 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
         const SizedBox(height: 20),
         _ChoiceCard(
           icon: Icons.auto_awesome_rounded,
-          title: 'Ya, baru pertama kali',
-          subtitle: 'Atur tema dasar & coba gestur hold / swipe (±20 detik)',
+          title: tr.onboardingFirstTime,
+          subtitle: tr.onboardingFirstTimeHint,
           primary: true,
           onTap: () => _go(1),
         ),
         const SizedBox(height: 10),
         _ChoiceCard(
           icon: Icons.history_rounded,
-          title: 'Sudah pernah pakai sebelumnya',
-          subtitle: 'Restore backup, login YouTube Music, atau langsung masuk',
+          title: tr.onboardingReturning,
+          subtitle: tr.onboardingReturningHint,
           onTap: () => _go(3),
         ),
       ],
@@ -292,13 +293,13 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
             const SizedBox(height: 20),
             Row(
               children: [
-                TextButton(onPressed: () => _go(0), child: const Text('Kembali')),
+                TextButton(onPressed: () => _go(0), child: Text(tr.back)),
                 const Spacer(),
                 FilledButton(
                   onPressed: () => _go(2),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [Text('Lanjut ke Gestur'), SizedBox(width: 6), Icon(Icons.arrow_forward_rounded, size: 18)],
+                    children: [Text(tr.onboardingToGestures), SizedBox(width: 6), Icon(Icons.arrow_forward_rounded, size: 18)],
                   ),
                 ),
               ],
@@ -385,7 +386,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
         _TipRow(
           icon: Icons.swipe_rounded,
           title: 'Geser Mini-Player & Bottom Bar',
-          subtitle: 'Geser mini-player ke atas untuk layar penuh, atau geser bottom bar untuk berpindah tab dengan mulus.',
+          subtitle: tr.onboardingGestureHint,
         ),
         const SizedBox(height: 8),
         _TipRow(
@@ -398,7 +399,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
         const SizedBox(height: 20),
         Row(
           children: [
-            TextButton(onPressed: () => _go(1), child: const Text('Kembali')),
+            TextButton(onPressed: () => _go(1), child: Text(tr.back)),
             const Spacer(),
             FilledButton(
               onPressed: _finish,
@@ -430,20 +431,20 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
         _ChoiceCard(
           icon: Icons.settings_backup_restore_rounded,
           title: 'Restore Backup',
-          subtitle: 'Pulihkan playlist, riwayat, dan semua pengaturan dari file backup',
+          subtitle: tr.onboardingRestoreHint,
           onTap: () => _openTopic(SettingsTopic.backup),
         ),
         const SizedBox(height: 10),
         _ChoiceCard(
           icon: Icons.person_outline_rounded,
           title: 'Login YouTube Music',
-          subtitle: 'Sinkronkan Liked Songs, playlist, dan rekomendasi pribadimu',
+          subtitle: tr.onboardingSyncHint,
           onTap: () => _openTopic(SettingsTopic.account),
         ),
         const SizedBox(height: 18),
         Row(
           children: [
-            TextButton(onPressed: () => _go(0), child: const Text('Kembali')),
+            TextButton(onPressed: () => _go(0), child: Text(tr.back)),
             const Spacer(),
             FilledButton(onPressed: _finish, child: const Text('Langsung Masuk')),
           ],

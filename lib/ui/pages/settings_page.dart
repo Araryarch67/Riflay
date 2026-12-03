@@ -355,8 +355,8 @@ class _SettingsPageState extends State<SettingsPage> {
       children: [
         if (_freshWrap() case final month?) ...[
           MascotSettingBanner(
-            title: 'Your ${month.name} Wrapped is here',
-            subtitle: 'Replay your month in music, story by story',
+            title: tr.wrapReadyTitle(month.name),
+            subtitle: tr.wrapReadySubtitle,
             badge: 'Wrapped',
             onTap: () => openWrap(context, WrapPage(month: month)),
           ),
@@ -548,7 +548,7 @@ class _SettingsGroups extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SuggestedSettingsCard(
-              heading: 'Suggested settings',
+              heading: tr.suggestedSettings,
               items: [
                 SuggestedSettingItem(
                   title: SettingsTopic.nowPlaying.label,
@@ -810,7 +810,7 @@ class SettingsGroupPage extends StatelessWidget {
                         if (AudioEngine.supported || AudioEngine.webEffects)
                           VisualSettingCard(
                             title: tr.equalizer,
-                            subtitle: '10-band parametric EQ & preamp',
+                            subtitle: tr.peqSubtitle,
                             status: audio.eqEnabled
                                 ? '${eqPresetLabel(audio.eqPreset)} · ${audio.preamp.toStringAsFixed(1)} dB'
                                 : 'Off',
@@ -960,7 +960,7 @@ class SettingsGroupPage extends StatelessWidget {
                   ),
                 if (hasBeta)
                   SettingsSection(
-                    title: 'Experimental',
+                    title: tr.experimental,
                     icon: Icons.science_rounded,
                     child: VisualSettingGroup(
                       children: [
@@ -1781,7 +1781,7 @@ class _StartupSectionState extends State<_StartupSection> {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 10),
-          child: Text('Startup', style: settingsHeading(context)),
+          child: Text(tr.startup, style: settingsHeading(context)),
         ),
         SettingsCard(
           children: [
@@ -1789,7 +1789,7 @@ class _StartupSectionState extends State<_StartupSection> {
               valueListenable: LaunchAtStartup.enabled,
               builder: (context, on, _) => SwitchListTile(
                 secondary: const SettingsIcon(Icons.power_settings_new_rounded),
-                title: const Text('Start on startup'),
+                title: Text(tr.startOnStartup),
                 subtitle: Text(
                   'Launch $appName automatically when you sign in to your computer',
                   style: settingsMuted(context),

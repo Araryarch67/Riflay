@@ -1707,7 +1707,7 @@ class _HifiModeState extends State<_HifiMode> {
                                 _DspPill(label: audio.eqEnabled ? 'EQ Active' : 'EQ Bypass', active: audio.eqEnabled, color: hiColor),
                                 if (path?.clipGuard ?? false) _DspPill(label: 'Clip Guard', active: true, color: hiColor),
                                 if (path?.leveling ?? false) _DspPill(label: 'ReplayGain', active: true, color: hiColor),
-                                if (path?.exclusive ?? false) _DspPill(label: 'Exclusive', active: true, color: Colors.greenAccent.shade400),
+                                if (path?.exclusive ?? false) _DspPill(label: tr.exclusive, active: true, color: Colors.greenAccent.shade400),
                                 for (final f in activeFilters.take(3)) _DspPill(label: f, active: true, color: hiColor),
                               ],
                             ),

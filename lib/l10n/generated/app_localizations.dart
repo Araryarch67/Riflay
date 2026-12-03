@@ -16628,6 +16628,510 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'zoom, scale, full screen, big screen, size, adaptive'**
   String get kwAutoScale;
+
+  /// No description provided for @cachedMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached music'**
+  String get cachedMusic;
+
+  /// No description provided for @playOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Play offline'**
+  String get playOffline;
+
+  /// No description provided for @onboardingReplayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay the basic look tutorial and the hold/swipe gestures'**
+  String get onboardingReplayHint;
+
+  /// No description provided for @abxRunAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Run another test'**
+  String get abxRunAnother;
+
+  /// No description provided for @grainTexture.
+  ///
+  /// In en, this message translates to:
+  /// **'Grain texture'**
+  String get grainTexture;
+
+  /// No description provided for @coverGlassRails.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover glass (Rails mode)'**
+  String get coverGlassRails;
+
+  /// No description provided for @decreaseFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease font size'**
+  String get decreaseFontSize;
+
+  /// No description provided for @increaseFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase font size'**
+  String get increaseFontSize;
+
+  /// No description provided for @tapTempo.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap tempo'**
+  String get tapTempo;
+
+  /// No description provided for @audioOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio output'**
+  String get audioOutput;
+
+  /// No description provided for @connectPcAndThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'PC + This device'**
+  String get connectPcAndThisDevice;
+
+  /// No description provided for @discoverySaveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {count}'**
+  String discoverySaveCount(int count);
+
+  /// No description provided for @discoverySaveAsPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {count} as playlist'**
+  String discoverySaveAsPlaylist(int count);
+
+  /// No description provided for @discoveryNewDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'New deck'**
+  String get discoveryNewDeck;
+
+  /// No description provided for @discoveryFamiliar.
+  ///
+  /// In en, this message translates to:
+  /// **'Familiar'**
+  String get discoveryFamiliar;
+
+  /// No description provided for @discoveryBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get discoveryBalanced;
+
+  /// No description provided for @discoveryExplore.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get discoveryExplore;
+
+  /// No description provided for @discoverySkipHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip (swipe left)'**
+  String get discoverySkipHint;
+
+  /// No description provided for @discoveryReplayChorus.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay chorus preview'**
+  String get discoveryReplayChorus;
+
+  /// No description provided for @discoveryLikeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Like (swipe right)'**
+  String get discoveryLikeHint;
+
+  /// No description provided for @autoScanChosenOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto scan only chosen folders'**
+  String get autoScanChosenOnly;
+
+  /// No description provided for @hideFolderRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide folder & remove from library'**
+  String get hideFolderRemove;
+
+  /// No description provided for @activeDaysCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active days'**
+  String activeDaysCount(int count);
+
+  /// No description provided for @heatmapLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get heatmapLess;
+
+  /// No description provided for @heatmapMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get heatmapMore;
+
+  /// No description provided for @gameEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get gameEnd;
+
+  /// No description provided for @listenTogetherEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The Listen Together session has ended.'**
+  String get listenTogetherEnded;
+
+  /// No description provided for @gameGuessTimePerStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Guess time per stage'**
+  String get gameGuessTimePerStage;
+
+  /// No description provided for @gameBackToRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to room'**
+  String get gameBackToRoom;
+
+  /// No description provided for @gameGuessHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a title or artist (↑/↓ to pick, Enter)...'**
+  String get gameGuessHint;
+
+  /// No description provided for @autoScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto scan'**
+  String get autoScan;
+
+  /// No description provided for @chordSheetMetronome.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord sheet & metronome'**
+  String get chordSheetMetronome;
+
+  /// No description provided for @learnVocab.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn vocab (tap to translate)'**
+  String get learnVocab;
+
+  /// No description provided for @vocabFlashcards.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocab flashcards'**
+  String get vocabFlashcards;
+
+  /// No description provided for @guitar.
+  ///
+  /// In en, this message translates to:
+  /// **'Guitar'**
+  String get guitar;
+
+  /// No description provided for @piano.
+  ///
+  /// In en, this message translates to:
+  /// **'Piano'**
+  String get piano;
+
+  /// No description provided for @flashcards.
+  ///
+  /// In en, this message translates to:
+  /// **'Flashcards'**
+  String get flashcards;
+
+  /// No description provided for @saveToFlashcards.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Flashcards'**
+  String get saveToFlashcards;
+
+  /// No description provided for @jioSaavnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search and stream from JioSaavn (up to 320 kbps AAC)'**
+  String get jioSaavnHint;
+
+  /// No description provided for @smartSortQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart sort queue'**
+  String get smartSortQueue;
+
+  /// No description provided for @sortEnergyUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Energy ramp up (Chill → Hype)'**
+  String get sortEnergyUp;
+
+  /// No description provided for @sortWindDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Wind down (Hype → Chill)'**
+  String get sortWindDown;
+
+  /// No description provided for @sortShortestFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortest first'**
+  String get sortShortestFirst;
+
+  /// No description provided for @sortLongestFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest first'**
+  String get sortLongestFirst;
+
+  /// No description provided for @queueSorted.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue sorted: {label}'**
+  String queueSorted(String label);
+
+  /// No description provided for @auddToken.
+  ///
+  /// In en, this message translates to:
+  /// **'api.audd.io token'**
+  String get auddToken;
+
+  /// No description provided for @wrapReadySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay your month in music, story by story'**
+  String get wrapReadySubtitle;
+
+  /// No description provided for @suggestedSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested settings'**
+  String get suggestedSettings;
+
+  /// No description provided for @peqSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'10-band parametric EQ & preamp'**
+  String get peqSubtitle;
+
+  /// No description provided for @experimental.
+  ///
+  /// In en, this message translates to:
+  /// **'Experimental'**
+  String get experimental;
+
+  /// No description provided for @startup.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup'**
+  String get startup;
+
+  /// No description provided for @startOnStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Start on startup'**
+  String get startOnStartup;
+
+  /// No description provided for @addCustomTagHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a custom tag (e.g. coding, rain)...'**
+  String get addCustomTagHint;
+
+  /// No description provided for @abxSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Test lossless vs lossy (MP3/AAC/Opus) with a p-value'**
+  String get abxSubtitle;
+
+  /// No description provided for @playAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Play again'**
+  String get playAgain;
+
+  /// No description provided for @wrapTopGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Your top genres'**
+  String get wrapTopGenres;
+
+  /// No description provided for @wrapListeningAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Your listening age'**
+  String get wrapListeningAge;
+
+  /// No description provided for @wrapAudioAura.
+  ///
+  /// In en, this message translates to:
+  /// **'Your audio aura'**
+  String get wrapAudioAura;
+
+  /// No description provided for @searchSongsOrArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Search songs or artists...'**
+  String get searchSongsOrArtists;
+
+  /// No description provided for @exclusive.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclusive'**
+  String get exclusive;
+
+  /// No description provided for @aboutThisMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'About this music'**
+  String get aboutThisMusic;
+
+  /// No description provided for @posterMp4Unsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'MP4 video export isn\'t supported on this platform.'**
+  String get posterMp4Unsupported;
+
+  /// No description provided for @posterMp4Failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make the MP4 video: {error}'**
+  String posterMp4Failed(String error);
+
+  /// No description provided for @posterAdjust.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust'**
+  String get posterAdjust;
+
+  /// No description provided for @posterLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get posterLive;
+
+  /// No description provided for @export.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get export;
+
+  /// No description provided for @zoomMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom mode'**
+  String get zoomMode;
+
+  /// No description provided for @posterRotateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate (double-tap to reset)'**
+  String get posterRotateHint;
+
+  /// No description provided for @posterTiltHint.
+  ///
+  /// In en, this message translates to:
+  /// **'3D tilt (drag X/Y, double-tap to reset)'**
+  String get posterTiltHint;
+
+  /// No description provided for @posterRemoveBacksound.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove background music'**
+  String get posterRemoveBacksound;
+
+  /// No description provided for @posterAudioClip.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio clip'**
+  String get posterAudioClip;
+
+  /// No description provided for @couldNotPostComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t post the comment: {error}'**
+  String couldNotPostComment(String error);
+
+  /// No description provided for @dislike.
+  ///
+  /// In en, this message translates to:
+  /// **'Dislike'**
+  String get dislike;
+
+  /// No description provided for @postComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Post comment'**
+  String get postComment;
+
+  /// No description provided for @skip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get skip;
+
+  /// No description provided for @onboardingFirstTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, it\'s my first time'**
+  String get onboardingFirstTime;
+
+  /// No description provided for @onboardingFirstTimeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a basic theme & try the hold / swipe gestures (±20 seconds)'**
+  String get onboardingFirstTimeHint;
+
+  /// No description provided for @onboardingReturning.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ve used it before'**
+  String get onboardingReturning;
+
+  /// No description provided for @onboardingReturningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a backup, sign in to YouTube Music, or go straight in'**
+  String get onboardingReturningHint;
+
+  /// No description provided for @onboardingToGestures.
+  ///
+  /// In en, this message translates to:
+  /// **'On to gestures'**
+  String get onboardingToGestures;
+
+  /// No description provided for @onboardingGestureHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe the mini player up for full screen, or swipe the bottom bar to glide between tabs.'**
+  String get onboardingGestureHint;
+
+  /// No description provided for @onboardingRestoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore playlists, history and every setting from a backup file'**
+  String get onboardingRestoreHint;
+
+  /// No description provided for @onboardingSyncHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync your Liked Songs, playlists and personal recommendations'**
+  String get onboardingSyncHint;
+
+  /// No description provided for @tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get tags;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

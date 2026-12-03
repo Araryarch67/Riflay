@@ -83,9 +83,9 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               _ => removeMyLyrics(context, widget.track),
             },
             itemBuilder: (_) => [
-              if (has && l.synced) const PopupMenuItem(value: 'chordSheet', child: Text('Chord sheet & metronome')),
-              if (has) const PopupMenuItem(value: 'vocab', child: Text('Learn vocab (tap to translate)')),
-              const PopupMenuItem(value: 'flashcards', child: Text('Vocab flashcards')),
+              if (has && l.synced) PopupMenuItem(value: 'chordSheet', child: Text(tr.chordSheetMetronome)),
+              if (has) PopupMenuItem(value: 'vocab', child: Text(tr.learnVocab)),
+              PopupMenuItem(value: 'flashcards', child: Text(tr.vocabFlashcards)),
               if (has) PopupMenuItem(value: 'copy', child: Text(tr.copyLyrics)),
               if (l.synced) PopupMenuItem(value: 'timing', child: Text(tr.adjustTiming)),
               if (Features.userLyrics) PopupMenuItem(value: 'use', child: Text(tr.useMyLyricsFile)),

@@ -580,7 +580,7 @@ class _ListeningHeatmapState extends State<_ListeningHeatmap> {
                 Expanded(
                   child: Text('Music Calendar', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 ),
-                Text('$activeDays active days', style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                Text(tr.activeDaysCount(activeDays), style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
               ],
             ),
             const SizedBox(height: 12),
@@ -657,7 +657,7 @@ class _ListeningHeatmapState extends State<_ListeningHeatmap> {
                   style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
                 const Spacer(),
-                Text('Less', style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10)),
+                Text(tr.heatmapLess, style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10)),
                 const SizedBox(width: 4),
                 for (final c in [
                   cs.surfaceContainerHighest,
@@ -673,7 +673,7 @@ class _ListeningHeatmapState extends State<_ListeningHeatmap> {
                     decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2.5)),
                   ),
                 const SizedBox(width: 4),
-                Text('More', style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10)),
+                Text(tr.heatmapMore, style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontSize: 10)),
               ],
             ),
             if (selected != null) ...[

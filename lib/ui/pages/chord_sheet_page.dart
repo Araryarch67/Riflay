@@ -8,6 +8,7 @@ import '../../services/chords.dart';
 import '../../services/lyrics.dart';
 import '../../services/player_controller.dart';
 import '../widgets/controls.dart';
+import '../../services/language.dart' show tr;
 
 /// Full-screen music-stand Chord Sheet with live Transpose/Capo, Auto-Scroll, and a BPM Metronome with Tap Tempo.
 class ChordSheetPage extends StatefulWidget {
@@ -174,12 +175,12 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Decrease font size',
+            tooltip: tr.decreaseFontSize,
             onPressed: _fontScale > 0.8 ? () => setState(() => _fontScale = (_fontScale - 0.1).clamp(0.8, 1.5)) : null,
             icon: const Icon(Icons.text_decrease_rounded),
           ),
           IconButton(
-            tooltip: 'Increase font size',
+            tooltip: tr.increaseFontSize,
             onPressed: _fontScale < 1.5 ? () => setState(() => _fontScale = (_fontScale + 0.1).clamp(0.8, 1.5)) : null,
             icon: const Icon(Icons.text_increase_rounded),
           ),
@@ -270,7 +271,7 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                           icon: Icon(_metronomeOn ? Icons.stop_rounded : Icons.av_timer_rounded, size: 18),
                           label: Text('$_bpm BPM'),
                         ),
-                        OutlinedButton(onPressed: _tapTempo, child: const Text('Tap tempo')),
+                        OutlinedButton(onPressed: _tapTempo, child: Text(tr.tapTempo)),
                         SizedBox(
                           width: 140,
                           child: Slider(

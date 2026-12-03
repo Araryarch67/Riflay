@@ -8994,4 +8994,268 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get kwAutoScale => 'ズーム, 拡大, 全画面, 大画面, サイズ';
+
+  @override
+  String get cachedMusic => 'キャッシュ済みの音楽';
+
+  @override
+  String get playOffline => 'オフラインで再生';
+
+  @override
+  String get onboardingReplayHint => '基本の見た目と長押し／スワイプ操作のチュートリアルをもう一度見る';
+
+  @override
+  String get abxRunAnother => 'もう一度テストする';
+
+  @override
+  String get grainTexture => 'グレインテクスチャ';
+
+  @override
+  String get coverGlassRails => 'カバーガラス（Railsモード）';
+
+  @override
+  String get decreaseFontSize => '文字を小さく';
+
+  @override
+  String get increaseFontSize => '文字を大きく';
+
+  @override
+  String get tapTempo => 'タップテンポ';
+
+  @override
+  String get audioOutput => 'オーディオ出力';
+
+  @override
+  String get connectPcAndThisDevice => 'PC＋このデバイス';
+
+  @override
+  String discoverySaveCount(int count) {
+    return '$count曲を保存';
+  }
+
+  @override
+  String discoverySaveAsPlaylist(int count) {
+    return '$count曲をプレイリストとして保存';
+  }
+
+  @override
+  String get discoveryNewDeck => '新しいデッキ';
+
+  @override
+  String get discoveryFamiliar => 'おなじみ';
+
+  @override
+  String get discoveryBalanced => 'バランス';
+
+  @override
+  String get discoveryExplore => '探索';
+
+  @override
+  String get discoverySkipHint => 'スキップ（左にスワイプ）';
+
+  @override
+  String get discoveryReplayChorus => 'サビのプレビューをもう一度';
+
+  @override
+  String get discoveryLikeHint => 'いいね（右にスワイプ）';
+
+  @override
+  String get autoScanChosenOnly => '選んだフォルダだけを自動スキャン';
+
+  @override
+  String get hideFolderRemove => 'フォルダを隠してライブラリから削除';
+
+  @override
+  String activeDaysCount(int count) {
+    return 'アクティブな日 $count日';
+  }
+
+  @override
+  String get heatmapLess => '少';
+
+  @override
+  String get heatmapMore => '多';
+
+  @override
+  String get gameEnd => '終了';
+
+  @override
+  String get listenTogetherEnded => 'Listen Together のセッションは終了しました。';
+
+  @override
+  String get gameGuessTimePerStage => 'ステージごとの回答時間';
+
+  @override
+  String get gameBackToRoom => 'ルームに戻る';
+
+  @override
+  String get gameGuessHint => '曲名かアーティスト名を入力（↑/↓で選択、Enter）…';
+
+  @override
+  String get autoScan => '自動スキャン';
+
+  @override
+  String get chordSheetMetronome => 'コード譜とメトロノーム';
+
+  @override
+  String get learnVocab => '単語を学ぶ（タップで翻訳）';
+
+  @override
+  String get vocabFlashcards => '単語フラッシュカード';
+
+  @override
+  String get guitar => 'ギター';
+
+  @override
+  String get piano => 'ピアノ';
+
+  @override
+  String get flashcards => 'フラッシュカード';
+
+  @override
+  String get saveToFlashcards => 'フラッシュカードに保存';
+
+  @override
+  String get jioSaavnHint => 'JioSaavn で検索・ストリーミング（最大 320 kbps AAC）';
+
+  @override
+  String get smartSortQueue => 'キューをスマートに並べ替え';
+
+  @override
+  String get sortEnergyUp => 'だんだん盛り上げる（Chill → Hype）';
+
+  @override
+  String get sortWindDown => 'だんだん落ち着く（Hype → Chill）';
+
+  @override
+  String get sortShortestFirst => '短い順';
+
+  @override
+  String get sortLongestFirst => '長い順';
+
+  @override
+  String queueSorted(String label) {
+    return 'キューを並べ替えました：$label';
+  }
+
+  @override
+  String get auddToken => 'api.audd.io トークン';
+
+  @override
+  String get wrapReadySubtitle => '1か月の音楽をストーリーで振り返ろう';
+
+  @override
+  String get suggestedSettings => 'おすすめの設定';
+
+  @override
+  String get peqSubtitle => '10バンドのパラメトリックEQとプリアンプ';
+
+  @override
+  String get experimental => '実験的';
+
+  @override
+  String get startup => 'スタートアップ';
+
+  @override
+  String get startOnStartup => 'パソコンの起動時に開始';
+
+  @override
+  String get addCustomTagHint => 'カスタムタグを追加（例：coding、雨）…';
+
+  @override
+  String get abxSubtitle => 'ロスレスとロッシー（MP3/AAC/Opus）を p 値で比べる';
+
+  @override
+  String get playAgain => 'もう一度再生';
+
+  @override
+  String get wrapTopGenres => 'あなたのトップジャンル';
+
+  @override
+  String get wrapListeningAge => 'あなたのリスニング年齢';
+
+  @override
+  String get wrapAudioAura => 'あなたのオーディオオーラ';
+
+  @override
+  String get searchSongsOrArtists => '曲やアーティストを検索…';
+
+  @override
+  String get exclusive => '排他';
+
+  @override
+  String get aboutThisMusic => 'この音楽について';
+
+  @override
+  String get posterMp4Unsupported => 'このプラットフォームでは MP4 動画の書き出しに対応していません。';
+
+  @override
+  String posterMp4Failed(String error) {
+    return 'MP4 動画を作成できませんでした：$error';
+  }
+
+  @override
+  String get posterAdjust => '調整';
+
+  @override
+  String get posterLive => 'ライブ';
+
+  @override
+  String get export => '書き出し';
+
+  @override
+  String get zoomMode => 'ズームモード';
+
+  @override
+  String get posterRotateHint => '回転（ダブルタップでリセット）';
+
+  @override
+  String get posterTiltHint => '3D チルト（X/Y にドラッグ、ダブルタップでリセット）';
+
+  @override
+  String get posterRemoveBacksound => 'BGM を削除';
+
+  @override
+  String get posterAudioClip => 'オーディオクリップ';
+
+  @override
+  String couldNotPostComment(String error) {
+    return 'コメントを投稿できませんでした：$error';
+  }
+
+  @override
+  String get dislike => 'よくないね';
+
+  @override
+  String get postComment => 'コメントを投稿';
+
+  @override
+  String get skip => 'スキップ';
+
+  @override
+  String get onboardingFirstTime => 'はい、初めてです';
+
+  @override
+  String get onboardingFirstTimeHint => '基本のテーマを決めて、長押し／スワイプ操作を試す（約20秒）';
+
+  @override
+  String get onboardingReturning => '前に使ったことがある';
+
+  @override
+  String get onboardingReturningHint => 'バックアップを復元、YouTube Music にログイン、またはそのまま始める';
+
+  @override
+  String get onboardingToGestures => 'ジェスチャーへ進む';
+
+  @override
+  String get onboardingGestureHint => 'ミニプレーヤーを上にスワイプで全画面、下のバーをスワイプでタブをなめらかに切り替え。';
+
+  @override
+  String get onboardingRestoreHint => 'バックアップファイルからプレイリスト、履歴、すべての設定を復元';
+
+  @override
+  String get onboardingSyncHint => '高く評価した曲、プレイリスト、あなた向けのおすすめを同期';
+
+  @override
+  String get tags => 'タグ';
 }

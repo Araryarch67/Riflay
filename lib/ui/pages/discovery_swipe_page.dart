@@ -10,6 +10,7 @@ import '../../services/recommendation_engine.dart';
 import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../ytmusic_edit.dart' show createPlaylist;
+import '../../services/language.dart' show tr;
 
 /// Tinder-style Material 3 Music Discovery Swipe: preview chorus, swipe right to like/save, swipe left to skip.
 class DiscoverySwipePage extends StatefulWidget {
@@ -200,7 +201,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
             child: FilledButton.tonalIcon(
               onPressed: () => createPlaylist(context, tracks: _liked),
               icon: const Icon(Icons.playlist_add_rounded, size: 18),
-              label: Text('Save ${_liked.length}'),
+              label: Text(tr.discoverySaveCount(_liked.length)),
             ),
           ),
         IconButton(
@@ -259,7 +260,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                     FilledButton.icon(
                                       onPressed: () => createPlaylist(context, tracks: _liked),
                                       icon: const Icon(Icons.playlist_add_rounded),
-                                      label: Text('Save ${_liked.length} as playlist'),
+                                      label: Text(tr.discoverySaveAsPlaylist(_liked.length)),
                                     ),
                                   FilledButton.tonalIcon(
                                     onPressed: () {
@@ -267,7 +268,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                       _loadDeck();
                                     },
                                     icon: const Icon(Icons.refresh_rounded),
-                                    label: const Text('New deck'),
+                                    label: Text(tr.discoveryNewDeck),
                                   ),
                                 ],
                               ),
@@ -285,10 +286,10 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                         children: [
                           SegmentedButton<DiscoveryMode>(
                             showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment(value: DiscoveryMode.familiar, label: Text('Familiar')),
-                              ButtonSegment(value: DiscoveryMode.balanced, label: Text('Balanced')),
-                              ButtonSegment(value: DiscoveryMode.explore, label: Text('Explore')),
+                            segments: [
+                              ButtonSegment(value: DiscoveryMode.familiar, label: Text(tr.discoveryFamiliar)),
+                              ButtonSegment(value: DiscoveryMode.balanced, label: Text(tr.discoveryBalanced)),
+                              ButtonSegment(value: DiscoveryMode.explore, label: Text(tr.discoveryExplore)),
                             ],
                             selected: {_mode},
                             onSelectionChanged: (s) {
@@ -454,19 +455,19 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                   backgroundColor: cs.errorContainer,
                                   foregroundColor: cs.onErrorContainer,
                                 ),
-                                tooltip: 'Skip (swipe left)',
+                                tooltip: tr.discoverySkipHint,
                                 onPressed: () => _advance(liked: false),
                                 icon: const Icon(Icons.close_rounded),
                               ),
                               const SizedBox(width: 14),
                               IconButton.filledTonal(
-                                tooltip: 'Replay chorus preview',
+                                tooltip: tr.discoveryReplayChorus,
                                 onPressed: _previewCurrent,
                                 icon: const Icon(Icons.replay_rounded),
                               ),
                               const SizedBox(width: 10),
                               IconButton.filledTonal(
-                                tooltip: 'Add to queue',
+                                tooltip: tr.addToQueue,
                                 onPressed: () {
                                   c.playNext([track]);
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -482,7 +483,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                               IconButton.filled(
                                 iconSize: 28,
                                 style: IconButton.styleFrom(minimumSize: const Size(56, 56)),
-                                tooltip: 'Like (swipe right)',
+                                tooltip: tr.discoveryLikeHint,
                                 onPressed: () => _advance(liked: true),
                                 icon: const Icon(Icons.favorite_rounded),
                               ),

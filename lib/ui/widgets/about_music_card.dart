@@ -8,6 +8,7 @@ import '../../services/recommendation_engine.dart';
 import '../../services/ytmusic_web.dart';
 import '../theme.dart';
 import 'frosted.dart';
+import '../../services/language.dart' show tr;
 
 /// Opens a Material You modal bottom sheet showing [AboutMusicCard] (views, release date,
 /// credits/description, Like/Dislike actions, and live YouTube Music comments) — ideal for mobile.
@@ -154,7 +155,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
       if (!mounted) return;
       setState(() => _postingComment = false);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('Could not post comment: $e')),
+        SnackBar(content: Text(tr.couldNotPostComment('$e'))),
       );
     }
   }
@@ -217,7 +218,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                       ),
                       _ActionPill(
                         icon: disliked ? Icons.thumb_down_rounded : Icons.thumb_down_outlined,
-                        label: 'Dislike',
+                        label: tr.dislike,
                         selected: disliked,
                         onTap: () {
                           final next = !disliked;
@@ -311,7 +312,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                         ),
                         const SizedBox(width: 6),
                         IconButton.filledTonal(
-                          tooltip: 'Post comment',
+                          tooltip: tr.postComment,
                           visualDensity: VisualDensity.compact,
                           onPressed: _postingComment ? null : _postComment,
                           icon: _postingComment

@@ -774,7 +774,7 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
               ListTile(
                 leading: const Icon(Icons.hearing_rounded),
                 title: const Text('Blind ABX Test'),
-                subtitle: Text('Test lossless vs lossy (MP3/AAC/Opus) with p-value', style: muted),
+                subtitle: Text(tr.abxSubtitle, style: muted),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => ShellScope.of(context).open(const AbxTestPage(), location: 'abx-test'),
               ),

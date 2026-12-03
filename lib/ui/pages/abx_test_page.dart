@@ -14,6 +14,7 @@ import '../../services/player_controller.dart';
 import '../shell_scope.dart';
 import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
+import '../../services/language.dart' show tr;
 
 enum _LossyTarget {
   mp3128('MP3 128 kbps', ['-c:a', 'libmp3lame', '-b:a', '128k'], 'mp3'),
@@ -429,7 +430,7 @@ class _AbxTestPageState extends State<AbxTestPage> {
                             child: TextButton.icon(
                               onPressed: _activeChoice != null ? _stopPlayback : null,
                               icon: const Icon(Icons.stop_rounded, size: 18),
-                              label: const Text('Pause'),
+                              label: Text(tr.pause),
                             ),
                           ),
                           const SizedBox(height: 14),
@@ -507,7 +508,7 @@ class _AbxTestPageState extends State<AbxTestPage> {
                                   _trial = 0;
                                 }),
                                 icon: const Icon(Icons.refresh_rounded),
-                                label: const Text('Run another test'),
+                                label: Text(tr.abxRunAnother),
                               ),
                             ],
                           ),

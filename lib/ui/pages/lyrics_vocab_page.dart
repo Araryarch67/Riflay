@@ -6,6 +6,7 @@ import '../../services/lyrics_translation.dart';
 import '../../services/vocab_store.dart';
 import '../shell_scope.dart';
 import '../widgets/page_scaffold.dart';
+import '../../services/language.dart' show tr;
 
 /// Material 3 sheet to pick any word from a song's lyrics, translate it on tap, and save it to Vocab Flashcards.
 Future<void> showLyricsVocabPicker(BuildContext context, Track track, Lyrics lyrics) async {
@@ -128,7 +129,7 @@ class _LyricsVocabPickerSheetState extends State<_LyricsVocabPickerSheet> {
                     ShellScope.of(context).open(const LyricsVocabPage(), location: 'vocab');
                   },
                   icon: const Icon(Icons.style_outlined, size: 18),
-                  label: const Text('Flashcards'),
+                  label: Text(tr.flashcards),
                 ),
               ],
             ),
@@ -198,7 +199,7 @@ class _LyricsVocabPickerSheetState extends State<_LyricsVocabPickerSheet> {
               child: FilledButton.icon(
                 onPressed: _save,
                 icon: const Icon(Icons.bookmark_add_rounded),
-                label: const Text('Save to Flashcards'),
+                label: Text(tr.saveToFlashcards),
               ),
             ),
           ],
@@ -387,7 +388,7 @@ class _LyricsVocabPageState extends State<LyricsVocabPage> {
                             ),
                             subtitle: Text('${card.meaning} • ${card.songTitle}'),
                             trailing: IconButton(
-                              tooltip: 'Delete',
+                              tooltip: tr.delete,
                               icon: const Icon(Icons.delete_outline_rounded, size: 20),
                               onPressed: () => VocabStore.instance.remove(card.id),
                             ),

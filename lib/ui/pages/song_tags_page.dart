@@ -7,6 +7,7 @@ import '../shell_scope.dart';
 import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/track_row.dart';
+import '../../services/language.dart' show tr;
 
 /// Opens a Material 3 bottom sheet to add/remove custom `#tags` on [track].
 Future<void> showSongTagsSheet(BuildContext context, Track track) async {
@@ -95,7 +96,7 @@ class _SongTagsSheetState extends State<_SongTagsSheet> {
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
-                        hintText: 'Add custom tag (e.g. coding, hujan)...',
+                        hintText: tr.addCustomTagHint,
                         prefixText: '# ',
                         filled: true,
                         fillColor: cs.surfaceContainerHigh,
@@ -108,7 +109,7 @@ class _SongTagsSheetState extends State<_SongTagsSheet> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton.tonal(onPressed: _submit, child: const Text('Add')),
+                  FilledButton.tonal(onPressed: _submit, child: Text(tr.add)),
                 ],
               ),
               const SizedBox(height: 14),
@@ -193,11 +194,11 @@ class _SongTagsPageState extends State<SongTagsPage> {
                           FilledButton.icon(
                             onPressed: () => c.playList(matches, 0, from: label),
                             icon: const Icon(Icons.play_arrow_rounded),
-                            label: const Text('Play'),
+                            label: Text(tr.play),
                           ),
                           const SizedBox(width: 8),
                           IconButton.filledTonal(
-                            tooltip: 'Shuffle',
+                            tooltip: tr.trayShuffle,
                             onPressed: () {
                               final shuffled = [...matches]..shuffle();
                               c.playList(shuffled, 0, from: label);
@@ -253,7 +254,7 @@ class _SongTagsPageState extends State<SongTagsPage> {
                           if (_selected.isNotEmpty)
                             ActionChip(
                               avatar: const Icon(Icons.clear_all_rounded, size: 18),
-                              label: const Text('Clear'),
+                              label: Text(tr.clear),
                               onPressed: () => setState(_selected.clear),
                             ),
                         ],

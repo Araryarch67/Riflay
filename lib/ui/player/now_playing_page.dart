@@ -724,7 +724,7 @@ class _SecondaryRow extends StatelessWidget {
         ),
         if (hasAbout)
           IconButton(
-            tooltip: 'About this music',
+            tooltip: tr.aboutThisMusic,
             color: AppColors.of(context).textPrimary,
             onPressed: () => showAboutMusicSheet(context, track),
             icon: const Icon(Icons.info_outline_rounded),

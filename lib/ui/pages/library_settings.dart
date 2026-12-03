@@ -130,7 +130,7 @@ class LibrarySettings extends StatelessWidget {
                   ),
                   SwitchListTile(
                     secondary: const Icon(Icons.radar_rounded),
-                    title: const Text('Auto scan only chosen folders'),
+                    title: Text(tr.autoScanChosenOnly),
                     subtitle: Text(
                       'Restrict Auto scan to the folders listed below instead of scanning the whole device',
                       style: muted,
@@ -160,7 +160,7 @@ class LibrarySettings extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            tooltip: 'Hide folder & remove from library',
+                            tooltip: tr.hideFolderRemove,
                             icon: const Icon(Icons.visibility_off_outlined),
                             onPressed: () => watch.hideFolder(dir),
                           ),
@@ -185,7 +185,7 @@ class LibrarySettings extends StatelessWidget {
                         title: Text(hidden, maxLines: 2, overflow: TextOverflow.ellipsis),
                         trailing: TextButton(
                           onPressed: () => watch.unhideFolder(hidden),
-                          child: const Text('Restore'),
+                          child: Text(tr.restore),
                         ),
                       ),
                   ],

@@ -714,7 +714,7 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
                                           ),
                                           const SizedBox(height: 6),
                                           _RoundButton(
-                                            tooltip: 'Play again',
+                                            tooltip: tr.playAgain,
                                             icon: Icons.replay_rounded,
                                             onTap: () => _go(0),
                                           ),
@@ -972,7 +972,7 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
       if (d.topGenres.isNotEmpty)
         [
           (c, _) => _Card(
-            kicker: 'Your top genres',
+            kicker: tr.wrapTopGenres,
             list: [
               for (final (i, g) in d.topGenres.take(5).indexed)
                 _Line(rank: i + 1, title: g.name, subtitle: '', trailing: '${(g.share * 100).round()}%'),
@@ -999,10 +999,10 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
             );
           }),
           (c, _) =>
-              _Card(kicker: 'Your listening age', headline: '${age.age}', body: age.tagline, center: true, count: true),
+              _Card(kicker: tr.wrapListeningAge, headline: '${age.age}', body: age.tagline, center: true, count: true),
         ],
       if (d.personality case final p?)
-        [(c, _) => _Card(kicker: 'Your audio aura', headline: p.title, body: p.subtitle, center: true)],
+        [(c, _) => _Card(kicker: tr.wrapAudioAura, headline: p.title, body: p.subtitle, center: true)],
       if (d.topAlbum case final album?)
         [
           (c, _) => _Card(

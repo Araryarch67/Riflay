@@ -8,6 +8,7 @@ import '../../services/layout_prefs.dart';
 import '../../services/listen_together/guess_game.dart';
 import '../../services/listen_together/listen_together.dart';
 import '../../services/listen_together/protocol.dart';
+import '../../services/language.dart' show tr;
 
 /// Entry card on [ListenTogetherPage] that opens the dedicated Music Quiz ("Tebak Lagu") page.
 class GuessGameEntry extends StatelessWidget {
@@ -340,12 +341,12 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                 TextButton.icon(
                   onPressed: () => session.stopGuessGame(),
                   icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                  label: const Text('Akhiri'),
+                  label: Text(tr.gameEnd),
                 ),
             ],
           ),
           body: !inSession
-              ? Center(child: Text('Sesi Listen Together sudah berakhir.', style: text.bodyLarge))
+              ? Center(child: Text(tr.listenTogetherEnded, style: text.bodyLarge))
               : SafeArea(
                   child: Column(
                     children: [
@@ -583,11 +584,11 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                   const SizedBox(height: 8),
                   SegmentedButton<int>(
                     showSelectedIcon: false,
-                    segments: const [
+                    segments: [
                       ButtonSegment(value: 50, label: Text('50')),
                       ButtonSegment(value: 150, label: Text('150')),
                       ButtonSegment(value: 300, label: Text('300')),
-                      ButtonSegment(value: 0, label: Text('Semua')),
+                      ButtonSegment(value: 0, label: Text(tr.all)),
                     ],
                     selected: {_selectedPoolLimit},
                     onSelectionChanged: (s) => setState(() => _selectedPoolLimit = s.first),
@@ -607,7 +608,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                     onSelectionChanged: (s) => setState(() => _selectedRounds = s.first),
                   ),
                   const SizedBox(height: 16),
-                  Text('Waktu Nebak per Tahap', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+                  Text(tr.gameGuessTimePerStage, style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
                   const SizedBox(height: 8),
                   SegmentedButton<int>(
                     showSelectedIcon: false,
@@ -990,7 +991,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => widget.session.stopGuessGame(),
-                  child: const Text('Kembali ke Room'),
+                  child: Text(tr.gameBackToRoom),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1320,8 +1321,8 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                             textInputAction: TextInputAction.send,
                             onChanged: _onGuessChanged,
                             onSubmitted: (_) => _sendGuess(activeIdx >= 0 ? recs[activeIdx].title : null),
-                            decoration: const InputDecoration(
-                              hintText: 'Ketik judul atau nama artis (↑/↓ pilih, Enter)...',
+                            decoration: InputDecoration(
+                              hintText: tr.gameGuessHint,
                               border: InputBorder.none,
                               isDense: true,
                               contentPadding: EdgeInsets.symmetric(vertical: 10),

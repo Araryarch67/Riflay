@@ -9255,4 +9255,269 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get kwAutoScale => 'zoom, scale, full screen, big screen, size, adaptive';
+
+  @override
+  String get cachedMusic => 'Cached music';
+
+  @override
+  String get playOffline => 'Play offline';
+
+  @override
+  String get onboardingReplayHint => 'Replay the basic look tutorial and the hold/swipe gestures';
+
+  @override
+  String get abxRunAnother => 'Run another test';
+
+  @override
+  String get grainTexture => 'Grain texture';
+
+  @override
+  String get coverGlassRails => 'Cover glass (Rails mode)';
+
+  @override
+  String get decreaseFontSize => 'Decrease font size';
+
+  @override
+  String get increaseFontSize => 'Increase font size';
+
+  @override
+  String get tapTempo => 'Tap tempo';
+
+  @override
+  String get audioOutput => 'Audio output';
+
+  @override
+  String get connectPcAndThisDevice => 'PC + This device';
+
+  @override
+  String discoverySaveCount(int count) {
+    return 'Save $count';
+  }
+
+  @override
+  String discoverySaveAsPlaylist(int count) {
+    return 'Save $count as playlist';
+  }
+
+  @override
+  String get discoveryNewDeck => 'New deck';
+
+  @override
+  String get discoveryFamiliar => 'Familiar';
+
+  @override
+  String get discoveryBalanced => 'Balanced';
+
+  @override
+  String get discoveryExplore => 'Explore';
+
+  @override
+  String get discoverySkipHint => 'Skip (swipe left)';
+
+  @override
+  String get discoveryReplayChorus => 'Replay chorus preview';
+
+  @override
+  String get discoveryLikeHint => 'Like (swipe right)';
+
+  @override
+  String get autoScanChosenOnly => 'Auto scan only chosen folders';
+
+  @override
+  String get hideFolderRemove => 'Hide folder & remove from library';
+
+  @override
+  String activeDaysCount(int count) {
+    return '$count active days';
+  }
+
+  @override
+  String get heatmapLess => 'Less';
+
+  @override
+  String get heatmapMore => 'More';
+
+  @override
+  String get gameEnd => 'End';
+
+  @override
+  String get listenTogetherEnded => 'The Listen Together session has ended.';
+
+  @override
+  String get gameGuessTimePerStage => 'Guess time per stage';
+
+  @override
+  String get gameBackToRoom => 'Back to room';
+
+  @override
+  String get gameGuessHint => 'Type a title or artist (↑/↓ to pick, Enter)...';
+
+  @override
+  String get autoScan => 'Auto scan';
+
+  @override
+  String get chordSheetMetronome => 'Chord sheet & metronome';
+
+  @override
+  String get learnVocab => 'Learn vocab (tap to translate)';
+
+  @override
+  String get vocabFlashcards => 'Vocab flashcards';
+
+  @override
+  String get guitar => 'Guitar';
+
+  @override
+  String get piano => 'Piano';
+
+  @override
+  String get flashcards => 'Flashcards';
+
+  @override
+  String get saveToFlashcards => 'Save to Flashcards';
+
+  @override
+  String get jioSaavnHint => 'Search and stream from JioSaavn (up to 320 kbps AAC)';
+
+  @override
+  String get smartSortQueue => 'Smart sort queue';
+
+  @override
+  String get sortEnergyUp => 'Energy ramp up (Chill → Hype)';
+
+  @override
+  String get sortWindDown => 'Wind down (Hype → Chill)';
+
+  @override
+  String get sortShortestFirst => 'Shortest first';
+
+  @override
+  String get sortLongestFirst => 'Longest first';
+
+  @override
+  String queueSorted(String label) {
+    return 'Queue sorted: $label';
+  }
+
+  @override
+  String get auddToken => 'api.audd.io token';
+
+  @override
+  String get wrapReadySubtitle => 'Replay your month in music, story by story';
+
+  @override
+  String get suggestedSettings => 'Suggested settings';
+
+  @override
+  String get peqSubtitle => '10-band parametric EQ & preamp';
+
+  @override
+  String get experimental => 'Experimental';
+
+  @override
+  String get startup => 'Startup';
+
+  @override
+  String get startOnStartup => 'Start on startup';
+
+  @override
+  String get addCustomTagHint => 'Add a custom tag (e.g. coding, rain)...';
+
+  @override
+  String get abxSubtitle => 'Test lossless vs lossy (MP3/AAC/Opus) with a p-value';
+
+  @override
+  String get playAgain => 'Play again';
+
+  @override
+  String get wrapTopGenres => 'Your top genres';
+
+  @override
+  String get wrapListeningAge => 'Your listening age';
+
+  @override
+  String get wrapAudioAura => 'Your audio aura';
+
+  @override
+  String get searchSongsOrArtists => 'Search songs or artists...';
+
+  @override
+  String get exclusive => 'Exclusive';
+
+  @override
+  String get aboutThisMusic => 'About this music';
+
+  @override
+  String get posterMp4Unsupported => 'MP4 video export isn\'t supported on this platform.';
+
+  @override
+  String posterMp4Failed(String error) {
+    return 'Couldn\'t make the MP4 video: $error';
+  }
+
+  @override
+  String get posterAdjust => 'Adjust';
+
+  @override
+  String get posterLive => 'Live';
+
+  @override
+  String get export => 'Export';
+
+  @override
+  String get zoomMode => 'Zoom mode';
+
+  @override
+  String get posterRotateHint => 'Rotate (double-tap to reset)';
+
+  @override
+  String get posterTiltHint => '3D tilt (drag X/Y, double-tap to reset)';
+
+  @override
+  String get posterRemoveBacksound => 'Remove background music';
+
+  @override
+  String get posterAudioClip => 'Audio clip';
+
+  @override
+  String couldNotPostComment(String error) {
+    return 'Couldn\'t post the comment: $error';
+  }
+
+  @override
+  String get dislike => 'Dislike';
+
+  @override
+  String get postComment => 'Post comment';
+
+  @override
+  String get skip => 'Skip';
+
+  @override
+  String get onboardingFirstTime => 'Yes, it\'s my first time';
+
+  @override
+  String get onboardingFirstTimeHint => 'Set a basic theme & try the hold / swipe gestures (±20 seconds)';
+
+  @override
+  String get onboardingReturning => 'I\'ve used it before';
+
+  @override
+  String get onboardingReturningHint => 'Restore a backup, sign in to YouTube Music, or go straight in';
+
+  @override
+  String get onboardingToGestures => 'On to gestures';
+
+  @override
+  String get onboardingGestureHint =>
+      'Swipe the mini player up for full screen, or swipe the bottom bar to glide between tabs.';
+
+  @override
+  String get onboardingRestoreHint => 'Restore playlists, history and every setting from a backup file';
+
+  @override
+  String get onboardingSyncHint => 'Sync your Liked Songs, playlists and personal recommendations';
+
+  @override
+  String get tags => 'Tags';
 }

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/media_session/browse_tree.dart';
 
-class _Lib implements BrowseLibrary {
+class _Lib extends BrowseLibrary {
   _Lib({this.playlists = const [], this.recent = const [], this.likedTracks = const []});
 
   @override

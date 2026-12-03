@@ -162,7 +162,7 @@ class AboutSettings extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.auto_awesome_outlined),
               title: const Text('Panduan & Kustomisasi Awal'),
-              subtitle: Text('Ulangi tutorial tampilan dasar dan gestur hold/swipe', style: muted),
+              subtitle: Text(tr.onboardingReplayHint, style: muted),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => OnboardingGuide.show(context),
             ),

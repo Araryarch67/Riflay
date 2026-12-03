@@ -594,7 +594,7 @@ class _DeckQuickSearchPanel extends StatelessWidget {
                           onChanged: onChanged,
                           style: TextStyle(color: cs.onSurface, fontSize: 14.5),
                           decoration: InputDecoration(
-                            hintText: 'Search songs or artists...',
+                            hintText: tr.searchSongsOrArtists,
                             hintStyle: TextStyle(color: cs.onSurfaceVariant),
                             prefixIcon: Icon(Icons.search_rounded, color: cs.primary, size: 20),
                             filled: true,
@@ -1021,7 +1021,7 @@ class _FloatingGlassPillDock extends StatelessWidget {
                       ),
                       if (!compactDock) ...[
                         IconButton(
-                          tooltip: 'Shuffle',
+                          tooltip: tr.trayShuffle,
                           visualDensity: VisualDensity.compact,
                           onPressed: c.toggleShuffle,
                           icon: Icon(

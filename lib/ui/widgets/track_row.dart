@@ -926,7 +926,7 @@ class TrackMenuButton extends StatelessWidget {
             ],
             PopupMenuItem(
               onTap: () => showSongTagsSheet(host, track),
-              child: const MenuRow(leading: Icon(Icons.label_outline_rounded), title: Text('Tags')),
+              child: MenuRow(leading: Icon(Icons.label_outline_rounded), title: Text(tr.tags)),
             ),
             if (secondary.isNotEmpty)
               PopupMenuItem(

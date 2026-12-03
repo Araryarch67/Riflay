@@ -1134,7 +1134,7 @@ void _showChordDiagramSheet(BuildContext context, String chordName) {
                   if (voicing != null)
                     Column(
                       children: [
-                        Text('Guitar', style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                        Text(tr.guitar, style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
                         const SizedBox(height: 8),
                         SizedBox(
                           width: 120,
@@ -1153,7 +1153,7 @@ void _showChordDiagramSheet(BuildContext context, String chordName) {
                   if (pitches.isNotEmpty)
                     Column(
                       children: [
-                        Text('Piano', style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                        Text(tr.piano, style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
                         const SizedBox(height: 8),
                         SizedBox(
                           width: 168,

@@ -9193,4 +9193,269 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get kwAutoScale => 'zoom, skala, layar penuh, layar besar, ukuran, adaptif';
+
+  @override
+  String get cachedMusic => 'Musik tersimpan';
+
+  @override
+  String get playOffline => 'Putar offline';
+
+  @override
+  String get onboardingReplayHint => 'Ulangi tutorial tampilan dasar dan gestur hold/swipe';
+
+  @override
+  String get abxRunAnother => 'Jalankan tes lagi';
+
+  @override
+  String get grainTexture => 'Tekstur grain';
+
+  @override
+  String get coverGlassRails => 'Kaca sampul (Mode Rails)';
+
+  @override
+  String get decreaseFontSize => 'Perkecil ukuran huruf';
+
+  @override
+  String get increaseFontSize => 'Perbesar ukuran huruf';
+
+  @override
+  String get tapTempo => 'Ketuk tempo';
+
+  @override
+  String get audioOutput => 'Keluaran audio';
+
+  @override
+  String get connectPcAndThisDevice => 'PC + Perangkat ini';
+
+  @override
+  String discoverySaveCount(int count) {
+    return 'Simpan $count';
+  }
+
+  @override
+  String discoverySaveAsPlaylist(int count) {
+    return 'Simpan $count sebagai playlist';
+  }
+
+  @override
+  String get discoveryNewDeck => 'Dek baru';
+
+  @override
+  String get discoveryFamiliar => 'Akrab';
+
+  @override
+  String get discoveryBalanced => 'Seimbang';
+
+  @override
+  String get discoveryExplore => 'Jelajahi';
+
+  @override
+  String get discoverySkipHint => 'Lewati (geser kiri)';
+
+  @override
+  String get discoveryReplayChorus => 'Putar ulang cuplikan reff';
+
+  @override
+  String get discoveryLikeHint => 'Suka (geser kanan)';
+
+  @override
+  String get autoScanChosenOnly => 'Pindai otomatis hanya folder terpilih';
+
+  @override
+  String get hideFolderRemove => 'Sembunyikan folder & hapus dari pustaka';
+
+  @override
+  String activeDaysCount(int count) {
+    return '$count hari aktif';
+  }
+
+  @override
+  String get heatmapLess => 'Sedikit';
+
+  @override
+  String get heatmapMore => 'Banyak';
+
+  @override
+  String get gameEnd => 'Akhiri';
+
+  @override
+  String get listenTogetherEnded => 'Sesi Listen Together sudah berakhir.';
+
+  @override
+  String get gameGuessTimePerStage => 'Waktu Nebak per Tahap';
+
+  @override
+  String get gameBackToRoom => 'Kembali ke Room';
+
+  @override
+  String get gameGuessHint => 'Ketik judul atau nama artis (↑/↓ pilih, Enter)...';
+
+  @override
+  String get autoScan => 'Pindai otomatis';
+
+  @override
+  String get chordSheetMetronome => 'Lembar chord & metronom';
+
+  @override
+  String get learnVocab => 'Belajar kosakata (ketuk untuk terjemahan)';
+
+  @override
+  String get vocabFlashcards => 'Flashcard kosakata';
+
+  @override
+  String get guitar => 'Gitar';
+
+  @override
+  String get piano => 'Piano';
+
+  @override
+  String get flashcards => 'Flashcard';
+
+  @override
+  String get saveToFlashcards => 'Simpan ke Flashcard';
+
+  @override
+  String get jioSaavnHint => 'Cari dan streaming dari JioSaavn (hingga 320 kbps AAC)';
+
+  @override
+  String get smartSortQueue => 'Urutkan antrean pintar';
+
+  @override
+  String get sortEnergyUp => 'Energi makin naik (Chill → Hype)';
+
+  @override
+  String get sortWindDown => 'Makin santai (Hype → Chill)';
+
+  @override
+  String get sortShortestFirst => 'Terpendek dulu';
+
+  @override
+  String get sortLongestFirst => 'Terpanjang dulu';
+
+  @override
+  String queueSorted(String label) {
+    return 'Antrean diurutkan: $label';
+  }
+
+  @override
+  String get auddToken => 'Token api.audd.io';
+
+  @override
+  String get wrapReadySubtitle => 'Putar ulang bulanmu dalam musik, cerita demi cerita';
+
+  @override
+  String get suggestedSettings => 'Pengaturan yang disarankan';
+
+  @override
+  String get peqSubtitle => 'EQ parametrik 10-band & preamp';
+
+  @override
+  String get experimental => 'Eksperimental';
+
+  @override
+  String get startup => 'Saat memulai';
+
+  @override
+  String get startOnStartup => 'Jalankan saat komputer menyala';
+
+  @override
+  String get addCustomTagHint => 'Tambah tag sendiri (mis. coding, hujan)...';
+
+  @override
+  String get abxSubtitle => 'Uji lossless vs lossy (MP3/AAC/Opus) dengan p-value';
+
+  @override
+  String get playAgain => 'Putar lagi';
+
+  @override
+  String get wrapTopGenres => 'Genre teratasmu';
+
+  @override
+  String get wrapListeningAge => 'Usia dengarmu';
+
+  @override
+  String get wrapAudioAura => 'Aura audiomu';
+
+  @override
+  String get searchSongsOrArtists => 'Cari lagu atau artis...';
+
+  @override
+  String get exclusive => 'Eksklusif';
+
+  @override
+  String get aboutThisMusic => 'Tentang musik ini';
+
+  @override
+  String get posterMp4Unsupported => 'Export video MP4 tidak didukung di platform ini.';
+
+  @override
+  String posterMp4Failed(String error) {
+    return 'Gagal membuat video MP4: $error';
+  }
+
+  @override
+  String get posterAdjust => 'Atur';
+
+  @override
+  String get posterLive => 'Live';
+
+  @override
+  String get export => 'Ekspor';
+
+  @override
+  String get zoomMode => 'Mode zoom';
+
+  @override
+  String get posterRotateHint => 'Putar (ketuk dua kali untuk reset)';
+
+  @override
+  String get posterTiltHint => 'Kemiringan 3D (geser X/Y, ketuk dua kali untuk reset)';
+
+  @override
+  String get posterRemoveBacksound => 'Hapus backsound';
+
+  @override
+  String get posterAudioClip => 'Potongan audio';
+
+  @override
+  String couldNotPostComment(String error) {
+    return 'Gagal mengirim komentar: $error';
+  }
+
+  @override
+  String get dislike => 'Tidak suka';
+
+  @override
+  String get postComment => 'Kirim komentar';
+
+  @override
+  String get skip => 'Lewati';
+
+  @override
+  String get onboardingFirstTime => 'Ya, baru pertama kali';
+
+  @override
+  String get onboardingFirstTimeHint => 'Atur tema dasar & coba gestur hold / swipe (±20 detik)';
+
+  @override
+  String get onboardingReturning => 'Sudah pernah pakai sebelumnya';
+
+  @override
+  String get onboardingReturningHint => 'Restore backup, login YouTube Music, atau langsung masuk';
+
+  @override
+  String get onboardingToGestures => 'Lanjut ke Gestur';
+
+  @override
+  String get onboardingGestureHint =>
+      'Geser mini-player ke atas untuk layar penuh, atau geser bottom bar untuk berpindah tab dengan mulus.';
+
+  @override
+  String get onboardingRestoreHint => 'Pulihkan playlist, riwayat, dan semua pengaturan dari file backup';
+
+  @override
+  String get onboardingSyncHint => 'Sinkronkan Liked Songs, playlist, dan rekomendasi pribadimu';
+
+  @override
+  String get tags => 'Tag';
 }

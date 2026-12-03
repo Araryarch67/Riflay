@@ -60,7 +60,7 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
               SwitchListTile(
                 secondary: const Icon(Icons.music_note_rounded),
                 title: Text(tr.sourceInSearch('JioSaavn')),
-                subtitle: Text('Search and stream from JioSaavn (up to 320 kbps AAC)', style: muted),
+                subtitle: Text(tr.jioSaavnHint, style: muted),
                 value: _sources.jiosaavn,
                 onChanged: _sources.setJiosaavn,
               ),

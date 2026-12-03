@@ -1959,8 +1959,8 @@ class PlayerController extends ChangeNotifier {
     return Collection(
       kind: CollectionKind.remote,
       id: 'cached-offline',
-      title: 'Cached music',
-      subtitle: '${tr.songsCount(tracks.length)}$mb • Play offline',
+      title: tr.cachedMusic,
+      subtitle: '${tr.songsCount(tracks.length)}$mb • ${tr.playOffline}',
       tracks: tracks,
     );
   }

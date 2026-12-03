@@ -77,6 +77,8 @@ class FakeLibrary implements SpotifyLibraryClient {
   final Map<String, List<SpotifyItem>> lists;
 
   @override
+  Future<({String? name, String? avatarUrl})> profileInfo() async => (name: 'Ana', avatarUrl: null);
+  @override
   Future<String?> profileName() async => 'Ana';
   @override
   Future<List<SpotifyItem>> playlists() async => lists['playlists'] ?? [];

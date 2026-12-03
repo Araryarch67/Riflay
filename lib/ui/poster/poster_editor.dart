@@ -929,7 +929,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     if (_items.isEmpty || _makingGif) return;
     final messenger = ScaffoldMessenger.of(context);
     if (!LyricVideo.supported) {
-      messenger.showSnackBar(const SnackBar(content: Text('Export video MP4 tidak didukung di platform ini.')));
+      messenger.showSnackBar(SnackBar(content: Text(tr.posterMp4Unsupported)));
       return;
     }
     if (_play.isAnimating) setState(_play.stop);
@@ -1038,7 +1038,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     } catch (e) {
       debugPrint('Poster MP4 export failed: $e');
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text('Gagal membuat video MP4: $e')));
+        messenger.showSnackBar(SnackBar(content: Text(tr.posterMp4Failed('$e'))));
       }
     } finally {
       if (!share && tempOut != null) {
@@ -1252,7 +1252,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                                   style: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
                                 ),
                               ),
-                              Text('Atur', style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700)),
+                              Text(tr.posterAdjust, style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700)),
                             ],
                           ),
                         ),
@@ -1343,7 +1343,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                   size: 16,
                   color: _livePoster ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
                 ),
-                label: const Text('Live'),
+                label: Text(tr.posterLive),
                 selectedColor: scheme.primaryContainer,
                 side: BorderSide(
                   color: _livePoster ? scheme.primary.withValues(alpha: 0.45) : scheme.outlineVariant,
@@ -1374,7 +1374,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.ios_share_rounded, size: 17),
-                label: const Text('Export'),
+                label: Text(tr.export),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                   minimumSize: const Size(0, 36),
@@ -1614,13 +1614,13 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                     children: [
                       if (_zoomMode) ...[
                         IconButton.filledTonal(
-                          tooltip: 'Zoom out',
+                          tooltip: tr.coverZoomOut,
                           onPressed: zoomed ? () => _stepZoom(0.75) : null,
                           icon: const Icon(Icons.zoom_out_rounded),
                         ),
                         const SizedBox(width: 6),
                         IconButton.filledTonal(
-                          tooltip: 'Zoom in',
+                          tooltip: tr.coverZoomIn,
                           onPressed: () => _stepZoom(1.35),
                           icon: const Icon(Icons.add_rounded),
                         ),
@@ -1636,13 +1636,13 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       ],
                       if (_zoomMode)
                         IconButton.filled(
-                          tooltip: 'Zoom mode',
+                          tooltip: tr.zoomMode,
                           onPressed: () => setState(() => _zoomMode = false),
                           icon: const Icon(Icons.zoom_in_rounded),
                         )
                       else
                         IconButton.filledTonal(
-                          tooltip: 'Zoom mode',
+                          tooltip: tr.zoomMode,
                           onPressed: () => setState(() {
                             _zoomMode = true;
                             _selected = null;
@@ -1673,7 +1673,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     destinations: [
       NavigationRailDestination(icon: const Icon(Icons.image_outlined), label: Text(tr.posterPhoto)),
       NavigationRailDestination(icon: const Icon(Icons.library_music_outlined), label: Text(tr.posterSongs)),
-      const NavigationRailDestination(icon: Icon(Icons.music_note_rounded), label: Text('Audio')),
+      NavigationRailDestination(icon: Icon(Icons.music_note_rounded), label: Text(tr.kindAudio)),
       NavigationRailDestination(icon: const Icon(Icons.auto_awesome_mosaic_outlined), label: Text(tr.posterLayout)),
       NavigationRailDestination(icon: const Icon(Icons.auto_awesome_outlined), label: Text(tr.posterDecor)),
       NavigationRailDestination(icon: const Icon(Icons.layers_outlined), label: Text(tr.posterLayers)),
@@ -2018,7 +2018,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 children: [
                   actionCircle(
                     icon: Icons.sync_rounded,
-                    tooltip: 'Rotate (double-tap to reset)',
+                    tooltip: tr.posterRotateHint,
                     onDoubleTap: () {
                       _remember();
                       setState(() => item.tilt = 0);
@@ -2046,7 +2046,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                   const SizedBox(width: 10),
                   actionCircle(
                     icon: Icons.threed_rotation_rounded,
-                    tooltip: '3D Tilt (drag X/Y, double-tap to reset)',
+                    tooltip: tr.posterTiltHint,
                     onDoubleTap: () {
                       _remember();
                       setState(() {
@@ -2510,7 +2510,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 if (track != null) ...[
                   const SizedBox(width: 4),
                   IconButton(
-                    tooltip: 'Hapus backsound',
+                    tooltip: tr.posterRemoveBacksound,
                     visualDensity: VisualDensity.compact,
                     onPressed: () => setState(() => _backsoundTrack = null),
                     icon: const Icon(Icons.close_rounded, size: 18),
@@ -2564,7 +2564,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           const SizedBox(height: 8),
           Row(
             children: [
-              Text('Potongan audio', style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+              Text(tr.posterAudioClip, style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
               const Spacer(),
               Text(
                 '${_mmss(_backsoundStart)} → ${_mmss(_backsoundStart + Duration(seconds: _videoDurationSec))}',
