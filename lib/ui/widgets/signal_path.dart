@@ -12,6 +12,7 @@ import '../../services/ui_beat.dart';
 import '../debug_switches.dart';
 import '../theme.dart';
 import '../../services/language.dart';
+import '../../services/layout_prefs.dart';
 import 'frosted.dart';
 
 /// Polls mpv for the live signal path while it's on screen, once a second while a song plays. Paused, nothing in
@@ -305,7 +306,10 @@ Future<void> showSignalPath(BuildContext context) async {
     showDragHandle: true,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => PlayerScope(controller: c, child: _SignalPathSheet(initialPath: path)),
+    builder: (_) => PlayerScope(
+      controller: c,
+      child: _SignalPathSheet(initialPath: path),
+    ),
   );
 }
 
@@ -690,17 +694,7 @@ class _Stage extends StatelessWidget {
         children: [
           SizedBox(
             width: 20,
-            child: Column(
-              children: [
-                const SizedBox(height: 4),
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-                ),
-                if (!last) Expanded(child: Container(width: 2, color: AppColors.hover)),
-              ],
-            ),
+            child: _FlowRail(dot: dot, last: last),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -720,4 +714,129 @@ class _Stage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A stage's dot and the line down to the next one, with light running down the line so the path reads as a
+/// signal flowing through it. Every rail runs on the same beat, so the segments join into one stream.
+class _FlowRail extends StatefulWidget {
+  const _FlowRail({required this.dot, required this.last});
+
+  final Color dot;
+  final bool last;
+
+  @override
+  State<_FlowRail> createState() => _FlowRailState();
+}
+
+class _FlowRailState extends State<_FlowRail> with SingleTickerProviderStateMixin {
+  late final _flow = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final moves = LayoutPrefs.moves && !MediaQuery.disableAnimationsOf(context);
+    if (moves && !_flow.isAnimating) {
+      // Started from the wall clock, so rails built at different moments still share one beat.
+      _flow.value = DateTime.now().millisecondsSinceEpoch % 1600 / 1600;
+      _flow.repeat();
+    } else if (!moves) {
+      _flow.value = 0;
+      _flow.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _flow.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _FlowRailPainter(
+      flow: _flow,
+      dot: widget.dot,
+      glow: AppColors.accent,
+      track: AppColors.hover,
+      last: widget.last,
+      moving: _flow.isAnimating,
+    ),
+  );
+}
+
+class _FlowRailPainter extends CustomPainter {
+  _FlowRailPainter({
+    required this.flow,
+    required this.dot,
+    required this.glow,
+    required this.track,
+    required this.last,
+    required this.moving,
+  }) : super(repaint: flow);
+
+  final Animation<double> flow;
+  final Color dot;
+  final Color glow;
+  final Color track;
+  final bool last;
+  final bool moving;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    const cy = 9.0;
+    const r = 5.0;
+    final t = flow.value;
+    final top = cy + r;
+    final length = size.height - top;
+
+    if (!last && length > 0) {
+      canvas.drawLine(
+        Offset(cx, top),
+        Offset(cx, size.height),
+        Paint()
+          ..color = track
+          ..strokeWidth = 2,
+      );
+      if (moving) {
+        // A comet: a bright head with a fading tail, entering at the top and leaving at the bottom.
+        final tail = math.max(28.0, length * 0.55);
+        final head = top + t * (length + tail);
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(0, top, size.width, size.height));
+        final comet = Rect.fromLTRB(cx - 1.5, head - tail, cx + 1.5, head);
+        final shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [glow.withValues(alpha: 0), glow],
+        ).createShader(comet);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(comet.inflate(2), const Radius.circular(3)),
+          Paint()
+            ..shader = shader
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+        );
+        canvas.drawRRect(RRect.fromRectAndRadius(comet, const Radius.circular(2)), Paint()..shader = shader);
+        canvas.restore();
+      }
+    }
+
+    // The dot sends a ripple out as the light leaves it.
+    if (moving && t < 0.45) {
+      final k = t / 0.45;
+      canvas.drawCircle(
+        Offset(cx, cy),
+        r + 6 * Curves.easeOut.transform(k),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = glow.withValues(alpha: 0.5 * (1 - k)),
+      );
+    }
+    canvas.drawCircle(Offset(cx, cy), r, Paint()..color = dot);
+  }
+
+  @override
+  bool shouldRepaint(_FlowRailPainter old) =>
+      old.dot != dot || old.glow != glow || old.track != track || old.last != last || old.moving != moving;
 }

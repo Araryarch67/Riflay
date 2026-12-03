@@ -27,6 +27,7 @@ import '../playlist_cover_edit.dart';
 import '../playlist_import.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
+import '../widgets/visual_setting_card.dart';
 import '../widgets/controls.dart';
 import '../widgets/visual_setting_card.dart' show FourPetalBadge;
 import '../widgets/marquee_text.dart';
@@ -271,7 +272,8 @@ class _LibraryListState extends State<LibraryList> {
                 collapsed: widget.collapsed,
                 art: hasArt
                     ? Artwork(
-                        track: customPic ??
+                        track:
+                            customPic ??
                             Track(
                               id: 'spcover:${sp.uri}',
                               uri: Uri.parse('https://open.spotify.com'),
@@ -439,11 +441,7 @@ class _LibraryListState extends State<LibraryList> {
         destination.add(
           widget.collapsed
               ? row
-              : GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onLongPress: openOptions,
-                  child: row,
-                ),
+              : GestureDetector(behavior: HitTestBehavior.translucent, onLongPress: openOptions, child: row),
         );
       }
     }
@@ -1907,10 +1905,7 @@ class _Overview extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: tile(rest[i], 2 + i, fullRow: i + 1 >= rest.length)),
-                if (i + 1 < rest.length) ...[
-                  const SizedBox(width: gap),
-                  Expanded(child: tile(rest[i + 1], 3 + i)),
-                ],
+                if (i + 1 < rest.length) ...[const SizedBox(width: gap), Expanded(child: tile(rest[i + 1], 3 + i))],
               ],
             ),
           ),
@@ -1946,12 +1941,15 @@ class _IconArt extends StatelessWidget {
       dimension: 48,
       child: flat
           ? Icon(icon, color: cs.onSurfaceVariant)
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                color: glass ? cs.onSurface.withValues(alpha: 0.14) : cs.secondaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: glass ? cs.onSurface : cs.onSecondaryContainer),
+          // The same 4-petal flower as the Settings rows, not a plain square.
+          : FourPetalBadge(
+              icon: icon,
+              size: 48,
+              backgroundColor: glass ? cs.onSurface.withValues(alpha: 0.14) : cs.secondaryContainer,
+              borderColor: glass
+                  ? cs.onSurface.withValues(alpha: 0.12)
+                  : cs.onSecondaryContainer.withValues(alpha: 0.08),
+              iconColor: glass ? cs.onSurface : cs.onSecondaryContainer,
             ),
     );
   }
