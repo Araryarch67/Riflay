@@ -37,6 +37,24 @@ Smart Merge and bit-perfect playback on supported devices.
 >
 > **[Keep Android Open](https://keepandroidopen.org).**
 
+## Screenshots
+
+![Riflay music player on desktop, with a local music library, playlists and playback controls](docs/screenshots/home.webp)
+
+| ![Riflay full-screen music player](docs/screenshots/fullscreen.webp) | ![Riflay synced lyrics view](docs/screenshots/lyrics.webp) |
+|---|---|
+| ![Riflay hi-fi signal path and lossless audio details](docs/screenshots/signal-path.webp) | ![Riflay listening statistics](docs/screenshots/stats.webp) |
+| ![Riflay settings](docs/screenshots/settings.webp) | ![Riflay dynamic theme from the album cover](docs/screenshots/dynamic-theme.webp) |
+
+<p>
+  <img src="docs/screenshots/phone-home.webp" alt="Riflay on a phone: Home" width="200">
+  <img src="docs/screenshots/phone.webp" alt="Riflay on a phone: the player" width="200">
+  <img src="docs/screenshots/phone-library.webp" alt="Riflay on a phone: Library" width="200">
+  <img src="docs/screenshots/phone-settings.webp" alt="Riflay on a phone: Settings" width="200">
+</p>
+
+<sub>Songs, artists and covers in the screenshots are made up.</sub>
+
 ## Features
 
 | Area | Feature | What it does | Where |
