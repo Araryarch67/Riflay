@@ -380,7 +380,13 @@ class PlayerController extends ChangeNotifier {
     if (radioLookup != null) {
       if (seed.streams) return online();
       final fromLibrary = _libraryRadioFor(seed, station: station);
-      final recommended = await online().timeout(const Duration(seconds: 15), onTimeout: () => const []);
+      // Offline or failing, the library alone keeps it going, as in the real path below.
+      List<Track> recommended;
+      try {
+        recommended = await online().timeout(const Duration(seconds: 15));
+      } catch (_) {
+        recommended = const [];
+      }
       return station ? RadioQueue.interleave(fromLibrary, recommended) : [...recommended, ...fromLibrary];
     }
     final fromLibrary = _libraryRadioFor(seed, station: station);
