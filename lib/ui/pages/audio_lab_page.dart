@@ -662,7 +662,12 @@ class _SliderRowState extends State<SliderRow> {
   final _field = TextEditingController();
   final _focus = FocusNode();
 
-  String get _shown => '${widget.signed && widget.value > 0 ? '+' : ''}${widget.value.toStringAsFixed(widget.digits)}';
+  String get _shown {
+    final s = widget.value.toStringAsFixed(widget.digits);
+    // A value rounding to zero from below would read "-0.0".
+    final v = double.parse(s) == 0 ? (0.0).toStringAsFixed(widget.digits) : s;
+    return '${widget.signed && widget.value > 0 && double.parse(v) != 0 ? '+' : ''}$v';
+  }
 
   @override
   void initState() {

@@ -10797,6 +10797,24 @@ abstract class AppLocalizations {
   /// **'Auto'**
   String get eqHeadroomAuto;
 
+  /// No description provided for @eqHeadroomNone.
+  ///
+  /// In en, this message translates to:
+  /// **'0 dB, no headroom. Works even with the equalizer off.'**
+  String get eqHeadroomNone;
+
+  /// No description provided for @eqAutoHeadroomOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowers the preamp when equalizer bands are boosted'**
+  String get eqAutoHeadroomOn;
+
+  /// No description provided for @eqAutoHeadroomOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: stays at 0 dB unless set above'**
+  String get eqAutoHeadroomOff;
+
   /// No description provided for @changeFrequency.
   ///
   /// In en, this message translates to:

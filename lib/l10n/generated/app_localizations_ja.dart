@@ -5807,6 +5807,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eqHeadroomAuto => '自動';
 
   @override
+  String get eqHeadroomNone => '0 dB、ヘッドルームなし。イコライザーがオフでも有効。';
+
+  @override
+  String get eqAutoHeadroomOn => 'イコライザーの帯域を上げるとプリアンプを自動で下げる';
+
+  @override
+  String get eqAutoHeadroomOff => 'オフ：上で設定しない限り 0 dB のまま';
+
+  @override
   String get changeFrequency => '周波数と幅を変える';
 
   @override

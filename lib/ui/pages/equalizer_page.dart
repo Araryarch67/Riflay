@@ -187,29 +187,27 @@ class EqualizerPanel extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // The value lives in one place, the slider's box; under it what it means, and a way back to
+                      // the automatic value once it was set by hand.
+                      SliderRow(
+                        label: tr.fxEqHeadroom,
+                        value: audio.preamp.clamp(-20.0, 0.0),
+                        min: -20,
+                        max: 0,
+                        unit: 'dB',
+                        onChanged: (v) => audio.setPreampOverride((v * 2).roundToDouble() / 2),
+                      ),
                       Row(
                         children: [
                           Expanded(
-                            child: SliderRow(
-                              label: tr.fxEqHeadroom,
-                              value: audio.preamp.clamp(-20.0, 0.0),
-                              min: -20,
-                              max: 0,
-                              unit: 'dB',
-                              onChanged: (v) => audio.setPreampOverride((v * 2).roundToDouble() / 2),
+                            child: Text(
+                              audio.preamp < 0 ? tr.eqHeadroom(audio.preamp.toStringAsFixed(1)) : tr.eqHeadroomNone,
+                              style: muted,
                             ),
                           ),
-                          TextButton(
-                            onPressed: audio.preampOverride == null ? null : () => audio.setPreampOverride(null),
-                            child: Text(audio.autoHeadroom && on ? tr.eqHeadroomAuto : '0 dB'),
-                          ),
+                          if (audio.preampOverride != null)
+                            TextButton(onPressed: () => audio.setPreampOverride(null), child: Text(tr.reset)),
                         ],
-                      ),
-                      Text(
-                        audio.preamp < 0
-                            ? tr.eqHeadroom(audio.preamp.toStringAsFixed(1))
-                            : '0.0 dB (aktif meski EQ nonaktif)',
-                        style: muted,
                       ),
                     ],
                   ),
@@ -217,12 +215,7 @@ class EqualizerPanel extends StatelessWidget {
                 SwitchListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   title: Text('${tr.fxEqHeadroom} (${tr.eqHeadroomAuto})'),
-                  subtitle: Text(
-                    audio.autoHeadroom
-                        ? 'Otomatis turunkan preamp saat band EQ dinaikkan'
-                        : 'Nonaktif (tetap 0.0 dB kecuali diatur manual di atas)',
-                    style: muted,
-                  ),
+                  subtitle: Text(audio.autoHeadroom ? tr.eqAutoHeadroomOn : tr.eqAutoHeadroomOff, style: muted),
                   value: audio.autoHeadroom,
                   onChanged: audio.setAutoHeadroom,
                 ),
