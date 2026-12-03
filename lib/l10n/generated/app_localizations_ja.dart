@@ -9258,4 +9258,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tags => 'タグ';
+
+  @override
+  String get mediaPlayerPresets => 'メディアプレーヤーのプリセット';
+
+  @override
+  String get estimateWordSync => '行同期の歌詞も単語ごとになめらかに';
+
+  @override
+  String get estimateWordSyncSubtitle => '行同期のLRCで単語のタイミングを推定し、次の行までなめらかに流します。';
+
+  @override
+  String get onboardingGuide => 'ガイドと初期設定';
 }

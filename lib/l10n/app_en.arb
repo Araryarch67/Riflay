@@ -4689,5 +4689,9 @@
   "onboardingGestureHint": "Swipe the mini player up for full screen, or swipe the bottom bar to glide between tabs.",
   "onboardingRestoreHint": "Restore playlists, history and every setting from a backup file",
   "onboardingSyncHint": "Sync your Liked Songs, playlists and personal recommendations",
-  "tags": "Tags"
+  "tags": "Tags",
+  "mediaPlayerPresets": "Media Player Presets",
+  "estimateWordSync": "Smooth word animation for line-synced lyrics",
+  "estimateWordSyncSubtitle": "Estimates word timing on line-synced LRC so lines glide smoothly into the next.",
+  "onboardingGuide": "Guide & first setup"
 }

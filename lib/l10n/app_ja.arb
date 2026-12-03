@@ -2851,5 +2851,9 @@
   "onboardingGestureHint": "ミニプレーヤーを上にスワイプで全画面、下のバーをスワイプでタブをなめらかに切り替え。",
   "onboardingRestoreHint": "バックアップファイルからプレイリスト、履歴、すべての設定を復元",
   "onboardingSyncHint": "高く評価した曲、プレイリスト、あなた向けのおすすめを同期",
-  "tags": "タグ"
+  "tags": "タグ",
+  "mediaPlayerPresets": "メディアプレーヤーのプリセット",
+  "estimateWordSync": "行同期の歌詞も単語ごとになめらかに",
+  "estimateWordSyncSubtitle": "行同期のLRCで単語のタイミングを推定し、次の行までなめらかに流します。",
+  "onboardingGuide": "ガイドと初期設定"
 }

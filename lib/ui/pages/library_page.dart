@@ -623,31 +623,36 @@ class _LibraryListState extends State<LibraryList> {
     ];
 
     final desktop = widget.dense || widget.full;
-    final headerTitle = Row(
-      children: [
-        if (widget.dense)
-          DecoratedBox(
-            decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(10)),
-            child: SizedBox.square(
-              dimension: 32,
-              child: Icon(Icons.library_music_rounded, size: 18, color: cs.onPrimaryContainer),
+    // The narrowest sidebar leaves the title about the badge's width: then the badge alone.
+    final headerTitle = LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          if (widget.dense)
+            DecoratedBox(
+              decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(10)),
+              child: SizedBox.square(
+                dimension: 32,
+                child: Icon(Icons.library_music_rounded, size: 18, color: cs.onPrimaryContainer),
+              ),
+            )
+          else
+            Icon(Icons.library_music_rounded, size: desktop ? 20 : null, color: cs.onSurfaceVariant),
+          if (box.maxWidth >= 64) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr.yourLibrary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: (widget.dense ? text.titleMedium : text.headlineSmall)?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: cs.onSurface,
+                ),
+              ),
             ),
-          )
-        else
-          Icon(Icons.library_music_rounded, size: desktop ? 20 : null, color: cs.onSurfaceVariant),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            tr.yourLibrary,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: (widget.dense ? text.titleMedium : text.headlineSmall)?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: cs.onSurface,
-            ),
-          ),
-        ),
-      ],
+          ],
+        ],
+      ),
     );
     void openFullLibrary() => shell.open(
       LibraryPage(initialFilter: _filter, initialQuery: _search.text),

@@ -30,7 +30,7 @@ class _PlayerPresetsPageState extends State<PlayerPresetsPage> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: RiflayAppBar(title: Text(_tab == 0 ? 'Media Player Presets' : tr.playerPresets)),
+      appBar: RiflayAppBar(title: Text(_tab == 0 ? tr.mediaPlayerPresets : tr.playerPresets)),
       body: ListenableBuilder(
         listenable: Listenable.merge([p, Appearance.instance, CustomPresets.instance]),
         builder: (context, _) {

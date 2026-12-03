@@ -9520,4 +9520,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tags => 'Tags';
+
+  @override
+  String get mediaPlayerPresets => 'Media Player Presets';
+
+  @override
+  String get estimateWordSync => 'Smooth word animation for line-synced lyrics';
+
+  @override
+  String get estimateWordSyncSubtitle =>
+      'Estimates word timing on line-synced LRC so lines glide smoothly into the next.';
+
+  @override
+  String get onboardingGuide => 'Guide & first setup';
 }

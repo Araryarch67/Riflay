@@ -2858,5 +2858,9 @@
   "onboardingGestureHint": "Geser mini-player ke atas untuk layar penuh, atau geser bottom bar untuk berpindah tab dengan mulus.",
   "onboardingRestoreHint": "Pulihkan playlist, riwayat, dan semua pengaturan dari file backup",
   "onboardingSyncHint": "Sinkronkan Liked Songs, playlist, dan rekomendasi pribadimu",
-  "tags": "Tag"
+  "tags": "Tag",
+  "mediaPlayerPresets": "Preset Media Player",
+  "estimateWordSync": "Animasi kata demi kata (LRC biasa)",
+  "estimateWordSyncSubtitle": "Perkirakan timing kata pada lirik LRC biasa agar mengalir halus sampai baris berikutnya.",
+  "onboardingGuide": "Panduan & Kustomisasi Awal"
 }

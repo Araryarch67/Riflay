@@ -11,6 +11,7 @@ import '../../services/beta_features.dart';
 import '../../services/device_setup.dart';
 import '../../services/discord_presence.dart';
 import '../../services/language.dart';
+import '../../services/launch_at_startup.dart';
 import '../../services/spotiflac.dart';
 import '../../services/media_session.dart';
 import '../../services/stay_awake.dart';
@@ -401,6 +402,13 @@ abstract final class SettingsOptions {
       find: (t) => t.kwCoverColours,
       parent: 'coverColours',
     ),
+    SettingsOption('grainTexture', .appearance, (t) => t.grainTexture),
+    SettingsOption(
+      'coverGlassRails',
+      .appearance,
+      (t) => t.coverGlassRails,
+      available: () => Features.desktopLayout,
+    ),
     SettingsOption(
       'highContrast',
       .appearance,
@@ -449,6 +457,7 @@ abstract final class SettingsOptions {
     ),
     // Look & feel › Pages & navigation
     SettingsOption('presets', .nowPlaying, (t) => t.presets, find: (t) => t.kwPresets),
+    SettingsOption('mediaPlayerPresets', .nowPlaying, (t) => t.mediaPlayerPresets, find: (t) => t.kwPresets),
     SettingsOption('cover', .nowPlaying, (t) => t.cover, subtitle: (t) => t.coverSubtitle, find: (t) => t.kwCover),
     SettingsOption(
       'phoneCover',
@@ -635,6 +644,14 @@ abstract final class SettingsOptions {
       find: (t) => t.kwLyrics,
     ),
     SettingsOption('lyricsSync', .lyrics, (t) => t.sync, subtitle: (t) => t.syncSubtitle, find: (t) => t.kwKaraoke),
+    SettingsOption(
+      'estimateWordSync',
+      .lyrics,
+      (t) => t.estimateWordSync,
+      subtitle: (t) => t.estimateWordSyncSubtitle,
+      find: (t) => t.kwKaraoke,
+      parent: 'lyricsSync',
+    ),
     SettingsOption(
       'lyricsSize',
       .lyrics,
@@ -923,6 +940,7 @@ abstract final class SettingsOptions {
     ),
     // Performance & power
     SettingsOption('performance', .power, (t) => t.performance, find: (t) => t.kwPerformance),
+    SettingsOption('startOnStartup', .power, (t) => t.startOnStartup, available: () => LaunchAtStartup.supported),
     SettingsOption(
       'deviceSetup',
       .power,
@@ -986,6 +1004,7 @@ abstract final class SettingsOptions {
     SettingsOption('libraryAddSongs', .library, (t) => t.addSongs),
     SettingsOption('libraryImportYouTube', .library, (t) => t.importFromYouTube),
     SettingsOption('keepLibrary', .library, (t) => t.keepLibraryUpToDate, find: (t) => t.kwMusicFolders),
+    SettingsOption('autoScanChosenOnly', .library, (t) => t.autoScanChosenOnly, find: (t) => t.kwMusicFolders),
     SettingsOption('checkNow', .library, (t) => t.checkNow, find: (t) => t.kwMusicFolders),
     SettingsOption(
       'duplicates',
@@ -1191,6 +1210,13 @@ abstract final class SettingsOptions {
       available: () => Features.soundcloud,
     ),
     SettingsOption(
+      'sourceJioSaavn',
+      .sources,
+      (t) => t.sourceInSearch('JioSaavn'),
+      subtitle: (t) => t.jioSaavnHint,
+      find: (t) => '${t.kwSources}, jiosaavn',
+    ),
+    SettingsOption(
       'sourceMonochrome',
       .sources,
       (t) => t.sourceInSearch(t.sourceMonochrome),
@@ -1336,6 +1362,7 @@ abstract final class SettingsOptions {
     ),
     SettingsOption('version', .about, (t) => t.version, find: (t) => t.kwVersion),
     SettingsOption('commandLine', .about, (t) => t.commandLine),
+    SettingsOption('onboardingGuide', .about, (t) => t.onboardingGuide, subtitle: (t) => t.onboardingReplayHint),
     SettingsOption('whatsNew', .about, (t) => t.whatsNew, find: (t) => t.kwVersion),
     SettingsOption('reportProblem', .about, (t) => t.reportProblem, find: (t) => t.kwVersion),
     SettingsOption('supportArtists', .about, (t) => t.supportArtists, find: (t) => t.kwVersion),

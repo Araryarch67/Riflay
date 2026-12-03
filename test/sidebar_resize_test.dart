@@ -358,7 +358,8 @@ void main() {
     });
   }
   testWidgets('the sidebar handle resizes live, clamps, saves on release and resets on double click', (tester) async {
-    await _app(tester, const Size(1600, 900));
+    // At UiZoom.baseWidth: wider, the whole UI grows and a drag moves fewer layout pixels than screen pixels.
+    await _app(tester, const Size(1440, 900));
     final handle = _handle('Resize sidebar');
     expect(_sidebarW(tester), LayoutPrefs.sidebarDefault);
 
@@ -383,7 +384,8 @@ void main() {
   });
 
   testWidgets('the side panel handle resizes the other way, clamps, saves and resets', (tester) async {
-    await _app(tester, const Size(1600, 900));
+    // At UiZoom.baseWidth: wider, the whole UI grows and a drag moves fewer layout pixels than screen pixels.
+    await _app(tester, const Size(1440, 900));
     final handle = _handle('Resize side panel');
     final panel = find.byType(SlidingPanel);
     double panelW() => tester.getSize(panel).width - SlidingPanel.gap;

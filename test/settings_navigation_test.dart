@@ -121,7 +121,7 @@ void main() {
     final expected = {
       'Sound': [
         'Playback',
-        if (AudioEngine.supported) ...[tr.topicDsp, 'Output & quality'],
+        if (AudioEngine.supported) ...['Equalizer', tr.topicDsp, 'Output & quality'],
       ],
       'Look & feel': [
         'Theme & colours',
@@ -224,7 +224,9 @@ void main() {
     final visited = <String>[];
     await tester.pumpWidget(_app(c, visited));
     await tester.tap(find.text('Listen together'));
-    await tester.pumpAndSettle();
+    // Looking for sessions on this Wi-Fi spins until one is found: the page never settles.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(visited.last, Locations.listen);
     expect(find.text('Start a session'), findsWidgets);
     await tester.pageBack();

@@ -338,15 +338,20 @@ void main() {
     await tester.binding.handlePopRoute();
     await _finishMotion(tester);
     expect(exits, 0);
+    // The shell reads the real clock: a back within 500 ms of a pop is taken for the same swipe.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
     await tester.binding.handlePopRoute();
     await tester.pump();
-    await tester.pump();
+    // The toast opens in the island once the Scaffold has started showing it.
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Press back again to exit'), findsOneWidget);
     expect(exits, 0);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump();
     expect(exits, 1);
+    await tester.pump(const Duration(seconds: 6)); // The toast's timer, and Discord's connect timeout.
   });
 
   for (final style in TabBarStyle.values) {

@@ -17132,6 +17132,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tags'**
   String get tags;
+
+  /// No description provided for @mediaPlayerPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Player Presets'**
+  String get mediaPlayerPresets;
+
+  /// No description provided for @estimateWordSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth word animation for line-synced lyrics'**
+  String get estimateWordSync;
+
+  /// No description provided for @estimateWordSyncSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimates word timing on line-synced LRC so lines glide smoothly into the next.'**
+  String get estimateWordSyncSubtitle;
+
+  /// No description provided for @onboardingGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Guide & first setup'**
+  String get onboardingGuide;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

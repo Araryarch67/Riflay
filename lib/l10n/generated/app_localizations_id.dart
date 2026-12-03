@@ -9458,4 +9458,17 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get tags => 'Tag';
+
+  @override
+  String get mediaPlayerPresets => 'Preset Media Player';
+
+  @override
+  String get estimateWordSync => 'Animasi kata demi kata (LRC biasa)';
+
+  @override
+  String get estimateWordSyncSubtitle =>
+      'Perkirakan timing kata pada lirik LRC biasa agar mengalir halus sampai baris berikutnya.';
+
+  @override
+  String get onboardingGuide => 'Panduan & Kustomisasi Awal';
 }
