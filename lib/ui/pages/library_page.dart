@@ -520,12 +520,12 @@ class _LibraryListState extends State<LibraryList> {
             onTap: () => shell.open(const ListeningStatsPage(), location: Locations.stats),
             grid: useGrid,
           ),
-        if (matches('Blend Playlist', 'Gabung playlist via kode'))
+        if (matches(tr.blendPlaylist, tr.blendLibrarySubtitle))
           _SimpleRow(
             collapsed: widget.collapsed,
             art: _IconArt(Icons.join_inner_rounded, grid: useGrid),
-            title: 'Blend Playlist',
-            subtitle: 'Gabung playlist via kode',
+            title: tr.blendPlaylist,
+            subtitle: tr.blendLibrarySubtitle,
             location: 'blend',
             onTap: () => shell.open(const BlendPlaylistPage(), location: 'blend'),
             grid: useGrid,
@@ -690,7 +690,7 @@ class _LibraryListState extends State<LibraryList> {
         const Divider(height: 16),
         item(
           Icons.join_inner_rounded,
-          'Blend Playlist',
+          tr.blendPlaylist,
           () => shell.open(const BlendPlaylistPage(), location: 'blend'),
         ),
         item(Icons.label_outline_rounded, 'Song Tags', () => shell.open(const SongTagsPage(), location: 'tags')),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../services/language.dart';
 
 import '../../models/track.dart';
 import '../../services/blend_session.dart';
@@ -53,7 +54,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
 
   late _BlendSetupMode _setupMode = widget.initialCode != null ? _BlendSetupMode.join : _BlendSetupMode.create;
   _BlendResultTab _resultTab = _BlendResultTab.blend;
-  String? _selectedSourceId;
+  final _selectedSourceIds = <String>{};
   bool _loadingTracks = false;
   bool _nameInitialized = false;
 
@@ -82,8 +83,8 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
       sources.add(
         _BlendSource(
           id: 'yt:liked',
-          title: 'Liked Music',
-          subtitle: '${online.liked.length} lagu • YouTube Music',
+          title: tr.likedMusic,
+          subtitle: tr.blendSongsYt(online.liked.length),
           icon: Icons.favorite_rounded,
           tracks: online.liked,
         ),
@@ -98,7 +99,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
         _BlendSource(
           id: 'riflay:${pl.id}',
           title: pl.name,
-          subtitle: '$shareableCount lagu online • Playlist Riflay',
+          subtitle: tr.blendOnlineSongsRiflay(shareableCount),
           icon: Icons.queue_music_rounded,
           tracks: pl.tracks,
         ),
@@ -112,7 +113,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
           _BlendSource(
             id: 'yt:pl:${pl.id}',
             title: pl.title,
-            subtitle: pl.count > 0 ? '${pl.count} lagu • YouTube Music' : 'Playlist YouTube Music',
+            subtitle: pl.count > 0 ? tr.blendSongsYt(pl.count) : tr.blendYtPlaylist,
             icon: Icons.cloud_queue_rounded,
             remotePlaylist: pl,
           ),
@@ -129,8 +130,8 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
       sources.add(
         _BlendSource(
           id: 'library:all',
-          title: 'Semua Lagu Online',
-          subtitle: '${allShareable.length} lagu • Library Riflay',
+          title: tr.blendAllOnlineSongs,
+          subtitle: tr.blendSongsLibrary(allShareable.length),
           icon: Icons.library_music_rounded,
           tracks: allShareable,
         ),
@@ -148,44 +149,59 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
     return const [];
   }
 
-  Future<void> _startHost(PlayerController c, _BlendSource source) async {
+  /// Every picked playlist's songs as one list, each song once, taken in turns so every playlist makes it
+  /// into the first [maxBlendShareTracks] that get sent.
+  Future<List<Track>> _resolveAll(PlayerController c, List<_BlendSource> sources) async {
+    final lists = [for (final s in sources) await _resolveTracks(c, s)];
+    final longest = lists.fold(0, (n, l) => l.length > n ? l.length : n);
+    final seen = <String>{};
+    return [
+      for (var i = 0; i < longest; i++)
+        for (final l in lists)
+          if (i < l.length && seen.add(l[i].videoId ?? l[i].id)) l[i],
+    ];
+  }
+
+  static String _playlistName(List<_BlendSource> sources) => sources.map((s) => s.title).join(', ');
+
+  Future<void> _startHost(PlayerController c, List<_BlendSource> sources) async {
     setState(() => _loadingTracks = true);
     try {
-      final tracks = await _resolveTracks(c, source);
+      final tracks = await _resolveAll(c, sources);
       if (!mounted) return;
       setState(() => _loadingTracks = false);
-      await _session.hostBlend(userName: _nameController.text, playlistName: source.title, tracks: tracks);
+      await _session.hostBlend(userName: _nameController.text, playlistName: _playlistName(sources), tracks: tracks);
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingTracks = false);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Gagal memuat lagu playlist: ${YoutubeMusicAccount.describe(e)}')));
+          .showSnackBar(SnackBar(content: Text(tr.blendLoadFailed(YoutubeMusicAccount.describe(e)))));
     }
   }
 
-  Future<void> _startJoin(PlayerController c, _BlendSource source) async {
+  Future<void> _startJoin(PlayerController c, List<_BlendSource> sources) async {
     final code = _codeController.text.trim();
     if (code.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Masukkan kode Blend dari temanmu terlebih dahulu.')));
+          .showSnackBar(SnackBar(content: Text(tr.blendEnterCodeFirst)));
       return;
     }
     setState(() => _loadingTracks = true);
     try {
-      final tracks = await _resolveTracks(c, source);
+      final tracks = await _resolveAll(c, sources);
       if (!mounted) return;
       setState(() => _loadingTracks = false);
       await _session.joinBlend(
         codeInput: code,
         userName: _nameController.text,
-        playlistName: source.title,
+        playlistName: _playlistName(sources),
         tracks: tracks,
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingTracks = false);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Gagal memuat lagu playlist: ${YoutubeMusicAccount.describe(e)}')));
+          .showSnackBar(SnackBar(content: Text(tr.blendLoadFailed(YoutubeMusicAccount.describe(e)))));
     }
   }
 
@@ -193,7 +209,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
     final scanned = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) =>
-            ListenQrScanner(parse: blendCodeFromQr, invalidMessage: () => 'QR ini bukan kode Blend Playlist Riflay.'),
+            ListenQrScanner(parse: blendCodeFromQr, invalidMessage: () => tr.blendQrInvalid),
       ),
     );
     if (scanned != null && mounted) {
@@ -221,13 +237,16 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
       listenable: Listenable.merge([_session, c.libraryRevision, c.ytMusic]),
       builder: (context, _) {
         final sources = _availableSources(c);
-        final selected = sources.where((s) => s.id == _selectedSourceId).firstOrNull ?? sources.firstOrNull;
-        if (selected != null && _selectedSourceId != selected.id) {
-          _selectedSourceId = selected.id;
-        }
+        // Picks that no longer exist drop out; with nothing picked, the first playlist is.
+        _selectedSourceIds.retainAll(sources.map((s) => s.id));
+        if (_selectedSourceIds.isEmpty && sources.isNotEmpty) _selectedSourceIds.add(sources.first.id);
+        final selected = [
+          for (final s in sources)
+            if (_selectedSourceIds.contains(s.id)) s,
+        ];
 
         return PageScaffold(
-          title: 'Blend Playlist',
+          title: tr.blendPlaylist,
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
@@ -246,7 +265,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
     );
   }
 
-  Widget _buildSetupView(BuildContext context, PlayerController c, List<_BlendSource> sources, _BlendSource? selected) {
+  Widget _buildSetupView(BuildContext context, PlayerController c, List<_BlendSource> sources, List<_BlendSource> selected) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
@@ -274,12 +293,12 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Blend Playlist via Kode',
+                        tr.blendViaCode,
                         style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: cs.onPrimaryContainer),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Bagikan kode ke temanmu untuk saling mengakses playlist dan menggabungkannya jadi satu Blend.',
+                        tr.blendIntro,
                         style: text.bodySmall?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: 0.85)),
                       ),
                     ],
@@ -320,13 +339,13 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
         SizedBox(
           width: double.infinity,
           child: SegmentedButton<_BlendSetupMode>(
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: _BlendSetupMode.create,
                 icon: Icon(Icons.qr_code_2_rounded),
-                label: Text('Buat Kode'),
+                label: Text(tr.blendCreateCode),
               ),
-              ButtonSegment(value: _BlendSetupMode.join, icon: Icon(Icons.pin_rounded), label: Text('Masukkan Kode')),
+              ButtonSegment(value: _BlendSetupMode.join, icon: Icon(Icons.pin_rounded), label: Text(tr.blendEnterCode)),
             ],
             selected: {_setupMode},
             onSelectionChanged: (s) => setState(() => _setupMode = s.first),
@@ -335,13 +354,13 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
         const SizedBox(height: 18),
 
         // Display name input
-        Text('Nama Kamu', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+        Text(tr.blendYourName, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         TextField(
           controller: _nameController,
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(
-            hintText: 'Contoh: Ararya',
+            hintText: tr.blendNameHint,
             prefixIcon: const Icon(Icons.person_outline_rounded),
             filled: true,
             fillColor: cs.surfaceContainerHigh,
@@ -351,7 +370,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
         const SizedBox(height: 18),
 
         // Playlist source picker
-        Text('Pilih Playlist untuk Dibagikan', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+        Text(tr.blendPickPlaylist, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         if (sources.isEmpty)
           Card.filled(
@@ -366,7 +385,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Belum ada lagu online (YouTube Music) di library atau playlist-mu. Tambahkan lagu online atau masuk ke YouTube Music dulu.',
+                      tr.blendNoOnlineSongs,
                       style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     ),
                   ),
@@ -386,8 +405,13 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                   if (i > 0) Divider(height: 1, indent: 60, color: cs.outlineVariant.withValues(alpha: 0.4)),
                   _SourceTile(
                     source: sources[i],
-                    selected: selected?.id == sources[i].id,
-                    onTap: () => setState(() => _selectedSourceId = sources[i].id),
+                    selected: _selectedSourceIds.contains(sources[i].id),
+                    // The last pick stays: a Blend needs at least one playlist.
+                    onTap: () => setState(() {
+                      final id = sources[i].id;
+                      if (!_selectedSourceIds.remove(id)) _selectedSourceIds.add(id);
+                      if (_selectedSourceIds.isEmpty) _selectedSourceIds.add(id);
+                    }),
                   ),
                 ],
               ],
@@ -400,18 +424,18 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: (selected == null || _loadingTracks) ? null : () => _startHost(c, selected),
+              onPressed: (selected.isEmpty || _loadingTracks) ? null : () => _startHost(c, selected),
               icon: _loadingTracks
                   ? SizedBox.square(
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
                     )
                   : const Icon(Icons.qr_code_rounded),
-              label: Text(_loadingTracks ? 'Menyiapkan playlist…' : 'Buat Kode Blend'),
+              label: Text(_loadingTracks ? tr.blendPreparing : tr.blendCreateBlendCode),
             ),
           )
         else ...[
-          Text('Kode Blend dari Teman', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          Text(tr.blendFriendCode, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -435,7 +459,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
               ),
               const SizedBox(width: 10),
               IconButton.filledTonal(
-                tooltip: 'Scan QR Blend',
+                tooltip: tr.blendScanQr,
                 onPressed: _scanQr,
                 icon: const Icon(Icons.qr_code_scanner_rounded),
                 style: IconButton.styleFrom(
@@ -449,14 +473,14 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: (selected == null || _loadingTracks) ? null : () => _startJoin(c, selected),
+              onPressed: (selected.isEmpty || _loadingTracks) ? null : () => _startJoin(c, selected),
               icon: _loadingTracks
                   ? SizedBox.square(
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
                     )
                   : const Icon(Icons.join_inner_rounded),
-              label: Text(_loadingTracks ? 'Menyiapkan playlist…' : 'Hubungkan & Blend'),
+              label: Text(_loadingTracks ? tr.blendPreparing : tr.blendConnect),
             ),
           ),
         ],
@@ -478,10 +502,10 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            Text('Bagikan Kode Blend', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(tr.blendShareCode, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             Text(
-              'Minta temanmu membuka Blend Playlist lalu masukkan kode ini atau scan QR di bawah.',
+              tr.blendShareHint,
               textAlign: TextAlign.center,
               style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
@@ -509,7 +533,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
             ClipRRect(borderRadius: BorderRadius.circular(999), child: const LinearProgressIndicator(minHeight: 5)),
             const SizedBox(height: 10),
             Text(
-              'Menunggu teman terhubung… (terenkripsi end-to-end)',
+              tr.blendWaiting,
               style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 18),
@@ -522,15 +546,15 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: code));
                     ScaffoldMessenger.of(context)
-                        .showSnackBar(const SnackBar(content: Text('Kode Blend disalin ke clipboard')));
+                        .showSnackBar(SnackBar(content: Text(tr.blendCodeCopied)));
                   },
                   icon: const Icon(Icons.copy_rounded),
-                  label: const Text('Salin Kode'),
+                  label: Text(tr.blendCopyCode),
                 ),
                 OutlinedButton.icon(
                   onPressed: _session.reset,
                   icon: const Icon(Icons.close_rounded),
-                  label: const Text('Batalkan'),
+                  label: Text(tr.cancel),
                 ),
               ],
             ),
@@ -544,8 +568,8 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final message = switch (_session.phase) {
-      BlendPhase.exchanging => 'Bertukar playlist dengan temanmu…',
-      _ => 'Menghubungkan ke kode Blend…',
+      BlendPhase.exchanging => tr.blendExchanging,
+      _ => tr.blendConnecting,
     };
 
     return Card.filled(
@@ -561,14 +585,14 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
             Text(message, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Text(
-              'Semua lagu dikirim terenkripsi AES-256.',
+              tr.blendEncrypted,
               style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: _session.reset,
               icon: const Icon(Icons.close_rounded),
-              label: const Text('Batalkan'),
+              label: Text(tr.cancel),
             ),
           ],
         ),
@@ -612,7 +636,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
-                                '${res.matchPercent}% Taste Match',
+                                tr.blendTasteMatch(res.matchPercent),
                                 style: text.headlineSmall?.copyWith(
                                   fontWeight: FontWeight.w800,
                                   color: cs.onPrimaryContainer,
@@ -637,17 +661,17 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                   runSpacing: 8,
                   children: [
                     _StatPill(
-                      label: '${res.blendTracks.length} lagu Blend',
+                      label: tr.blendSongCount(res.blendTracks.length),
                       bg: cs.onPrimaryContainer.withValues(alpha: 0.12),
                       fg: cs.onPrimaryContainer,
                     ),
                     _StatPill(
-                      label: '${res.sharedTracks.length} lagu sama',
+                      label: tr.blendSharedSongCount(res.sharedTracks.length),
                       bg: cs.onPrimaryContainer.withValues(alpha: 0.12),
                       fg: cs.onPrimaryContainer,
                     ),
                     _StatPill(
-                      label: '${res.sharedArtists.length} artis sama',
+                      label: tr.blendSharedArtistCount(res.sharedArtists.length),
                       bg: cs.onPrimaryContainer.withValues(alpha: 0.12),
                       fg: cs.onPrimaryContainer,
                     ),
@@ -667,7 +691,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                           ? null
                           : () => c.playList(res.blendTracks, 0, from: res.defaultBlendName),
                       icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('Putar Blend'),
+                      label: Text(tr.blendPlay),
                     ),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
@@ -678,13 +702,13 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                           ? null
                           : () => createPlaylist(context, tracks: res.blendTracks),
                       icon: const Icon(Icons.playlist_add_rounded),
-                      label: const Text('Simpan Blend'),
+                      label: Text(tr.blendSave),
                     ),
                     TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: cs.onPrimaryContainer),
                       onPressed: _session.reset,
                       icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Blend Baru'),
+                      label: Text(tr.blendNew),
                     ),
                   ],
                 ),
@@ -704,7 +728,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                 value: _BlendResultTab.partner,
                 label: Text('${res.partnerName} (${res.partnerTracks.length})'),
               ),
-              ButtonSegment(value: _BlendResultTab.shared, label: Text('Sama (${res.sharedTracks.length})')),
+              ButtonSegment(value: _BlendResultTab.shared, label: Text(tr.blendTabShared(res.sharedTracks.length))),
             ],
             selected: {_resultTab},
             onSelectionChanged: (s) => setState(() => _resultTab = s.first),
@@ -724,9 +748,9 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                     child: Row(
                       children: [
                         for (final (mode, label, icon) in [
-                          (BlendMode.smart, 'Smart Blend', Icons.auto_awesome_rounded),
-                          (BlendMode.harmony, 'Selera Sama', Icons.favorite_outline_rounded),
-                          (BlendMode.discovery, 'Eksplorasi', Icons.explore_outlined),
+                          (BlendMode.smart, tr.blendModeSmart, Icons.auto_awesome_rounded),
+                          (BlendMode.harmony, tr.blendModeHarmony, Icons.favorite_outline_rounded),
+                          (BlendMode.discovery, tr.blendModeDiscovery, Icons.explore_outlined),
                         ]) ...[
                           ChoiceChip(
                             avatar: Icon(icon, size: 16),
@@ -742,7 +766,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                   ),
                 ),
                 IconButton.filledTonal(
-                  tooltip: 'Acak ulang urutan flow',
+                  tooltip: tr.blendReshuffle,
                   onPressed: _session.remixFlow,
                   icon: const Icon(Icons.shuffle_rounded, size: 18),
                 ),
@@ -772,7 +796,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                       children: [
                         Text(res.partnerPlaylistName, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                         Text(
-                          'Playlist dari ${res.partnerName} • ${res.partnerTracks.length} lagu',
+                          tr.blendPartnerPlaylist(res.partnerName, res.partnerTracks.length),
                           style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                         ),
                       ],
@@ -783,11 +807,11 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                         ? null
                         : () => c.playList(res.partnerTracks, 0, from: res.partnerPlaylistName),
                     icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: const Text('Putar'),
+                    label: Text(tr.play),
                   ),
                   const SizedBox(width: 8),
                   IconButton.outlined(
-                    tooltip: 'Simpan playlist ${res.partnerName}',
+                    tooltip: tr.blendSavePartner(res.partnerName),
                     onPressed: res.partnerTracks.isEmpty
                         ? null
                         : () => createPlaylist(context, tracks: res.partnerTracks),
@@ -805,7 +829,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
             ),
         ] else ...[
           if (res.sharedArtists.isNotEmpty) ...[
-            Text('Artis yang Sama', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            Text(tr.blendSharedArtists, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -823,7 +847,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
             ),
             const SizedBox(height: 18),
           ],
-          Text('Lagu yang Sama', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+          Text(tr.blendSharedSongs, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           if (res.sharedTracks.isEmpty)
             Card.filled(
@@ -833,7 +857,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
               child: Padding(
                 padding: const EdgeInsets.all(18),
                 child: Text(
-                  'Belum ada judul lagu yang persis sama — tapi semua lagu kalian sudah digabung di tab Blend!',
+                  tr.blendNoSharedSongs,
                   style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ),
@@ -843,7 +867,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
               TrackRow(
                 track: res.sharedTracks[i],
                 index: i + 1,
-                onTap: () => c.playList(res.sharedTracks, i, from: 'Lagu Sama'),
+                onTap: () => c.playList(res.sharedTracks, i, from: tr.blendSharedSongs),
               ),
         ],
       ],
@@ -899,7 +923,7 @@ class _SourceTile extends StatelessWidget {
               ),
             ),
             Icon(
-              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
               color: selected ? cs.primary : cs.onSurfaceVariant,
               size: 20,
             ),
@@ -947,14 +971,14 @@ class _BlendEntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final (String label, Color bg, Color fg) = switch (entry.owner) {
-      BlendOwner.both => ('Kalian berdua', cs.primaryContainer, cs.onPrimaryContainer),
+      BlendOwner.both => (tr.blendBoth, cs.primaryContainer, cs.onPrimaryContainer),
       BlendOwner.mine when entry.isMutualArtist => (
-        'Artis bersama • $myName',
+        tr.blendMutualArtist(myName),
         cs.tertiaryContainer,
         cs.onTertiaryContainer,
       ),
       BlendOwner.partner when entry.isMutualArtist => (
-        'Artis bersama • $partnerName',
+        tr.blendMutualArtist(partnerName),
         cs.tertiaryContainer,
         cs.onTertiaryContainer,
       ),

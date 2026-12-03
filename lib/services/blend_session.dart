@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'language.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -94,7 +95,7 @@ class BlendPlaylistPayload {
     final cleanUser = user.trim();
     final cleanPlaylist = playlist.trim();
     return BlendPlaylistPayload(
-      userName: cleanUser.isEmpty ? 'Teman' : (cleanUser.length > 48 ? cleanUser.substring(0, 48) : cleanUser),
+      userName: cleanUser.isEmpty ? tr.blendFriend : (cleanUser.length > 48 ? cleanUser.substring(0, 48) : cleanUser),
       playlistName: cleanPlaylist.isEmpty
           ? 'Playlist'
           : (cleanPlaylist.length > 80 ? cleanPlaylist.substring(0, 80) : cleanPlaylist),
@@ -635,7 +636,7 @@ class BlendSession extends ChangeNotifier {
   Future<void> hostBlend({required String userName, required String playlistName, required List<Track> tracks}) async {
     final shareable = extractShareable(tracks);
     if (shareable.isEmpty) {
-      _setError('Playlist ini belum memiliki lagu online (YouTube Music) yang bisa dibagikan.');
+      _setError(tr.blendErrNoOnline);
       return;
     }
 
@@ -647,7 +648,7 @@ class BlendSession extends ChangeNotifier {
     notifyListeners();
 
     final mine = BlendPlaylistPayload(
-      userName: userName.trim().isEmpty ? 'Kamu' : userName.trim(),
+      userName: userName.trim().isEmpty ? tr.blendYou : userName.trim(),
       playlistName: playlistName.trim().isEmpty ? 'Playlist' : playlistName.trim(),
       tracks: shareable,
     );
@@ -743,7 +744,7 @@ class BlendSession extends ChangeNotifier {
     unawaited(
       opened.down.then((_) {
         if (gen == _generation && _phase == BlendPhase.waitingForPartner) {
-          _setError('Koneksi terputus saat menunggu teman.');
+          _setError(tr.blendErrDisconnected);
         }
       }),
     );
@@ -758,17 +759,17 @@ class BlendSession extends ChangeNotifier {
   }) async {
     final normalized = normalizeBlendCode(codeInput);
     if (normalized == null) {
-      _setError('Kode Blend tidak valid. Pastikan 10 karakter (contoh: ABCDE-FGHJK).');
+      _setError(tr.blendErrInvalidCode);
       return;
     }
     final broker = brokerForCode(normalized);
     if (broker == null) {
-      _setError('Kode Blend tidak dikenali.');
+      _setError(tr.blendErrUnknownCode);
       return;
     }
     final shareable = extractShareable(tracks);
     if (shareable.isEmpty) {
-      _setError('Playlist pilihanmu belum memiliki lagu online (YouTube Music) yang bisa di-blend.');
+      _setError(tr.blendErrPickedNoOnline);
       return;
     }
 
@@ -781,7 +782,7 @@ class BlendSession extends ChangeNotifier {
     notifyListeners();
 
     final mine = BlendPlaylistPayload(
-      userName: userName.trim().isEmpty ? 'Kamu' : userName.trim(),
+      userName: userName.trim().isEmpty ? tr.blendYou : userName.trim(),
       playlistName: playlistName.trim().isEmpty ? 'Playlist' : playlistName.trim(),
       tracks: shareable,
     );
@@ -852,7 +853,7 @@ class BlendSession extends ChangeNotifier {
     _timeoutTimer = Timer(const Duration(seconds: 16), () {
       if (gen != _generation || _phase == BlendPhase.ready) return;
       if (!offerSent) {
-        _setError('Kode Blend tidak ditemukan atau temanmu belum membuka layar tunggu.');
+        _setError(tr.blendErrNotFound);
       } else {
         _setError('Waktu pertukaran playlist habis. Coba ulangi lagi.');
       }

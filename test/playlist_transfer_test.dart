@@ -229,6 +229,25 @@ void main() {
     expect(progress, 4);
   });
 
+  test('a Riflay playlist goes to YouTube Music in order, files looked up, the unfound counted', () async {
+    Track file(String title, String artist) => Track(
+      id: '/music/$title.flac',
+      uri: Uri.file('/music/$title.flac'),
+      title: title,
+      artist: artist,
+      duration: const Duration(seconds: 100),
+    );
+    final r = await PlaylistTransfer.toYoutube(
+      [file('One', 'A'), yt('streamed', 'Streamed', 'S', 100), file('Gone', 'C'), file('Two', 'B')],
+      (q) async => [
+        if (q.startsWith('One')) yt('one', 'One', 'A', 100),
+        if (q.startsWith('Two')) yt('two', 'Two', 'B', 100),
+      ],
+    );
+    expect(r.songs.map((t) => t.videoId), ['one', 'streamed', 'two']);
+    expect(r.missing, 1);
+  });
+
   test('recognises TIDAL and NetEase Cloud Music links, and nothing like them that isn\'t one', () {
     for (final link in [
       'https://tidal.com/playlist/edf3b7d2-cb42-41d7-93c0-afa2a395521b',

@@ -959,6 +959,11 @@ class _PlaylistMenu extends StatelessWidget {
           value: () => playlistTools(context, c, id, name, tracks),
           child: MenuRow(leading: const Icon(Icons.playlist_play), title: Text(tr.playlistTools)),
         ),
+        if (c.ytMusic.canEdit && tracks.isNotEmpty)
+          PopupMenuItem(
+            value: () => saveToYoutubeMusic(context, name, tracks),
+            child: MenuRow(leading: const Icon(Icons.cloud_upload_outlined), title: Text(tr.saveToYoutubeMusic)),
+          ),
         if (files.isNotEmpty)
           PopupMenuItem(
             value: () => showFlacConvert(context, c, files),

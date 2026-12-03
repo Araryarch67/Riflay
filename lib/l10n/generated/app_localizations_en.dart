@@ -3644,6 +3644,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get create => 'Create';
 
   @override
+  String get saveToYoutubeMusic => 'Save to YouTube Music';
+
+  @override
+  String lookingUpOnYoutubeMusic(int count) {
+    return 'Looking up $count songs on YouTube Music…';
+  }
+
+  @override
+  String notFoundOnYoutubeMusic(int count) {
+    return '$count couldn\'t be found on YouTube Music';
+  }
+
+  @override
   String createdInYt(String title) {
     return 'Created \"$title\" in YouTube Music';
   }
@@ -9008,4 +9021,203 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gachaChanceRollAgain => 'Lucky break: roll again';
+
+  @override
+  String blendSongsYt(int count) {
+    return '$count songs • YouTube Music';
+  }
+
+  @override
+  String blendOnlineSongsRiflay(int count) {
+    return '$count online songs • Riflay playlist';
+  }
+
+  @override
+  String get blendYtPlaylist => 'YouTube Music playlist';
+
+  @override
+  String get blendAllOnlineSongs => 'All online songs';
+
+  @override
+  String blendSongsLibrary(int count) {
+    return '$count songs • Riflay library';
+  }
+
+  @override
+  String blendLoadFailed(String error) {
+    return 'Could not load playlist songs: $error';
+  }
+
+  @override
+  String get blendEnterCodeFirst => 'Enter your friend\'s Blend code first.';
+
+  @override
+  String get blendQrInvalid => 'This QR is not a Riflay Blend Playlist code.';
+
+  @override
+  String get blendPlaylist => 'Blend Playlist';
+
+  @override
+  String get blendLibrarySubtitle => 'Blend playlists with a code';
+
+  @override
+  String get blendViaCode => 'Blend Playlist with a code';
+
+  @override
+  String get blendIntro => 'Share a code with a friend to swap playlists and mix them into one Blend.';
+
+  @override
+  String get blendCreateCode => 'Create code';
+
+  @override
+  String get blendEnterCode => 'Enter code';
+
+  @override
+  String get blendYourName => 'Your name';
+
+  @override
+  String get blendNameHint => 'Enter your name';
+
+  @override
+  String get blendPickPlaylist => 'Choose playlists to share';
+
+  @override
+  String get blendNoOnlineSongs =>
+      'No online (YouTube Music) songs in your library or playlists yet. Add online songs or sign in to YouTube Music first.';
+
+  @override
+  String get blendPreparing => 'Preparing playlist…';
+
+  @override
+  String get blendCreateBlendCode => 'Create Blend code';
+
+  @override
+  String get blendFriendCode => 'Your friend\'s Blend code';
+
+  @override
+  String get blendScanQr => 'Scan Blend QR';
+
+  @override
+  String get blendConnect => 'Connect & Blend';
+
+  @override
+  String get blendShareCode => 'Share Blend code';
+
+  @override
+  String get blendShareHint => 'Ask your friend to open Blend Playlist, then enter this code or scan the QR below.';
+
+  @override
+  String get blendWaiting => 'Waiting for your friend to connect… (end-to-end encrypted)';
+
+  @override
+  String get blendCodeCopied => 'Blend code copied to clipboard';
+
+  @override
+  String get blendCopyCode => 'Copy code';
+
+  @override
+  String get blendExchanging => 'Swapping playlists with your friend…';
+
+  @override
+  String get blendConnecting => 'Connecting to the Blend code…';
+
+  @override
+  String get blendEncrypted => 'All songs are sent encrypted with AES-256.';
+
+  @override
+  String blendTasteMatch(int percent) {
+    return '$percent% Taste Match';
+  }
+
+  @override
+  String blendSongCount(int count) {
+    return '$count Blend songs';
+  }
+
+  @override
+  String blendSharedSongCount(int count) {
+    return '$count songs in common';
+  }
+
+  @override
+  String blendSharedArtistCount(int count) {
+    return '$count artists in common';
+  }
+
+  @override
+  String get blendPlay => 'Play Blend';
+
+  @override
+  String get blendSave => 'Save Blend';
+
+  @override
+  String get blendNew => 'New Blend';
+
+  @override
+  String blendTabShared(int count) {
+    return 'In common ($count)';
+  }
+
+  @override
+  String get blendModeSmart => 'Smart Blend';
+
+  @override
+  String get blendModeHarmony => 'Shared taste';
+
+  @override
+  String get blendModeDiscovery => 'Explore';
+
+  @override
+  String get blendReshuffle => 'Reshuffle the flow';
+
+  @override
+  String blendPartnerPlaylist(String name, int count) {
+    return 'Playlist from $name • $count songs';
+  }
+
+  @override
+  String blendSavePartner(String name) {
+    return 'Save $name\'s playlist';
+  }
+
+  @override
+  String get blendSharedArtists => 'Artists in common';
+
+  @override
+  String get blendSharedSongs => 'Songs in common';
+
+  @override
+  String get blendNoSharedSongs => 'No exact song matches yet, but all your songs are already mixed in the Blend tab!';
+
+  @override
+  String get blendBoth => 'Both of you';
+
+  @override
+  String blendMutualArtist(String name) {
+    return 'Shared artist • $name';
+  }
+
+  @override
+  String get blendFriend => 'Friend';
+
+  @override
+  String get blendYou => 'You';
+
+  @override
+  String get blendErrNoOnline => 'This playlist has no online (YouTube Music) songs to share yet.';
+
+  @override
+  String get blendErrDisconnected => 'Connection lost while waiting for your friend.';
+
+  @override
+  String get blendErrInvalidCode => 'Invalid Blend code. It must be 10 characters (e.g. ABCDE-FGHJK).';
+
+  @override
+  String get blendErrUnknownCode => 'Blend code not recognized.';
+
+  @override
+  String get blendErrPickedNoOnline => 'The playlist you picked has no online (YouTube Music) songs to blend yet.';
+
+  @override
+  String get blendErrNotFound => 'Blend code not found, or your friend hasn\'t opened the waiting screen yet.';
 }

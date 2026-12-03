@@ -7,6 +7,7 @@ import '../services/download_prefs.dart';
 import '../services/language.dart';
 import '../services/layout_prefs.dart';
 import '../services/player_controller.dart';
+import '../services/playlist_transfer.dart';
 import '../services/youtube_importer.dart';
 import '../services/monochrome_download.dart';
 import '../services/spotiflac.dart';
@@ -220,6 +221,30 @@ Future<void> createPlaylist(BuildContext context, {List<Track> tracks = const []
       shell == null ? null : () => shell.openCollection(c.playlistCollection(playlist)),
     ),
   );
+}
+
+/// "Save to YouTube Music": a YouTube Music playlist named [name] with
+/// [tracks]. Files from this device are looked up there by title and artist;
+/// the ones that can't be found are left out and counted.
+Future<void> saveToYoutubeMusic(BuildContext context, String name, List<Track> tracks) async {
+  final account = PlayerScope.read(context).ytMusic;
+  final messenger = ScaffoldMessenger.of(context);
+  final files = tracks.where((t) => t.onYoutube == null).length;
+  if (files > 0) messenger.showSnackBar(SnackBar(content: Text(tr.lookingUpOnYoutubeMusic(files))));
+  try {
+    final r = await PlaylistTransfer.toYoutube(tracks, account.searchSongs, videos: account.searchVideos);
+    if (r.songs.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(tr.noneOnYoutubeMusic)));
+      return;
+    }
+    await account.createPlaylist(name, tracks: r.songs);
+    final done = tr.createdInYt(name);
+    messenger.showSnackBar(
+      SnackBar(content: Text(r.missing == 0 ? done : '$done. ${tr.notFoundOnYoutubeMusic(r.missing)}')),
+    );
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(YoutubeMusicAccount.describe(e))));
+  }
 }
 
 /// [done], plus how many songs were left out for not being on YouTube Music.

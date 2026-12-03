@@ -3567,6 +3567,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get create => '作成';
 
   @override
+  String get saveToYoutubeMusic => 'YouTube Music に保存';
+
+  @override
+  String lookingUpOnYoutubeMusic(int count) {
+    return 'YouTube Music で$count曲を検索中…';
+  }
+
+  @override
+  String notFoundOnYoutubeMusic(int count) {
+    return '$count曲は YouTube Music で見つからなかった';
+  }
+
+  @override
   String createdInYt(String title) {
     return 'YouTube Music に「$title」を作成した';
   }
@@ -8747,4 +8760,203 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gachaChanceRollAgain => 'ラッキー:もう一度振る';
+
+  @override
+  String blendSongsYt(int count) {
+    return '$count曲 • YouTube Music';
+  }
+
+  @override
+  String blendOnlineSongsRiflay(int count) {
+    return 'オンライン$count曲 • Riflayプレイリスト';
+  }
+
+  @override
+  String get blendYtPlaylist => 'YouTube Musicプレイリスト';
+
+  @override
+  String get blendAllOnlineSongs => 'すべてのオンライン曲';
+
+  @override
+  String blendSongsLibrary(int count) {
+    return '$count曲 • Riflayライブラリ';
+  }
+
+  @override
+  String blendLoadFailed(String error) {
+    return 'プレイリストの曲を読み込めませんでした: $error';
+  }
+
+  @override
+  String get blendEnterCodeFirst => '先に友だちのBlendコードを入力してください。';
+
+  @override
+  String get blendQrInvalid => 'このQRはRiflayのBlendプレイリストコードではありません。';
+
+  @override
+  String get blendPlaylist => 'Blendプレイリスト';
+
+  @override
+  String get blendLibrarySubtitle => 'コードでプレイリストをブレンド';
+
+  @override
+  String get blendViaCode => 'コードでBlendプレイリスト';
+
+  @override
+  String get blendIntro => '友だちとコードを共有してプレイリストを交換し、ひとつのBlendにまとめます。';
+
+  @override
+  String get blendCreateCode => 'コードを作成';
+
+  @override
+  String get blendEnterCode => 'コードを入力';
+
+  @override
+  String get blendYourName => 'あなたの名前';
+
+  @override
+  String get blendNameHint => '名前を入力';
+
+  @override
+  String get blendPickPlaylist => '共有するプレイリストを選択(複数可)';
+
+  @override
+  String get blendNoOnlineSongs =>
+      'ライブラリやプレイリストにオンライン(YouTube Music)の曲がまだありません。オンラインの曲を追加するか、先にYouTube Musicにログインしてください。';
+
+  @override
+  String get blendPreparing => 'プレイリストを準備中…';
+
+  @override
+  String get blendCreateBlendCode => 'Blendコードを作成';
+
+  @override
+  String get blendFriendCode => '友だちのBlendコード';
+
+  @override
+  String get blendScanQr => 'BlendのQRをスキャン';
+
+  @override
+  String get blendConnect => '接続してBlend';
+
+  @override
+  String get blendShareCode => 'Blendコードを共有';
+
+  @override
+  String get blendShareHint => '友だちにBlendプレイリストを開いてもらい、このコードを入力するか下のQRをスキャンしてもらいます。';
+
+  @override
+  String get blendWaiting => '友だちの接続を待っています…(エンドツーエンド暗号化)';
+
+  @override
+  String get blendCodeCopied => 'Blendコードをクリップボードにコピーしました';
+
+  @override
+  String get blendCopyCode => 'コードをコピー';
+
+  @override
+  String get blendExchanging => '友だちとプレイリストを交換中…';
+
+  @override
+  String get blendConnecting => 'Blendコードに接続中…';
+
+  @override
+  String get blendEncrypted => 'すべての曲はAES-256で暗号化して送信されます。';
+
+  @override
+  String blendTasteMatch(int percent) {
+    return '相性 $percent%';
+  }
+
+  @override
+  String blendSongCount(int count) {
+    return 'Blend $count曲';
+  }
+
+  @override
+  String blendSharedSongCount(int count) {
+    return '共通の曲 $count';
+  }
+
+  @override
+  String blendSharedArtistCount(int count) {
+    return '共通のアーティスト $count';
+  }
+
+  @override
+  String get blendPlay => 'Blendを再生';
+
+  @override
+  String get blendSave => 'Blendを保存';
+
+  @override
+  String get blendNew => '新しいBlend';
+
+  @override
+  String blendTabShared(int count) {
+    return '共通 ($count)';
+  }
+
+  @override
+  String get blendModeSmart => 'スマートBlend';
+
+  @override
+  String get blendModeHarmony => '共通の好み';
+
+  @override
+  String get blendModeDiscovery => '発見';
+
+  @override
+  String get blendReshuffle => '曲順をシャッフルし直す';
+
+  @override
+  String blendPartnerPlaylist(String name, int count) {
+    return '$nameのプレイリスト • $count曲';
+  }
+
+  @override
+  String blendSavePartner(String name) {
+    return '$nameのプレイリストを保存';
+  }
+
+  @override
+  String get blendSharedArtists => '共通のアーティスト';
+
+  @override
+  String get blendSharedSongs => '共通の曲';
+
+  @override
+  String get blendNoSharedSongs => 'まだ完全に一致する曲はありませんが、ふたりの曲はすべてBlendタブにまとめてあります!';
+
+  @override
+  String get blendBoth => 'ふたりとも';
+
+  @override
+  String blendMutualArtist(String name) {
+    return '共通のアーティスト • $name';
+  }
+
+  @override
+  String get blendFriend => '友だち';
+
+  @override
+  String get blendYou => 'あなた';
+
+  @override
+  String get blendErrNoOnline => 'このプレイリストには共有できるオンライン(YouTube Music)の曲がまだありません。';
+
+  @override
+  String get blendErrDisconnected => '友だちを待っている間に接続が切れました。';
+
+  @override
+  String get blendErrInvalidCode => '無効なBlendコードです。10文字で入力してください(例: ABCDE-FGHJK)。';
+
+  @override
+  String get blendErrUnknownCode => 'Blendコードを認識できません。';
+
+  @override
+  String get blendErrPickedNoOnline => '選んだプレイリストにはブレンドできるオンライン(YouTube Music)の曲がまだありません。';
+
+  @override
+  String get blendErrNotFound => 'Blendコードが見つからないか、友だちがまだ待機画面を開いていません。';
 }

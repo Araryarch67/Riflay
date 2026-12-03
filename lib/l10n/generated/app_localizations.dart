@@ -6855,6 +6855,24 @@ abstract class AppLocalizations {
   /// **'Create'**
   String get create;
 
+  /// No description provided for @saveToYoutubeMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to YouTube Music'**
+  String get saveToYoutubeMusic;
+
+  /// No description provided for @lookingUpOnYoutubeMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking up {count} songs on YouTube Music…'**
+  String lookingUpOnYoutubeMusic(int count);
+
+  /// No description provided for @notFoundOnYoutubeMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} couldn\'t be found on YouTube Music'**
+  String notFoundOnYoutubeMusic(int count);
+
   /// No description provided for @createdInYt.
   ///
   /// In en, this message translates to:
@@ -16196,6 +16214,354 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lucky break: roll again'**
   String get gachaChanceRollAgain;
+
+  /// No description provided for @blendSongsYt.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} songs • YouTube Music'**
+  String blendSongsYt(int count);
+
+  /// No description provided for @blendOnlineSongsRiflay.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} online songs • Riflay playlist'**
+  String blendOnlineSongsRiflay(int count);
+
+  /// No description provided for @blendYtPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube Music playlist'**
+  String get blendYtPlaylist;
+
+  /// No description provided for @blendAllOnlineSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'All online songs'**
+  String get blendAllOnlineSongs;
+
+  /// No description provided for @blendSongsLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} songs • Riflay library'**
+  String blendSongsLibrary(int count);
+
+  /// No description provided for @blendLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load playlist songs: {error}'**
+  String blendLoadFailed(String error);
+
+  /// No description provided for @blendEnterCodeFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your friend\'s Blend code first.'**
+  String get blendEnterCodeFirst;
+
+  /// No description provided for @blendQrInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This QR is not a Riflay Blend Playlist code.'**
+  String get blendQrInvalid;
+
+  /// No description provided for @blendPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend Playlist'**
+  String get blendPlaylist;
+
+  /// No description provided for @blendLibrarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend playlists with a code'**
+  String get blendLibrarySubtitle;
+
+  /// No description provided for @blendViaCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend Playlist with a code'**
+  String get blendViaCode;
+
+  /// No description provided for @blendIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a code with a friend to swap playlists and mix them into one Blend.'**
+  String get blendIntro;
+
+  /// No description provided for @blendCreateCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Create code'**
+  String get blendCreateCode;
+
+  /// No description provided for @blendEnterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter code'**
+  String get blendEnterCode;
+
+  /// No description provided for @blendYourName.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get blendYourName;
+
+  /// No description provided for @blendNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your name'**
+  String get blendNameHint;
+
+  /// No description provided for @blendPickPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose playlists to share'**
+  String get blendPickPlaylist;
+
+  /// No description provided for @blendNoOnlineSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'No online (YouTube Music) songs in your library or playlists yet. Add online songs or sign in to YouTube Music first.'**
+  String get blendNoOnlineSongs;
+
+  /// No description provided for @blendPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing playlist…'**
+  String get blendPreparing;
+
+  /// No description provided for @blendCreateBlendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Blend code'**
+  String get blendCreateBlendCode;
+
+  /// No description provided for @blendFriendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Your friend\'s Blend code'**
+  String get blendFriendCode;
+
+  /// No description provided for @blendScanQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Blend QR'**
+  String get blendScanQr;
+
+  /// No description provided for @blendConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect & Blend'**
+  String get blendConnect;
+
+  /// No description provided for @blendShareCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Blend code'**
+  String get blendShareCode;
+
+  /// No description provided for @blendShareHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask your friend to open Blend Playlist, then enter this code or scan the QR below.'**
+  String get blendShareHint;
+
+  /// No description provided for @blendWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for your friend to connect… (end-to-end encrypted)'**
+  String get blendWaiting;
+
+  /// No description provided for @blendCodeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend code copied to clipboard'**
+  String get blendCodeCopied;
+
+  /// No description provided for @blendCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get blendCopyCode;
+
+  /// No description provided for @blendExchanging.
+  ///
+  /// In en, this message translates to:
+  /// **'Swapping playlists with your friend…'**
+  String get blendExchanging;
+
+  /// No description provided for @blendConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to the Blend code…'**
+  String get blendConnecting;
+
+  /// No description provided for @blendEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'All songs are sent encrypted with AES-256.'**
+  String get blendEncrypted;
+
+  /// No description provided for @blendTasteMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% Taste Match'**
+  String blendTasteMatch(int percent);
+
+  /// No description provided for @blendSongCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Blend songs'**
+  String blendSongCount(int count);
+
+  /// No description provided for @blendSharedSongCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} songs in common'**
+  String blendSharedSongCount(int count);
+
+  /// No description provided for @blendSharedArtistCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} artists in common'**
+  String blendSharedArtistCount(int count);
+
+  /// No description provided for @blendPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play Blend'**
+  String get blendPlay;
+
+  /// No description provided for @blendSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Blend'**
+  String get blendSave;
+
+  /// No description provided for @blendNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Blend'**
+  String get blendNew;
+
+  /// No description provided for @blendTabShared.
+  ///
+  /// In en, this message translates to:
+  /// **'In common ({count})'**
+  String blendTabShared(int count);
+
+  /// No description provided for @blendModeSmart.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Blend'**
+  String get blendModeSmart;
+
+  /// No description provided for @blendModeHarmony.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared taste'**
+  String get blendModeHarmony;
+
+  /// No description provided for @blendModeDiscovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get blendModeDiscovery;
+
+  /// No description provided for @blendReshuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reshuffle the flow'**
+  String get blendReshuffle;
+
+  /// No description provided for @blendPartnerPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist from {name} • {count} songs'**
+  String blendPartnerPlaylist(String name, int count);
+
+  /// No description provided for @blendSavePartner.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {name}\'s playlist'**
+  String blendSavePartner(String name);
+
+  /// No description provided for @blendSharedArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists in common'**
+  String get blendSharedArtists;
+
+  /// No description provided for @blendSharedSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs in common'**
+  String get blendSharedSongs;
+
+  /// No description provided for @blendNoSharedSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'No exact song matches yet, but all your songs are already mixed in the Blend tab!'**
+  String get blendNoSharedSongs;
+
+  /// No description provided for @blendBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both of you'**
+  String get blendBoth;
+
+  /// No description provided for @blendMutualArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared artist • {name}'**
+  String blendMutualArtist(String name);
+
+  /// No description provided for @blendFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend'**
+  String get blendFriend;
+
+  /// No description provided for @blendYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get blendYou;
+
+  /// No description provided for @blendErrNoOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'This playlist has no online (YouTube Music) songs to share yet.'**
+  String get blendErrNoOnline;
+
+  /// No description provided for @blendErrDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost while waiting for your friend.'**
+  String get blendErrDisconnected;
+
+  /// No description provided for @blendErrInvalidCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid Blend code. It must be 10 characters (e.g. ABCDE-FGHJK).'**
+  String get blendErrInvalidCode;
+
+  /// No description provided for @blendErrUnknownCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend code not recognized.'**
+  String get blendErrUnknownCode;
+
+  /// No description provided for @blendErrPickedNoOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'The playlist you picked has no online (YouTube Music) songs to blend yet.'**
+  String get blendErrPickedNoOnline;
+
+  /// No description provided for @blendErrNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend code not found, or your friend hasn\'t opened the waiting screen yet.'**
+  String get blendErrNotFound;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

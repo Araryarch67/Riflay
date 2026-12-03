@@ -427,6 +427,48 @@ class PlaylistTransfer {
     bool Function()? cancelled,
     int parallel = 6,
   }) async {
+    final picks = await _picks(songs, search, videos, onProgress, cancelled, parallel);
+    final seen = <String>{};
+    return (
+      found: [
+        for (final t in picks)
+          if (t != null && seen.add(t.id)) t,
+      ],
+      missing: [
+        for (var i = 0; i < songs.length; i++)
+          if (picks[i] == null) songs[i],
+      ],
+    );
+  }
+
+  /// [tracks] as YouTube Music songs, in playlist order: the ones already there
+  /// as they are, files from this device looked up by title and artist (as
+  /// [match] does). [missing] counts the files that weren't found.
+  static Future<({List<Track> songs, int missing})> toYoutube(
+    List<Track> tracks,
+    Future<List<Track>> Function(String query) search, {
+    Future<List<Track>> Function(String query)? videos,
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final files = [
+      for (final t in tracks)
+        if (t.onYoutube == null) ForeignSong(title: t.title, artist: t.artist, duration: t.duration),
+    ];
+    final picks = await _picks(files, search, videos, (n) => onProgress?.call(n, files.length), null, 6);
+    var next = 0;
+    final songs = [for (final t in tracks) ?(t.onYoutube ?? picks[next++])];
+    return (songs: songs, missing: picks.where((p) => p == null).length);
+  }
+
+  /// Each of [songs] as YouTube Music has it, or null where nothing fits.
+  static Future<List<Track?>> _picks(
+    List<ForeignSong> songs,
+    Future<List<Track>> Function(String query) search,
+    Future<List<Track>> Function(String query)? videos,
+    void Function(int done)? onProgress,
+    bool Function()? cancelled,
+    int parallel,
+  ) async {
     final picks = List<Track?>.filled(songs.length, null);
     var next = 0, done = 0;
     Future<void> worker() async {
@@ -456,17 +498,7 @@ class PlaylistTransfer {
     }
 
     await Future.wait([for (var w = 0; w < parallel; w++) worker()]);
-    final seen = <String>{};
-    return (
-      found: [
-        for (final t in picks)
-          if (t != null && seen.add(t.id)) t,
-      ],
-      missing: [
-        for (var i = 0; i < songs.length; i++)
-          if (picks[i] == null) songs[i],
-      ],
-    );
+    return picks;
   }
 
   /// The search hit that is this song: the title and an artist agree, and the

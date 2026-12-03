@@ -3642,6 +3642,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get create => 'Buat';
 
   @override
+  String get saveToYoutubeMusic => 'Simpan ke YouTube Music';
+
+  @override
+  String lookingUpOnYoutubeMusic(int count) {
+    return 'Mencari $count lagu di YouTube Music…';
+  }
+
+  @override
+  String notFoundOnYoutubeMusic(int count) {
+    return '$count tidak ditemukan di YouTube Music';
+  }
+
+  @override
   String createdInYt(String title) {
     return '\"$title\" dibuat di YouTube Music';
   }
@@ -8942,4 +8955,206 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get gachaChanceRollAgain => 'Untung: lempar lagi';
+
+  @override
+  String blendSongsYt(int count) {
+    return '$count lagu • YouTube Music';
+  }
+
+  @override
+  String blendOnlineSongsRiflay(int count) {
+    return '$count lagu online • Playlist Riflay';
+  }
+
+  @override
+  String get blendYtPlaylist => 'Playlist YouTube Music';
+
+  @override
+  String get blendAllOnlineSongs => 'Semua Lagu Online';
+
+  @override
+  String blendSongsLibrary(int count) {
+    return '$count lagu • Library Riflay';
+  }
+
+  @override
+  String blendLoadFailed(String error) {
+    return 'Gagal memuat lagu playlist: $error';
+  }
+
+  @override
+  String get blendEnterCodeFirst => 'Masukkan kode Blend dari temanmu terlebih dahulu.';
+
+  @override
+  String get blendQrInvalid => 'QR ini bukan kode Blend Playlist Riflay.';
+
+  @override
+  String get blendPlaylist => 'Blend Playlist';
+
+  @override
+  String get blendLibrarySubtitle => 'Gabung playlist via kode';
+
+  @override
+  String get blendViaCode => 'Blend Playlist via Kode';
+
+  @override
+  String get blendIntro =>
+      'Bagikan kode ke temanmu untuk saling mengakses playlist dan menggabungkannya jadi satu Blend.';
+
+  @override
+  String get blendCreateCode => 'Buat Kode';
+
+  @override
+  String get blendEnterCode => 'Masukkan Kode';
+
+  @override
+  String get blendYourName => 'Nama Kamu';
+
+  @override
+  String get blendNameHint => 'Masukkan namamu';
+
+  @override
+  String get blendPickPlaylist => 'Pilih playlist untuk dibagikan (bisa lebih dari satu)';
+
+  @override
+  String get blendNoOnlineSongs =>
+      'Belum ada lagu online (YouTube Music) di library atau playlist-mu. Tambahkan lagu online atau masuk ke YouTube Music dulu.';
+
+  @override
+  String get blendPreparing => 'Menyiapkan playlist…';
+
+  @override
+  String get blendCreateBlendCode => 'Buat Kode Blend';
+
+  @override
+  String get blendFriendCode => 'Kode Blend dari Teman';
+
+  @override
+  String get blendScanQr => 'Scan QR Blend';
+
+  @override
+  String get blendConnect => 'Hubungkan & Blend';
+
+  @override
+  String get blendShareCode => 'Bagikan Kode Blend';
+
+  @override
+  String get blendShareHint => 'Minta temanmu membuka Blend Playlist lalu masukkan kode ini atau scan QR di bawah.';
+
+  @override
+  String get blendWaiting => 'Menunggu teman terhubung… (terenkripsi end-to-end)';
+
+  @override
+  String get blendCodeCopied => 'Kode Blend disalin ke clipboard';
+
+  @override
+  String get blendCopyCode => 'Salin Kode';
+
+  @override
+  String get blendExchanging => 'Bertukar playlist dengan temanmu…';
+
+  @override
+  String get blendConnecting => 'Menghubungkan ke kode Blend…';
+
+  @override
+  String get blendEncrypted => 'Semua lagu dikirim terenkripsi AES-256.';
+
+  @override
+  String blendTasteMatch(int percent) {
+    return '$percent% Taste Match';
+  }
+
+  @override
+  String blendSongCount(int count) {
+    return '$count lagu Blend';
+  }
+
+  @override
+  String blendSharedSongCount(int count) {
+    return '$count lagu sama';
+  }
+
+  @override
+  String blendSharedArtistCount(int count) {
+    return '$count artis sama';
+  }
+
+  @override
+  String get blendPlay => 'Putar Blend';
+
+  @override
+  String get blendSave => 'Simpan Blend';
+
+  @override
+  String get blendNew => 'Blend Baru';
+
+  @override
+  String blendTabShared(int count) {
+    return 'Sama ($count)';
+  }
+
+  @override
+  String get blendModeSmart => 'Smart Blend';
+
+  @override
+  String get blendModeHarmony => 'Selera Sama';
+
+  @override
+  String get blendModeDiscovery => 'Eksplorasi';
+
+  @override
+  String get blendReshuffle => 'Acak ulang urutan flow';
+
+  @override
+  String blendPartnerPlaylist(String name, int count) {
+    return 'Playlist dari $name • $count lagu';
+  }
+
+  @override
+  String blendSavePartner(String name) {
+    return 'Simpan playlist $name';
+  }
+
+  @override
+  String get blendSharedArtists => 'Artis yang Sama';
+
+  @override
+  String get blendSharedSongs => 'Lagu yang Sama';
+
+  @override
+  String get blendNoSharedSongs =>
+      'Belum ada judul lagu yang persis sama — tapi semua lagu kalian sudah digabung di tab Blend!';
+
+  @override
+  String get blendBoth => 'Kalian berdua';
+
+  @override
+  String blendMutualArtist(String name) {
+    return 'Artis bersama • $name';
+  }
+
+  @override
+  String get blendFriend => 'Teman';
+
+  @override
+  String get blendYou => 'Kamu';
+
+  @override
+  String get blendErrNoOnline => 'Playlist ini belum memiliki lagu online (YouTube Music) yang bisa dibagikan.';
+
+  @override
+  String get blendErrDisconnected => 'Koneksi terputus saat menunggu teman.';
+
+  @override
+  String get blendErrInvalidCode => 'Kode Blend tidak valid. Pastikan 10 karakter (contoh: ABCDE-FGHJK).';
+
+  @override
+  String get blendErrUnknownCode => 'Kode Blend tidak dikenali.';
+
+  @override
+  String get blendErrPickedNoOnline =>
+      'Playlist pilihanmu belum memiliki lagu online (YouTube Music) yang bisa di-blend.';
+
+  @override
+  String get blendErrNotFound => 'Kode Blend tidak ditemukan atau temanmu belum membuka layar tunggu.';
 }
