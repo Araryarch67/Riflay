@@ -8959,4 +8959,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get blendErrNotFound => 'Blendコードが見つからないか、友だちがまだ待機画面を開いていません。';
+
+  @override
+  String get autoScale => 'ウィンドウに合わせて拡大';
+
+  @override
+  String get autoScaleSubtitle => '大きなウィンドウや全画面では表示全体が大きくなり、小さく見えません';
+
+  @override
+  String get kwAutoScale => 'ズーム, 拡大, 全画面, 大画面, サイズ';
 }

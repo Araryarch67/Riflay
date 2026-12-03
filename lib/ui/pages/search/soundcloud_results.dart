@@ -194,7 +194,8 @@ class _SearchSourceButtonState extends State<SearchSourceButton> {
       // In the phone's bottom bar there is no room under the button: the menu was pushed back up over it and the
       // search field. There it opens above.
       final box = context.findRenderObject() as RenderBox?;
-      final top = box != null && box.hasSize ? box.localToGlobal(Offset.zero).dy : 0.0;
+      final overlay = Overlay.maybeOf(context, rootOverlay: true)?.context.findRenderObject();
+      final top = box != null && box.hasSize ? box.localToGlobal(Offset.zero, ancestor: overlay).dy : 0.0;
       final above = top > MediaQuery.sizeOf(context).height / 2;
       final items =
           available.where((s) => s != SearchSource.extensions).length + Spotiflac.instance.searchProviders.length;

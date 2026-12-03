@@ -16562,6 +16562,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blend code not found, or your friend hasn\'t opened the waiting screen yet.'**
   String get blendErrNotFound;
+
+  /// No description provided for @autoScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale with the window'**
+  String get autoScale;
+
+  /// No description provided for @autoScaleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything grows on a big or full-screen window, so it doesn\'t look tiny'**
+  String get autoScaleSubtitle;
+
+  /// No description provided for @kwAutoScale.
+  ///
+  /// In en, this message translates to:
+  /// **'zoom, scale, full screen, big screen, size, adaptive'**
+  String get kwAutoScale;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

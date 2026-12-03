@@ -4588,5 +4588,8 @@
   "blendErrInvalidCode": "Invalid Blend code. It must be 10 characters (e.g. ABCDE-FGHJK).",
   "blendErrUnknownCode": "Blend code not recognized.",
   "blendErrPickedNoOnline": "The playlist you picked has no online (YouTube Music) songs to blend yet.",
-  "blendErrNotFound": "Blend code not found, or your friend hasn't opened the waiting screen yet."
+  "blendErrNotFound": "Blend code not found, or your friend hasn't opened the waiting screen yet.",
+  "autoScale": "Scale with the window",
+  "autoScaleSubtitle": "Everything grows on a big or full-screen window, so it doesn't look tiny",
+  "kwAutoScale": "zoom, scale, full screen, big screen, size, adaptive"
 }

@@ -2756,5 +2756,8 @@
   "blendErrInvalidCode": "無効なBlendコードです。10文字で入力してください(例: ABCDE-FGHJK)。",
   "blendErrUnknownCode": "Blendコードを認識できません。",
   "blendErrPickedNoOnline": "選んだプレイリストにはブレンドできるオンライン(YouTube Music)の曲がまだありません。",
-  "blendErrNotFound": "Blendコードが見つからないか、友だちがまだ待機画面を開いていません。"
+  "blendErrNotFound": "Blendコードが見つからないか、友だちがまだ待機画面を開いていません。",
+  "autoScale": "ウィンドウに合わせて拡大",
+  "autoScaleSubtitle": "大きなウィンドウや全画面では表示全体が大きくなり、小さく見えません",
+  "kwAutoScale": "ズーム, 拡大, 全画面, 大画面, サイズ"
 }

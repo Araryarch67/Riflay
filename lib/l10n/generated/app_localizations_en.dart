@@ -9220,4 +9220,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get blendErrNotFound => 'Blend code not found, or your friend hasn\'t opened the waiting screen yet.';
+
+  @override
+  String get autoScale => 'Scale with the window';
+
+  @override
+  String get autoScaleSubtitle => 'Everything grows on a big or full-screen window, so it doesn\'t look tiny';
+
+  @override
+  String get kwAutoScale => 'zoom, scale, full screen, big screen, size, adaptive';
 }

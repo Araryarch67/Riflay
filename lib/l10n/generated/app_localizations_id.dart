@@ -9157,4 +9157,14 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get blendErrNotFound => 'Kode Blend tidak ditemukan atau temanmu belum membuka layar tunggu.';
+
+  @override
+  String get autoScale => 'Skala mengikuti jendela';
+
+  @override
+  String get autoScaleSubtitle =>
+      'Semua tampilan membesar di jendela besar atau layar penuh, jadi tidak terlihat kecil';
+
+  @override
+  String get kwAutoScale => 'zoom, skala, layar penuh, layar besar, ukuran, adaptif';
 }

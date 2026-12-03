@@ -221,7 +221,10 @@ class AppearanceSettings extends StatelessWidget {
           SwitchListTile(
             secondary: const Icon(Icons.grain_rounded),
             title: const Text('Tekstur grain'),
-            subtitle: Text('Lapisan film grain halus di atas latar solid & gradasi agar terasa lebih hidup', style: muted),
+            subtitle: Text(
+              'Lapisan film grain halus di atas latar solid & gradasi agar terasa lebih hidup',
+              style: muted,
+            ),
             value: look.grain,
             onChanged: look.setGrain,
           ),
@@ -326,6 +329,14 @@ class TextSettings extends StatelessWidget {
               onChanged: (v) => look.setTextSize(v.toDouble()),
             ),
           ),
+          if (Appearance.hasComponentOpacity)
+            SwitchListTile(
+              secondary: const Icon(Icons.fit_screen_rounded),
+              title: Text(tr.autoScale),
+              subtitle: Text(tr.autoScaleSubtitle, style: muted),
+              value: look.autoScale,
+              onChanged: look.setAutoScale,
+            ),
           ListTile(
             leading: const Icon(Icons.font_download_outlined),
             title: Text(tr.font),

@@ -512,7 +512,10 @@ class _MoreMenu extends StatelessWidget {
     final box = host.findRenderObject() as RenderBox?;
     final overlay = Overlay.of(host, rootOverlay: true).context.findRenderObject() as RenderBox?;
     final screen = overlay?.size ?? MediaQuery.sizeOf(host);
-    final anchor = box != null ? box.localToGlobal(Offset.zero) & box.size : Rect.fromLTWH(screen.width - 48, screen.height - 64, 40, 40);
+    // In the overlay's own coordinates: with [UiZoom] the window's and the overlay's differ.
+    final anchor = box != null
+        ? box.localToGlobal(Offset.zero, ancestor: overlay) & box.size
+        : Rect.fromLTWH(screen.width - 48, screen.height - 64, 40, 40);
     final shell = ShellScope.of(host);
     final c = PlayerScope.read(host);
 

@@ -990,6 +990,9 @@ class Appearance extends ChangeNotifier {
   bool glass = false;
   bool grain = true;
 
+  /// On a computer, everything grows with a window wider than [UiZoom.baseWidth], so full screen isn't tiny.
+  bool autoScale = true;
+
   /// Blur radius of the frosted panels (18: frosted, with what is behind still showing).
   double blur = 18;
 
@@ -1072,6 +1075,7 @@ class Appearance extends ChangeNotifier {
       nowPlaying = NowPlayingBackground.values.asNameMap()[j['nowPlaying']] ?? nowPlaying;
       glass = j['glass'] as bool? ?? glass;
     grain = j['grain'] as bool? ?? grain;
+    autoScale = j['autoScale'] as bool? ?? autoScale;
       blur = (j['blur'] as num?)?.toDouble().clamp(4, 48) ?? blur;
       componentOpacity = hasComponentOpacity ? (j['componentOpacity'] as num?)?.toDouble().clamp(0.3, 1) ?? 1 : 1;
       windowOpacity = hasWindowOpacity ? (j['windowOpacity'] as num?)?.toDouble().clamp(0.5, 1) ?? 1 : 1;
@@ -1113,6 +1117,7 @@ class Appearance extends ChangeNotifier {
         'nowPlaying': nowPlaying.name,
         'glass': glass,
     'grain': grain,
+    'autoScale': autoScale,
         'blur': blur,
         'windowOpacity': windowOpacity,
         'componentOpacity': componentOpacity,
@@ -1198,6 +1203,7 @@ class Appearance extends ChangeNotifier {
       nowPlaying = NowPlayingBackground.color;
       glass = false;
     grain = true;
+      autoScale = true;
       blur = 18;
       windowOpacity = 1;
       componentOpacity = 1;
@@ -1215,6 +1221,7 @@ class Appearance extends ChangeNotifier {
   Future<void> setNowPlaying(NowPlayingBackground v) => _set(() => nowPlaying = v);
   Future<void> setGlass(bool v) => _set(() => glass = v);
   Future<void> setGrain(bool v) => _set(() => grain = v);
+  Future<void> setAutoScale(bool v) => _set(() => autoScale = v);
   Future<void> setBlur(double v) => _set(() => blur = v);
   Future<void> setComponentOpacity(double v) =>
       _set(() => componentOpacity = hasComponentOpacity ? v.clamp(0.3, 1) : 1);

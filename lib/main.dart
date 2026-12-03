@@ -21,6 +21,7 @@ import 'platform/app_icons.dart';
 import 'platform/network.dart';
 import 'platform/host.dart';
 import 'services/lock_screen_lyrics.dart';
+import 'ui/widgets/ui_zoom.dart';
 import 'ui/pages/lock_screen_lyrics_page.dart';
 import 'services/device_setup.dart';
 import 'services/app_updates.dart';
@@ -561,7 +562,12 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  CoverBackdrop(child: hasCustomTitleBar ? _DesktopFrame(child: scaled) : scaled),
+                  CoverBackdrop(
+                    child: UiZoom(
+                      enabled: _appearance.autoScale && Appearance.hasComponentOpacity,
+                      child: hasCustomTitleBar ? _DesktopFrame(child: scaled) : scaled,
+                    ),
+                  ),
                   const Positioned.fill(child: GrainOverlay()),
                 ],
               ),

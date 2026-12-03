@@ -393,6 +393,14 @@ abstract final class SettingsOptions {
       find: (t) => t.kwHighContrast,
     ),
     SettingsOption('textSize', .text, (t) => t.textSize, find: (t) => t.kwTextSize),
+    SettingsOption(
+      'autoScale',
+      .text,
+      (t) => t.autoScale,
+      subtitle: (t) => t.autoScaleSubtitle,
+      find: (t) => t.kwAutoScale,
+      available: () => Host.isLinux || Host.isWindows || Host.isMacOS,
+    ),
     SettingsOption('font', .text, (t) => t.font, find: (t) => t.kwFont),
     SettingsOption(
       'frostedGlass',
