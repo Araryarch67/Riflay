@@ -383,10 +383,12 @@ class RecommendationEngine {
     final isEngaged = totalMs > 15000 ? (heardMs >= totalMs * 0.70 || heardMs >= 90000) : heardMs >= 60000;
 
     if (isFastSkip) {
+      // Dropped within seconds is a clear "no"; after most of the allowed window it is a milder one.
+      final early = heardMs < 6000 ? 1.0 : 0.6;
       _sessionSkippedIds.add(track.id);
       _persistentTrackSkips[track.id] = math.min(10, (_persistentTrackSkips[track.id] ?? 0) + 1);
       for (final ak in artists) {
-        _sessionArtistScore[ak] = ((_sessionArtistScore[ak] ?? 0) - 0.55).clamp(-2.5, 2.5);
+        _sessionArtistScore[ak] = ((_sessionArtistScore[ak] ?? 0) - 0.55 * early).clamp(-2.5, 2.5);
         _persistentArtistSkips[ak] = math.min(10, (_persistentArtistSkips[ak] ?? 0) + 1);
       }
       _savePersistentSkips();
@@ -474,17 +476,22 @@ class RecommendationEngine {
     // 1. Deduplicate candidate pool while recording YTM neural rank prior.
     final candidates = <Track>[];
     final seen = <String>{seed.id, ...excludeIds};
+    // The same song from a file and from YouTube (or listed twice) has different ids but one title + artist.
+    final seenSongs = <String>{_songKey(seed)};
     final ytmPrior = <String, double>{};
-    for (var i = 0; i < onlineCandidates.length; i++) {
-      final t = onlineCandidates[i];
-      if (seen.add(t.id)) {
+    // Library copies first: when both exist, the local file wins over the stream.
+    for (final t in libraryCandidates) {
+      if (!seen.contains(t.id) && seenSongs.add(_songKey(t))) {
+        seen.add(t.id);
         candidates.add(t);
-        ytmPrior[t.id] = 0.40 * (1.0 - (i / math.max(1, onlineCandidates.length)));
       }
     }
-    for (final t in libraryCandidates) {
-      if (seen.add(t.id)) {
+    for (var i = 0; i < onlineCandidates.length; i++) {
+      final t = onlineCandidates[i];
+      if (!seen.contains(t.id) && seenSongs.add(_songKey(t))) {
+        seen.add(t.id);
         candidates.add(t);
+        ytmPrior[t.id] = 0.40 * (1.0 - (i / math.max(1, onlineCandidates.length)));
       }
     }
     if (candidates.isEmpty) return const [];
@@ -739,6 +746,7 @@ class RecommendationEngine {
     final remaining = List<Track>.of(candidates);
     final selected = <ScoredRecommendation>[];
     final recentArtists = <String>[...seedArtists];
+    final recentAlbums = <String>[?_albumKey(seed)];
 
     while (remaining.isNotEmpty && selected.length < limit) {
       var bestIdx = 0;
@@ -759,6 +767,12 @@ class RecommendationEngine {
           }
         }
         val -= maxPenalty;
+        // A run from one album reads as a playlist of that album, not a mix.
+        final album = _albumKey(t);
+        if (album != null) {
+          final inRecent = recentAlbums.where((a) => a == album).length;
+          if (inRecent > 0) val -= 0.18 * math.min(3, inRecent);
+        }
         if (val > bestVal) {
           bestVal = val;
           bestIdx = i;
@@ -775,6 +789,10 @@ class RecommendationEngine {
         ),
       );
       _lastReasons[pick.id] = pickReason;
+      if (_albumKey(pick) case final a?) {
+        recentAlbums.add(a);
+        if (recentAlbums.length > 6) recentAlbums.removeAt(0);
+      }
       for (final ak in _artistKeys(pick)) {
         recentArtists.add(ak);
         if (recentArtists.length > 8) recentArtists.removeAt(0);
@@ -893,6 +911,22 @@ class RecommendationEngine {
   };
 
   static final _artistSplitRe = RegExp(r'(?:,|&|•|\bfeat\.?(?:\s+|$)|\bft\.?(?:\s+|$))', caseSensitive: false);
+
+  /// Title + primary artist with brackets, feat. tags and punctuation removed: one key for one song, whatever the source.
+  static String _songKey(Track t) {
+    final title = t.title
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\(\[][^\)\]]*[\)\]]'), ' ')
+        .replaceAll(RegExp(r'(feat|ft)\.?\s.*$'), ' ')
+        .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+        .trim();
+    return '$title|${_normalizeArtist(t.artist)}';
+  }
+
+  static String? _albumKey(Track t) {
+    final a = t.album?.trim().toLowerCase();
+    return a == null || a.isEmpty ? null : '$a|${_normalizeArtist(t.artist)}';
+  }
 
   static String _normalizeArtist(String raw) => raw.split(_artistSplitRe).first.trim().toLowerCase();
 

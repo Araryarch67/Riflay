@@ -214,4 +214,19 @@ void main() {
     );
     expect(familiarRanked.first.track.id, familiar.id);
   });
+
+  test('the same song from two sources is listed once, and the library copy wins', () {
+    final seed = _track('seed', 'Tarot', '.Feast');
+    final local = _track('local', 'Evaluasi', 'Hindia');
+    final stream = _track('yt', 'Evaluasi (Official Video)', 'Hindia');
+    final ranked = RecommendationEngine.instance.rank(
+      seed: seed,
+      onlineCandidates: [stream],
+      libraryCandidates: [local],
+      playlists: const [],
+      history: PlayHistory(),
+      now: DateTime(2026, 12, 2, 20, 0),
+    );
+    expect(ranked.map((t) => t.id), ['local']);
+  });
 }
