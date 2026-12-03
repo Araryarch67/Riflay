@@ -317,8 +317,6 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
         final endTangent = metric?.getTangentForOffset(totalLen * _trimEnd);
         final leftPt = startTangent?.position ?? _pointAt(_trimStart, w);
         final rightPt = endTangent?.position ?? _pointAt(_trimEnd, w);
-        // Tangent angle at the right end so the duration label sits neatly parallel to the curve.
-        final endAngle = endTangent != null ? -endTangent.angle : -0.45;
 
         return PlayerSelect<bool>(
           select: (p) => p.isPlaying,
@@ -379,10 +377,10 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                             ),
                           ),
                         ),
-                        // Left elapsed timestamp aligned cleanly with the start of the arc.
+                        // Left elapsed timestamp tucked cleanly below the start of the arc.
                         Positioned(
-                          left: math.max(18.0, leftPt.dx - 44),
-                          top: leftPt.dy - 8,
+                          left: 20,
+                          top: leftPt.dy + 10,
                           child: IgnorePointer(
                             child: Text(
                               _fmt(shownPos),
@@ -395,21 +393,18 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                             ),
                           ),
                         ),
-                        // Right total duration timestamp aligned parallel to the end of the arc.
+                        // Right total duration timestamp tucked cleanly below the end of the arc.
                         Positioned(
-                          left: math.min(w - 44, rightPt.dx + 8),
-                          top: rightPt.dy - 14,
+                          right: 20,
+                          top: rightPt.dy + 10,
                           child: IgnorePointer(
-                            child: Transform.rotate(
-                              angle: endAngle,
-                              child: Text(
-                                _fmt(dur),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white.withValues(alpha: 0.88),
-                                  fontFeatures: const [FontFeature.tabularFigures()],
-                                ),
+                            child: Text(
+                              _fmt(dur),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white.withValues(alpha: 0.88),
+                                fontFeatures: const [FontFeature.tabularFigures()],
                               ),
                             ),
                           ),
@@ -608,27 +603,29 @@ class _ArcLiveLyricsState extends State<_ArcLiveLyrics> {
     Widget glideLine({
       required String keyId,
       required Widget child,
-      Duration duration = const Duration(milliseconds: 420),
-    }) => AnimatedSwitcher(
-      duration: duration,
-      switchInCurve: Curves.easeOutQuart,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (currentChild, previousChildren) => Stack(
-        alignment: Alignment.topLeft,
-        children: [...previousChildren, ?currentChild],
+      Duration duration = const Duration(milliseconds: 220),
+    }) => ClipRect(
+      child: AnimatedSwitcher(
+        duration: duration,
+        switchInCurve: const Interval(0.35, 1.0, curve: Curves.easeOutCubic),
+        switchOutCurve: const Interval(0.55, 1.0, curve: Curves.easeInCubic),
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          alignment: Alignment.topLeft,
+          children: [...previousChildren, ?currentChild],
+        ),
+        transitionBuilder: (child, animation) {
+          final isIncoming = child.key == ValueKey(keyId);
+          final offset = Tween<Offset>(
+            begin: isIncoming ? const Offset(0, 0.22) : const Offset(0, -0.18),
+            end: Offset.zero,
+          ).animate(animation);
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(position: offset, child: child),
+          );
+        },
+        child: KeyedSubtree(key: ValueKey(keyId), child: child),
       ),
-      transitionBuilder: (child, animation) {
-        final isIncoming = child.key == ValueKey(keyId);
-        final offset = Tween<Offset>(
-          begin: isIncoming ? const Offset(0, 0.32) : const Offset(0, -0.26),
-          end: Offset.zero,
-        ).animate(animation);
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(position: offset, child: child),
-        );
-      },
-      child: KeyedSubtree(key: ValueKey(keyId), child: child),
     );
 
     return Column(

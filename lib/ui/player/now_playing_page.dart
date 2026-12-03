@@ -18,7 +18,6 @@ import '../widgets/faded_cover.dart';
 import '../widgets/wavy_seek_track.dart';
 import '../widgets/about_music_card.dart';
 import '../widgets/audio_visualizer.dart';
-import '../widgets/grain_overlay.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/signal_path.dart';
 import '../widgets/stats_for_nerds.dart';
@@ -223,30 +222,12 @@ class NowPlayingPage extends StatelessWidget {
                             },
                           ),
                     // Over a picture, the text gets a soft shadow to stay readable on a bright cover.
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Positioned.fill(
-                          child: (coverPage || look == NowPlayingBackground.blurredCover)
-                              // Keep the artwork crisp on top; fade grain gently onto the lower controls area only.
-                              ? ShaderMask(
-                                  shaderCallback: (bounds) => const LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [Colors.transparent, Colors.transparent, Colors.white],
-                                    stops: [0.0, 0.52, 0.84],
-                                  ).createShader(bounds),
-                                  blendMode: BlendMode.dstIn,
-                                  child: const GrainOverlay(),
-                                )
-                              : const GrainOverlay(),
-                        ),
-                        OverPicture(
-                          enabled:
-                              coverPage ||
-                              look == NowPlayingBackground.blurredCover ||
-                              chosen == NowPlayingBackground.video,
-                          child: SafeArea(
+                    child: OverPicture(
+                      enabled:
+                          coverPage ||
+                          look == NowPlayingBackground.blurredCover ||
+                          chosen == NowPlayingBackground.video,
+                      child: SafeArea(
                         child: ListenableBuilder(
                           listenable: VideoMode.instance,
                           builder: (context, _) => LayoutBuilder(
@@ -517,8 +498,6 @@ class NowPlayingPage extends StatelessWidget {
                           ),
                         ),
                       ),
-                    ),
-                      ],
                     ),
                   ),
                   // Song / Video at the top, over every layout (classic, the composed presets, sideways): one tap to switch,

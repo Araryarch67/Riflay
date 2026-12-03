@@ -30,7 +30,7 @@ import '../widgets/stats_for_nerds.dart';
 import '../widgets/track_row.dart';
 import '../widgets/video_mode.dart';
 import '../ytmusic_edit.dart';
-import 'player_parts.dart' show shareTrack, copySongTitle;
+import 'player_parts.dart' show shareTrack;
 import '../widgets/frosted.dart';
 
 /// The player's "More" sheet: everything the phone's player keeps off its
@@ -313,13 +313,12 @@ class PlayerMoreSheet extends StatelessWidget {
     final sleep = c.sleep;
     final video = VideoMode.instance;
 
-    // Primary quick actions shown as a compact 3-column M3 tile grid at the top.
+    // Primary quick actions shown as a compact 3-column M3 tile grid at the top (max 6 tiles = 2×3).
     final quickTiles = <Widget>[
       if (track.videoId != null && track.soundcloudId == null)
         gridTile(Icons.info_outline_rounded, 'About music', then((host) => showAboutMusicSheet(host, track))),
       gridTile(Icons.playlist_add_rounded, tr.addToPlaylist, then((host) => addToPlaylist(host, [track]))),
       gridTile(Icons.share_outlined, tr.share, then((host) => shareTrack(host, track))),
-      gridTile(Icons.content_copy_rounded, tr.copySongTitle, then((host) => copySongTitle(host, track))),
       if (AudioEngine.supported)
         gridTile(Icons.equalizer_rounded, tr.equalizer, page(() => shell.open(const EqualizerPage()))),
       ListenableBuilder(
@@ -343,7 +342,7 @@ class PlayerMoreSheet extends StatelessWidget {
             subtitle: karaokeStatus(c.karaoke),
           ),
         ),
-    ];
+    ].take(6).toList();
 
     // Secondary Sound & Audio actions in a grouped M3 list card.
     final soundRows = <Widget>[
@@ -458,7 +457,6 @@ class PlayerMoreSheet extends StatelessWidget {
                       TrackMenuEntry.download,
                       TrackMenuEntry.share,
                       TrackMenuEntry.audioSource,
-                      TrackMenuEntry.copySongTitle,
                     },
                   ),
                 ],

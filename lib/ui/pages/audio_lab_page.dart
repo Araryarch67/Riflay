@@ -719,7 +719,7 @@ class _SliderRowState extends State<SliderRow> {
       onChangeEnd: widget.onEnd == null ? null : (_) => widget.onEnd!(),
     );
     final field = SizedBox(
-      width: 104,
+      width: 96,
       child: TextField(
         controller: _field,
         focusNode: _focus,
@@ -750,6 +750,7 @@ class _SliderRowState extends State<SliderRow> {
                   Row(
                     children: [
                       Expanded(child: slider),
+                      const SizedBox(width: 14),
                       field,
                     ],
                   ),
@@ -759,6 +760,7 @@ class _SliderRowState extends State<SliderRow> {
                 children: [
                   SizedBox(width: 140, child: label),
                   Expanded(child: slider),
+                  const SizedBox(width: 14),
                   field,
                 ],
               ),

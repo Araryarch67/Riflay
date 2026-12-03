@@ -85,7 +85,7 @@ class _GrainOverlayState extends State<GrainOverlay> {
         final tile = _tile;
         if (tile == null) return const SizedBox.shrink();
         final isLight = Theme.of(context).brightness == Brightness.light;
-        final strength = widget.opacity ?? (isLight ? 0.016 : 0.022);
+        final strength = widget.opacity ?? (isLight ? 0.018 : 0.026);
         return IgnorePointer(
           child: RepaintBoundary(
             child: CustomPaint(

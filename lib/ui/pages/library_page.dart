@@ -28,7 +28,7 @@ import '../playlist_import.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
-import '../widgets/grain_overlay.dart';
+import '../widgets/visual_setting_card.dart' show FourPetalBadge;
 import '../widgets/marquee_text.dart';
 import '../widgets/track_row.dart' show TrackRow;
 import 'blend_playlist_page.dart';
@@ -1730,9 +1730,46 @@ class _Overview extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     const gap = 8.0, row = 72.0;
+    // Playful Material 3 Expressive asymmetric corner rhythm across the bento grid.
+    BorderRadius expressiveRadius(int slot, {bool fullRow = false}) {
+      if (fullRow) return BorderRadius.circular(LayoutPrefs.radius(36));
+      return switch (slot % 5) {
+        0 => BorderRadius.only(
+          topLeft: Radius.circular(LayoutPrefs.radius(14)),
+          topRight: Radius.circular(LayoutPrefs.radius(30)),
+          bottomLeft: Radius.circular(LayoutPrefs.radius(14)),
+          bottomRight: Radius.circular(LayoutPrefs.radius(14)),
+        ),
+        1 => BorderRadius.only(
+          topLeft: Radius.circular(LayoutPrefs.radius(14)),
+          topRight: Radius.circular(LayoutPrefs.radius(14)),
+          bottomLeft: Radius.circular(LayoutPrefs.radius(14)),
+          bottomRight: Radius.circular(LayoutPrefs.radius(30)),
+        ),
+        2 => BorderRadius.only(
+          topLeft: Radius.circular(LayoutPrefs.radius(28)),
+          topRight: Radius.circular(LayoutPrefs.radius(14)),
+          bottomLeft: Radius.circular(LayoutPrefs.radius(14)),
+          bottomRight: Radius.circular(LayoutPrefs.radius(28)),
+        ),
+        3 => BorderRadius.circular(LayoutPrefs.radius(36)),
+        _ => BorderRadius.only(
+          topLeft: Radius.circular(LayoutPrefs.radius(14)),
+          topRight: Radius.circular(LayoutPrefs.radius(28)),
+          bottomLeft: Radius.circular(LayoutPrefs.radius(28)),
+          bottomRight: Radius.circular(LayoutPrefs.radius(14)),
+        ),
+      };
+    }
+
     final big = Material(
       color: cs.primaryContainer,
-      borderRadius: LayoutPrefs.corner(32),
+      borderRadius: BorderRadius.only(
+        topLeft: Radius.circular(LayoutPrefs.radius(34)),
+        topRight: Radius.circular(LayoutPrefs.radius(16)),
+        bottomLeft: Radius.circular(LayoutPrefs.radius(16)),
+        bottomRight: Radius.circular(LayoutPrefs.radius(34)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onSongs,
@@ -1757,9 +1794,9 @@ class _Overview extends StatelessWidget {
         ),
       ),
     );
-    Widget tile(_Tile t) => Material(
+    Widget tile(_Tile t, int slot, {bool fullRow = false}) => Material(
       color: cs.surfaceContainerHigh,
-      borderRadius: LayoutPrefs.corner(24),
+      borderRadius: expressiveRadius(slot, fullRow: fullRow),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: t.onTap,
@@ -1767,9 +1804,12 @@ class _Overview extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(color: cs.secondaryContainer, shape: BoxShape.circle),
-                child: SizedBox.square(dimension: 40, child: Icon(t.icon, size: 20, color: cs.onSecondaryContainer)),
+              FourPetalBadge(
+                icon: t.icon,
+                size: 42,
+                backgroundColor: cs.secondaryContainer,
+                borderColor: cs.onSecondaryContainer.withValues(alpha: 0.10),
+                iconColor: cs.onSecondaryContainer,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1802,10 +1842,13 @@ class _Overview extends StatelessWidget {
       final topCount = (tiles.length / 2).ceil();
       final topRow = tiles.take(topCount).toList();
       final bottomRow = tiles.skip(topCount).toList();
-      Widget tileRow(List<_Tile> list) => Row(
+      Widget tileRow(List<_Tile> list, int offset) => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, t) in list.indexed) ...[if (i > 0) const SizedBox(width: gap), Expanded(child: tile(t))],
+          for (final (i, t) in list.indexed) ...[
+            if (i > 0) const SizedBox(width: gap),
+            Expanded(child: tile(t, offset + i, fullRow: list.length == 1)),
+          ],
         ],
       );
       return SizedBox(
@@ -1818,12 +1861,12 @@ class _Overview extends StatelessWidget {
             Expanded(
               flex: bottomRow.isEmpty ? 2 : 5,
               child: bottomRow.isEmpty
-                  ? tileRow(topRow)
+                  ? tileRow(topRow, 0)
                   : Column(
                       children: [
-                        Expanded(child: tileRow(topRow)),
+                        Expanded(child: tileRow(topRow, 0)),
                         const SizedBox(height: gap),
-                        Expanded(child: tileRow(bottomRow)),
+                        Expanded(child: tileRow(bottomRow, topCount)),
                       ],
                     ),
             ),
@@ -1847,7 +1890,7 @@ class _Overview extends StatelessWidget {
                     children: [
                       for (final (i, t) in side.indexed) ...[
                         if (i > 0) const SizedBox(height: gap),
-                        SizedBox(height: row, child: tile(t)),
+                        SizedBox(height: row, child: tile(t, i)),
                       ],
                     ],
                   ),
@@ -1863,8 +1906,11 @@ class _Overview extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: tile(rest[i])),
-                if (i + 1 < rest.length) ...[const SizedBox(width: gap), Expanded(child: tile(rest[i + 1]))],
+                Expanded(child: tile(rest[i], 2 + i, fullRow: i + 1 >= rest.length)),
+                if (i + 1 < rest.length) ...[
+                  const SizedBox(width: gap),
+                  Expanded(child: tile(rest[i + 1], 3 + i)),
+                ],
               ],
             ),
           ),
@@ -2259,18 +2305,13 @@ class LibraryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.background,
-      child: Stack(
-        children: [
-          const Positioned.fill(child: GrainOverlay()),
-          SafeArea(
-            bottom: false,
-            child: LibraryList(
-              full: !ShellScope.of(context).compact,
-              initialFilter: initialFilter,
-              initialQuery: initialQuery,
-            ),
-          ),
-        ],
+      child: SafeArea(
+        bottom: false,
+        child: LibraryList(
+          full: !ShellScope.of(context).compact,
+          initialFilter: initialFilter,
+          initialQuery: initialQuery,
+        ),
       ),
     );
   }

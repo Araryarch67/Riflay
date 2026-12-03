@@ -60,6 +60,7 @@ import 'ui/player_panels.dart' show MiniPlayerWindow, miniPlayer, setMiniPlayer,
 import 'platform/features.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/cover_backdrop.dart';
+import 'ui/widgets/grain_overlay.dart';
 import 'ui/widgets/marquee_text.dart';
 import 'ui/widgets/playing_motion.dart';
 import 'ui/widgets/over_video.dart';
@@ -557,7 +558,13 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
             colors: AppColorsScope.current(),
             child: GlassToastMessenger(
               key: _messenger,
-              child: CoverBackdrop(child: hasCustomTitleBar ? _DesktopFrame(child: scaled) : scaled),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CoverBackdrop(child: hasCustomTitleBar ? _DesktopFrame(child: scaled) : scaled),
+                  const Positioned.fill(child: GrainOverlay()),
+                ],
+              ),
             ),
           );
         },
