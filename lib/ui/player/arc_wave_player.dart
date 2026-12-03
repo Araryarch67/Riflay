@@ -40,6 +40,46 @@ class ArcWavePlayer extends StatefulWidget {
 class _ArcWavePlayerState extends State<ArcWavePlayer> {
   Offset? _bottomDownPos;
   DateTime? _bottomDownTime;
+  bool _arcRevealed = true;
+  bool _scrubbing = false;
+  Timer? _arcHideTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleArcHide();
+  }
+
+  @override
+  void dispose() {
+    _arcHideTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleArcHide() {
+    _arcHideTimer?.cancel();
+    _arcHideTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted || _scrubbing) return;
+      if (PlayerScope.read(context).isPlaying) {
+        setState(() => _arcRevealed = false);
+      }
+    });
+  }
+
+  void _revealArc() {
+    if (!_arcRevealed) setState(() => _arcRevealed = true);
+    _scheduleArcHide();
+  }
+
+  void _onScrubbingChanged(bool active) {
+    _scrubbing = active;
+    if (active) {
+      _arcHideTimer?.cancel();
+      if (!_arcRevealed) setState(() => _arcRevealed = true);
+    } else {
+      _scheduleArcHide();
+    }
+  }
 
   void _onArtworkHorizontalEnd(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
@@ -129,24 +169,57 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // 1. Edge-to-edge top artwork (or music video) clipped by the sweeping diagonal arc.
-              // Supports swipe left/right to skip tracks and double-tap for full-screen MV / play-pause.
+              // 1. Interactive curved arc seek bar placed UNDER the top artwork ClipPath so when idle
+              // during playback it smoothly tucks away behind the curved cover edge.
+              Positioned.fill(
+                child: _CurvedArcSeekBar(
+                  startY: startY + 22,
+                  ctrlX: ctrlX,
+                  ctrlY: ctrlY + 22,
+                  endY: endY + 22,
+                  revealed: _arcRevealed,
+                  onReveal: _revealArc,
+                  onScrubbingChanged: _onScrubbingChanged,
+                ),
+              ),
+
+              // 2. Soft curved drop shadow cast by the diagonal artwork onto the stage below.
               Positioned(
                 left: 0,
                 right: 0,
                 top: 0,
-                height: h * 0.58,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragEnd: _onArtworkHorizontalEnd,
-                  onDoubleTap: _onArtworkDoubleTap,
-                  child: ClipPath(
-                    clipper: _DiagonalArcClipper(
+                height: h * 0.64,
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _DiagonalArcShadowPainter(
                       startY: startY,
                       ctrlX: ctrlX,
                       ctrlY: ctrlY,
                       endY: endY,
                     ),
+                  ),
+                ),
+              ),
+
+              // 3. Edge-to-edge top artwork (or music video) clipped by the sweeping diagonal arc.
+              // GestureDetector sits inside ClipPath so taps below the curve still reach the seek bar.
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: h * 0.58,
+                child: ClipPath(
+                  clipper: _DiagonalArcClipper(
+                    startY: startY,
+                    ctrlX: ctrlX,
+                    ctrlY: ctrlY,
+                    endY: endY,
+                  ),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _revealArc,
+                    onHorizontalDragEnd: _onArtworkHorizontalEnd,
+                    onDoubleTap: _onArtworkDoubleTap,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -183,17 +256,6 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
                       ],
                     ),
                   ),
-                ),
-              ),
-
-              // 2. Interactive curved arc seek bar: exact parallel offset (+22px) of the cover's Bezier arc.
-              // Smoothly hides when playback is paused.
-              Positioned.fill(
-                child: _CurvedArcSeekBar(
-                  startY: startY + 22,
-                  ctrlX: ctrlX,
-                  ctrlY: ctrlY + 22,
-                  endY: endY + 22,
                 ),
               ),
 
@@ -347,8 +409,8 @@ class _DiagonalArcClipper extends CustomClipper<Path> {
       old.startY != startY || old.ctrlX != ctrlX || old.ctrlY != ctrlY || old.endY != endY;
 }
 
-class _CurvedArcSeekBar extends StatefulWidget {
-  const _CurvedArcSeekBar({
+class _DiagonalArcShadowPainter extends CustomPainter {
+  const _DiagonalArcShadowPainter({
     required this.startY,
     required this.ctrlX,
     required this.ctrlY,
@@ -359,6 +421,56 @@ class _CurvedArcSeekBar extends StatefulWidget {
   final double ctrlX;
   final double ctrlY;
   final double endY;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final curve = Path()
+      ..moveTo(-12, startY + 5)
+      ..quadraticBezierTo(ctrlX, ctrlY + 6, size.width + 12, endY + 5);
+
+    // Wide ambient shadow beneath the curved cover edge.
+    canvas.drawPath(
+      curve,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.34)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 22
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+    );
+    // Tighter contact shadow right along the arc rim for crisp depth.
+    canvas.drawPath(
+      curve,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.28)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DiagonalArcShadowPainter old) =>
+      old.startY != startY || old.ctrlX != ctrlX || old.ctrlY != ctrlY || old.endY != endY;
+}
+
+class _CurvedArcSeekBar extends StatefulWidget {
+  const _CurvedArcSeekBar({
+    required this.startY,
+    required this.ctrlX,
+    required this.ctrlY,
+    required this.endY,
+    required this.revealed,
+    required this.onReveal,
+    required this.onScrubbingChanged,
+  });
+
+  final double startY;
+  final double ctrlX;
+  final double ctrlY;
+  final double endY;
+  final bool revealed;
+  final VoidCallback onReveal;
+  final ValueChanged<bool> onScrubbingChanged;
 
   @override
   State<_CurvedArcSeekBar> createState() => _CurvedArcSeekBarState();
@@ -416,107 +528,152 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
         final metrics = fullPath.computeMetrics().toList();
         final metric = metrics.isNotEmpty ? metrics.first : null;
         final totalLen = metric?.length ?? 1.0;
-        final startTangent = metric?.getTangentForOffset(totalLen * _trimStart);
-        final endTangent = metric?.getTangentForOffset(totalLen * _trimEnd);
-        final leftPt = startTangent?.position ?? _pointAt(_trimStart, w);
-        final rightPt = endTangent?.position ?? _pointAt(_trimEnd, w);
+        final leftCenterOff = math.max(24.0, totalLen * _trimStart - 25.0);
+        final rightCenterOff = math.min(math.max(0.0, totalLen - 24.0), totalLen * _trimEnd + 25.0);
+        final leftTangent = metric?.getTangentForOffset(leftCenterOff);
+        final rightTangent = metric?.getTangentForOffset(rightCenterOff);
+        final leftPt = leftTangent?.position ?? _pointAt(_trimStart, w);
+        final rightPt = rightTangent?.position ?? _pointAt(_trimEnd, w);
+        final leftAngle = leftTangent != null
+            ? math.atan2(leftTangent.vector.dy, leftTangent.vector.dx)
+            : 0.0;
+        final rightAngle = rightTangent != null
+            ? math.atan2(rightTangent.vector.dy, rightTangent.vector.dx)
+            : 0.0;
 
         return PlayerSelect<bool>(
           select: (p) => p.isPlaying,
           builder: (context, playing, _) {
-            final visible = playing || _scrub != null;
-            return StreamBuilder<Duration>(
-              stream: c.smoothPosition(),
-              initialData: c.position,
-              builder: (context, snap) {
-                final dur = c.duration ?? Duration.zero;
-                final pos = snap.data ?? c.position;
-                final totalMs = dur.inMilliseconds;
-                final progress = _scrub ?? (totalMs > 0 ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0);
-                final shownPos = _scrub != null && totalMs > 0
-                    ? Duration(milliseconds: (_scrub! * totalMs).round())
-                    : pos;
+            // Tuck smoothly behind the cover when playing and idle; stay visible when revealed, scrubbing, or paused.
+            final visible = widget.revealed || _scrub != null || !playing;
+            return TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: visible ? 1.0 : 0.0),
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeInOutCubicEmphasized,
+              builder: (context, t, child) => Transform.translate(
+                // Slides -32px upward right behind the curved cover edge when tucked away.
+                offset: Offset(0, (1.0 - t) * -32.0),
+                child: Opacity(opacity: t.clamp(0.0, 1.0), child: child),
+              ),
+              child: RepaintBoundary(
+                child: StreamBuilder<Duration>(
+                  stream: c.smoothPosition(),
+                  initialData: c.position,
+                  builder: (context, snap) {
+                    final dur = c.duration ?? Duration.zero;
+                    final pos = snap.data ?? c.position;
+                    final totalMs = dur.inMilliseconds;
+                    final progress = _scrub ?? (totalMs > 0 ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0);
+                    final shownPos = _scrub != null && totalMs > 0
+                        ? Duration(milliseconds: (_scrub! * totalMs).round())
+                        : pos;
 
-                return AnimatedOpacity(
-                  opacity: visible ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeOutCubic,
-                  child: IgnorePointer(
-                    ignoring: !visible,
-                    child: Stack(
-                      children: [
-                        // Non-blocking hit area strictly around the curved track.
-                        Positioned.fill(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.translucent,
-                            onHorizontalDragStart: (d) {
-                              if (totalMs <= 0 || !_isNearCurve(d.localPosition, w)) return;
-                              setState(() => _scrub = _fractionFor(d.localPosition, w));
-                            },
-                            onHorizontalDragUpdate: (d) {
-                              if (_scrub == null) return;
-                              setState(() => _scrub = _fractionFor(d.localPosition, w));
-                            },
-                            onHorizontalDragEnd: (_) {
-                              final target = _scrub;
+                    return Stack(
+                    children: [
+                      // Non-blocking hit area strictly around the curved track.
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onHorizontalDragStart: (d) {
+                            if (totalMs <= 0 || !_isNearCurve(d.localPosition, w)) return;
+                            widget.onScrubbingChanged(true);
+                            setState(() => _scrub = _fractionFor(d.localPosition, w));
+                          },
+                          onHorizontalDragUpdate: (d) {
+                            if (_scrub == null) return;
+                            setState(() => _scrub = _fractionFor(d.localPosition, w));
+                          },
+                          onHorizontalDragEnd: (_) {
+                            final target = _scrub;
+                            setState(() => _scrub = null);
+                            widget.onScrubbingChanged(false);
+                            if (target != null && totalMs > 0) {
+                              c.seek(Duration(milliseconds: (target * totalMs).round()));
+                            }
+                          },
+                          onHorizontalDragCancel: () {
+                            if (_scrub != null) {
                               setState(() => _scrub = null);
-                              if (target != null && totalMs > 0) {
-                                c.seek(Duration(milliseconds: (target * totalMs).round()));
-                              }
-                            },
-                            onTapUp: (d) {
-                              if (totalMs <= 0 || !_isNearCurve(d.localPosition, w)) return;
-                              final f = _fractionFor(d.localPosition, w);
-                              c.seek(Duration(milliseconds: (f * totalMs).round()));
-                            },
-                            child: CustomPaint(
-                              painter: _ArcTrackPainter(
-                                fullPath: fullPath,
-                                trimStart: _trimStart,
-                                trimEnd: _trimEnd,
-                                progress: progress,
-                                scrubbing: _scrub != null,
+                              widget.onScrubbingChanged(false);
+                            }
+                          },
+                          onTapUp: (d) {
+                            if (!_isNearCurve(d.localPosition, w)) return;
+                            if (!visible) {
+                              widget.onReveal();
+                              return;
+                            }
+                            widget.onReveal();
+                            if (totalMs <= 0) return;
+                            final f = _fractionFor(d.localPosition, w);
+                            c.seek(Duration(milliseconds: (f * totalMs).round()));
+                          },
+                          child: CustomPaint(
+                            painter: _ArcTrackPainter(
+                              fullPath: fullPath,
+                              trimStart: _trimStart,
+                              trimEnd: _trimEnd,
+                              progress: progress,
+                              scrubbing: _scrub != null,
+                            ),
+                          ),
+                        ),
+                      ),
+                        // Left elapsed timestamp sitting along the curve continuation & tilted to match the arc tangent.
+                        Positioned(
+                          left: leftPt.dx - 24,
+                          top: leftPt.dy - 10,
+                          width: 48,
+                          height: 20,
+                          child: IgnorePointer(
+                            child: Transform.rotate(
+                              angle: leftAngle,
+                              child: Center(
+                                child: Text(
+                                  _fmt(shownPos),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.0,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                        // Left elapsed timestamp vertically centered right beside the left end of the arc.
+                        // Right total duration timestamp sitting along the curve continuation & tilted to match the arc tangent.
                         Positioned(
-                          left: math.max(14.0, leftPt.dx - 44),
-                          top: leftPt.dy - 8,
+                          left: rightPt.dx - 24,
+                          top: rightPt.dy - 10,
+                          width: 48,
+                          height: 20,
                           child: IgnorePointer(
-                            child: Text(
-                              _fmt(shownPos),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white.withValues(alpha: 0.9),
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                          ),
-                        ),
-                        // Right total duration timestamp vertically centered right beside the right end of the arc.
-                        Positioned(
-                          left: math.min(w - 44, rightPt.dx + 10),
-                          top: rightPt.dy - 8,
-                          child: IgnorePointer(
-                            child: Text(
-                              _fmt(dur),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white.withValues(alpha: 0.88),
-                                fontFeatures: const [FontFeature.tabularFigures()],
+                            child: Transform.rotate(
+                              angle: rightAngle,
+                              child: Center(
+                                child: Text(
+                                  _fmt(dur),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    height: 1.0,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white.withValues(alpha: 0.90),
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                );
-              },
+                    );
+                  },
+                ),
+              ),
             );
           },
         );
