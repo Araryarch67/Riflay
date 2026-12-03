@@ -369,6 +369,8 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                       const SizedBox(height: 8),
                       Text(tr.spotiflacAbout, style: muted),
                       const SizedBox(height: 16),
+                      const SpotiflacNotice.risk(),
+                      const SizedBox(height: 12),
                       const SpotiflacNotice(),
                       const SizedBox(height: 16),
                       _repositoryCard(context),

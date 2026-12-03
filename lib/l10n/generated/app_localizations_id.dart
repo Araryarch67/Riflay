@@ -1675,6 +1675,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get measure => 'Ukur';
 
   @override
+  String get fadeOnPause => 'Fade saat jeda & lanjut';
+
+  @override
+  String get fadeOnPauseSubtitle => 'Volume memudar saat dijeda dan naik lagi saat diputar';
+
+  @override
+  String get fadeOnPauseLength => 'Lama fade saat jeda';
+
+  @override
+  String get kwFadeOnPause => 'fade out, jeda, pause, lanjut, halus';
+
+  @override
   String get crossfade => 'Haluskan perpindahan lagu';
 
   @override
@@ -6786,6 +6798,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get spotiflacAbout =>
       'Pasang plugin penyedia dari berkas .sflx atau repositori ekstensi. Aktifkan penyedia untuk menggunakannya di Pencarian.';
+
+  @override
+  String get spotiflacThirdPartyRisk =>
+      'SpotiFLAC dan ekstensinya adalah plugin pihak ketiga, bukan buatan Riflay dan tidak diperiksa oleh Riflay. Plugin ini menjalankan kode dari pembuatnya dan mengambil musik dari layanan luar. Gunakan dengan risiko Anda sendiri.';
 
   @override
   String get spotiflacDownloadOnly =>

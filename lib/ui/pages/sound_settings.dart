@@ -102,20 +102,15 @@ class PlaybackSettings extends StatelessWidget {
               children: [
                 SwitchListTile(
                   secondary: const Icon(Icons.graphic_eq_rounded),
-                  title: const Text('Fade on pause & resume'),
-                  subtitle: Text(
-                    c.audio.bitPerfect
-                        ? tr.offWhileBitPerfect
-                        : 'Smoothly fade volume out when pausing and back in when resuming',
-                    style: muted,
-                  ),
+                  title: Text(tr.fadeOnPause),
+                  subtitle: Text(c.audio.bitPerfect ? tr.offWhileBitPerfect : tr.fadeOnPauseSubtitle, style: muted),
                   value: c.fadeOnPause && !c.audio.bitPerfect,
                   onChanged: c.audio.bitPerfect ? null : c.setFadeOnPause,
                 ),
                 if (c.fadeOnPause && !c.audio.bitPerfect)
                   SettingTile(
                     icon: Icons.timelapse_rounded,
-                    title: const Text('Pause fade length'),
+                    title: Text(tr.fadeOnPauseLength),
                     control: SizedBox(
                       width: 220,
                       child: Row(

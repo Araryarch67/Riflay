@@ -1654,6 +1654,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get measure => '測る';
 
   @override
+  String get fadeOnPause => '一時停止と再開でフェード';
+
+  @override
+  String get fadeOnPauseSubtitle => '一時停止で音量が下がり、再生でまた上がります';
+
+  @override
+  String get fadeOnPauseLength => '一時停止フェードの長さ';
+
+  @override
+  String get kwFadeOnPause => 'フェードアウト, 一時停止, 再開, なめらか';
+
+  @override
   String get crossfade => '曲を重ねてなめらかに切り替える';
 
   @override
@@ -6634,6 +6646,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get spotiflacAbout => '.sflxファイルまたは拡張リポジトリからプロバイダーをインストール。有効にすると検索で使えます。';
+
+  @override
+  String get spotiflacThirdPartyRisk =>
+      'SpotiFLAC とその拡張機能はサードパーティのプラグインで、Riflay が作成・確認したものではありません。作者のコードを実行し、外部サービスから音楽を取得します。ご自身の責任でお使いください。';
 
   @override
   String get spotiflacDownloadOnly => 'SpotiFLACはダウンロード専用で、ストリーミングには対応していません。先に曲をダウンロードしてから、ライブラリで再生してください。';

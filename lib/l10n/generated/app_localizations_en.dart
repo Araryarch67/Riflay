@@ -1683,6 +1683,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get measure => 'Measure';
 
   @override
+  String get fadeOnPause => 'Fade on pause & resume';
+
+  @override
+  String get fadeOnPauseSubtitle => 'The volume fades out when you pause and back in when you play';
+
+  @override
+  String get fadeOnPauseLength => 'Pause fade length';
+
+  @override
+  String get kwFadeOnPause => 'fade out, pause, resume, smooth, soft stop';
+
+  @override
   String get crossfade => 'Fade between songs';
 
   @override
@@ -6849,6 +6861,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get spotiflacAbout =>
       'Install provider plugins from .sflx files or an extension repository. Enable a provider to use it in Search.';
+
+  @override
+  String get spotiflacThirdPartyRisk =>
+      'SpotiFLAC and its extensions are third-party plugins, not made or checked by Riflay. They run code from their authors and fetch music from outside services. Use them at your own risk.';
 
   @override
   String get spotiflacDownloadOnly =>

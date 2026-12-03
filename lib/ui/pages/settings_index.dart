@@ -184,6 +184,14 @@ abstract final class SettingsOptions {
       available: _native,
     ),
     SettingsOption(
+      'fadeOnPause',
+      .playback,
+      (t) => t.fadeOnPause,
+      subtitle: (t) => t.fadeOnPauseSubtitle,
+      find: (t) => t.kwFadeOnPause,
+    ),
+    SettingsOption('fadeOnPauseLength', .playback, (t) => t.fadeOnPauseLength, parent: 'fadeOnPause'),
+    SettingsOption(
       'crossfade',
       .playback,
       (t) => t.crossfade,

@@ -3604,7 +3604,8 @@ class PlayerController extends ChangeNotifier {
       if (canPlay) await playCollection(allSongs);
     } else if (casting) {
       await (cast.playing ? pause() : _play());
-    } else if (player.playing && player.processingState != ProcessingState.completed) {
+    } else if (player.playing && !_fadingOut && player.processingState != ProcessingState.completed) {
+      // Mid fade-out the player is still playing, but the button shows Play: pressing it resumes.
       await pause();
     } else {
       // At the end of the queue play() would do nothing: the song the player shows (the last one) plays again from its

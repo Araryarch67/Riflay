@@ -3177,6 +3177,30 @@ abstract class AppLocalizations {
   /// **'Measure'**
   String get measure;
 
+  /// No description provided for @fadeOnPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade on pause & resume'**
+  String get fadeOnPause;
+
+  /// No description provided for @fadeOnPauseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The volume fades out when you pause and back in when you play'**
+  String get fadeOnPauseSubtitle;
+
+  /// No description provided for @fadeOnPauseLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause fade length'**
+  String get fadeOnPauseLength;
+
+  /// No description provided for @kwFadeOnPause.
+  ///
+  /// In en, this message translates to:
+  /// **'fade out, pause, resume, smooth, soft stop'**
+  String get kwFadeOnPause;
+
   /// No description provided for @crossfade.
   ///
   /// In en, this message translates to:
@@ -12278,6 +12302,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Install provider plugins from .sflx files or an extension repository. Enable a provider to use it in Search.'**
   String get spotiflacAbout;
+
+  /// No description provided for @spotiflacThirdPartyRisk.
+  ///
+  /// In en, this message translates to:
+  /// **'SpotiFLAC and its extensions are third-party plugins, not made or checked by Riflay. They run code from their authors and fetch music from outside services. Use them at your own risk.'**
+  String get spotiflacThirdPartyRisk;
 
   /// No description provided for @spotiflacDownloadOnly.
   ///
