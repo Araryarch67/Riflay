@@ -59,6 +59,8 @@ void main() {
     playing = ValueNotifier(true);
     now = Duration.zero;
     LayoutPrefs.instance.dimUnsungLyrics = true;
+    // Line-synced lyrics stay line by line here; estimated word timing has tests of its own.
+    LayoutPrefs.instance.estimateWordSync = false;
   });
   tearDown(() {
     ticks.close();
@@ -66,7 +68,8 @@ void main() {
     playing.dispose();
     LayoutPrefs.instance
       ..lyricsLines = LyricsLines.all
-      ..lyricsSync = LyricsSync.word;
+      ..lyricsSync = LyricsSync.word
+      ..estimateWordSync = true;
   });
 
   Future<void> pump(WidgetTester tester, Lyrics lyrics, {Duration? length, Duration? start}) async {
@@ -170,7 +173,8 @@ void main() {
     await tester.pumpAndSettle();
     void centered(int line) {
       final viewport = tester.getRect(find.byType(SingleChildScrollView));
-      expect(tester.getCenter(find.text('Line $line')).dy, closeTo(viewport.center.dy, 1));
+      // The current line is lifted by 4% of its height on purpose (AnimatedSlide).
+      expect(tester.getCenter(find.text('Line $line')).dy, closeTo(viewport.center.dy, 3), reason: 'Line $line');
     }
 
     centered(0);
@@ -234,7 +238,7 @@ void main() {
     expect(state.progress, (sung: 1, fill: .4));
   });
 
-  testWidgets('the pronunciation under a word-timed line lights up whole while the line is sung', (tester) async {
+  testWidgets('the pronunciation under a word-timed line fills word by word with it', (tester) async {
     await pump(tester, _karaoke(), length: const Duration(seconds: 30));
     // Pronunciation as the translation service would bring it (no word timings of its own).
     final view = tester.state(find.byType(SyncedLyricsView)) as dynamic;
@@ -244,8 +248,7 @@ void main() {
     // ignore: invalid_use_of_protected_member
     view.setState(() {});
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(KaraokeLine), findsOneWidget, reason: 'the line itself fills word by word');
-    expect(colorOf(tester, 'haro biggu waarudo'), _primary.withValues(alpha: 0.8), reason: 'not dim like the unsung');
+    expect(find.byType(KaraokeLine), findsNWidgets(2), reason: 'the line and its pronunciation, on the same words');
   });
 
   testWidgets('word fill advances on every display frame in Balanced without resetting at word boundaries', (

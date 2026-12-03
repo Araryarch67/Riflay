@@ -2357,7 +2357,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     final items = <(_Step, IconData, String)>[
       (_Step.photo, Icons.image_outlined, tr.posterPhoto),
       (_Step.songs, Icons.library_music_outlined, tr.posterSongs),
-      (_Step.sound, Icons.music_note_rounded, 'Audio'),
+      (_Step.sound, Icons.music_note_rounded, tr.kindAudio),
       (_Step.layout, Icons.auto_awesome_mosaic_outlined, tr.posterLayout),
       (_Step.decor, Icons.auto_awesome_outlined, tr.posterDecor),
       (_Step.layers, Icons.layers_outlined, tr.posterLayers),

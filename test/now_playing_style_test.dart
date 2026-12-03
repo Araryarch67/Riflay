@@ -501,6 +501,7 @@ void main() {
 
   testWidgets('the presets page asks first, then applies', (tester) async {
     await _show(tester, const PlayerPresetsPage(), const Size(412, 915));
+    await _appPresets(tester);
     expect(find.text('Your settings match Classic'), findsOneWidget);
     await tester.tap(find.text('Stacked'));
     await tester.pumpAndSettle();
@@ -521,6 +522,7 @@ void main() {
   testWidgets('the presets page saves the look under a name, and renames and deletes it', (tester) async {
     CustomPresets.instance.presets = const [];
     await _show(tester, const PlayerPresetsPage(), const Size(412, 915));
+    await _appPresets(tester);
     await tester.tap(find.text('Save this look as a preset'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Stacked');
@@ -560,6 +562,7 @@ void main() {
 
   testWidgets('the presets page can select the normal and Liquid variants separately', (tester) async {
     final c = await _show(tester, const PlayerPresetsPage(), const Size(412, 915));
+    await _appPresets(tester);
     await tester.runAsync(() => PlayerPreset.liquidKawaii.apply(p));
     await tester.pumpAndSettle();
     expect(find.text('Your settings match Liquid Kawaii'), findsOneWidget);
@@ -571,6 +574,9 @@ void main() {
       PlayerPreset.liquidStacked,
     ]) {
       await tester.scrollUntilVisible(find.text(preset.name), 180, scrollable: find.byType(Scrollable).first);
+      // Built is not yet on screen: bring the card fully into view.
+      await tester.ensureVisible(find.text(preset.name));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(preset.name));
       await tester.pumpAndSettle();
       expect(find.byType(AppDialog), findsOneWidget, reason: 'the other preset must be selectable');
@@ -869,7 +875,8 @@ void main() {
       (tester) async {
         final c = await _show(tester, const SizedBox(), size);
         var n = 0;
-        for (final cover in PlayerCover.values) {
+        // Crescent is a layout of its own (lyrics on the page, no top or bottom rows to mix).
+        for (final cover in PlayerCover.values.where((c) => c != PlayerCover.arcWave)) {
           for (final header in PlayerHeader.values) {
             for (final actions in TitleActions.values) {
               for (final transport in PlayerTransport.values) {
@@ -912,11 +919,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PlayerStylesPage), findsOneWidget);
     expect(find.text('Styles'), findsOneWidget);
-    expect(find.text(PlayerPreset.classic.name), findsWidgets);
+    expect(find.text(PlayerPreset.mobilePlayerPresets.first.name), findsWidgets);
 
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(PlayerPreset.all[1].matches(p), isTrue, reason: 'the card in the middle is tried on');
+    expect(PlayerPreset.mobilePlayerPresets[1].matches(p), isTrue, reason: 'the card in the middle is tried on');
     await tester.tap(find.byTooltip('Back').hitTestable());
     await tester.pumpAndSettle();
     expect(find.byType(PlayerStylesPage), findsNothing);
@@ -928,7 +935,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Set').hitTestable());
     await tester.pumpAndSettle();
-    expect(PlayerPreset.all[1].matches(p), isTrue, reason: 'Set keeps the preset');
+    expect(PlayerPreset.mobilePlayerPresets[1].matches(p), isTrue, reason: 'Set keeps the preset');
     await _close(tester, c);
   });
 
@@ -949,8 +956,14 @@ void main() {
     expect(find.text('Mine'), findsWidgets, reason: 'the saved one is the card in the middle');
     await tester.tap(find.byTooltip('Back').hitTestable());
     await tester.pumpAndSettle();
-    expect(PlayerPreset.all[1].matches(p), isTrue, reason: 'what was saved stays on');
+    expect(PlayerPreset.mobilePlayerPresets[1].matches(p), isTrue, reason: 'what was saved stays on');
     await CustomPresets.instance.remove(CustomPresets.instance.presets.firstWhere((x) => x.name == 'Mine'));
     await _close(tester, c);
   });
+}
+
+/// The presets page opens on the Media Player styles; Riflay's whole-app presets are its second tab.
+Future<void> _appPresets(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.auto_awesome_mosaic_rounded));
+  await tester.pumpAndSettle();
 }

@@ -74,7 +74,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Layers'));
+    await _step(tester, 'Layers');
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(ReorderableListView), matching: find.text('About You')));
     await tester.pumpAndSettle();
@@ -82,7 +82,7 @@ void main() {
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Canvas'));
+    await _step(tester, 'Canvas');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Landscape'));
     await tester.pumpAndSettle();
@@ -175,7 +175,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('Layers'));
+    await _step(tester, 'Layers');
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Lock'));
     await tester.pumpAndSettle();
@@ -476,11 +476,11 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('Decor'));
+    await _step(tester, 'Decor');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byIcon(Icons.favorite_rounded));
+    await tester.ensureVisible(find.widgetWithIcon(IconButton, Icons.favorite_rounded));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.favorite_rounded));
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.favorite_rounded));
     await tester.pumpAndSettle();
     expect(find.byType(PosterDecorationView), findsOneWidget);
     expect(find.text('Colour'), findsOneWidget, reason: 'picked: its controls show');
@@ -566,7 +566,7 @@ void main() {
 
     testWidgets('one finger on a small decoration and one off it: the pinch sizes the decoration', (tester) async {
       await open(tester);
-      await tester.tap(find.text('Decor'));
+      await _step(tester, 'Decor');
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.title_rounded).first, warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -780,7 +780,7 @@ void main() {
     // Where the person is, read in the background.
     await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
     await tester.pump();
-    await tester.tap(find.text('Layout'));
+    await _step(tester, 'Layout');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Scatter'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
@@ -834,7 +834,7 @@ void main() {
     expect(outline('Song 0').a, 0);
 
     // The bottom card picked from Layers.
-    await tester.tap(find.text('Layers'));
+    await _step(tester, 'Layers');
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(ReorderableListView), matching: find.text('Song 0')));
     await tester.pumpAndSettle();
@@ -918,4 +918,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(shown(), 1, reason: 'still again once played');
   });
+}
+
+/// The steps are a row of tabs that scrolls on a phone: the later ones are built once scrolled to.
+Future<void> _step(WidgetTester tester, String label) async {
+  const steps = {'Photo', 'Songs', 'Audio', 'Layout', 'Decor', 'Layers', 'Canvas'};
+  final tab = find.byWidgetPredicate((w) => w is Text && steps.contains(w.data)).first;
+  final tabs = find.ancestor(of: tab, matching: find.byType(Scrollable)).first;
+  await tester.scrollUntilVisible(find.text(label), 80, scrollable: tabs);
+  await tester.ensureVisible(find.text(label));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
 }
