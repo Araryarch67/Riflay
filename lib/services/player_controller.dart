@@ -19,6 +19,7 @@ import '../platform/host.dart';
 import '../platform/network.dart';
 import 'ab_loop.dart';
 import 'audio_engine.dart';
+import 'system_volume.dart';
 import 'listen_together/listen_together.dart';
 import 'cast.dart';
 import 'crossfade.dart';
@@ -400,11 +401,9 @@ class PlayerController extends ChangeNotifier {
     try {
       final primaryFuture = online().timeout(const Duration(seconds: 15));
       if (altSeed != null) {
-        final extraFuture = RadioQueue.load(
-          altSeed,
-          searchSongs: ytMusic.searchSongs,
-          upNext: ytMusic.upNext,
-        ).timeout(const Duration(seconds: 8), onTimeout: () => const <Track>[]).catchError((Object _) => const <Track>[]);
+        final extraFuture = RadioQueue.load(altSeed, searchSongs: ytMusic.searchSongs, upNext: ytMusic.upNext)
+            .timeout(const Duration(seconds: 8), onTimeout: () => const <Track>[])
+            .catchError((Object _) => const <Track>[]);
         final both = await Future.wait<List<Track>>([primaryFuture, extraFuture]);
         recommended = RadioQueue.interleave(both[0], both[1]);
       } else {
@@ -1188,7 +1187,12 @@ class PlayerController extends ChangeNotifier {
   bool get _canFadePause =>
       _fadeOnPause && !casting && !audio.bitPerfect && audio.dopPlaying == null && _level.value > 0.01;
 
-  Future<void> _rampVolume({required double from, required double to, required int durationMs, required int gen}) async {
+  Future<void> _rampVolume({
+    required double from,
+    required double to,
+    required int durationMs,
+    required int gen,
+  }) async {
     const steps = 12;
     final stepMs = (durationMs / steps).round().clamp(12, 50);
     for (var i = 1; i <= steps; i++) {
@@ -1422,14 +1426,34 @@ class PlayerController extends ChangeNotifier {
   /// halfway is only −6 dB, and all the audible change is crammed into the
   /// bottom of the slider. A cast device's volume is its own 0-100 scale,
   /// already shaped by the device.
-  double get volume => casting ? (cast.volume ?? 0) / 100 : _level.value;
+  double get volume => casting
+      ? (cast.volume ?? 0) / 100
+      : _phoneVolume
+      ? SystemVolume.instance.level.value
+      : _level.value;
 
-  /// This device's [volume]: the one level the slider shows, every song plays
-  /// at and the next launch starts from. Only [setVolume] changes it, so
-  /// just_audio's own volume (which its interruption handling doubles on
-  /// Android once a notification has ducked it) can't drift from the slider.
-  ValueListenable<double> get volumeLevel => _level;
+  /// What the slider shows: the phone's media volume in [_phoneVolume] mode, otherwise this device's level.
+  ValueListenable<double> get volumeLevel => _shown;
+  final _shown = ValueNotifier<double>(1);
+
+  /// This device's own level: the one every song plays at and the next launch starts from. Only [setVolume]
+  /// changes it, so just_audio's own volume (which its interruption handling doubles on Android once a
+  /// notification has ducked it) can't drift from the slider. Held at full while the phone's volume rules.
   final _level = ValueNotifier<double>(1);
+
+  /// On a phone the slider is the media volume, one control with the volume keys; the app's own gain stays at
+  /// full so the music isn't turned down twice. Not to a bit-perfect DAC (Android holds it at full volume: the
+  /// app's level is the only one there) nor while casting (the speaker has its own).
+  bool get _phoneVolume => SystemVolume.instance.available && !casting && !audio.bitPerfect && !audio.directUsbWanted;
+
+  void _syncShown() {
+    final phone = _phoneVolume;
+    if (phone && _level.value != 1) {
+      _level.value = 1;
+      _playAt(1).ignore();
+    }
+    _shown.value = phone ? SystemVolume.instance.level.value : _level.value;
+  }
 
   static double levelOfGain(double gain) => gain <= 0 ? 0 : math.pow(gain.clamp(0, 1), 1 / 3).toDouble();
   static double gainOfLevel(double level) => math.pow(level.clamp(0, 1), 3).toDouble();
@@ -1439,6 +1463,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> setVolume(double v) {
     v = v.clamp(0, 1);
     if (casting) return cast.setVolume((v * 100).round());
+    if (_phoneVolume) return SystemVolume.instance.set(v);
     _pauseFadeGen++;
     _fadingOut = false;
     _level.value = v;
@@ -1719,7 +1744,9 @@ class PlayerController extends ChangeNotifier {
     final tracks = <Track>[];
     for (final id in _recentIds) {
       final track = _recentRemote[id] ?? _views.byId[id];
-      if (track == null || _unavailableExtensionRecent(track) || (track.title == '???' && track.artist == 'Tebak Lagu')) {
+      if (track == null ||
+          _unavailableExtensionRecent(track) ||
+          (track.title == '???' && track.artist == 'Tebak Lagu')) {
         continue;
       }
       final playable = track.extensionId == null ? track : downloadedCopy(track)!;
@@ -2223,6 +2250,13 @@ class PlayerController extends ChangeNotifier {
     unawaited(LyricsService.loadBetterLyricsKey());
     audio.addListener(notifyListeners);
     audio.addListener(_followOutput);
+    // The slider's level: the phone's media volume or this device's own, whichever rules now.
+    _level.addListener(_syncShown);
+    SystemVolume.instance.level.addListener(_syncShown);
+    audio.addListener(_syncShown);
+    addListener(_syncShown); // casting starts and stops
+    unawaited(SystemVolume.instance.start().then((_) => _syncShown()));
+    _syncShown();
     // The output at start keeps the saved level, so moving to another one later has something to come back to.
     _followOutput();
     _dopWasActive = audio.dopActive;
@@ -2514,45 +2548,45 @@ class PlayerController extends ChangeNotifier {
 
     if (!onlyWatched) {
       if (isAndroid) {
-      final storageRoots = <String>['/storage/emulated/0'];
-      try {
-        final storage = Directory('/storage');
-        if (storage.existsSync()) {
-          for (final e in storage.listSync(followLinks: false)) {
-            if (e is! Directory) continue;
-            final name = p.basename(e.path).toLowerCase();
-            if (name == 'emulated' || name == 'self' || name.startsWith('.')) continue;
-            storageRoots.add(p.normalize(e.path));
-          }
-        }
-      } on FileSystemException {
-        // Ignore if /storage cannot be listed directly.
-      }
-
-      for (final root in storageRoots) {
+        final storageRoots = <String>['/storage/emulated/0'];
         try {
-          final rootDir = Directory(root);
-          if (!rootDir.existsSync()) continue;
-          for (final entry in rootDir.listSync(followLinks: false)) {
-            final name = p.basename(entry.path);
-            if (name.startsWith('.')) continue;
-            if (entry is Directory) {
-              if (_autoScanSkipDirs.contains(name.toLowerCase())) continue;
-              candidates.add(p.normalize(entry.path));
-            } else if (entry is File && isLibraryFile(entry.path) && !isIgnoredPath(entry.path, root: root)) {
-              looseFiles.add(entry.path);
+          final storage = Directory('/storage');
+          if (storage.existsSync()) {
+            for (final e in storage.listSync(followLinks: false)) {
+              if (e is! Directory) continue;
+              final name = p.basename(e.path).toLowerCase();
+              if (name == 'emulated' || name == 'self' || name.startsWith('.')) continue;
+              storageRoots.add(p.normalize(e.path));
             }
           }
         } on FileSystemException {
-          // Fallback to standard public Android music folders if root listing is restricted.
-          for (final sub in const ['Music', 'Download', 'Downloads', 'Audiobooks', 'Podcasts', 'Documents']) {
-            addIfReadable(p.join(root, sub));
+          // Ignore if /storage cannot be listed directly.
+        }
+
+        for (final root in storageRoots) {
+          try {
+            final rootDir = Directory(root);
+            if (!rootDir.existsSync()) continue;
+            for (final entry in rootDir.listSync(followLinks: false)) {
+              final name = p.basename(entry.path);
+              if (name.startsWith('.')) continue;
+              if (entry is Directory) {
+                if (_autoScanSkipDirs.contains(name.toLowerCase())) continue;
+                candidates.add(p.normalize(entry.path));
+              } else if (entry is File && isLibraryFile(entry.path) && !isIgnoredPath(entry.path, root: root)) {
+                looseFiles.add(entry.path);
+              }
+            }
+          } on FileSystemException {
+            // Fallback to standard public Android music folders if root listing is restricted.
+            for (final sub in const ['Music', 'Download', 'Downloads', 'Audiobooks', 'Podcasts', 'Documents']) {
+              addIfReadable(p.join(root, sub));
+            }
           }
         }
-      }
-    } else if (!isIOS && homeDir != null && homeDir.isNotEmpty) {
-      addIfReadable(p.join(homeDir, 'Music'));
-      addIfReadable(p.join(homeDir, 'Downloads'));
+      } else if (!isIOS && homeDir != null && homeDir.isNotEmpty) {
+        addIfReadable(p.join(homeDir, 'Music'));
+        addIfReadable(p.join(homeDir, 'Downloads'));
         if (isWindows) {
           addIfReadable(p.join(homeDir, 'OneDrive', 'Music'));
         }
@@ -3168,12 +3202,7 @@ class PlayerController extends ChangeNotifier {
     }
     if (t.soundcloudId case final id?) return SoundcloudAudioSource(id, client: soundcloud, tag: identity);
     if (t.jiosaavnId case final id?) {
-      return JiosaavnAudioSource(
-        id,
-        encryptedMediaUrl: t.jiosaavnEncryptedUrl,
-        client: jiosaavn,
-        tag: identity,
-      );
+      return JiosaavnAudioSource(id, encryptedMediaUrl: t.jiosaavnEncryptedUrl, client: jiosaavn, tag: identity);
     }
     if (t.extensionId != null) return SpotiflacAudioSource(t);
     if (t.spotifyId case final id?) {
@@ -4177,7 +4206,9 @@ class PlayerController extends ChangeNotifier {
     if (_recentsTimer != null) _storeRecents().ignore();
     _saveTimer?.cancel();
     if (_savePending) _save().ignore();
+    SystemVolume.instance.level.removeListener(_syncShown);
     _level.dispose();
+    _shown.dispose();
     super.dispose();
   }
 }

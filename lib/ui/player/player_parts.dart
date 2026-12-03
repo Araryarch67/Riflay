@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -950,13 +951,15 @@ class PlayerBottomButtons extends StatelessWidget {
     final c = PlayerScope.read(context);
     if (LayoutPrefs.instance.bottomRow == PlayerBottomRow.minimal) return _minimal(context, c, shell);
     // Chips: the five buttons as one capsule in five pieces a hairline apart (as the Share and Like pair), fully
-    // round only at its two ends, each piece its own glass on glass presets; then More as its own white circle.
+    // round only at its two ends, each piece its own glass on glass presets; then More as its own circle, in the
+    // same tone.
     return LayoutBuilder(
       builder: (context, box) {
         final glass = LayoutPrefs.instance.playerGlassControls;
-        const height = 40.0, gap = 2.0, iconSize = 19.0;
+        // Compact, so the player keeps room round it.
+        const height = 32.0, gap = 3.0, iconSize = 16.0;
         final more = withMore ? height + 10 : 0.0;
-        final width = math.min(52.0, (box.maxWidth - more - 4 * gap) / 5);
+        final width = math.min(44.0, (box.maxWidth - more - 4 * gap) / 5);
         final colors = PlayerGlassSurface.colorsOf(context, enabled: glass);
         final outer = Radius.circular(height / 2);
         final inner = Radius.circular(math.min(height / 2, LayoutPrefs.radius(7)));
@@ -970,7 +973,8 @@ class PlayerBottomButtons extends StatelessWidget {
             // lit one is tinted.
             color: lit
                 ? colors.accent.withValues(alpha: 0.2)
-                : (glass ? Colors.transparent : colors.textPrimary.withValues(alpha: 0.14)),
+                // The same tonal fill as Previous and Next ([PartLook.muted]), so the whole player reads as one set.
+                : (glass ? Colors.transparent : colors.textPrimary.withValues(alpha: 0.1)),
             shape: shape,
             clipBehavior: Clip.antiAlias,
             child: Tooltip(
@@ -991,7 +995,11 @@ class PlayerBottomButtons extends StatelessWidget {
           // band from the circle's centre (its edges meet the circle's top and bottom in a straight line, so no
           // notch and no bulge), and a small-cornered piece giving the inner corners the middle pieces' radius.
           if (!(i == 0 || i == 4)) return PlayerGlassSurface(radius: inner.x, child: button);
-          if (LayoutPrefs.lightweight || LivePreview.of(context)) return PlayerGlassSurface(radius: 20, child: button);
+          // Without shader filters (Skia: Windows, Linux) the renderer falls back to FakeGlass, whose blend group
+          // does not melt shapes together: the three panes below would each show their own edge. One pane there.
+          if (LayoutPrefs.lightweight || LivePreview.of(context) || !ImageFilter.isShaderFilterSupported) {
+            return PlayerGlassSurface(radius: height / 2, child: button);
+          }
           final first = i == 0;
           const fill = SizedBox.expand();
           final cornerWidth = 2 * inner.x + 4;
@@ -1079,7 +1087,13 @@ class PlayerBottomButtons extends StatelessWidget {
                 children: [
                   group,
                   const Spacer(),
-                  if (withMore) const PlayerMoreAction(size: height, iconSize: iconSize, icon: Icons.more_vert_rounded),
+                  if (withMore)
+                    const PlayerMoreAction(
+                      size: height,
+                      iconSize: iconSize,
+                      icon: Icons.more_vert_rounded,
+                      look: PartLook.muted,
+                    ),
                 ],
               );
             },
