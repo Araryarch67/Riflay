@@ -99,9 +99,8 @@ class Artwork extends StatelessWidget implements ColorFreeSubtree {
     return SizedBox(
       width: size,
       height: size,
-      // ClipRRect / ClipOval have fast paths; a generic ClipPath per cover made scrolling heavy.
       child: circle
-          ? ClipOval(child: child)
+          ? ClipPath(clipper: const _ArtistFlowerClipper(), child: child)
           : flower
           ? ListenableBuilder(
               listenable: LayoutPrefs.instance,
@@ -122,6 +121,37 @@ class Artwork extends StatelessWidget implements ColorFreeSubtree {
   // The placeholder and flower glow follow the theme in their own widgets,
   // leaving the picture itself alone during palette changes.
   Widget _placeholder(Track? t) => _ArtPlaceholder(icon: icon ?? (circle ? Icons.person_outline_rounded : null));
+}
+
+/// Material 3 Expressive scalloped flower clipper for Artist avatars.
+class _ArtistFlowerClipper extends CustomClipper<Path> {
+  const _ArtistFlowerClipper();
+
+  @override
+  Path getClip(Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    const petals = 8;
+    const amp = 0.065;
+    final baseR = (size.shortestSide / 2) / (1 + amp);
+    const steps = 128;
+    final path = Path();
+    for (var i = 0; i <= steps; i++) {
+      final theta = (i / steps) * math.pi * 2;
+      final r = baseR * (1 + amp * math.cos(petals * theta));
+      final x = cx + r * math.cos(theta);
+      final y = cy + r * math.sin(theta);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    return path..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _ArtistFlowerClipper oldClipper) => false;
 }
 
 class _ArtPlaceholder extends StatelessWidget {
@@ -1154,19 +1184,33 @@ class _MediaCardState extends State<MediaCard> {
                                   ),
                                 ],
                               ),
-                              child: ClipRRect(
-                                borderRadius: widget.circle ? BorderRadius.circular(999) : LayoutPrefs.corner(8),
-                                child: AnimatedScale(
-                                  scale: _hover && moves ? 1.05 : 1.0,
-                                  duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
-                                  curve: expoOut,
-                                  child: ScrollParallax(
-                                    maxShift: 10,
-                                    scale: 1.12,
-                                    child: Artwork(track: widget.track, radius: 8, circle: widget.circle),
-                                  ),
-                                ),
-                              ),
+                              child: widget.circle
+                                  ? ClipPath(
+                                      clipper: const _ArtistFlowerClipper(),
+                                      child: AnimatedScale(
+                                        scale: _hover && moves ? 1.05 : 1.0,
+                                        duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
+                                        curve: expoOut,
+                                        child: ScrollParallax(
+                                          maxShift: 10,
+                                          scale: 1.12,
+                                          child: Artwork(track: widget.track, radius: 8, circle: true),
+                                        ),
+                                      ),
+                                    )
+                                  : ClipRRect(
+                                      borderRadius: LayoutPrefs.corner(8),
+                                      child: AnimatedScale(
+                                        scale: _hover && moves ? 1.05 : 1.0,
+                                        duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
+                                        curve: expoOut,
+                                        child: ScrollParallax(
+                                          maxShift: 10,
+                                          scale: 1.12,
+                                          child: Artwork(track: widget.track, radius: 8, circle: false),
+                                        ),
+                                      ),
+                                    ),
                             ),
                           ),
                           if (widget.onPlay != null)

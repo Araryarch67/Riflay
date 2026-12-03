@@ -138,6 +138,16 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                     label: Text(tr.spotiflacLoadRepository),
                     style: FilledButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary),
                   ),
+                  FilledButton.tonalIcon(
+                    onPressed: busy
+                        ? null
+                        : () {
+                            repository.text = Spotiflac.defaultRegistryUrl;
+                            _loadRepository();
+                          },
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    label: const Text('Official Registry'),
+                  ),
                   OutlinedButton.icon(
                     onPressed: busy ? null : _import,
                     icon: const Icon(Icons.file_open_outlined),

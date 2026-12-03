@@ -51,6 +51,8 @@ class Spotiflac extends ChangeNotifier {
   final _pending = <int, Completer<dynamic>>{};
   int _nextId = 0;
   Future<void>? _loading;
+  static const defaultRegistryUrl = 'https://raw.githubusercontent.com/zarzet/spotiflac-extension/main/registry.json';
+
   List<Map<String, dynamic>> plugins = [];
   String? selected;
   String registryUrl = '';

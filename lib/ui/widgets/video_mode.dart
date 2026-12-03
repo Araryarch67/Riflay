@@ -442,7 +442,10 @@ class _VideoBackgroundState extends State<VideoBackground> {
   void _register(bool active) {
     if (active == _registered) return;
     _registered = active;
-    active ? VideoMode.instance.addBackground() : VideoMode.instance.removeBackground();
+    final fullPage = !widget.shareForeground;
+    active
+        ? VideoMode.instance.addBackground(fullPage: fullPage)
+        : VideoMode.instance.removeBackground(fullPage: fullPage);
     if (!active) VideoMode.instance.reportViewBox(this, null);
   }
 

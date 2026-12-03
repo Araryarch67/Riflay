@@ -377,10 +377,10 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                             ),
                           ),
                         ),
-                        // Left elapsed timestamp tucked cleanly below the start of the arc.
+                        // Left elapsed timestamp vertically centered right beside the left end of the arc.
                         Positioned(
-                          left: 20,
-                          top: leftPt.dy + 10,
+                          left: math.max(14.0, leftPt.dx - 44),
+                          top: leftPt.dy - 8,
                           child: IgnorePointer(
                             child: Text(
                               _fmt(shownPos),
@@ -393,10 +393,10 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                             ),
                           ),
                         ),
-                        // Right total duration timestamp tucked cleanly below the end of the arc.
+                        // Right total duration timestamp vertically centered right beside the right end of the arc.
                         Positioned(
-                          right: 20,
-                          top: rightPt.dy + 10,
+                          left: math.min(w - 44, rightPt.dx + 10),
+                          top: rightPt.dy - 8,
                           child: IgnorePointer(
                             child: Text(
                               _fmt(dur),

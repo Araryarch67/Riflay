@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/appearance.dart';
 import '../../services/layout_prefs.dart';
+import '../../services/video_mode.dart';
 
 /// Subtle, cinema-grade film grain texture painted over solid & gradient surfaces.
 ///
@@ -77,9 +78,9 @@ class _GrainOverlayState extends State<GrainOverlay> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Appearance.instance, LayoutPrefs.instance]),
+      listenable: Listenable.merge([Appearance.instance, LayoutPrefs.instance, VideoMode.instance]),
       builder: (context, _) {
-        if (!Appearance.instance.grain || LayoutPrefs.lightweight) {
+        if (!Appearance.instance.grain || LayoutPrefs.lightweight || VideoMode.instance.showingPageBackground) {
           return const SizedBox.shrink();
         }
         final tile = _tile;
@@ -107,9 +108,12 @@ class _GrainPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Smaller surfaces / compact windows automatically get softer, lower-intensity grain.
+    final sizeFactor = (size.shortestSide / 640.0).clamp(0.45, 1.0);
+    final effectiveOpacity = (opacity * sizeFactor).clamp(0.005, 0.08);
     final paint = Paint()
       ..shader = ImageShader(tile, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage)
-      ..color = Color.fromRGBO(255, 255, 255, opacity)
+      ..color = Color.fromRGBO(255, 255, 255, effectiveOpacity)
       ..filterQuality = FilterQuality.none;
     canvas.drawRect(Offset.zero & size, paint);
   }

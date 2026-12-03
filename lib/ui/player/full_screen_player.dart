@@ -187,35 +187,54 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
               child: Stack(
                 children: [
                   // Music video: the blurred cover first, the video over it once it plays, then a dimming for the text.
+                  // Card Deck mode always shows the track's MV as its ambient background whenever available.
                   // Lightweight keeps the plain colour.
-                  if (Appearance.instance.nowPlaying == NowPlayingBackground.video && !LayoutPrefs.lightweight) ...[
-                    if (track != null && LayoutPrefs.instance.playerCover != PlayerCover.logo)
-                      Positioned.fill(
-                        child: _UnlessVideo(
-                          track: track,
-                          child: RepaintBoundary(child: BlurredCover(track: track)),
-                        ),
-                      ),
-                    Positioned.fill(child: VideoBackground(track: track)),
+                  if (!LayoutPrefs.lightweight)
                     Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                AppColors.solidBackground.withValues(alpha: 0.55),
-                                AppColors.solidBackground.withValues(alpha: 0.82),
-                                AppColors.solidBackground,
-                              ],
-                              stops: const [0, 0.6, 1],
-                            ),
-                          ),
-                        ),
+                      child: ValueListenableBuilder<ExpandedMode>(
+                        valueListenable: expandedMode,
+                        builder: (context, mode, _) {
+                          final isVideoBg = Appearance.instance.nowPlaying == NowPlayingBackground.video;
+                          final isDeck = mode == ExpandedMode.deck;
+                          if (!isVideoBg && !isDeck) return const SizedBox.shrink();
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (isVideoBg && track != null && LayoutPrefs.instance.playerCover != PlayerCover.logo)
+                                _UnlessVideo(
+                                  track: track,
+                                  child: RepaintBoundary(child: BlurredCover(track: track)),
+                                ),
+                              VideoBackground(track: track),
+                              ListenableBuilder(
+                                listenable: VideoMode.instance,
+                                builder: (context, _) {
+                                  if (!isVideoBg && !VideoMode.instance.coversBackground(track)) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return IgnorePointer(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            AppColors.solidBackground.withValues(alpha: 0.55),
+                                            AppColors.solidBackground.withValues(alpha: 0.82),
+                                            AppColors.solidBackground,
+                                          ],
+                                          stops: const [0, 0.6, 1],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
-                  ],
                   Padding(
                     // Top: the title bar that slides in over the window; the picture behind still fills it.
                     padding: EdgeInsets.only(

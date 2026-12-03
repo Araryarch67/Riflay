@@ -599,19 +599,25 @@ class VideoMode extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   int _backgrounds = 0;
+  int _pageBackgrounds = 0;
   final _backgroundFailed = <String>{};
+
+  /// Whether a full-page music video background is actively rendered on screen.
+  bool get showingPageBackground => _pageBackgrounds > 0 && showing;
 
   /// A Now Playing background that wants the video came on screen (or went away). Like [addView], the video is
   /// only fetched and decoded while one is.
-  void addBackground() {
+  void addBackground({bool fullPage = true}) {
     _backgrounds++;
+    if (fullPage) _pageBackgrounds++;
     _viewsChanged();
     _release?.cancel();
     scheduleMicrotask(_sync);
   }
 
-  void removeBackground() {
+  void removeBackground({bool fullPage = true}) {
     _backgrounds--;
+    if (fullPage) _pageBackgrounds--;
     _viewsChanged();
     _release?.cancel();
     _release = Timer(_holdWithoutView, _sync);
