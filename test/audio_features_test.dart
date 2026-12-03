@@ -747,9 +747,10 @@ FILE "album.wav" WAVE
       expect(a.filterChain, contains('@preamp:lavfi=[volume=volume=-4.50dB]'));
       expect(a.filterChain, isNot(contains('@eq:')));
 
+      // A manual preamp is kept with EQ off too.
       await a.setEqEnabled(false);
-      expect(a.preamp, 0);
-      expect(a.filterChain, isNot(contains('@preamp:')));
+      expect(a.preamp, -4.5);
+      expect(a.filterChain, contains('@preamp:'));
     });
   });
 

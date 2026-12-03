@@ -267,7 +267,7 @@ void main() {
         await tester.tap(_tip('More options'));
         await tester.pump(const Duration(milliseconds: 300));
       });
-      final menu = find.byType(PopupMenuItem<VoidCallback>).first;
+      final menu = find.byType(DesktopMorePopover);
       final rect = tester.getRect(menu);
       final window = Offset.zero & size;
       expect(window.contains(rect.topLeft) && window.contains(rect.bottomRight), isTrue, reason: '$rect in $window');
@@ -388,14 +388,16 @@ void main() {
               const Size(1280, 800),
             );
             expect(_real, isEmpty);
+            // Crescent takes the same full-bleed top as Background.
+            final hero = cover == PlayerCover.background || cover == PlayerCover.arcWave;
             final art = tester.getRect(
-              cover == PlayerCover.background ? find.byType(FadedCover) : find.byType(Artwork).first,
+              hero ? find.byType(FadedCover) : find.byType(Artwork).first,
             );
             // Native video needs its title below a square surface. Texture video
             // keeps the taller hero with text above the image.
-            expect(art.width, cover == PlayerCover.background ? 340 : 340 - 32);
+            expect(art.width, hero ? 340 : 340 - 32);
             final heroHeight = VideoMode.native ? 340.0 : 340 / 0.82;
-            expect(art.height, closeTo(cover == PlayerCover.background ? heroHeight : art.width, 0.5));
+            expect(art.height, closeTo(hero ? heroHeight : art.width, 0.5));
             // No header row: the bar's Now playing view button shows and hides the panel.
             expect(find.text('Now Playing'), findsNothing);
             expect(find.byTooltip('Close'), findsNothing);

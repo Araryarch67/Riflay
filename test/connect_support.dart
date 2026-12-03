@@ -182,6 +182,9 @@ class FakeConnectPlayer implements PlayerController {
   bool holdAutoplay = false;
 
   @override
+  bool get castKeepLocalAudio => false;
+
+  @override
   late final Cast cast = Cast(onEnded: () {}, onError: (_) {});
 
   @override

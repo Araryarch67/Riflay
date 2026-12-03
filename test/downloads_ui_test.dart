@@ -48,7 +48,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('Nothing downloading'), findsOneWidget);
     // Another type, and back by its chip.
-    await tester.tap(find.widgetWithText(FilterChip, 'All'));
+    await tester.tap(find.widgetWithText(FilterChip, 'All').hitTestable().first);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('Nothing downloading'), findsNothing);
     // The last chip, off to the side of a narrow row.
@@ -58,30 +58,29 @@ void main() {
       scrollable: find.ancestor(of: find.byType(FilterChip).first, matching: find.byType(Scrollable)).first,
     );
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.widgetWithText(FilterChip, 'Downloaded'));
+    await tester.tap(find.widgetWithText(FilterChip, 'Downloaded').hitTestable().first);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('Nothing downloading'), findsOneWidget);
   });
 
   for (final width in const <double>[900, 1400]) {
-    testWidgets('desktop ${width.toInt()} wide: Downloads opens from the title bar\'s menu, listed once', (
+    testWidgets('desktop ${width.toInt()} wide: Downloads live in Library › Downloaded, not in a menu', (
       tester,
     ) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       try {
         await _app(tester, Size(width, 800));
-        // The ⋯ menu has it; the sidebar doesn't repeat it (nor Listen together).
+        // The ⋯ menu has Listen together; the sidebar doesn't repeat it, and neither lists Downloads.
         expect(find.text('Downloads'), findsNothing);
         expect(find.byTooltip('Downloads'), findsNothing);
         expect(find.text('Listen together'), findsNothing);
         await tester.tap(find.byTooltip('More'));
         await tester.pumpAndSettle();
-        expect(find.text('Downloads'), findsOneWidget);
+        expect(find.text('Downloads'), findsNothing);
         expect(find.text('Listen together'), findsOneWidget);
-        await tester.tap(find.text('Downloads'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 600));
-        expect(find.textContaining('Nothing downloading'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(FilterChip, 'Downloaded'), findsWidgets, reason: "the Library's own type");
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

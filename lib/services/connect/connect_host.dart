@@ -62,6 +62,22 @@ ConnectState connectSnapshot(PlayerController p, {int? nowMs, int? ack}) {
   );
 }
 
+/// The song a [ConnectLoad] plays here, or null when there is no way to play it.
+Track? connectLoadTrack(ConnectLoad c, {String? from}) {
+  final track = c.track;
+  if (c.videoId case final videoId?) {
+    final dur = track.durationMs;
+    return Track.youtube(
+      videoId: videoId,
+      title: track.title,
+      artist: track.artist,
+      duration: dur == null ? null : Duration(milliseconds: dur),
+      artworkUrl: track.artworkUrl,
+    );
+  }
+  return from == null ? null : connectTrackOf(from, ShareTrack(track.title, track.artist, ref: track.ref));
+}
+
 /// Applies a controller's command through the one [PlayerController] the rest of the app uses, so casting, the
 /// saved volume, Listen together and the queue rules all behave as if someone pressed the button here. Never
 /// throws: a bad command is the controller's problem, not a reason for the desktop to stop playing. [from] is the
@@ -121,22 +137,9 @@ Future<void> applyConnectCommand(PlayerController p, ConnectCommand command, {St
         await p.playList([track.toTrack()], 0);
         if (positionMs > 0) await p.seek(Duration(milliseconds: positionMs));
         if (!playing) await p.pause();
-      case ConnectLoad(:final track, :final videoId, :final ms, :final play):
-        final Track t;
-        if (videoId != null) {
-          final dur = track.durationMs;
-          t = Track.youtube(
-            videoId: videoId,
-            title: track.title,
-            artist: track.artist,
-            duration: dur == null ? null : Duration(milliseconds: dur),
-            artworkUrl: track.artworkUrl,
-          );
-        } else if (from != null) {
-          t = connectTrackOf(from, ShareTrack(track.title, track.artist, ref: track.ref));
-        } else {
-          return;
-        }
+      case ConnectLoad(:final ms, :final play):
+        final t = connectLoadTrack(command, from: from);
+        if (t == null) return;
         // The controller's queue decides what comes after this song, and repeats it if it wants to.
         for (var i = 0; i < 3 && p.loopMode != LoopMode.off; i++) {
           await p.cycleLoopMode();
@@ -530,7 +533,11 @@ class ConnectHost extends ChangeNotifier {
     room.lastN = n;
     room.lastSeen = DateTime.now();
     await applyConnectCommand(player, command, from: room.peer.id);
-    if (command is ConnectLoad) _receive(player.currentTrack?.id);
+    if (command is ConnectLoad) {
+      // The id of what was sent, not of what plays now: something picked here meanwhile is not the controller's.
+      _receive(connectLoadTrack(command, from: room.peer.id)?.id);
+      if (_received != player.currentTrack?.id) _release();
+    }
     // A reply to a sync is what keeps a controller sure we are here; a command's result follows through the
     // player's own notification, but a no-op command (pause while paused) would otherwise get no answer.
     _send(room);

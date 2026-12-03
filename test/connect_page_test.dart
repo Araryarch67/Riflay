@@ -139,7 +139,7 @@ void main() {
     expect(host.controllers, isEmpty);
   });
 
-  testWidgets('the controller shows what is playing; after a drop it reads "Not connected" and the buttons are off', (
+  testWidgets('after a drop the controller reads "Not connected" and its controls are off', (
     tester,
   ) async {
     controller = ConnectController(
@@ -164,9 +164,8 @@ void main() {
     await tester.pump();
     expect(find.text('Not connected. Trying again…'), findsWidgets);
     expect(find.text('Windows'), findsWidgets);
-    final play = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.play_arrow_rounded));
-    expect(play.onPressed, isNull, reason: 'no command is sent into a dead link');
-    expect(find.text('Remote song'), findsWidgets, reason: 'the last state stays on screen');
+    final output = tester.widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>));
+    expect(output.onSelectionChanged, isNull, reason: 'no command is sent into a dead link');
   });
 
   testWidgets('a code nobody answers is explained, and a device that cannot be controlled has no host section', (

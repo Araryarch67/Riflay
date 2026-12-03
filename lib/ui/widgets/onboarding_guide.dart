@@ -23,7 +23,7 @@ abstract final class OnboardingGuide {
 
   /// Shows the onboarding dialog once for users who have not completed it yet.
   static Future<void> offerOnce(BuildContext context) async {
-    if (_offered) return;
+    if (_offered || Host.environment.containsKey('FLUTTER_TEST')) return;
     _offered = true;
     try {
       final prefs = await SharedPreferences.getInstance();

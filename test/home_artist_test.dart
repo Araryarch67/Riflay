@@ -244,7 +244,7 @@ void main() {
 
   testWidgets('Liquid Kawaii shows a Material carousel and lets Home hide its sections', (tester) async {
     await home(tester, carousel: true);
-    expect(find.byType(CarouselView), findsOneWidget);
+    expect(find.byType(QuickPicksCarousel), findsOneWidget);
     expect(find.text(tr.speedDial), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(find.byTooltip(tr.customizeHome), findsNothing);
@@ -258,56 +258,47 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(tr.done));
     await tester.pumpAndSettle();
-    expect(find.byType(CarouselView), findsNothing);
+    expect(find.byType(QuickPicksCarousel), findsNothing);
   });
+
+  Finder cards(Finder carousel) => find.descendant(
+    of: carousel,
+    matching: find.byWidgetPredicate(
+      (widget) => widget is Semantics && _library.any((track) => widget.properties.label == track.title),
+    ),
+  );
+  Finder card(String? title) =>
+      find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == title);
 
   testWidgets('Liquid Kawaii can scroll its artwork carousel on a narrow phone', (tester) async {
     await home(tester, carousel: true, compact: true);
-    final carousel = find.byType(CarouselView);
-    expect(tester.widget<CarouselView>(carousel).flexWeights, [8, 2, 1]);
-    final scroll = tester.state<ScrollableState>(
-      find.descendant(of: carousel, matching: find.byType(Scrollable)).first,
-    );
-    final before = scroll.position.pixels;
-    expect(scroll.position.maxScrollExtent, greaterThan(0));
-    await tester.fling(carousel, const Offset(-260, 0), 1000);
+    final carousel = find.byType(QuickPicksCarousel);
+    final second = tester.widget<Semantics>(cards(carousel).at(1)).properties.label;
+    await tester.ensureVisible(carousel);
+    await tester.pumpAndSettle();
+    final before = tester.getSize(card(second)).width;
+    await tester.fling(carousel, const Offset(-100, 0), 1000);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(scroll.position.pixels, greaterThan(before));
+    expect(tester.getSize(card(second)).width, greaterThan(before), reason: 'the next card is the big one now');
     expect(find.byTooltip(tr.customizeHome), findsNothing);
   });
 
   testWidgets('dragging a Quick Picks card with a mouse scrolls without playing it', (tester) async {
     final player = _HomePlayer();
     await home(tester, carousel: true, viewportWidth: 600, player: player);
-    final carousel = find.byType(CarouselView);
-    expect(tester.widget<CarouselView>(carousel).flexWeights, [6, 3, 1]);
-    final scroll = tester.state<ScrollableState>(
-      find.descendant(of: carousel, matching: find.byType(Scrollable)).first,
-    );
+    final carousel = find.byType(QuickPicksCarousel);
     final play = find.descendant(of: carousel, matching: find.byType(PlayButton)).first;
-    final cardLabels = find.descendant(
-      of: carousel,
-      matching: find.byWidgetPredicate(
-        (widget) => widget is Semantics && _library.any((track) => widget.properties.label == track.title),
-      ),
-    );
-    final secondTitle = tester.widget<Semantics>(cardLabels.at(1)).properties.label;
-    final secondCard = find.byWidgetPredicate(
-      (widget) => widget is Semantics && widget.properties.label == secondTitle,
-    );
-    final previewWidth = tester.getSize(secondCard).width;
-    expect(scroll.position.maxScrollExtent, greaterThan(0));
-    final start = scroll.position.pixels;
+    final second = tester.widget<Semantics>(cards(carousel).at(1)).properties.label;
+    final previewWidth = tester.getSize(card(second)).width;
     await tester.fling(play, const Offset(-200, 0), 750, deviceKind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(scroll.position.pixels, greaterThan(start));
-    expect(tester.getSize(secondCard).width, greaterThan(previewWidth));
+    expect(tester.getSize(card(second)).width, greaterThan(previewWidth));
     expect(player.played, isEmpty);
 
     await tester.fling(carousel, const Offset(200, 0), 750, deviceKind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(scroll.position.pixels, closeTo(start, 1));
+    expect(tester.getSize(card(second)).width, closeTo(previewWidth, 1));
     await tester.tap(play, kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(player.played, hasLength(1));
@@ -317,7 +308,7 @@ void main() {
     final player = _HomePlayer();
     player.ytMusic.show([]);
     await home(tester, carousel: true, compact: true, withMix: true, player: player);
-    final carousel = find.byType(CarouselView);
+    final carousel = find.byType(QuickPicksCarousel);
     final speedDial = find.byWidgetPredicate((w) => w is Shelf && w.title == tr.speedDial);
     final row = find.descendant(of: speedDial, matching: find.byType(ListView));
     expect(

@@ -117,48 +117,6 @@ void main() {
   for (final size in const [Size(360, 640), Size(412, 915)]) {
     final w = size.width.toInt();
 
-    for (final collapsed in [false, true]) {
-      testWidgets('$w px: one Search tap focuses the input while expanding (collapsed: $collapsed)', (tester) async {
-        final bar = await show(tester, size);
-        if (collapsed) {
-          await tester.drag(list, const Offset(0, -300));
-          await tester.pumpAndSettle();
-        }
-
-        await tester.tap(find.byTooltip('Search'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(bar.link.search.focus.hasFocus, isTrue);
-        expect(tester.testTextInput.isVisible, isTrue);
-        final editable = find.descendant(
-          of: find.byKey(PhoneBottomBar.searchFieldKey),
-          matching: find.byType(EditableText),
-        );
-        final inputState = tester.state<EditableTextState>(editable);
-        tester.view.viewInsets = FakeViewPadding(bottom: size.height * 0.4);
-        addTearDown(tester.view.resetViewInsets);
-        for (var frame = 0; frame < 30; frame++) {
-          await tester.pump(const Duration(milliseconds: 20));
-          expect(bar.link.search.focus.hasFocus, isTrue, reason: 'keyboard stays open throughout expansion');
-          expect(tester.state<EditableTextState>(editable), same(inputState), reason: 'the input must stay mounted');
-          expect(tester.testTextInput.isVisible, isTrue);
-        }
-        tester.testTextInput.enterText('led zeppelin');
-        await tester.pump();
-        expect(bar.link.search.controller.text, 'led zeppelin');
-        expect(find.byTooltip('Clear'), findsOneWidget, reason: 'Clear sits beside the source menu');
-        expect(tester.takeException(), isNull);
-
-        await tester.pumpAndSettle();
-        expect(collapsedButton, findsNothing);
-        await tester.tap(find.byTooltip('Close'));
-        await tester.pumpAndSettle();
-        expect(bar.link.search.focus.hasFocus, isFalse);
-        expect(bar.link.search.controller.text, isEmpty);
-        expect(selectedTab('Home'), findsOneWidget);
-      });
-    }
-
     testWidgets('$w px: scrolling down shrinks the bar to one row, up and the top bring it back', (tester) async {
       final bar = await show(tester, size);
       // At rest: the mini player on its own row over the tabs, Search beside them.
@@ -227,38 +185,6 @@ void main() {
       expect(collapsedButton, findsNothing);
       expect(find.byTooltip('Settings'), findsOneWidget);
       expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('$w px: on Search the field is in the bar, and typing puts it alone on the keyboard', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await show(tester, size, tab: PhoneTab.search);
-      await tester.pumpAndSettle();
-      final field = find.byKey(PhoneBottomBar.searchFieldKey);
-      expect(field, findsOneWidget);
-      expect(find.byTooltip('Close'), findsNothing);
-      expect(collapsedButton, findsOneWidget, reason: 'Home is the round button while the field is unfocused');
-      expect(find.byType(GlassMiniPlayer), findsOneWidget, reason: 'full width, on its own row');
-      expect(find.byTooltip('Next'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-
-      await tester.tap(field);
-      tester.view.viewInsets = FakeViewPadding(bottom: size.height * 0.4);
-      addTearDown(tester.view.resetViewInsets);
-      await tester.pumpAndSettle();
-      expect(collapsedButton, findsNothing);
-      expect(find.byTooltip('Close'), findsOneWidget);
-      expect(find.byType(GlassMiniPlayer), findsNothing);
-      expect(tester.getRect(field).bottom, lessThan(size.height * 0.6), reason: 'above the keyboard');
-      await tester.enterText(field, 'led zeppelin');
-      await tester.pump();
-      expect(find.byTooltip('Clear'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-      expect(field, findsNothing, reason: 'back on the tab before Search');
-      expect(find.byTooltip('Settings'), findsOneWidget);
     });
   }
 
@@ -334,31 +260,18 @@ void main() {
     expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
-  testWidgets('on Search the round button is Home, whichever tab came before; Close returns to that tab', (
-    tester,
-  ) async {
+  testWidgets('on Search the round button is Home, whichever tab came before', (tester) async {
     await show(tester, const Size(412, 915), tab: PhoneTab.library);
     await tester.tap(find.byTooltip('Search'));
     await tester.pumpAndSettle();
-    FocusManager.instance.primaryFocus?.unfocus();
+    expect(find.byKey(PhoneBottomBar.searchFieldKey), findsNothing, reason: 'the box is on the Search page');
+    await tester.drag(list, const Offset(0, -300));
     await tester.pumpAndSettle();
     final round = tester.widget<Tooltip>(find.descendant(of: collapsedButton, matching: find.byType(Tooltip)));
     expect(round.message, 'Home');
-    await tester.tap(find.byKey(PhoneBottomBar.searchFieldKey));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Close'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(PhoneBottomBar.searchFieldKey), findsNothing);
-    expect(selectedTab('Library'), findsOneWidget, reason: 'back on Library');
-
-    await tester.tap(find.byTooltip('Search'));
-    await tester.pumpAndSettle();
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pumpAndSettle();
     await tester.tap(collapsedButton);
     await tester.pumpAndSettle();
-    expect(find.byKey(PhoneBottomBar.searchFieldKey), findsNothing);
-    expect(selectedTab('Home'), findsOneWidget, reason: 'the round button went Home');
+    expect(collapsedButton, findsNothing, reason: 'the round button brings the tabs back');
   });
 
   testWidgets('without full motion the bar switches at once', (tester) async {
@@ -379,33 +292,7 @@ void main() {
     expect(collapsedButton, findsNothing);
   });
 
-  testWidgets('glass search puts Clear before the source menu and keeps the query when switching', (tester) async {
-    SearchSource.reset();
-    MusicSources.instance.reset();
-    addTearDown(SearchSource.reset);
-    addTearDown(MusicSources.instance.reset);
-    await tester.runAsync(() => MusicSources.instance.setMonochrome(true));
-    final (:link, opened: _) = await show(tester, const Size(320, 720), playing: false, tab: PhoneTab.search);
-    final field = find.byKey(PhoneBottomBar.searchFieldKey);
-    final source = find.byKey(const ValueKey('search-source-menu'));
-    await tester.enterText(field, 'aa');
-    await tester.pumpAndSettle();
-    final clear = find.byTooltip('Clear');
-    expect(tester.getCenter(field).dx, lessThan(tester.getCenter(clear).dx));
-    expect(tester.getCenter(clear).dx, lessThan(tester.getCenter(source).dx));
-    await tester.tap(source);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('search-source-monochrome')));
-    await tester.pumpAndSettle();
-    expect(SearchSource.current.value, SearchSource.monochrome);
-    expect(link.search.controller.text, 'aa');
-    await tester.tap(clear);
-    await tester.pumpAndSettle();
-    expect(link.search.controller.text, isEmpty);
-    expect(source, findsOneWidget);
-  });
-
-  testWidgets('the app: the search page leaves its box to the Liquid glass bar', (tester) async {
+  testWidgets('the app: one Search tap focuses the box on the Search page, with every tab bar', (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -421,16 +308,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.byTooltip('Search'));
     await tester.pump(const Duration(milliseconds: 800));
-    expect(find.byKey(PhoneBottomBar.searchFieldKey), findsOneWidget);
-    expect(find.byType(SearchBox), findsNothing);
-    final field = tester.widget<TextField>(find.byKey(PhoneBottomBar.searchFieldKey));
+    expect(find.byKey(PhoneBottomBar.searchFieldKey), findsNothing);
+    expect(find.byType(SearchBox), findsOneWidget);
+    final field = tester.widget<TextField>(
+      find.descendant(of: find.byType(SearchBox), matching: find.byType(TextField)),
+    );
     expect(field.focusNode!.hasFocus, isTrue, reason: 'focus survives the shell switching pages');
 
     await tester.runAsync(() => prefs.setTabBar(TabBarStyle.floating));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(PhoneBottomBar.searchFieldKey), findsNothing);
-    expect(find.byType(SearchBox), findsOneWidget, reason: 'other tab bars leave the box on the page');
+    expect(find.byType(SearchBox), findsOneWidget);
   });
 
   test('Kawaii and Liquid Kawaii switch between distinct tab bars and preset names', () async {

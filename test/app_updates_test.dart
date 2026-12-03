@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:riflay/platform/windows_setup.dart';
 import 'package:riflay/services/app_updates.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> releaseJson({String version = '1.10.0', List<int> data = const [1, 2, 3, 4]}) => {
   'tag_name': 'v$version',
@@ -44,6 +45,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('riflay/updates');
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'info') {
         return {
@@ -178,7 +180,7 @@ void main() {
         actions.add('setup');
       },
       quitWindows: () async => actions.add('quit'),
-    );
+    )..installedVersion = '1.9.9';
     addTearDown(updates.dispose);
     final outsideInstaller = await updates.check();
     expect(
@@ -209,7 +211,7 @@ void main() {
           android: true,
           cacheDirectory: () async => folder,
           client: MockClient((_) async => http.Response.bytes(corrupt ? [4, 3, 2, 1] : [1, 2, 3, 4], 200)),
-        );
+        )..installedVersion = '1.9.9';
         addTearDown(updates.dispose);
         final release = AppRelease.parse(releaseJson());
         final progress = <double>[];

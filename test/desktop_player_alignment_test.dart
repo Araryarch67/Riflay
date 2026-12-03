@@ -9,6 +9,7 @@ import 'package:riflay/services/player_controller.dart';
 import 'package:riflay/ui/navigation.dart';
 import 'package:riflay/ui/pages/home_page.dart';
 import 'package:riflay/ui/player/desktop_player_bar.dart';
+import 'package:riflay/ui/player/player_common.dart';
 import 'package:riflay/ui/player/full_screen_player.dart';
 import 'package:riflay/ui/shell_scope.dart';
 import 'package:riflay/ui/theme.dart';
@@ -377,7 +378,7 @@ void main() {
           expect(tester.takeException(), isNull);
           if (style == DesktopBarStyle.compact) {
             final title = tester.getTopLeft(find.text(c.song.title).first).dx;
-            final artist = tester.getTopLeft(find.text(c.song.artist).first).dx;
+            final artist = tester.getTopLeft(find.byType(ArtistLinks).first).dx; // The line starts with its source mark.
             final elapsed = tester.getTopLeft(find.text('1:04')).dx;
             final artwork = tester.getRect(find.byType(Artwork).first);
             expect(artist, closeTo(title, 0.1));
