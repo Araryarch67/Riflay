@@ -7,8 +7,11 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member, depend_on_referenced_packages
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show FramePhase;
 
+import 'package:flutter/rendering.dart' show debugProfileLayoutsEnabled;
 import 'package:flutter/scheduler.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter/widgets.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:path_provider_windows/path_provider_windows.dart';
@@ -78,6 +81,15 @@ Future<void> _step(String name, FutureOr<void> Function() action, {int settleMs 
     'raster p50=${f1(p(rasters, .5))} p90=${f1(p(rasters, .9))} max=${f1(p(rasters, 1))} '
     'stall=${_stall}ms mpvDropped=${drops1.$1 - drops0.$1} mpvDelayed=${drops1.$2 - drops0.$2}',
   );
+  if (Platform.environment['RIFLAY_PROBE_FRAMES'] == '1') {
+    final start = t.isEmpty ? 0 : t.first.timestampInMicroseconds(FramePhase.buildStart);
+    for (final f in t) {
+      stdout.writeln(
+        '  frame +${(f.timestampInMicroseconds(FramePhase.buildStart) - start) ~/ 1000}ms '
+        'build=${f1(ms(f.buildDuration))} raster=${f1(ms(f.rasterDuration))} total=${f1(ms(f.totalSpan))}',
+      );
+    }
+  }
 }
 
 /// mpv's dropped and late video frames so far (the picture's own smoothness, which Flutter's frame timings miss).
@@ -118,13 +130,32 @@ Future<void> main() async {
     final c = PlayerScope.read(_page()!);
     final tree = Stopwatch()..start();
     LocalExplorerTree.build(c.library, const []);
-    stdout.writeln('LIBRARY ${c.library.length} tracks, local tree built in ${tree.elapsedMilliseconds}ms');
+    final treeMs = tree.elapsedMilliseconds;
+    int pathsUs() {
+      final sw = Stopwatch()..start();
+      c.library.where((t) => t.path != null).length;
+      return sw.elapsedMicroseconds;
+    }
+
+    stdout.writeln(
+      'LIBRARY ${c.library.length} tracks, local tree built in ${treeMs}ms, every path ${pathsUs()}us then ${pathsUs()}us',
+    );
+    final dirs = Stopwatch()..start();
+    for (final t in c.library) {
+      p.normalize(p.dirname(t.path!));
+    }
+    final sorted = Stopwatch()..start();
+    List.of(c.library).sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    stdout.writeln('TREE PARTS dirs=${dirs.elapsedMicroseconds - sorted.elapsedMicroseconds}us sort=${sorted.elapsedMicroseconds}us');
     ShellScope shell() => ShellScope.of(_page()!);
 
     // Library: open it, then each type (what a chip tap does: the chip saved, the open Library follows).
     await _step('library-open', () => shell().open(const LibraryPage(), location: Locations.library));
     for (final f in [...LibraryFilter.values, null]) {
+      // RIFLAY_PROBE_WIDGETS=1: each widget's build on the timeline (for a VM-service trace of one step).
+      debugProfileBuildsEnabled = Platform.environment['RIFLAY_PROBE_WIDGETS'] == '1' && f == LibraryFilter.local;
       await _step('library-tab-${f?.name ?? 'all'}', () => LayoutPrefs.instance.setLibraryChip(f?.name ?? ''));
+      debugProfileBuildsEnabled = false;
     }
 
     // A music video playing (the cached Kyapi of the Windows GPU scenario).
@@ -157,7 +188,10 @@ Future<void> main() async {
     await _step('library-tab-playlists+video', () => LayoutPrefs.instance.setLibraryChip('playlists'));
     await _step('expanded-open', () => showExpandedPlayer(true));
     await _step('video-steady-expanded', () {}, settleMs: 4000);
+    debugProfileLayoutsEnabled = Platform.environment['RIFLAY_PROBE_WIDGETS'] == '1';
+    debugProfileBuildsEnabled = debugProfileLayoutsEnabled;
     await _step('expanded-fullscreen', () => setFullScreenPlayer(true), settleMs: 3500);
+    debugProfileLayoutsEnabled = debugProfileBuildsEnabled = false;
     await _step('expanded-fullscreen-leave', () => setFullScreenPlayer(false), settleMs: 3500);
     await _step('expanded-close', () => showExpandedPlayer(false));
     await _step('video-full-view-open', () {
