@@ -9,7 +9,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/appearance.dart';
-import 'package:riflay/services/layout_prefs.dart';
 import 'package:riflay/services/lyrics.dart';
 import 'package:riflay/services/lyrics_translation.dart';
 import 'package:riflay/services/player_controller.dart';
@@ -24,6 +23,7 @@ import 'package:riflay/ui/shell_scope.dart';
 import 'package:riflay/ui/widgets/controls.dart';
 import 'package:riflay/ui/widgets/video_mode.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'flutter_test_config.dart' show resetToClassic;
 
 final _song = Track.youtube(videoId: 'full-view-test', title: 'Full view', artist: 'Artist');
 
@@ -62,7 +62,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await LayoutPrefs.instance.reset();
+    await resetToClassic();
     await Appearance.instance.setNowPlaying(NowPlayingBackground.color);
     VideoMode.instance
       ..setOn(true)
@@ -74,7 +74,7 @@ void main() {
   tearDown(() async {
     LyricsTranslation.romanize.value = false;
     VideoMode.instance.debugSetFound(_song.videoId!, null);
-    await LayoutPrefs.instance.reset();
+    await resetToClassic();
   });
 
   Future<_Player> show(WidgetTester tester, {Size size = _portrait}) async {

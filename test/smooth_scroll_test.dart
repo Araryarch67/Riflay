@@ -53,4 +53,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.offset, lessThan(1000), reason: 'back up from where it was, not from where it was headed');
   });
+
+  testWidgets('a tick mid-glide moves the target: the list keeps going one way, never restarting', (tester) async {
+    final controller = await list(tester);
+    await wheel(tester, 100);
+    final seen = <double>[];
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      seen.add(controller.offset);
+    }
+    expect(seen.first, inExclusiveRange(0, 100), reason: 'eases, not jumps');
+    await wheel(tester, 100);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      seen.add(controller.offset);
+    }
+    for (var i = 1; i < seen.length; i++) {
+      expect(seen[i], greaterThan(seen[i - 1]), reason: 'frame $i');
+    }
+    await tester.pumpAndSettle();
+    expect(controller.offset, 200);
+  });
+
+  test('the glide covers the same ground at 60 and 120 Hz', () {
+    const frame60 = Duration(microseconds: 16667), frame120 = Duration(microseconds: 8333);
+    final once = WheelGlide.step(0, 100, frame60);
+    final first = WheelGlide.step(0, 100, frame120);
+    final twice = first + WheelGlide.step(first, 100, frame120);
+    expect(twice, moreOrLessEquals(once, epsilon: 0.05));
+  });
 }

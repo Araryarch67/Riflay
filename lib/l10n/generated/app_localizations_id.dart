@@ -3059,7 +3059,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get tabBarOnPhones => 'Bilah tab di HP';
 
   @override
-  String get tabBarOnPhonesSubtitle => 'Klasik ada di tepi bawah; Mengambang dan Kaca cair melayang di atasnya';
+  String get tabBarOnPhonesSubtitle =>
+      'Material ada di tepi bawah; Mengambang, Kapsul, dan Kaca cair melayang di atasnya. Masing-masing membawa mini player-nya sendiri';
 
   @override
   String get desktopPlayerBar => 'Bilah pemutar desktop';

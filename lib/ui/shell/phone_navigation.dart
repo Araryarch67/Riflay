@@ -17,6 +17,7 @@ import '../pages/search/search_input.dart';
 import '../player/mini_player.dart';
 import '../player/player_glass.dart';
 import '../theme.dart';
+import '../widgets/controls.dart' show GlassPanel, capsuleGlass;
 
 /// The phone's tabs. Settings is one of them, so no page needs a gear of its own. Downloads live in
 /// Library › Downloaded, so Library wears the ring while songs are being saved.
@@ -46,11 +47,14 @@ List<_TabInfo> get _tabItems => <_TabInfo>[
 
 /// A tab's icon. Library wears a progress ring while songs are being saved.
 class _TabIcon extends StatelessWidget {
-  const _TabIcon({required this.info, required this.selected, this.color, this.size = 24});
+  const _TabIcon({required this.info, required this.selected, this.color, this.size = 24, this.fade = false});
 
   final _TabInfo info;
   final bool selected;
   final double size;
+
+  /// Outline and filled icon cross-fade instead of popping (the bars whose pill slides under them).
+  final bool fade;
 
   /// Defaults to primary text when selected, secondary otherwise.
   final Color? color;
@@ -61,7 +65,8 @@ class _TabIcon extends StatelessWidget {
     final icon = Icon(selected ? info.selected : info.icon, color: color, size: size, key: ValueKey(selected));
     final swapped = AnimatedSwitcher(
       duration: LayoutPrefs.dur(const Duration(milliseconds: 180)),
-      transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+      transitionBuilder: (child, anim) =>
+          fade ? FadeTransition(opacity: anim, child: child) : ScaleTransition(scale: anim, child: child),
       child: icon,
     );
     if (info.tab != PhoneTab.library || !Features.downloads) return swapped;
@@ -161,19 +166,12 @@ class PhoneSideTabs extends StatelessWidget {
 }
 
 /// The phone's bottom area: the mini player above the tab bar, in the style picked in Settings › Look & feel ›
-/// Layout ([TabBarStyle]). Docked styles run edge to edge on the app's background, down under the home indicator:
+/// Layout ([TabBarStyle]); each style has its own mini player (see MiniPlayer):
 ///
-/// - Classic: an icon and a label per tab.
-/// - Material: the same, the selected icon in a soft accent pill (as Android's own bar).
-/// - Underline: labels with a short accent line over the selected tab.
-/// - Minimal: icons only, a dot under the selected one.
-/// - Text only: just the labels.
-///
-/// The others hover above the edge:
-///
-/// - Floating: a rounded bar of icons and labels, the selected icon in an accent pill.
-/// - Capsule: icons; the selected tab widens into an accent capsule with its name.
-/// - Dock: a small bar in the middle, icons only, the selected one in an accent circle.
+/// - Material: docked, edge to edge down under the home indicator; an icon and a label per tab, the selected icon
+///   in an accent pill (as Android's own bar).
+/// - Floating: a rounded solid bar above the edge, icons and labels, the selected icon on a filled accent pill.
+/// - Capsule: a glass capsule of icons, the selected one on a lighter pill.
 /// - Liquid glass: the page blurring behind glass pills. The mini player sits on its own row above the tabs, with
 ///   Search as a round button beside them; scrolling down shrinks it all to one row (see [GlassBarLink]). On the
 ///   Search tab the search field moves into the bar, and while typing it rides on the keyboard.
@@ -224,18 +222,16 @@ class PhoneBottomBar extends StatelessWidget {
             mini,
             if (showTabs)
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                // As far in as each style's mini player above it, so the two line up.
+                padding: style == TabBarStyle.capsule
+                    ? const EdgeInsets.fromLTRB(26, 0, 26, 10)
+                    : const EdgeInsets.fromLTRB(12, 0, 12, 10),
                 // As wide as a phone at most: the phone layout also serves a phone held sideways and a narrow
                 // browser window, where a bar across the whole width looked stretched.
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
-                    child: switch (style) {
-                      TabBarStyle.dock => Center(
-                        child: _DockBar(tab: tab, onSelect: onSelect),
-                      ),
-                      _ => _FloatingBar(style: style, tab: tab, onSelect: onSelect),
-                    },
+                    child: _FloatingBar(style: style, tab: tab, onSelect: onSelect),
                   ),
                 ),
               ),
@@ -669,7 +665,8 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
   bool _settling = false;
   Timer? _settleEnd;
   Timer? _forget;
-  static const _snap = Duration(milliseconds: 170);
+  // Long enough to see the pill travel from tab to tab, as one shape.
+  static const _snap = Duration(milliseconds: 380);
 
   int? _picked;
   int? _settleTo;
@@ -767,15 +764,15 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
     required double slotWidth,
     required double center,
     required bool dragging,
+    required bool moving,
   }) {
     final colors = AppColors.of(context);
     final hideLabels = LayoutPrefs.instance.hidePhoneNavLabels;
-    final effectiveStyle = widget.style == TabBarStyle.text && hideLabels ? TabBarStyle.minimal : widget.style;
 
     late final double w;
     late final double h;
     late final double top;
-    late final Widget visual;
+    late final Decoration look;
 
     final glassFill = selectionBubble(colors.solidBackground, glassIsLight: colors.light);
     final dragGlassFill = glassFill.withValues(alpha: (glassFill.a + (dragging ? 0.08 : 0.0)).clamp(0.0, 0.34));
@@ -783,139 +780,44 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
       alpha: dragging ? (colors.light ? 0.16 : 0.24) : (colors.light ? 0.10 : 0.15),
     );
 
-    switch (effectiveStyle) {
+    switch (widget.style) {
       case TabBarStyle.material || TabBarStyle.floating:
-        w = (dragging ? 62.0 : 56.0).clamp(40.0, math.max(40.0, box.maxWidth)).toDouble();
-        h = dragging ? 32.0 : 30.0;
-        top = hideLabels
-            ? ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h))
-            : ((box.maxHeight - 44.0) / 2 - (dragging ? 2.0 : 0.0)).clamp(2.0, math.max(2.0, box.maxHeight - h));
-        visual = DecoratedBox(
-          key: const ValueKey('tab-drag-indicator'),
-          decoration: BoxDecoration(
-            color: dragGlassFill,
-            borderRadius: BorderRadius.circular(h / 2),
-            border: Border.all(color: glassEdge, width: 0.85),
-          ),
+        w = (dragging ? 70.0 : 64.0).clamp(40.0, math.max(40.0, box.maxWidth)).toDouble();
+        h = dragging ? 38.0 : 36.0;
+        // Centred on the icon's row of _IconOverLabel, which the column centres in the bar.
+        const column = _IconOverLabel.iconRow + _IconOverLabel.gap + _IconOverLabel.labelRow;
+        final iconTop = hideLabels ? (box.maxHeight - _IconOverLabel.iconRow) / 2 : (box.maxHeight - column) / 2;
+        top = (iconTop + (_IconOverLabel.iconRow - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h));
+        look = BoxDecoration(
+          color: colors.accent.withValues(alpha: (colors.light ? 0.18 : 0.26) + (moving ? 0.06 : 0)),
+          borderRadius: BorderRadius.circular(h / 2),
         );
       case TabBarStyle.capsule:
-        w = (dragging ? 76.0 : 64.0).clamp(48.0, math.max(48.0, box.maxWidth)).toDouble();
-        h = dragging ? 46.0 : 44.0;
+        w = (dragging ? 90.0 : 82.0).clamp(48.0, math.max(48.0, box.maxWidth)).toDouble();
+        h = dragging ? 56.0 : 54.0;
         top = ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h));
-        visual = DecoratedBox(
-          key: const ValueKey('tab-drag-indicator'),
-          decoration: BoxDecoration(
-            color: dragGlassFill,
-            borderRadius: BorderRadius.circular(h / 2),
-            border: Border.all(color: glassEdge, width: 0.85),
+        // A shade brighter while it travels, settling darker on the open tab.
+        look = BoxDecoration(
+          color: (colors.light ? Colors.black : Colors.white).withValues(
+            alpha: colors.light ? (moving ? 0.12 : 0.08) : (moving ? 0.22 : 0.14),
           ),
+          borderRadius: BorderRadius.circular(h / 2),
         );
-      case TabBarStyle.dock:
-        final d = (dragging ? 46.0 : 42.0).clamp(32.0, math.max(32.0, box.maxHeight)).toDouble();
-        w = d;
-        h = d;
-        top = ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h));
-        visual = DecoratedBox(
-          key: const ValueKey('tab-drag-indicator'),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: dragGlassFill,
-            border: Border.all(color: glassEdge, width: 0.85),
-          ),
-        );
-      case TabBarStyle.underline:
-        w = (dragging ? math.max(44.0, slotWidth * 0.78) : 28.0).clamp(24.0, math.max(24.0, box.maxWidth)).toDouble();
-        h = box.maxHeight;
-        top = 0.0;
-        visual = Stack(
-          key: const ValueKey('tab-drag-indicator'),
-          alignment: Alignment.topCenter,
-          children: [
-            if (dragging)
-              Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: dragGlassFill,
-                      borderRadius: BorderRadius.circular(LayoutPrefs.radius(14)),
-                      border: Border.all(color: glassEdge, width: 0.75),
-                    ),
-                  ),
-                ),
-              ),
-            Container(
-              width: dragging ? 36 : 28,
-              height: dragging ? 3.5 : 3,
-              decoration: BoxDecoration(
-                color: colors.textPrimary,
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
-              ),
-            ),
-          ],
-        );
-      case TabBarStyle.minimal:
-        w = (dragging ? 48.0 : 24.0).clamp(20.0, math.max(20.0, box.maxWidth)).toDouble();
-        h = box.maxHeight;
-        top = 0.0;
-        visual = Stack(
-          key: const ValueKey('tab-drag-indicator'),
-          alignment: Alignment.center,
-          children: [
-            if (dragging)
-              Positioned(
-                top: 6,
-                bottom: 14,
-                left: 2,
-                right: 2,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: dragGlassFill,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: glassEdge, width: 0.75),
-                  ),
-                ),
-              ),
-            Positioned(
-              bottom: 7,
-              child: Container(
-                width: dragging ? 16 : 6,
-                height: 5,
-                decoration: BoxDecoration(color: colors.textPrimary, borderRadius: BorderRadius.circular(3)),
-              ),
-            ),
-          ],
-        );
-      case TabBarStyle.text:
-        w = (slotWidth * (dragging ? 0.92 : 0.78)).clamp(44.0, math.max(44.0, box.maxWidth)).toDouble();
-        h = dragging ? 36.0 : 32.0;
-        top = ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h));
-        visual = DecoratedBox(
-          key: const ValueKey('tab-drag-indicator'),
-          decoration: BoxDecoration(
-            color: dragGlassFill,
-            borderRadius: BorderRadius.circular(h / 2),
-            border: Border.all(color: glassEdge, width: 0.85),
-          ),
-        );
-      case TabBarStyle.classic || TabBarStyle.glass:
+      case TabBarStyle.glass:
         w = (slotWidth * (dragging ? 0.92 : 0.80)).clamp(48.0, math.max(48.0, box.maxWidth)).toDouble();
         h = (box.maxHeight - (dragging ? 6.0 : 10.0)).clamp(32.0, box.maxHeight).toDouble();
         top = ((box.maxHeight - h) / 2).clamp(0.0, math.max(0.0, box.maxHeight - h));
-        visual = DecoratedBox(
-          key: const ValueKey('tab-drag-indicator'),
-          decoration: BoxDecoration(
-            color: dragGlassFill,
-            borderRadius: BorderRadius.circular(LayoutPrefs.radius(14)),
-            border: Border.all(color: glassEdge, width: 0.85),
-          ),
+        look = BoxDecoration(
+          color: dragGlassFill,
+          borderRadius: BorderRadius.circular(LayoutPrefs.radius(14)),
+          border: Border.all(color: glassEdge, width: 0.85),
         );
     }
 
     final left = (center - w / 2).clamp(0.0, (box.maxWidth - w).clamp(0.0, double.infinity));
     return AnimatedPositioned(
-      duration: dragging ? Duration.zero : _snap,
-      curve: Curves.easeOutCubic,
+      duration: dragging ? Duration.zero : LayoutPrefs.dur(_snap),
+      curve: Curves.easeInOutCubic,
       left: left,
       top: top,
       width: w,
@@ -923,7 +825,13 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
       onEnd: () {
         if (_settling && _finger == null) setState(() => _settling = false);
       },
-      child: IgnorePointer(child: visual),
+      child: IgnorePointer(
+        child: AnimatedContainer(
+          key: const ValueKey('tab-drag-indicator'),
+          duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+          decoration: look,
+        ),
+      ),
     );
   }
 
@@ -958,7 +866,8 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
         final safeAt = at.clamp(0, math.max(0, widget.tabs.length - 1)).toInt();
         final slotWidth = edges.length > safeAt + 1 ? edges[safeAt + 1] - edges[safeAt] : box.maxWidth;
         final center = finger ?? (at < 0 || edges.length <= at + 1 ? slotWidth / 2 : (edges[at] + edges[at + 1]) / 2);
-        final activeIndex = finger != null ? (_target ?? shown) : shown;
+        // While the pill travels after a tap no tab is lit: the open one fades out and the new one fills in as it lands.
+        final activeIndex = finger != null ? (_target ?? shown) : (_settling ? -1 : shown);
 
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
@@ -971,7 +880,8 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                if (moving)
+                // Material, Floating and Capsule keep theirs on the open tab; it only travels.
+                if (moving || widget.style != TabBarStyle.glass && at >= 0)
                   _buildIndicator(
                     context,
                     box: box,
@@ -979,6 +889,7 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
                     slotWidth: slotWidth,
                     center: center,
                     dragging: finger != null,
+                    moving: moving,
                   ),
                 Row(
                   mainAxisSize: widget.fixedSlotWidth != null ? MainAxisSize.min : MainAxisSize.max,
@@ -1059,7 +970,7 @@ class _DraggableGlassTabsState extends State<_DraggableGlassTabs> {
   int? _target;
   bool _settling = false;
   Timer? _settleEnd;
-  static const _snap = Duration(milliseconds: 160);
+  static const _snap = Duration(milliseconds: 380);
 
   /// The tab picked (tapped, or let go over) that the page hasn't switched to yet: the glass and the tab's colour go
   /// there at once, not after the new page has been built (a page taking a few frames left the glass on the old tab,
@@ -1174,14 +1085,17 @@ class _DraggableGlassTabsState extends State<_DraggableGlassTabs> {
       final finger = _finger;
       final moving = finger != null || _settling;
       final dragEnabled = !DebugSwitches.noTabSwipe && widget.tabs.length > 1;
-      // The lens is a tab wide, swelling a little under the finger.
-      final indicatorWidth = (unit * (finger != null ? 1.2 : 1.0)).clamp(40.0, math.max(40.0, box.maxWidth)).toDouble();
+      // The open tab's pill, a tab wide: it stays there and slides from tab to tab (as Capsule's), following the
+      // finger while dragged.
+      final indicatorWidth = unit.clamp(40.0, math.max(40.0, box.maxWidth)).toDouble();
       final at = _settling ? (_settleTo ?? shown) : shown;
       final center = finger ?? (at < 0 ? indicatorWidth / 2 : (edges[at] + edges[at + 1]) / 2);
       final left = (center - indicatorWidth / 2).clamp(
         0.0,
         (box.maxWidth - indicatorWidth).clamp(0.0, double.infinity),
       );
+      // While the pill travels after a tap no tab is lit: the new one fills in as it lands.
+      final lit = finger != null ? (_target ?? shown) : (_settling ? -1 : shown);
       return GestureDetector(
         behavior: HitTestBehavior.translucent,
         onHorizontalDragStart: !dragEnabled ? null : (details) => _update(details.localPosition.dx, edges),
@@ -1190,27 +1104,30 @@ class _DraggableGlassTabsState extends State<_DraggableGlassTabs> {
         onHorizontalDragCancel: !dragEnabled ? null : () => _finish(commit: false),
         child: Stack(
           alignment: Alignment.centerLeft,
+          clipBehavior: Clip.none,
           children: [
-            if (moving)
+            if (at >= 0 && !widget.hideGlass)
               AnimatedPositioned(
-                duration: finger != null ? Duration.zero : _snap,
-                curve: Curves.easeOutCubic,
+                duration: finger != null ? Duration.zero : LayoutPrefs.dur(_snap),
+                curve: Curves.easeInOutCubic,
                 left: left,
                 width: indicatorWidth,
-                height: math.min(
-                  box.maxHeight + (finger != null && !LayoutPrefs.lightweight ? 6 : 0),
-                  box.maxHeight + 6,
-                ),
-                top: finger != null && !LayoutPrefs.lightweight ? -3 : 0,
+                top: 0,
+                bottom: 0,
                 onEnd: () {
                   if (_settling && _finger == null) setState(() => _settling = false);
                 },
                 child: IgnorePointer(
                   child: _GlassButtonFace(
                     active: true,
-                    child: CustomPaint(
-                      foregroundPainter: LayoutPrefs.lightweight ? null : _GlassLensRim(active: finger != null),
-                      child: const SizedBox.expand(key: ValueKey('glass-tab-drag-indicator')),
+                    // A shade brighter while it travels, settling back on the open tab.
+                    child: AnimatedContainer(
+                      key: const ValueKey('glass-tab-drag-indicator'),
+                      duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+                      decoration: ShapeDecoration(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(LayoutPrefs.radius(22))),
+                        color: Colors.white.withValues(alpha: moving ? 0.07 : 0),
+                      ),
                     ),
                   ),
                 ),
@@ -1226,7 +1143,9 @@ class _DraggableGlassTabsState extends State<_DraggableGlassTabs> {
                       child: AnimatedScale(
                         scale: finger != null && i == _target ? 1.12 : 1,
                         duration: LayoutPrefs.dur(const Duration(milliseconds: 115)),
-                        child: _GlassTab(info: info, selected: i == shown, paintGlass: !moving && !widget.hideGlass),
+                        curve: Curves.easeOut,
+                        // The pill under it is the row's, which slides.
+                        child: _GlassTab(info: info, selected: i == lit, paintGlass: false),
                       ),
                     ),
                   ),
@@ -1239,42 +1158,7 @@ class _DraggableGlassTabsState extends State<_DraggableGlassTabs> {
   );
 }
 
-/// The lens catches a thin split highlight on its edge, including on the Skia fallback.
-class _GlassLensRim extends CustomPainter {
-  const _GlassLensRim({required this.active});
-
-  final bool active;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bounds = (Offset.zero & size).deflate(1);
-    final edge = RRect.fromRectAndRadius(bounds, Radius.circular(bounds.height / 2));
-    final strength = active ? 1.0 : 0.35;
-    canvas.drawRRect(
-      edge,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            const Color(0xFF78F4ED).withValues(alpha: .8 * strength),
-            Colors.white.withValues(alpha: .62 * strength),
-            Colors.transparent,
-            const Color(0xFFA98AFF).withValues(alpha: .65 * strength),
-            const Color(0xFFFF8D79).withValues(alpha: .82 * strength),
-          ],
-          stops: const [0, .18, .52, .78, 1],
-        ).createShader(bounds),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GlassLensRim oldDelegate) => oldDelegate.active != active;
-}
-
-/// The docked styles: flat, edge to edge, a hairline on top.
+/// Material: flat, edge to edge, solid in the page's own colour (as Android's navigation bar).
 class _DockedBar extends StatelessWidget {
   const _DockedBar({required this.style, required this.tab, required this.onSelect});
 
@@ -1286,61 +1170,20 @@ class _DockedBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final inset = MediaQuery.paddingOf(context);
-    final height = switch (style) {
-      TabBarStyle.material => 62.0,
-      TabBarStyle.minimal || TabBarStyle.text => 50.0,
-      _ => 56.0,
-    };
+    const height = 80.0;
     final barContent = Padding(
       padding: EdgeInsets.fromLTRB(inset.left, 0, inset.right, inset.bottom),
       child: SizedBox(
         height: height,
-        child: _tabRow(style, tab, onSelect, (i, selected, showIndicator) {
-          return switch (style) {
-            TabBarStyle.material => _IconOverLabel(
-              info: i,
-              selected: selected,
-              pill: true,
-              showIndicator: showIndicator,
-            ),
-            TabBarStyle.underline => _Underlined(info: i, selected: selected, showIndicator: showIndicator),
-            TabBarStyle.minimal => _IconAndDot(info: i, selected: selected, showIndicator: showIndicator),
-            TabBarStyle.text when LayoutPrefs.instance.hidePhoneNavLabels => _IconAndDot(
-              info: i,
-              selected: selected,
-              showIndicator: showIndicator,
-            ),
-            TabBarStyle.text => Center(
-              child: _TabLabel(info: i, selected: selected, accent: true),
-            ),
-            _ => _IconOverLabel(info: i, selected: selected, showIndicator: showIndicator),
-          };
-        }),
-      ),
-    );
-    if (LayoutPrefs.lightweight) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.solidBackground,
-          border: Border(top: BorderSide(color: colors.divider)),
-        ),
-        child: barContent,
-      );
-    }
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.solidBackground.withValues(alpha: colors.light ? 0.72 : 0.66),
-            border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: colors.light ? 0.55 : 0.14), width: 0.75),
-            ),
-          ),
-          child: barContent,
+        child: _tabRow(
+          style,
+          tab,
+          onSelect,
+          (i, selected, _) => _IconOverLabel(info: i, selected: selected),
         ),
       ),
     );
+    return ColoredBox(color: colors.solidBackground, child: barContent);
   }
 }
 
@@ -1348,8 +1191,7 @@ class _DockedBar extends StatelessWidget {
 /// refraction ([riflayGlass]) carries the look.
 double glassFrost() => (Appearance.instance.glass ? Appearance.instance.blur * 0.55 : 10.0).clamp(6.0, 20.0);
 
-/// Floating and Capsule: a rounded bar on the raised surface, a soft shadow under it; on Liquid glass under a
-/// Liquid preset's glass controls (Liquid Kawaii keeps its capsule).
+/// Floating: a rounded solid bar on the raised surface, a soft shadow under it. Capsule: a dark capsule of icons.
 class _FloatingBar extends StatelessWidget {
   const _FloatingBar({required this.style, required this.tab, required this.onSelect});
 
@@ -1360,104 +1202,39 @@ class _FloatingBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final capsule = style == TabBarStyle.capsule;
-    final radius = LayoutPrefs.corner(capsule ? 28 : 22);
+    // Its own corners whatever Settings › Corners says, as its mini player's: they copy a set shape. Floating's top
+    // corners are a quarter of its bottom ones: with its mini player above, one card cut in two.
+    final radius = capsule
+        ? BorderRadius.circular(35)
+        : const BorderRadius.vertical(top: Radius.circular(6), bottom: Radius.circular(24));
     final bar = SizedBox(
-      height: capsule ? 56 : 60,
+      height: capsule ? 70 : 84,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: capsule ? 4 : 6),
+        padding: EdgeInsets.symmetric(horizontal: capsule ? 8 : 6),
         child: _tabRow(
           style,
           tab,
           onSelect,
-          (i, selected, showIndicator) => capsule
-              ? _Capsule(info: i, selected: selected, showIndicator: showIndicator)
-              : _IconOverLabel(info: i, selected: selected, pill: true, showIndicator: showIndicator),
+          (i, selected, _) => capsule ? _Capsule(info: i, selected: selected) : _IconOverLabel(info: i, selected: selected),
         ),
       ),
     );
-    // Lightweight Liquid Glass baseline for all floating/capsule bottom bars unless Lightweight mode is on.
-    if (!LayoutPrefs.lightweight) {
-      final colors = AppColors.of(context);
-      if (DebugSwitches.noGlassRenderer) {
-        return _LiquidGlass(shape: _PillShape(radius.topLeft.x), colors: colors, child: bar);
-      }
-      return ClipRect(
-        child: LiquidGlassLayer(
-          settings: riflayGlass(brightness: colors.light ? Brightness.light : Brightness.dark, frost: glassFrost()),
-          child: LiquidGlass(
-            appearance: riflayGlassAppearance(themeIsLight: colors.light),
-            shape: LiquidRoundedSuperellipse(borderRadius: radius.topLeft.x),
-            child: Material(type: MaterialType.transparency, child: bar),
-          ),
+    final colors = AppColors.of(context);
+    // Capsule: frosted glass, smoked near-black on a dark theme whatever its hue, as its mini player.
+    if (capsule) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 16, offset: Offset(0, 4))],
         ),
+        child: GlassPanel(always: true, color: capsuleGlass(colors), borderRadius: radius, child: bar),
       );
     }
     return _RaisedSurface(radius: radius, child: bar);
   }
 }
 
-/// Dock: only as wide as its icons, in the middle.
-class _DockBar extends StatelessWidget {
-  const _DockBar({required this.tab, required this.onSelect});
-
-  final PhoneTab tab;
-  final ValueChanged<PhoneTab> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final radius = LayoutPrefs.corner(29);
-    final inner = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-      child: _tabRow(
-        TabBarStyle.dock,
-        tab,
-        onSelect,
-        fixedSlotWidth: 48,
-        (i, selected, showIndicator) => Center(
-          child: AnimatedContainer(
-            duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
-            curve: Curves.easeOut,
-            width: 42,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: selected && showIndicator
-                  ? selectionBubble(colors.solidBackground, glassIsLight: colors.light)
-                  : Colors.transparent,
-              border: selected && showIndicator
-                  ? Border.all(
-                      color: (colors.light ? Colors.black : Colors.white).withValues(alpha: colors.light ? 0.10 : 0.16),
-                      width: 0.85,
-                    )
-                  : null,
-            ),
-            child: _TabIcon(info: i, selected: selected, color: selected ? colors.textPrimary : colors.textSecondary),
-          ),
-        ),
-      ),
-    );
-    if (!LayoutPrefs.lightweight) {
-      if (DebugSwitches.noGlassRenderer) {
-        return _LiquidGlass(shape: _PillShape(radius.topLeft.x), colors: colors, child: inner);
-      }
-      return ClipRect(
-        child: LiquidGlassLayer(
-          settings: riflayGlass(brightness: colors.light ? Brightness.light : Brightness.dark, frost: glassFrost()),
-          child: LiquidGlass(
-            appearance: riflayGlassAppearance(themeIsLight: colors.light),
-            shape: LiquidRoundedSuperellipse(borderRadius: radius.topLeft.x),
-            child: Material(type: MaterialType.transparency, child: inner),
-          ),
-        ),
-      );
-    }
-    return _RaisedSurface(radius: radius, child: inner);
-  }
-}
-
-/// The plain raised surface the hovering bars sit on: the theme's raised colour, a hairline edge, a soft shadow.
+/// The solid surface the hovering bars sit on ([AppColorsView.raised]), no edge, a soft shadow.
 class _RaisedSurface extends StatelessWidget {
   const _RaisedSurface({required this.radius, required this.child});
 
@@ -1469,9 +1246,8 @@ class _RaisedSurface extends StatelessWidget {
     final colors = AppColors.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.elevated,
+        color: colors.raised,
         borderRadius: radius,
-        border: Border.all(color: colors.border),
         boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 16, offset: Offset(0, 4))],
       ),
       child: ClipRRect(borderRadius: radius, child: child),
@@ -1504,13 +1280,10 @@ class _TabButton extends StatelessWidget {
 /// A tab's name under or beside its icon. Large text grows it only so far, as Material's own navigation bar does,
 /// and a name still too wide for its tab shrinks to fit, so the icons all stay one size.
 class _TabLabel extends StatelessWidget {
-  const _TabLabel({required this.info, required this.selected, this.accent = false, this.color, this.fontSize});
+  const _TabLabel({required this.info, required this.selected, this.color, this.fontSize});
 
   final _TabInfo info;
   final bool selected;
-
-  /// The selected name in the accent colour, for styles with no icon to carry it.
-  final bool accent;
   final Color? color;
   final double? fontSize;
 
@@ -1518,9 +1291,9 @@ class _TabLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final style = Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: color ?? (selected ? (accent ? colors.accent : colors.textPrimary) : colors.textSecondary),
+      color: color ?? (selected ? colors.textPrimary : colors.textSecondary),
       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-      fontSize: fontSize ?? (accent ? 13 : null),
+      fontSize: fontSize,
     );
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
@@ -1535,122 +1308,39 @@ class _TabLabel extends StatelessWidget {
   }
 }
 
-/// The selected icon is filled and in the accent colour; the others are outlines in the secondary text colour.
-Widget _icon(BuildContext context, _TabInfo info, bool selected) {
-  final colors = AppColors.of(context);
-  return _TabIcon(info: info, selected: selected, color: selected ? colors.accent : colors.textSecondary);
-}
-
-/// Classic, Material and Floating: an icon over its name; with [pill], an accent wash behind the selected icon.
+/// Material and Floating: an icon over its name (Material 3's navigation bar), the selected one in the accent colour.
+/// The 64×36 pill under the selected icon is the track's, which slides from tab to tab.
 class _IconOverLabel extends StatelessWidget {
-  const _IconOverLabel({required this.info, required this.selected, this.pill = false, this.showIndicator = true});
+  const _IconOverLabel({required this.info, required this.selected});
 
   final _TabInfo info;
   final bool selected;
-  final bool pill;
-  final bool showIndicator;
+
+  /// Where the pill sits: the icon's row, and the name's under it (fixed, so the pill lines up with the icon).
+  static const iconRow = 36.0, gap = 4.0, labelRow = 16.0;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final icon = pill
-        ? _TabIcon(info: info, selected: selected, color: selected ? colors.textPrimary : colors.textSecondary)
-        : _icon(context, info, selected);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (pill)
-          AnimatedContainer(
-            duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
-            curve: Curves.easeOut,
-            width: 56,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected && showIndicator
-                  ? selectionBubble(colors.solidBackground, glassIsLight: colors.light)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(15),
-              border: selected && showIndicator
-                  ? Border.all(
-                      color: (colors.light ? Colors.black : Colors.white).withValues(alpha: colors.light ? 0.10 : 0.16),
-                      width: 0.85,
-                    )
-                  : null,
-            ),
-            child: icon,
-          )
-        else
-          icon,
+        SizedBox(
+          height: iconRow,
+          child: Center(
+            child: _TabIcon(info: info, selected: selected, fade: true, color: selected ? colors.accent : colors.textSecondary),
+          ),
+        ),
         if (!LayoutPrefs.instance.hidePhoneNavLabels) ...[
-          const SizedBox(height: 2),
-          _TabLabel(info: info, selected: selected),
+          const SizedBox(height: gap),
+          SizedBox(
+            height: labelRow,
+            child: _TabLabel(info: info, selected: selected, color: selected ? colors.accent : null, fontSize: 12),
+          ),
         ],
       ],
     );
   }
-}
-
-/// Underline: the name, with a short accent line along the bar's top edge over the selected tab.
-class _Underlined extends StatelessWidget {
-  const _Underlined({required this.info, required this.selected, this.showIndicator = true});
-
-  final _TabInfo info;
-  final bool selected;
-  final bool showIndicator;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      Align(
-        alignment: Alignment.topCenter,
-        child: AnimatedContainer(
-          duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
-          curve: Curves.easeOut,
-          width: selected && showIndicator ? 28 : 0,
-          height: 3,
-          decoration: BoxDecoration(
-            color: AppColors.of(context).accent,
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
-          ),
-        ),
-      ),
-      Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _icon(context, info, selected),
-            if (!LayoutPrefs.instance.hidePhoneNavLabels) ...[
-              const SizedBox(height: 2),
-              _TabLabel(info: info, selected: selected),
-            ],
-          ],
-        ),
-      ),
-    ],
-  );
-}
-
-/// Minimal: the icon alone, a dot under the selected one.
-class _IconAndDot extends StatelessWidget {
-  const _IconAndDot({required this.info, required this.selected, this.showIndicator = true});
-
-  final _TabInfo info;
-  final bool selected;
-  final bool showIndicator;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      _icon(context, info, selected),
-      const SizedBox(height: 3),
-      Opacity(
-        opacity: showIndicator ? 1 : 0,
-        child: _Dot(on: selected),
-      ),
-    ],
-  );
 }
 
 Color _glassInk(AppColorsView colors) => switch (LayoutPrefs.instance.glassTint) {
@@ -1711,37 +1401,24 @@ class _GlassButtonFace extends StatelessWidget {
   }
 }
 
+/// Capsule: a tab's icon alone, a size up (the open tab's name beside it crowded the bar; it stays the tooltip). The
+/// pill behind the open one is the track's, which slides from tab to tab.
 class _Capsule extends StatelessWidget {
-  const _Capsule({required this.info, required this.selected, this.showIndicator = true});
+  const _Capsule({required this.info, required this.selected});
 
   final _TabInfo info;
   final bool selected;
-  final bool showIndicator;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return Center(
-      child: AnimatedContainer(
-        duration: showIndicator ? LayoutPrefs.dur(const Duration(milliseconds: 180)) : Duration.zero,
-        curve: Curves.easeOut,
-        width: 64,
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected && showIndicator
-              ? selectionBubble(colors.solidBackground, glassIsLight: colors.light)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(22),
-          border: selected && showIndicator
-              ? Border.all(
-                  color: (colors.light ? Colors.black : Colors.white).withValues(alpha: colors.light ? 0.10 : 0.16),
-                  width: 0.85,
-                )
-              : null,
-        ),
-        // Icons only, a size up: the open tab's name beside its icon crowded the bar. Its name stays its tooltip.
-        child: _TabIcon(info: info, selected: selected, color: selected ? colors.textPrimary : colors.textSecondary, size: 26),
+      child: _TabIcon(
+        info: info,
+        selected: selected,
+        fade: true,
+        color: selected ? colors.textPrimary : colors.textSecondary,
+        size: 28,
       ),
     );
   }
@@ -1768,7 +1445,7 @@ class _GlassTab extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _TabIcon(info: info, selected: selected, color: ink, size: 26),
+            _TabIcon(info: info, selected: selected, fade: true, color: ink, size: 26),
             if (!LayoutPrefs.instance.hidePhoneNavLabels)
               // Kept off the pill's round corners: a name too long for that shrinks rather than runs out of it.
               Padding(
@@ -1784,24 +1461,6 @@ class _GlassTab extends StatelessWidget {
       child: paintGlass ? _GlassButtonFace(active: selected, child: face) : face,
     );
   }
-}
-
-/// The small accent dot under the selected tab.
-class _Dot extends StatelessWidget {
-  const _Dot({required this.on});
-
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) => AnimatedScale(
-    duration: LayoutPrefs.dur(const Duration(milliseconds: 200)),
-    curve: Curves.easeOutBack,
-    scale: on ? 1 : 0,
-    child: DecoratedBox(
-      decoration: BoxDecoration(color: AppColors.of(context).accent, shape: BoxShape.circle),
-      child: const SizedBox.square(dimension: 5),
-    ),
-  );
 }
 
 /// Liquid glass. What scrolls behind is blurred and its colours lifted, then tinted with the theme's raised surface

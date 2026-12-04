@@ -1316,7 +1316,7 @@
   "barsHint": "The mini player and the bars that hold the controls",
   "miniPlayerSubtitle": "The bar above the tabs when a song plays, on phones. Floating pill has a flower cover and round buttons",
   "tabBarOnPhones": "Tab bar on phones",
-  "tabBarOnPhonesSubtitle": "Classic sits at the bottom edge; Floating and Liquid glass hover above it",
+  "tabBarOnPhonesSubtitle": "Material sits at the bottom edge; Floating, Capsule and Liquid glass hover above it. Each brings its own mini player",
   "desktopPlayerBar": "Desktop player bar",
   "desktopPlayerBarSubtitle": "Along the window's foot: full-width controls, a compact row beside the song, or a minimal strip",
   "desktopMiniPlayer": "Desktop mini player",

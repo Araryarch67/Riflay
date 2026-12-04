@@ -194,26 +194,85 @@ class _MiniPlayerState extends State<MiniPlayer> with _SongSwipe {
 
   Widget _bar(BuildContext context, PlayerController c, Track track) {
     final text = Theme.of(context).textTheme;
-    final capsule = LayoutPrefs.instance.miniPlayer == MiniPlayerStyle.capsule;
+    final look = LayoutPrefs.instance.miniPlayer;
+    final capsule = look == MiniPlayerStyle.capsule;
+    final colors = AppColors.of(context);
+    final tint = HSLColor.fromColor(colors.accent);
+    // Tonal: a pale wash of the accent with ink of the same hue, whatever the theme's brightness.
+    final wash = tint.withLightness(0.86).toColor();
+    final ink = tint.withLightness(0.2).toColor();
+    final radius = switch (look) {
+      MiniPlayerStyle.classic => 8.0,
+      MiniPlayerStyle.capsule => 32.0,
+      // Tonal: round ends whatever its height.
+      MiniPlayerStyle.tonal => 40.0,
+      // Its top corners; the bottom ones are a quarter of them (see below).
+      MiniPlayerStyle.card => 24.0,
+      MiniPlayerStyle.plain => 16.0,
+    };
+    // The newer looks line up with the tab bar under them: as wide as Floating's and Capsule's bars.
+    final margin = switch (look) {
+      MiniPlayerStyle.classic || MiniPlayerStyle.capsule => const EdgeInsets.fromLTRB(8, 0, 8, 6),
+      MiniPlayerStyle.tonal => const EdgeInsets.fromLTRB(13, 0, 13, 16),
+      MiniPlayerStyle.card => const EdgeInsets.fromLTRB(12, 0, 12, 3),
+      MiniPlayerStyle.plain => const EdgeInsets.fromLTRB(26, 0, 26, 4),
+    };
+    final inner = switch (look) {
+      MiniPlayerStyle.classic || MiniPlayerStyle.capsule => const EdgeInsets.fromLTRB(8, 8, 2, 6),
+      MiniPlayerStyle.tonal => const EdgeInsets.fromLTRB(10, 10, 9, 10),
+      MiniPlayerStyle.card => const EdgeInsets.fromLTRB(10, 8, 8, 8),
+      MiniPlayerStyle.plain => const EdgeInsets.fromLTRB(9, 9, 9, 9),
+    };
+    final coverSize = switch (look) {
+      MiniPlayerStyle.classic || MiniPlayerStyle.capsule => 40.0,
+      MiniPlayerStyle.tonal => 50.0,
+      // With its ring, 56.
+      MiniPlayerStyle.card => 52.0,
+      MiniPlayerStyle.plain => 52.0,
+    };
+    final newer = look != MiniPlayerStyle.classic && !capsule;
+    final title = look == MiniPlayerStyle.tonal ? ink : null;
+    final subtitle = switch (look) {
+      MiniPlayerStyle.tonal => ink.withValues(alpha: 0.75),
+      MiniPlayerStyle.plain => AppColors.textPrimary,
+      _ => AppColors.textSecondary,
+    };
+    final album = track.album ?? '';
+    Widget withProgress(Widget child) => look == MiniPlayerStyle.card
+        ? child // Its progress is the ring around the cover.
+        : _MiniPlaybackBorder(track: track, color: title ?? colors.textPrimary, radius: LayoutPrefs.radius(radius), child: child);
     return AccentBuilder(
       track: track,
       builder: (context, accent) => _MiniPlayerDrag(
         onOpen: widget.onOpen,
         onDismiss: c.closePlayer,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-          child: GlassPanel(
-            color: AppColors.sink(accent, 0.75),
-            borderRadius: capsule ? BorderRadius.circular(LayoutPrefs.radius(32)) : LayoutPrefs.corner(8),
+          padding: margin,
+          child: _MiniSurface(
+            solid: newer && look != MiniPlayerStyle.plain,
+            always: look == MiniPlayerStyle.plain,
+            color: switch (look) {
+              MiniPlayerStyle.classic || MiniPlayerStyle.capsule => AppColors.sink(accent, 0.75),
+              MiniPlayerStyle.tonal => wash,
+              MiniPlayerStyle.card => colors.raised,
+              // Frosted glass, as the Capsule bar under it.
+              MiniPlayerStyle.plain => capsuleGlass(colors),
+            },
+            // The newer looks keep their own corners whatever Settings › Corners says: they copy a set shape.
+            // Card and the Floating bar under it read as one card cut in two: round outer corners, tight inner ones.
+            borderRadius: look == MiniPlayerStyle.card
+                ? BorderRadius.vertical(top: Radius.circular(radius), bottom: Radius.circular(radius / 4))
+                : newer
+                ? BorderRadius.circular(radius)
+                : radius == 32
+                ? BorderRadius.circular(LayoutPrefs.radius(32))
+                : LayoutPrefs.corner(radius),
             child: InkWell(
               onTap: widget.onOpen,
               onLongPress: () => showPlayerMore(context, openPlayer: widget.onOpen),
-              child: _MiniPlaybackBorder(
-                track: track,
-                color: AppColors.of(context).textPrimary,
-                radius: LayoutPrefs.radius(capsule ? 32 : 8),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 2, 6),
+              child: withProgress(
+                Padding(
+                  padding: inner,
                   child: Row(
                     children: [
                       Expanded(
@@ -229,29 +288,42 @@ class _MiniPlayerState extends State<MiniPlayer> with _SongSwipe {
                                   tag: 'now-playing-art',
                                   child: Artwork(
                                     track: track,
-                                    size: 40,
-                                    radius: capsule ? LayoutPrefs.radius(20) : 4,
-                                    flower: true,
-                                    scalloped: capsule,
+                                    size: coverSize,
+                                    radius: switch (look) {
+                                      MiniPlayerStyle.classic => 4,
+                                      MiniPlayerStyle.plain => 8,
+                                      _ => coverSize / 2,
+                                    },
+                                    flower: look != MiniPlayerStyle.plain,
+                                    scalloped: capsule || look == MiniPlayerStyle.tonal || look == MiniPlayerStyle.card,
                                   ),
-                                ),
-                                const SizedBox(width: 10),
+                                ).withRing(look == MiniPlayerStyle.card ? track : null, colors.accent),
+                                SizedBox(width: newer ? 12 : 10),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       MarqueeText(
                                         track.title,
-                                        style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                                        style: (newer ? text.bodyLarge : text.bodyMedium)?.copyWith(
+                                          fontWeight: switch (look) {
+                                            MiniPlayerStyle.card => FontWeight.w500,
+                                            _ when newer => FontWeight.w600,
+                                            _ => FontWeight.w700,
+                                          },
+                                          color: title,
+                                        ),
                                       ),
                                       // Plain text, not links: a thumb on its way to the bar landed on the
                                       // artist and left for their page. A tap opens the player, as the rest
                                       // of the bar does; Go to artist is in its menu.
                                       Text(
-                                        track.artist,
+                                        look == MiniPlayerStyle.plain && album.isNotEmpty
+                                            ? '${track.artist} — $album'
+                                            : track.artist,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                                        style: (newer ? text.bodyMedium : text.bodySmall)?.copyWith(color: subtitle),
                                       ),
                                     ],
                                   ),
@@ -261,15 +333,36 @@ class _MiniPlayerState extends State<MiniPlayer> with _SongSwipe {
                           ),
                         ),
                       ),
-                      if (capsule) ...[
-                        _MiniPrev(c: c),
-                        _MiniPlay(c: c, capsule: true),
-                        _MiniNext(c: c, capsule: true),
-                      ] else ...[
-                        LikeButton(track: track, size: 24, color: AppColors.textPrimary),
-                        _MiniPlay(c: c),
-                        _MiniNext(c: c),
-                      ],
+                      ...switch (look) {
+                        MiniPlayerStyle.classic => [
+                          LikeButton(track: track, size: 24, color: AppColors.textPrimary),
+                          _MiniPlay(c: c),
+                          _MiniNext(c: c),
+                        ],
+                        MiniPlayerStyle.capsule => [_MiniPrev(c: c), _MiniPlay(c: c, capsule: true), _MiniNext(c: c, capsule: true)],
+                        MiniPlayerStyle.tonal => [
+                          _MiniPrev(c: c, foreground: wash, fill: ink, diameter: 46),
+                          const SizedBox(width: 4),
+                          _MiniPlay(
+                            c: c,
+                            foreground: ink,
+                            fill: Color.alphaBlend(Colors.white.withValues(alpha: 0.72), wash),
+                            diameter: 46,
+                          ),
+                          const SizedBox(width: 4),
+                          _MiniNext(c: c, capsule: true, foreground: wash, fill: ink, diameter: 46),
+                        ],
+                        MiniPlayerStyle.card => [
+                          // Three discs nearly the same size, close together.
+                          _MiniPrev(c: c, icon: Icons.fast_rewind_rounded, diameter: 50),
+                          _MiniPlay(c: c, capsule: true, diameter: 52),
+                          _MiniNext(c: c, capsule: true, icon: Icons.fast_forward_rounded, diameter: 50),
+                        ],
+                        MiniPlayerStyle.plain => [
+                          _MiniPlay(c: c, iconSize: 34),
+                          _MiniNext(c: c, icon: Icons.fast_forward_rounded, iconSize: 30),
+                        ],
+                      },
                     ],
                   ),
                 ),
@@ -474,9 +567,99 @@ class _TopProgressStroke extends CustomPainter {
   bool shouldRepaint(_TopProgressStroke old) => fraction != old.fraction || radius != old.radius || color != old.color;
 }
 
+/// The mini player's panel: frosted glass ([GlassPanel]) for Classic and Floating pill (and always for Plain, as its
+/// Capsule bar), solid for the other newer looks.
+class _MiniSurface extends StatelessWidget {
+  const _MiniSurface({
+    required this.solid,
+    required this.color,
+    required this.borderRadius,
+    required this.child,
+    this.always = false,
+  });
+
+  final bool solid, always;
+  final Color color;
+  final BorderRadius borderRadius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => solid
+      ? Material(color: color, borderRadius: borderRadius, clipBehavior: Clip.antiAlias, child: child)
+      : GlassPanel(color: color, borderRadius: borderRadius, always: always, child: child);
+}
+
+extension on Widget {
+  /// The Boxed mini player's cover: the song's progress as a ring around it (with no [track], just the cover).
+  Widget withRing(Track? track, Color color) => track == null ? this : _CoverRing(track: track, color: color, child: this);
+}
+
+class _CoverRing extends StatelessWidget {
+  const _CoverRing({required this.track, required this.color, required this.child});
+
+  final Track track;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final player = PlayerScope.read(context);
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Padding(padding: const EdgeInsets.all(2), child: child),
+        // The ring's track, drawn whatever the progress (the indicator leaves it out at 0).
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.textPrimary.withValues(alpha: 0.14), width: 3),
+              ),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: MiniProgress(
+                key: ValueKey(track.id),
+                builder: (context, snap) {
+                  final duration = player.duration?.inMilliseconds ?? 0;
+                  final position = (snap.data ?? player.position).inMilliseconds;
+                  final fraction = duration <= 0 ? 0.0 : (position / duration).clamp(0.0, 1.0);
+                  final percent = MaterialLocalizations.of(context).formatDecimal((fraction * 100).round());
+                  return Semantics(
+                    key: const ValueKey('mini-playback-progress'),
+                    value: '$percent%',
+                    child: CircularProgressIndicator(
+                      value: fraction,
+                      strokeWidth: 3,
+                      strokeCap: StrokeCap.round,
+                      color: color,
+                      backgroundColor: Colors.transparent,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Play / pause (or the spinner while buffering): the only part of the bar that follows each play state change.
 class _MiniPlay extends StatelessWidget {
-  const _MiniPlay({required this.c, this.capsule = false, this.foreground});
+  const _MiniPlay({
+    required this.c,
+    this.capsule = false,
+    this.foreground,
+    this.fill,
+    this.diameter = 40,
+    this.iconSize = 30,
+  });
 
   final PlayerController c;
   final Color? foreground;
@@ -484,12 +667,19 @@ class _MiniPlay extends StatelessWidget {
   /// The capsule's round, accent-filled button.
   final bool capsule;
 
+  /// A round button of this colour instead (the Tonal mini player's).
+  final Color? fill;
+  final double diameter;
+
+  /// Without a round button.
+  final double iconSize;
+
   @override
   Widget build(BuildContext context) => PlayerSelect<({bool buffering, bool playing})>(
     select: (c) => (buffering: c.isBuffering, playing: c.showsPlaying),
     builder: (context, s, _) => SizedBox(
-      width: 44,
-      height: 44,
+      width: math.max(44, diameter + 4),
+      height: math.max(44, diameter + 4),
       child: s.buffering
           ? Center(
               child: SizedBox.square(
@@ -499,11 +689,14 @@ class _MiniPlay extends StatelessWidget {
             )
           : IconButton(
               tooltip: s.playing ? tr.pause : tr.play,
-              color: capsule ? AppColors.onAccent : foreground ?? AppColors.textPrimary,
-              style: capsule
-                  ? IconButton.styleFrom(backgroundColor: AppColors.accent, fixedSize: const Size(40, 40))
+              color: capsule && fill == null ? AppColors.onAccent : foreground ?? AppColors.textPrimary,
+              style: capsule || fill != null
+                  ? IconButton.styleFrom(
+                      backgroundColor: fill ?? AppColors.accent,
+                      fixedSize: Size.square(diameter),
+                    )
                   : null,
-              iconSize: capsule ? 24 : 30,
+              iconSize: capsule || fill != null ? diameter * 0.55 : iconSize,
               padding: EdgeInsets.zero,
               onPressed: c.togglePlay,
               icon: Icon(s.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
@@ -513,34 +706,60 @@ class _MiniPlay extends StatelessWidget {
 }
 
 class _MiniPrev extends StatelessWidget {
-  const _MiniPrev({required this.c});
+  const _MiniPrev({
+    required this.c,
+    this.foreground,
+    this.fill,
+    this.diameter = 36,
+    this.icon = Icons.skip_previous_rounded,
+  });
 
   final PlayerController c;
+  final Color? foreground;
+  final Color? fill;
+  final double diameter;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => PlayerSelect<bool>(
     select: (c) => c.hasQueue,
     builder: (context, hasQueue, _) => IconButton(
       tooltip: tr.previous,
-      color: AppColors.textPrimary,
+      color: foreground ?? AppColors.textPrimary,
       style: IconButton.styleFrom(
-        backgroundColor: AppColors.textPrimary.withValues(alpha: 0.1),
-        fixedSize: const Size(36, 36),
+        backgroundColor: fill ?? AppColors.textPrimary.withValues(alpha: 0.1),
+        fixedSize: Size.square(diameter),
       ),
-      iconSize: 22,
+      iconSize: diameter * 0.6,
       padding: EdgeInsets.zero,
       onPressed: hasQueue ? c.previous : null,
-      icon: const Icon(Icons.skip_previous_rounded),
+      icon: Icon(icon),
     ),
   );
 }
 
 class _MiniNext extends StatelessWidget {
-  const _MiniNext({required this.c, this.capsule = false, this.foreground});
+  const _MiniNext({
+    required this.c,
+    this.capsule = false,
+    this.foreground,
+    this.fill,
+    this.diameter = 36,
+    this.icon = Icons.skip_next_rounded,
+    this.iconSize = 26,
+  });
 
   final PlayerController c;
   final Color? foreground;
   final bool capsule;
+
+  /// The round button's colour and size when [capsule].
+  final Color? fill;
+  final double diameter;
+  final IconData icon;
+
+  /// Without a round button.
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) => PlayerSelect<bool>(
@@ -550,14 +769,14 @@ class _MiniNext extends StatelessWidget {
       color: foreground ?? AppColors.textPrimary,
       style: capsule
           ? IconButton.styleFrom(
-              backgroundColor: AppColors.textPrimary.withValues(alpha: 0.1),
-              fixedSize: const Size(36, 36),
+              backgroundColor: fill ?? AppColors.textPrimary.withValues(alpha: 0.1),
+              fixedSize: Size.square(diameter),
             )
           : null,
-      iconSize: capsule ? 22 : 26,
+      iconSize: capsule ? diameter * 0.6 : iconSize,
       padding: capsule ? EdgeInsets.zero : null,
       onPressed: hasNext ? c.next : null,
-      icon: const Icon(Icons.skip_next_rounded),
+      icon: Icon(icon),
     ),
   );
 }

@@ -105,6 +105,7 @@ Future<void> _main(List<String> args) async {
 
   // Independent of each other: the old data is brought over (it must land before the settings are read),
   // while the window's manager starts and the screen is measured.
+  if (_phoneWindow != null) debugDefaultTargetPlatformOverride = TargetPlatform.android;
   Size? startSize;
   await Future.wait([
     LegacyData.bringOver(),
@@ -123,6 +124,15 @@ Future<void> _main(List<String> args) async {
     Language.instance.load(),
     DeviceSetup.instance.load(),
   ]);
+  // The environment's `RIFLAY_PHONE_TAB_BAR=floating`, with RIFLAY_PHONE_WINDOW: that tab bar and its mini player,
+  // for this run only (not saved).
+  if (_phoneWindow != null) {
+    if (TabBarStyle.values.asNameMap()[Host.environment['RIFLAY_PHONE_TAB_BAR']] case final bar?) {
+      LayoutPrefs.instance
+        ..tabBar = bar
+        ..miniPlayer = bar.mini ?? LayoutPrefs.instance.miniPlayer;
+    }
+  }
   // After the Layout settings: a low-end phone starts in Lightweight, once.
   await DeviceSetup.instance.fitPhone();
   unawaited(RenderingMemory.configure());
@@ -237,9 +247,18 @@ Future<void> _startServices(PlayerController controller) async {
   );
 }
 
+/// For checking the phone layout on a computer: `--dart-define=RIFLAY_PHONE_WINDOW=412x915` opens a window that
+/// size and lays out as Android, so Settings lists the phone's own (tab bar, mini player). Debug builds only.
+final List<double>? _phoneWindow = () {
+  const v = String.fromEnvironment('RIFLAY_PHONE_WINDOW');
+  final parts = v.split('x').map(double.tryParse).toList();
+  return kDebugMode && parts.length == 2 && !parts.contains(null) ? parts.cast<double>() : null;
+}();
+
 /// A window that suits the screen: 85% of its height (up to 960), about
 /// 16:10 wide, never wider than 85% of the screen. Falls back to 1280 x 820.
 Future<Size> _startSize() async {
+  if (_phoneWindow case [final w, final h]) return Size(w, h);
   try {
     // The Linux plugin's primary-display call can't respond when GDK has no
     // outputs yet. The display list reports that case as an empty list.
@@ -523,7 +542,11 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     return PlayerScope(
       controller: widget.controller,
       child: MaterialApp(
-        scrollBehavior: const MaterialScrollBehavior().copyWith(scrollbars: false),
+        // Phones: a flick glides on and slows softly, the list's ends giving a little (Android's own stops short).
+        scrollBehavior: const MaterialScrollBehavior().copyWith(
+          scrollbars: false,
+          physics: Host.isAndroid ? const BouncingScrollPhysics(parent: RangeMaintainingScrollPhysics()) : null,
+        ),
         navigatorKey: _navigator,
         // Dialogs open over the music video's window: it makes room for them (see OverVideo).
         navigatorObservers: [OverVideo.root],

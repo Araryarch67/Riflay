@@ -945,7 +945,7 @@
   "barsHint": "ミニプレイヤーと、コントロールの入ったバー",
   "miniPlayerSubtitle": "スマホで曲の再生中にタブの上に出るバー。「浮かぶピル」は花の形のジャケットと丸ボタン",
   "tabBarOnPhones": "スマホのタブバー",
-  "tabBarOnPhonesSubtitle": "クラシックは下端に、フローティングとリキッドグラスはその上に浮かぶ",
+  "tabBarOnPhonesSubtitle": "マテリアルは下端に、フローティング・カプセル・リキッドグラスはその上に浮かぶ。それぞれ専用のミニプレーヤー付き",
   "desktopPlayerBar": "デスクトップのプレイヤーバー",
   "desktopPlayerBarSubtitle": "ウィンドウの下端に：横幅いっぱいのコントロール、曲の横のコンパクトな行、またはミニマルな帯",
   "desktopMiniPlayer": "デスクトップのミニプレイヤー",

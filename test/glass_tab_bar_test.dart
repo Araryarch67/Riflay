@@ -199,13 +199,6 @@ void main() {
     expect(selectedTab('Home'), findsOneWidget);
     final x = tester.getCenter(indicator).dx;
     expect(tester.getSize(indicator).height, greaterThan(40));
-    expect(
-      find.ancestor(
-        of: indicator,
-        matching: find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter != null),
-      ),
-      findsWidgets,
-    );
     await drag.moveTo(settings);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
@@ -215,7 +208,8 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
     expect(selectedTab('Settings'), findsOneWidget);
-    expect(indicator, findsNothing);
+    // The pill stays, on the open tab: it slides from tab to tab instead of appearing.
+    expect(tester.getCenter(indicator).dx, moreOrLessEquals(tester.getCenter(find.byTooltip('Settings')).dx, epsilon: 1));
   });
   for (final (tab, label) in const [(PhoneTab.home, 'Home'), (PhoneTab.library, 'Library')]) {
     testWidgets("the open tab's icon and small name sit inside its pill: $label", (tester) async {
@@ -355,7 +349,7 @@ void main() {
   });
 
   for (final style in TabBarStyle.values.where((s) => s != TabBarStyle.glass)) {
-    testWidgets('${style.name}: drag indicator follows the finger and commits on release', (tester) async {
+    testWidgets('${style.name}: drag indicator follows the finger, commits on release and rests on the open tab', (tester) async {
       prefs.tabBar = style;
       await show(tester, const Size(412, 915), playing: false);
       final home = tester.getCenter(find.byTooltip('Home'));
@@ -379,7 +373,8 @@ void main() {
       await drag.up();
       await tester.pumpAndSettle();
       expect(selectedTab('Settings'), findsOneWidget);
-      expect(indicator, findsNothing);
+      // The pill stays, on the open tab: it slides from tab to tab instead of appearing.
+      expect(tester.getCenter(indicator).dx, moreOrLessEquals(tester.getCenter(find.byTooltip('Settings')).dx, epsilon: 1));
       expect(tester.takeException(), isNull);
     });
   }

@@ -34,6 +34,7 @@ import 'package:riflay/ui/widgets/signal_path.dart';
 import 'package:riflay/ui/widgets/wavy_seek_track.dart' show PillSeekTrack;
 import 'package:riflay/ui/widgets/stats_for_nerds.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'flutter_test_config.dart' show resetToClassic;
 
 final _track = Track(id: 'style-test', uri: Uri.parse('file:///style-test.mp3'), title: 'Style test', artist: 'Artist');
 
@@ -130,11 +131,11 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await p.reset();
+    await resetToClassic();
     await Appearance.instance.setNowPlaying(NowPlayingBackground.color);
   });
   tearDown(() async {
-    await p.reset();
+    await resetToClassic();
     await Appearance.instance.setNowPlaying(NowPlayingBackground.color);
   });
 
@@ -171,8 +172,9 @@ void main() {
     await _close(tester, player);
   });
 
-  test('every player setting starts as Classic, persists and resets', () async {
-    expect(p.classicPlayerFace, isTrue);
+  test('every player setting starts at the default, persists and resets', () async {
+    await p.reset();
+    expect(p.playerCover, PlayerCover.arcWave);
     expect(p.isCustomised, isFalse);
     await p.setPlayerCover(PlayerCover.background);
     await p.setPlayerHeader(PlayerHeader.playingFrom);
@@ -187,7 +189,7 @@ void main() {
     await p.setProgressShape(ProgressBarShape.pill);
     expect(p.isCustomised, isTrue);
     p.restore(const {});
-    expect(p.playerCover, PlayerCover.flower);
+    expect(p.playerCover, PlayerCover.arcWave);
     await p.load();
     expect(p.playerCover, PlayerCover.background);
     expect(p.playerHeader, PlayerHeader.playingFrom);
@@ -201,13 +203,13 @@ void main() {
     expect(p.albumHeader, AlbumHeaderStyle.hero);
     expect(p.progressShape, ProgressBarShape.pill);
     p.restore({'playerCover': 'from-the-future', 'bottomRow': 'chips'});
-    expect(p.playerCover, PlayerCover.flower);
+    expect(p.playerCover, PlayerCover.arcWave);
     expect(p.bottomRow, PlayerBottomRow.chips);
     await p.reset();
-    expect(p.classicPlayerFace, isTrue);
     expect(p.isCustomised, isFalse);
-    expect(p.showVolumeRow, isTrue);
-    expect(p.lyricsLayout, LyricsLayout.classic);
+    expect(p.showVolumeRow, isFalse);
+    expect(p.lyricsLayout, LyricsLayout.bottomCard);
+    expect(PlayerPreset.arcWave.changesTo(p), 0);
   });
 
   test('a preset writes each setting, and "matches" follows the settings, not a stored name', () async {
@@ -253,7 +255,7 @@ void main() {
 
     await PlayerPreset.classic.apply(p);
     expect(p.classicPlayerFace, isTrue);
-    expect(p.isCustomised, isFalse);
+    expect(PlayerPreset.classic.changesTo(p), 0);
     expect(p.visualizer, isTrue);
     expect(p.visualizerStyle, VisualizerStyle.pulse);
   });
@@ -268,7 +270,7 @@ void main() {
     p.restore({'visualizerCoverShape': 'square'});
     expect(p.playerCover, PlayerCover.square);
     p.restore(const {});
-    expect(p.playerCover, PlayerCover.flower);
+    expect(p.playerCover, PlayerCover.arcWave);
     expect(p.visualizerCoverShape, VisualizerCoverShape.flower);
   });
 

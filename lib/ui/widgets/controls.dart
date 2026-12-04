@@ -1719,20 +1719,32 @@ class _PlayRingPainter extends CustomPainter {
   bool shouldRepaint(_PlayRingPainter old) => old.color != color;
 }
 
+/// Capsule's frosted glass, for its bar and mini player: smoked near-black on a dark theme, milky on a light one.
+Color capsuleGlass(AppColorsView colors) => colors.light ? const Color(0x99FFFFFF) : const Color(0x99161618);
+
 /// A panel that turns to frosted glass when that's on in Settings › Look & feel ›
 /// Appearance: what scrolls behind shows through, blurred.
 class GlassPanel extends StatelessWidget {
-  const GlassPanel({super.key, required this.color, required this.child, this.borderRadius = BorderRadius.zero});
+  const GlassPanel({
+    super.key,
+    required this.color,
+    required this.child,
+    this.borderRadius = BorderRadius.zero,
+    this.always = false,
+  });
 
   final Color color;
   final BorderRadius borderRadius;
   final Widget child;
 
+  /// Frosted whatever Appearance says (a look made of glass, as Capsule's), in [color] as given.
+  final bool always;
+
   @override
   Widget build(BuildContext context) {
     final look = Appearance.instance;
     // Lightweight: the same panel without the blur layer, slightly more opaque to keep text readable.
-    if (!look.glass || LayoutPrefs.lightweight) {
+    if (!(look.glass || always) || LayoutPrefs.lightweight) {
       return Material(
         color: look.glass ? color.withValues(alpha: color.a * 0.92) : color,
         borderRadius: borderRadius,
@@ -1746,9 +1758,9 @@ class GlassPanel extends StatelessWidget {
       child: ClipRRect(
         borderRadius: borderRadius,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: look.blur, sigmaY: look.blur),
+          filter: ImageFilter.blur(sigmaX: always ? 24 : look.blur, sigmaY: always ? 24 : look.blur),
           child: Material(
-            color: color.withValues(alpha: color.a * 0.55),
+            color: always ? color : color.withValues(alpha: color.a * 0.55),
             child: child,
           ),
         ),

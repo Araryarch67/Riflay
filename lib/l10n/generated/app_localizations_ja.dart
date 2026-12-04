@@ -2999,7 +2999,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tabBarOnPhones => 'スマホのタブバー';
 
   @override
-  String get tabBarOnPhonesSubtitle => 'クラシックは下端に、フローティングとリキッドグラスはその上に浮かぶ';
+  String get tabBarOnPhonesSubtitle => 'マテリアルは下端に、フローティング・カプセル・リキッドグラスはその上に浮かぶ。それぞれ専用のミニプレーヤー付き';
 
   @override
   String get desktopPlayerBar => 'デスクトップのプレイヤーバー';

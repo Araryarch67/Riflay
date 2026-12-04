@@ -5760,7 +5760,7 @@ abstract class AppLocalizations {
   /// No description provided for @tabBarOnPhonesSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Classic sits at the bottom edge; Floating and Liquid glass hover above it'**
+  /// **'Material sits at the bottom edge; Floating, Capsule and Liquid glass hover above it. Each brings its own mini player'**
   String get tabBarOnPhonesSubtitle;
 
   /// No description provided for @desktopPlayerBar.

@@ -10,6 +10,7 @@ import 'package:riflay/ui/widgets/flower_cover.dart';
 import 'package:riflay/ui/widgets/playing_motion.dart';
 import 'package:riflay/ui/widgets/wavy_seek_track.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'flutter_test_config.dart' show resetToClassic;
 
 class _Controller extends PlayerController {
   bool playing = true;
@@ -59,12 +60,12 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await LayoutPrefs.instance.reset();
+    await resetToClassic();
     await LayoutPrefs.instance.setPerformance(PerformanceMode.heavy);
     c = _Controller();
   });
   tearDown(() async {
-    await LayoutPrefs.instance.reset();
+    await resetToClassic();
     c.dispose();
   });
 

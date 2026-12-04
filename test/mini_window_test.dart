@@ -15,6 +15,7 @@ import 'package:riflay/ui/player/mini_window.dart';
 import 'package:riflay/ui/widgets/controls.dart';
 import 'package:riflay/ui/widgets/wavy_seek_track.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'flutter_test_config.dart' show resetToClassic;
 
 final _track = Track(id: 'mini', uri: Uri.parse('file:///mini.mp3'), title: 'Mini song', artist: 'Mini artist');
 
@@ -48,7 +49,7 @@ Future<void> _show(WidgetTester tester, Size size, DesktopMiniStyle style) async
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await LayoutPrefs.instance.reset();
+    await resetToClassic();
     // No lyrics lookups (the network) in these tests; the line picking is tested on its own below.
     LayoutPrefs.instance.miniLyrics = false;
   });

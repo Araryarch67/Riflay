@@ -952,7 +952,7 @@
   "barsHint": "Pemutar mini dan bilah yang memuat kontrol",
   "miniPlayerSubtitle": "Bilah di atas tab saat lagu diputar, di HP. Pil mengambang punya sampul bunga dan tombol bulat",
   "tabBarOnPhones": "Bilah tab di HP",
-  "tabBarOnPhonesSubtitle": "Klasik ada di tepi bawah; Mengambang dan Kaca cair melayang di atasnya",
+  "tabBarOnPhonesSubtitle": "Material ada di tepi bawah; Mengambang, Kapsul, dan Kaca cair melayang di atasnya. Masing-masing membawa mini player-nya sendiri",
   "desktopPlayerBar": "Bilah pemutar desktop",
   "desktopPlayerBarSubtitle": "Di kaki jendela: kontrol selebar layar, baris ringkas di samping lagu, atau strip minimal",
   "desktopMiniPlayer": "Pemutar mini desktop",

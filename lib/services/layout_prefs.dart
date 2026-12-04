@@ -505,12 +505,28 @@ enum LyricsLayout {
 /// The phone's mini player above the tab bar: the bar as it has always been, or a floating pill with a flower cover,
 /// round translucent previous / next and a round accent play button.
 enum MiniPlayerStyle {
+  /// Like, play and next on the cover's colour.
   classic,
-  capsule;
+
+  /// A capsule on the cover's colour: previous, play on an accent circle, next.
+  capsule,
+
+  /// Goes with the Material tab bar: a capsule in a light accent tint, dark accent ink, previous and next on dark
+  /// circles, play on a light one.
+  tonal,
+
+  /// Goes with the Floating tab bar: a rounded card on the raised surface, a large accent play button.
+  card,
+
+  /// Goes with the Capsule tab bar: a dark rounded card, a square cover, "artist — album", a plain play and next.
+  plain;
 
   String get label => switch (this) {
     classic => tr.styleClassic,
     capsule => tr.styleFloatingPill,
+    tonal => tr.styleMaterial,
+    card => tr.styleBoxed,
+    plain => tr.stylePlain,
   };
 }
 
@@ -614,30 +630,39 @@ enum LyricsAlign {
 }
 
 /// How the phone's tab bar looks. [docked] ones sit on the bottom edge; the others hover a little above it.
+/// The phone's tab bar, each with its own mini player (see MiniPlayer). Saves from when there were more styles
+/// read as the nearest one ([legacy]).
 enum TabBarStyle {
-  classic(docked: true),
   material(docked: true),
-  underline(docked: true),
-  minimal(docked: true),
-  text(docked: true),
   floating,
   capsule,
-  dock,
   glass;
 
   const TabBarStyle({this.docked = false});
   String get label => switch (this) {
-    classic => tr.styleClassic,
     material => tr.styleMaterial,
-    underline => tr.styleUnderline,
-    minimal => tr.styleMinimal,
-    text => tr.styleTextOnly,
     floating => tr.styleFloating,
     capsule => tr.styleCapsule,
-    dock => tr.styleDock,
     glass => tr.styleLiquidGlass,
   };
   final bool docked;
+
+  /// The mini player that goes with this bar, set with it in Settings; Liquid glass draws its own.
+  MiniPlayerStyle? get mini => switch (this) {
+    material => MiniPlayerStyle.tonal,
+    floating => MiniPlayerStyle.card,
+    capsule => MiniPlayerStyle.plain,
+    glass => null,
+  };
+
+  /// Removed styles and the one that replaced each.
+  static const legacy = {
+    'classic': material,
+    'underline': material,
+    'minimal': material,
+    'text': material,
+    'dock': capsule,
+  };
 }
 
 /// The presentation of the Quick picks section.
@@ -694,17 +719,17 @@ class LayoutPrefs extends ChangeNotifier {
   /// Home's sections in the order shown, and the ones switched off.
   List<HomeSection> homeOrder = List.of(HomeSection.values);
   Set<HomeSection> homeHidden = {};
-  HomeStyle homeStyle = HomeStyle.classic;
-  bool showHomeToolbar = true;
+  HomeStyle homeStyle = HomeStyle.carousel;
+  bool showHomeToolbar = false;
 
-  ProgressBarStyle progressBar = ProgressBarStyle.thin;
-  ProgressBarShape progressShape = ProgressBarShape.wavy;
+  ProgressBarStyle progressBar = ProgressBarStyle.thick;
+  ProgressBarShape progressShape = ProgressBarShape.pill;
   PlayButtonShape playButton = PlayButtonShape.flower;
   PhoneCoverSize phoneCover = PhoneCoverSize.normal;
 
   /// The player, part by part, on phones and desktop. The defaults are how it has always looked; Settings › Look & feel ›
   /// Layout › Player changes them one by one, and Presets sets several at once.
-  PlayerCover playerCover = PlayerCover.flower;
+  PlayerCover playerCover = PlayerCover.arcWave;
 
   /// Background artwork is unavailable in Lightweight; framed covers stay selectable.
   List<PlayerCover> get playerCoverChoices => performance == PerformanceMode.lightweight
@@ -718,11 +743,11 @@ class LayoutPrefs extends ChangeNotifier {
     if (showVolumeRow && bottomRow == PlayerBottomRow.minimal) bottomRow = PlayerBottomRow.classic;
   }
 
-  PlayerHeader playerHeader = PlayerHeader.classic;
-  TitleActions titleActions = TitleActions.classic;
+  PlayerHeader playerHeader = PlayerHeader.centered;
+  TitleActions titleActions = TitleActions.plain;
   bool showTimeLeft = false;
-  PlayerTransport transport = PlayerTransport.classic;
-  bool showVolumeRow = true;
+  PlayerTransport transport = PlayerTransport.pill;
+  bool showVolumeRow = false;
 
   /// Icons include their own volume control; a visible slider uses Classic or Chips.
   List<PlayerBottomRow> get bottomRowChoices =>
@@ -805,19 +830,19 @@ class LayoutPrefs extends ChangeNotifier {
 
   /// Which solid parts Liquid Glass controls also frost; off by default, so only the buttons around them are glass.
   bool glassSeekBar = false;
-  bool glassTransport = false;
+  bool glassTransport = true;
   bool glassVolume = false;
-  PlayerBottomRow bottomRow = PlayerBottomRow.classic;
-  LyricsLayout lyricsLayout = LyricsLayout.classic;
+  PlayerBottomRow bottomRow = PlayerBottomRow.minimal;
+  LyricsLayout lyricsLayout = LyricsLayout.bottomCard;
   LyricsBackground desktopLyricsBackground = LyricsBackground.color;
-  MiniPlayerStyle miniPlayer = MiniPlayerStyle.classic;
-  AlbumHeaderStyle albumHeader = AlbumHeaderStyle.classic;
-  PlayingRowStyle playingRow = PlayingRowStyle.classic;
-  QualityBadgePlace qualityBadgePlace = QualityBadgePlace.timeRow;
-  VolumeSliderShape volumeSlider = VolumeSliderShape.classic;
+  MiniPlayerStyle miniPlayer = MiniPlayerStyle.capsule;
+  AlbumHeaderStyle albumHeader = AlbumHeaderStyle.hero;
+  PlayingRowStyle playingRow = PlayingRowStyle.card;
+  QualityBadgePlace qualityBadgePlace = QualityBadgePlace.underArtist;
+  VolumeSliderShape volumeSlider = VolumeSliderShape.pill;
 
   /// The Classic preset uses the Capsule navigation surface.
-  TabBarStyle tabBar = TabBarStyle.capsule;
+  TabBarStyle tabBar = TabBarStyle.glass;
   bool keepPhoneNavOpen = false;
   bool hidePhoneNavLabels = false;
   DesktopBarStyle desktopBar = DesktopBarStyle.classic;
@@ -841,7 +866,7 @@ class LayoutPrefs extends ChangeNotifier {
 
   /// The Song / Video switch at the top of Now Playing, for a song with a music video. On in every preset.
   bool showVideoSwitch = true;
-  bool visualizer = true;
+  bool visualizer = false;
   bool get visualizerEnabled =>
       visualizer && Features.audioVisualizer && BetaFeatures.instance.isOn(BetaFeature.audioVisualizer);
 
@@ -849,7 +874,7 @@ class LayoutPrefs extends ChangeNotifier {
   /// the flower. It is the Cover setting of the Player group, not a setting of its own.
   VisualizerCoverShape get visualizerCoverShape =>
       playerCover == PlayerCover.square ? VisualizerCoverShape.square : VisualizerCoverShape.flower;
-  VisualizerStyle visualizerStyle = VisualizerStyle.pulse;
+  VisualizerStyle visualizerStyle = VisualizerStyle.wave;
   double visualizerRadius = 1.6;
   double visualizerThickness = 3;
 
@@ -1069,7 +1094,7 @@ class LayoutPrefs extends ChangeNotifier {
     };
     playerCover = switch (j['playerCover']) {
       'fullBleed' => PlayerCover.background,
-      'card' => legacyShape,
+      'card' => legacyShape == PlayerCover.square ? PlayerCover.square : PlayerCover.flower,
       final name => PlayerCover.values.asNameMap()[name] ?? legacyShape,
     };
     playerHeader = pick(PlayerHeader.values, 'playerHeader', d.playerHeader);
@@ -1110,7 +1135,7 @@ class LayoutPrefs extends ChangeNotifier {
     playingRow = pick(PlayingRowStyle.values, 'playingRow', d.playingRow);
     qualityBadgePlace = pick(QualityBadgePlace.values, 'qualityBadgePlace', d.qualityBadgePlace);
     volumeSlider = pick(VolumeSliderShape.values, 'volumeSlider', d.volumeSlider);
-    tabBar = pick(TabBarStyle.values, 'tabBar', d.tabBar);
+    tabBar = TabBarStyle.legacy[j['tabBar']] ?? pick(TabBarStyle.values, 'tabBar', d.tabBar);
     keepPhoneNavOpen = j['keepPhoneNavOpen'] as bool? ?? d.keepPhoneNavOpen;
     hidePhoneNavLabels = j['hidePhoneNavLabels'] as bool? ?? d.hidePhoneNavLabels;
     // The floating looks are gone: Floating became Classic, Capsule (a one-row floating dock) Compact.
@@ -1134,7 +1159,8 @@ class LayoutPrefs extends ChangeNotifier {
     showQualityBadge = j['showQualityBadge'] as bool? ?? d.showQualityBadge;
     showVideoSwitch = j['showVideoSwitch'] as bool? ?? d.showVideoSwitch;
     visualizer = j['visualizer'] as bool? ?? d.visualizer;
-    visualizerStyle = j['visualizerVersion'] == 3
+    // Saves from before version 3 had Pulse; Reset (an empty map) takes the default.
+    visualizerStyle = j.isEmpty || j['visualizerVersion'] == 3
         ? pick(VisualizerStyle.values, 'visualizerStyle', d.visualizerStyle)
         : VisualizerStyle.pulse;
     fitVisualizerStyle();
@@ -1371,7 +1397,11 @@ class LayoutPrefs extends ChangeNotifier {
   Future<void> setMiniQuality(bool v) => _set(() => miniQuality = v);
   Future<void> setHidePhoneNavLabels(bool value) => _set(() => hidePhoneNavLabels = value);
   Future<void> setKeepPhoneNavOpen(bool value) => _set(() => keepPhoneNavOpen = value);
-  Future<void> setTabBar(TabBarStyle v) => _set(() => tabBar = v);
+  /// [v] with its own mini player ([TabBarStyle.mini]); the Mini player setting can change that one after.
+  Future<void> setTabBar(TabBarStyle v) => _set(() {
+    tabBar = v;
+    if (v.mini case final mini?) miniPlayer = mini;
+  });
   Future<void> setVisualizerStyle(VisualizerStyle v) => _set(() => visualizerStyle = v);
   Future<void> setVisualizerCoverShape(VisualizerCoverShape v) =>
       _set(() => playerCover = v == VisualizerCoverShape.square ? PlayerCover.square : PlayerCover.flower);

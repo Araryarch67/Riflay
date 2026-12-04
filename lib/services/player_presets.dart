@@ -158,7 +158,7 @@ class PlayerPreset {
       lyricsLines: pick(LyricsLines.values, j['lyricsLines'], d.lyricsLines),
       volumeSlider: pick(VolumeSliderShape.values, j['volumeSlider'], d.volumeSlider),
       background: maybe(NowPlayingBackground.values, j['background']),
-      tabBar: maybe(TabBarStyle.values, j['tabBar']),
+      tabBar: TabBarStyle.legacy[j['tabBar']] ?? maybe(TabBarStyle.values, j['tabBar']),
       homeStyle: maybe(HomeStyle.values, j['homeStyle']),
       showHomeToolbar: j['showHomeToolbar'] as bool?,
       visualizer: j['visualizer'] as bool? ?? d.visualizer,
@@ -354,28 +354,6 @@ class PlayerPreset {
     badge: QualityBadgePlace.timeRow,
   );
 
-  static const prism = PlayerPreset(
-    name: 'Prism',
-    note: 'Floating square cover over blurred backdrop with full Liquid Glass controls & wavy bar',
-    playerOnly: true,
-    cover: PlayerCover.square,
-    background: NowPlayingBackground.blurredCover,
-    header: PlayerHeader.playingFrom,
-    titleActions: TitleActions.plain,
-    progressBar: ProgressBarStyle.thin,
-    progressShape: ProgressBarShape.wavy,
-    timeLeft: true,
-    transport: PlayerTransport.plain,
-    volume: false,
-    glassControls: true,
-    glassTransport: true,
-    glassSeekBar: true,
-    glassVolume: true,
-    bottomRow: PlayerBottomRow.minimal,
-    lyrics: LyricsLayout.topHeader,
-    badge: QualityBadgePlace.timeRow,
-  );
-
   static const zen = PlayerPreset(
     name: 'Zen',
     note: 'Clean square artwork, flat thin seek line, plain icons & focused 3-line lyrics',
@@ -536,28 +514,6 @@ class PlayerPreset {
     badge: QualityBadgePlace.timeRow,
   );
 
-  static const cdDiscman = PlayerPreset(
-    name: 'CD Discman',
-    note: 'Spinning iridescent optical CD in translucent jewel case with wavy seek bar',
-    playerOnly: true,
-    cover: PlayerCover.cd,
-    background: NowPlayingBackground.blurredCover,
-    header: PlayerHeader.centered,
-    titleActions: TitleActions.boxed,
-    progressBar: ProgressBarStyle.thin,
-    progressShape: ProgressBarShape.wavy,
-    timeLeft: true,
-    transport: PlayerTransport.pill,
-    volume: false,
-    glassControls: true,
-    glassTransport: true,
-    glassSeekBar: false,
-    glassVolume: false,
-    bottomRow: PlayerBottomRow.minimal,
-    lyrics: LyricsLayout.bottomCard,
-    badge: QualityBadgePlace.timeRow,
-  );
-
   static const polaroid = PlayerPreset(
     name: 'Polaroid',
     note: 'Tilted instant-photo frame with warm paper border, color backdrop & focused lyrics',
@@ -627,10 +583,8 @@ class PlayerPreset {
   static const mobilePlayerPresets = [
     arcWave,
     aurora,
-    prism,
     vinylStudio,
     cassetteTape,
-    cdDiscman,
     polaroid,
     waveformPro,
     materialBloom,

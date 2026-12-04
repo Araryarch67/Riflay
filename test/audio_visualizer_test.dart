@@ -12,6 +12,7 @@ import 'package:riflay/ui/widgets/audio_visualizer.dart';
 import 'package:riflay/ui/widgets/flower_cover.dart';
 import 'package:riflay/ui/widgets/audio_reactive_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'flutter_test_config.dart' show classicLook, resetToClassic;
 
 class _VideoTrackPlayer extends PlayerController {
   @override
@@ -23,9 +24,9 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await BetaFeatures.instance.reload();
-    await prefs.reset();
+    await resetToClassic();
   });
-  tearDown(prefs.reset);
+  tearDown(resetToClassic);
 
   testWidgets('video gets a live strip when the selected visualizer normally surrounds the cover', (tester) async {
     final c = _VideoTrackPlayer();
@@ -102,13 +103,14 @@ void main() {
   testWidgets('visualizer is off by default and offered under Beta features', (tester) async {
     expect(prefs.playerCover, PlayerCover.flower);
     prefs.restore({});
-    expect(prefs.playerCover, PlayerCover.flower);
+    expect(prefs.playerCover, PlayerCover.arcWave);
     prefs.restore({'visualizerCoverShape': 'flower'});
     expect(prefs.playerCover, PlayerCover.flower);
     prefs.restore({});
-    expect(prefs.visualizer, isTrue);
+    expect(prefs.visualizer, isFalse);
     expect(prefs.visualizerEnabled, isFalse);
-    expect(prefs.visualizerStyle, VisualizerStyle.pulse);
+    expect(prefs.visualizerStyle, VisualizerStyle.wave);
+    prefs.restore(classicLook);
     await prefs.setVisualizer(false);
     await prefs.setVisualizerStyle(VisualizerStyle.orbit);
     await tester.pumpWidget(const MaterialApp(home: AudioVisualizer(child: SizedBox.square(dimension: 200))));

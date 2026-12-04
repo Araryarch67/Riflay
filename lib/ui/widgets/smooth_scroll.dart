@@ -1,11 +1,15 @@
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 
 /// Mouse-wheel scrolling that glides instead of jumping a notch at a time.
 ///
-/// Flutter applies each wheel tick instantly on desktop, which reads as
-/// stutter. Positions from this controller animate to the target instead, and
-/// ticks that arrive mid-animation extend it, so a fast spin stays fluid.
-/// Touch, trackpad and scrollbar drags are left alone.
+/// Flutter applies each wheel tick instantly on desktop, which reads as stutter. Here a tick moves a target and the
+/// list eases towards it every frame (as Lenis does on the web): ticks that arrive mid-glide only move the target, so
+/// a fast spin stays one continuous motion instead of restarting at each notch. Touch, trackpad and scrollbar drags
+/// are left alone.
 class SmoothScrollController extends ScrollController {
   SmoothScrollController({super.initialScrollOffset, super.keepScrollOffset, super.debugLabel});
 
@@ -31,11 +35,6 @@ class _SmoothScrollPosition extends ScrollPositionWithSingleContext {
     super.debugLabel,
   });
 
-  /// Where the running wheel animation is headed.
-  double? _target;
-
-  static const _duration = Duration(milliseconds: 260);
-
   /// The most one wheel event moves: mice with a free-spinning wheel, or Windows' wheel acceleration, send
   /// events many notches big that would otherwise leap a whole page.
   static const _maxStep = 160.0;
@@ -48,16 +47,74 @@ class _SmoothScrollPosition extends ScrollPositionWithSingleContext {
   void pointerScroll(double delta) {
     if (delta == 0.0) return super.pointerScroll(delta);
     final step = delta.clamp(-_maxStep, _maxStep);
-    final animating = _target != null && activity is DrivenScrollActivity;
+    final glide = activity is WheelGlide ? activity! as WheelGlide : null;
     // Turning the wheel the other way starts from where the list is, not from where it was headed.
-    final sameWay = animating && (_target! - pixels) * step > 0;
-    final from = sameWay ? _target! : pixels;
+    final from = glide != null && (glide.target - pixels) * step > 0 ? glide.target : pixels;
     final target = (from + step).clamp(pixels - _maxLead, pixels + _maxLead).clamp(minScrollExtent, maxScrollExtent);
-    if (target == from) return;
-    _target = target;
-    animateTo(target, duration: _duration, curve: Curves.easeOutCubic).whenComplete(() {
-      if (_target == target) _target = null;
-    });
+    if (target == pixels && glide == null) return;
+    if (glide != null) {
+      glide.target = target;
+      return;
+    }
+    updateUserScrollDirection(step > 0 ? ScrollDirection.reverse : ScrollDirection.forward);
+    beginActivity(WheelGlide(this, vsync: context.vsync, target: target));
+  }
+}
+
+/// The list easing towards [target] each frame: [ease] of the way per 1/60 s, whatever the refresh rate.
+@visibleForTesting
+class WheelGlide extends ScrollActivity {
+  WheelGlide(super.delegate, {required TickerProvider vsync, required this.target}) {
+    _ticker = vsync.createTicker(_tick)..start();
+  }
+
+  /// Where the list is headed; a wheel tick mid-glide moves it.
+  double target;
+
+  /// Lenis' feel: a tenth or so of the way each frame.
+  static const ease = 0.14;
+
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+  double _velocity = 0;
+
+  /// How far a frame [elapsed] long moves from [from] to [to].
+  static double step(double from, double to, Duration elapsed) {
+    final frames = elapsed.inMicroseconds / Duration.microsecondsPerSecond * 60;
+    return (to - from) * (1 - math.pow(1 - ease, frames));
+  }
+
+  ScrollPosition get _position => delegate as ScrollPosition;
+
+  void _tick(Duration now) {
+    final elapsed = now - _last;
+    _last = now;
+    final pixels = _position.pixels;
+    final remaining = target - pixels;
+    if (remaining.abs() < 0.5) {
+      delegate.setPixels(target);
+      delegate.goIdle();
+      return;
+    }
+    final move = step(pixels, target, elapsed == Duration.zero ? const Duration(microseconds: 16667) : elapsed);
+    _velocity = elapsed == Duration.zero ? 0 : move / (elapsed.inMicroseconds / Duration.microsecondsPerSecond);
+    // Stopped by the list's end: no point easing into it.
+    if (delegate.setPixels(pixels + move) != 0) delegate.goIdle();
+  }
+
+  @override
+  bool get shouldIgnorePointer => false;
+
+  @override
+  bool get isScrolling => true;
+
+  @override
+  double get velocity => _velocity;
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
   }
 }
 

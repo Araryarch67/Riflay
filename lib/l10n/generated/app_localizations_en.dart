@@ -3061,7 +3061,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabBarOnPhones => 'Tab bar on phones';
 
   @override
-  String get tabBarOnPhonesSubtitle => 'Classic sits at the bottom edge; Floating and Liquid glass hover above it';
+  String get tabBarOnPhonesSubtitle =>
+      'Material sits at the bottom edge; Floating, Capsule and Liquid glass hover above it. Each brings its own mini player';
 
   @override
   String get desktopPlayerBar => 'Desktop player bar';

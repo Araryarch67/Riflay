@@ -60,26 +60,27 @@ void main() {
     expect(p.showPlayerClose, isTrue);
   });
 
-  test('defaults use Classic navigation and player appearance', () {
-    expect(p.visualizer, isTrue, reason: 'Classic pulses around the cover');
-    expect(p.visualizerStyle, VisualizerStyle.pulse);
+  test('defaults are the arc-wave player with glass navigation', () {
+    expect(p.visualizer, isFalse);
+    expect(p.visualizerStyle, VisualizerStyle.wave);
+    expect(p.playerCover, PlayerCover.arcWave);
     expect(p.visualizerCoverShape, VisualizerCoverShape.flower);
-    expect(p.tabBar, TabBarStyle.capsule);
+    expect(p.tabBar, TabBarStyle.glass);
     expect(p.corners, CornerStyle.rounded);
     expect(p.density, Density.comfortable);
     expect(p.coverSize, CoverSize.medium);
     expect(p.homeOrder, HomeSection.values);
     expect(p.homeHidden, isEmpty);
-    expect(p.progressBar, ProgressBarStyle.thin);
+    expect(p.progressBar, ProgressBarStyle.thick);
     expect(p.playButton, PlayButtonShape.flower);
     expect(p.showQualityBadge, isTrue);
-    expect(p.qualityBadgePlace, QualityBadgePlace.timeRow);
-    expect(p.volumeSlider, VolumeSliderShape.classic);
+    expect(p.qualityBadgePlace, QualityBadgePlace.underArtist);
+    expect(p.volumeSlider, VolumeSliderShape.pill);
     expect(p.dimUnsungLyrics, isTrue);
     expect(p.motion, Motion.full);
     expect(p.pageMotion, PageMotionStyle.classic);
     expect(p.pageSpeed, PageMotionSpeed.relaxed);
-    expect(p.progressShape, ProgressBarShape.wavy);
+    expect(p.progressShape, ProgressBarShape.pill);
     expect(p.isCustomised, isFalse);
     expect(LayoutPrefs.radius(8), 8);
     expect(LayoutPrefs.dur(const Duration(milliseconds: 200)), const Duration(milliseconds: 200));
@@ -101,19 +102,47 @@ void main() {
     expect(riflayGlassAppearance(themeIsLight: false), light);
   });
 
-  test('fresh player matches Classic and explicit saved bar styles survive', () {
+  test('fresh player matches Crescent and explicit saved bar styles survive', () {
     p.restore({});
-    expect(PlayerPreset.classic.changesTo(p), 0);
-    p.restore({'tabBar': 'glass'});
-    expect(p.tabBar, TabBarStyle.glass);
+    expect(PlayerPreset.arcWave.changesTo(p), 0);
+    p.restore({'tabBar': 'capsule'});
+    expect(p.tabBar, TabBarStyle.capsule);
   });
 
-  test('Centre button is removed and old preferences fall back to Classic', () {
+  test('Centre button is removed and old preferences fall back to the default', () {
     expect(TabBarStyle.values.map((style) => style.name), isNot(contains('centre')));
-    expect(TabBarStyle.values, hasLength(9));
+    expect(TabBarStyle.values, hasLength(4));
     p.restore({'tabBar': 'centre'});
-    expect(p.tabBar, TabBarStyle.capsule);
-    expect(p.toJson()['tabBar'], 'capsule');
+    expect(p.tabBar, TabBarStyle.glass);
+    expect(p.toJson()['tabBar'], 'glass');
+  });
+
+  test('picking a tab bar brings its mini player, which can still be changed after', () async {
+    for (final (bar, mini) in [
+      (TabBarStyle.material, MiniPlayerStyle.tonal),
+      (TabBarStyle.floating, MiniPlayerStyle.card),
+      (TabBarStyle.capsule, MiniPlayerStyle.plain),
+    ]) {
+      await p.setTabBar(bar);
+      expect(p.miniPlayer, mini, reason: bar.name);
+    }
+    await p.setMiniPlayer(MiniPlayerStyle.classic);
+    await p.setTabBar(TabBarStyle.glass);
+    expect(p.miniPlayer, MiniPlayerStyle.classic, reason: 'Liquid glass has a mini player of its own');
+  });
+
+  test('removed tab bars read as the style that replaced them', () {
+    for (final (saved, now) in [
+      ('classic', TabBarStyle.material),
+      ('underline', TabBarStyle.material),
+      ('minimal', TabBarStyle.material),
+      ('text', TabBarStyle.material),
+      ('dock', TabBarStyle.capsule),
+      ('floating', TabBarStyle.floating),
+    ]) {
+      p.restore({'tabBar': saved});
+      expect(p.tabBar, now, reason: saved);
+    }
   });
 
   test('Lightweight limits covers and replaces Background across switching, restore and presets', () async {
@@ -140,6 +169,8 @@ void main() {
   });
 
   test('a visible volume slider limits bottom buttons and normalises saved or preset Icons', () async {
+    expect(p.bottomRowChoices, PlayerBottomRow.values);
+    await p.setShowVolumeRow(true);
     expect(p.bottomRowChoices, [PlayerBottomRow.classic, PlayerBottomRow.chips]);
     await p.setShowVolumeRow(false);
     expect(p.bottomRowChoices, PlayerBottomRow.values);
@@ -171,7 +202,7 @@ void main() {
     expect(p.progressShape, ProgressBarShape.straight);
     await p.reset();
     expect(p.playButton, PlayButtonShape.flower);
-    expect(p.progressShape, ProgressBarShape.wavy);
+    expect(p.progressShape, ProgressBarShape.pill);
   });
 
   test('page motion starts on Classic; an old save\'s default Side reveal moves over, a choice made since stays', () {
@@ -193,9 +224,8 @@ void main() {
     expect(p.desktopBar, DesktopBarStyle.compact);
     expect(p.visualizer, isTrue);
     expect(p.visualizerStyle, VisualizerStyle.dots);
-    await p.setVisualizer(false);
     await p.reset();
-    expect(p.visualizer, isTrue);
+    expect(p.visualizer, isFalse);
     p.restore({'visualizerStyle': 'future-style'});
     expect(p.visualizerStyle, VisualizerStyle.pulse);
   });
@@ -204,13 +234,13 @@ void main() {
     await p.setVisualizerCoverShape(VisualizerCoverShape.square);
     await p.load();
     expect(p.visualizerCoverShape, VisualizerCoverShape.square);
-    expect(p.visualizer, isTrue);
+    expect(p.visualizer, isFalse);
     p.restore({'visualizerCoverShape': 'future-shape'});
     expect(p.visualizerCoverShape, VisualizerCoverShape.flower);
     await p.reset();
     expect(p.pageMotion, PageMotionStyle.classic);
     expect(p.pageSpeed, PageMotionSpeed.relaxed);
-    expect(p.progressShape, ProgressBarShape.wavy);
+    expect(p.progressShape, ProgressBarShape.pill);
   });
 
   test('old visualizer layouts migrate to Pulse; new choices still persist', () async {
@@ -255,15 +285,15 @@ void main() {
   test('saved settings come back, and reset clears them', () async {
     await p.setCorners(CornerStyle.square);
     await p.setHomeSectionShown(HomeSection.artists, false);
-    await p.setHomeStyle(HomeStyle.carousel);
+    await p.setHomeStyle(HomeStyle.classic);
     await p.moveHomeSection(p.homeOrder.indexOf(HomeSection.recentlyAdded), 0);
     final saved = p.toJson();
     await p.reset();
     expect(p.isCustomised, isFalse);
-    expect(p.homeStyle, HomeStyle.classic);
+    expect(p.homeStyle, HomeStyle.carousel);
     p.restore(saved);
     expect(p.corners, CornerStyle.square);
-    expect(p.homeStyle, HomeStyle.carousel);
+    expect(p.homeStyle, HomeStyle.classic);
     expect(p.homeShown.first, HomeSection.recentlyAdded);
     expect(p.homeShown, isNot(contains(HomeSection.artists)));
     expect(p.isCustomised, isTrue);
@@ -332,10 +362,10 @@ void main() {
   });
 
   test('the quality badge place persists; the visualizer survives out of Beta only if it was opted in', () async {
-    expect(p.qualityBadgePlace, QualityBadgePlace.timeRow);
-    await p.setQualityBadgePlace(QualityBadgePlace.underArtist);
-    await p.load();
     expect(p.qualityBadgePlace, QualityBadgePlace.underArtist);
+    await p.setQualityBadgePlace(QualityBadgePlace.timeRow);
+    await p.load();
+    expect(p.qualityBadgePlace, QualityBadgePlace.timeRow);
     await p.reset();
 
     // An older save: the visualizer was on in the layout, but only counted with its Beta switch.
@@ -425,8 +455,8 @@ void main() {
     expect(p.playerGlassControls, isFalse);
   });
 
-  test('Liquid glass part switches start off, persist, and survive presets but Liquid Kawaii', () async {
-    expect((p.glassSeekBar, p.glassTransport, p.glassVolume), (false, false, false));
+  test('Liquid glass playback starts on, the other parts off; they persist and survive presets but Liquid Kawaii', () async {
+    expect((p.glassSeekBar, p.glassTransport, p.glassVolume), (false, true, false));
     await p.setGlassSeekBar(true);
     await p.setGlassTransport(true);
     await p.setGlassVolume(true);
@@ -438,7 +468,7 @@ void main() {
     await PlayerPreset.liquidKawaii.apply(p);
     expect((p.glassSeekBar, p.glassTransport, p.glassVolume), (false, false, false));
     await p.reset();
-    expect((p.glassSeekBar, p.glassTransport, p.glassVolume), (false, false, false));
+    expect((p.glassSeekBar, p.glassTransport, p.glassVolume), (false, true, false));
   });
 
   test('every preset keeps the whole song in view, not the focused three lines', () {
@@ -448,7 +478,7 @@ void main() {
   });
 
   test('the volume slider look persists, and Stacked makes it a pill with the row shown', () async {
-    expect(p.volumeSlider, VolumeSliderShape.classic);
+    expect(p.volumeSlider, VolumeSliderShape.pill);
     await p.setVolumeSlider(VolumeSliderShape.thin);
     await p.load();
     expect(p.volumeSlider, VolumeSliderShape.thin);

@@ -25,6 +25,7 @@ import 'package:riflay/ui/widgets/faded_cover.dart';
 import 'package:riflay/ui/widgets/marquee_text.dart';
 import 'package:riflay/ui/widgets/wavy_seek_track.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'flutter_test_config.dart' show resetToClassic;
 
 final _track = Track(
   id: 'desktop-parts',
@@ -142,13 +143,13 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await p.reset();
+    await resetToClassic();
     await Appearance.instance.setNowPlaying(NowPlayingBackground.color);
     expandedPlayerPanel.value = ExpandedPanel.none;
     fullScreenPlayer.value = false;
   });
   tearDown(() async {
-    await p.reset();
+    await resetToClassic();
     expandedPlayerPanel.value = ExpandedPanel.none;
     fullScreenPlayer.value = false;
   });

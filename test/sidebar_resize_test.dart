@@ -23,6 +23,7 @@ import 'package:riflay/ui/shell_scope.dart';
 import 'package:riflay/ui/theme.dart';
 import 'package:riflay/ui/widgets/faded_cover.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'flutter_test_config.dart' show resetToClassic;
 
 class _SongPlayer extends PlayerController {
   final track = Track(id: 'resize', uri: Uri.parse('file:///resize.mp3'), title: 'Resize', artist: 'Artist');
@@ -43,7 +44,7 @@ class _SongPlayer extends PlayerController {
 
 Future<_SongPlayer> _app(WidgetTester tester, Size size, {_SongPlayer? player}) async {
   SharedPreferences.setMockInitialValues({'library.v1': jsonEncode(<Object>[]), 'discord.enabled': false});
-  await LayoutPrefs.instance.reset();
+  await resetToClassic();
   final c = player ?? _SongPlayer();
   await tester.runAsync(c.load);
   tester.view.physicalSize = size;
@@ -197,7 +198,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(sidebar, findsNothing);
     expect(find.byType(NowPlayingSidePanel), findsOneWidget);
-    expect(find.text('Morning mix'), findsOneWidget);
+    // In Balanced the name shows twice; this passed with findsOneWidget only on the Lightweight the test before left.
+    expect(find.text('Morning mix'), findsWidgets);
 
     await tester.tap(find.byTooltip(tr.restoreLibrarySidebar));
     await tester.pumpAndSettle();
@@ -259,7 +261,7 @@ void main() {
     await _settle(tester);
   });
 
-  for (final style in [TabBarStyle.classic, TabBarStyle.glass]) {
+  for (final style in [TabBarStyle.material, TabBarStyle.glass]) {
     testWidgets('${style.name}: the mini-player border follows the current position', (tester) async {
       final ticks = StreamController<Duration>.broadcast(sync: true);
       addTearDown(ticks.close);

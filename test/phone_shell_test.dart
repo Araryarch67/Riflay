@@ -357,7 +357,7 @@ void main() {
   for (final style in TabBarStyle.values) {
     testWidgets('phone: the ${style.label} tab bar fits the screen and survives large text', (tester) async {
       LayoutPrefs.instance.tabBar = style;
-      addTearDown(() => LayoutPrefs.instance.tabBar = TabBarStyle.classic);
+      addTearDown(() => LayoutPrefs.instance.tabBar = TabBarStyle.material);
       await _app(tester, const Size(360, 640));
       final label = tester.getRect(find.byTooltip('Settings').last);
       if (style.docked) {

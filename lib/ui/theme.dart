@@ -135,6 +135,9 @@ class AppColorsView {
       ? AppColors.glassFill(palette.light, bright)
       : palette.panel.withValues(alpha: windowOpacity * componentOpacity);
   Color get solidBackground => palette.background;
+
+  /// A solid surface a shade off the background, never see-through: the Floating tab bar and its mini player.
+  Color get raised => Color.alphaBlend(palette.textPrimary.withValues(alpha: palette.light ? 0.05 : 0.08), palette.background);
   Color get elevated => glass
       ? AppColors.glassCard(palette.textPrimary)
       : palette.elevated.withValues(alpha: palette.elevated.a * componentOpacity);

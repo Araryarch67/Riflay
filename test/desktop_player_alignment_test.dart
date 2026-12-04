@@ -15,6 +15,7 @@ import 'package:riflay/ui/shell_scope.dart';
 import 'package:riflay/ui/theme.dart';
 import 'package:riflay/ui/widgets/controls.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'flutter_test_config.dart' show resetToClassic;
 
 class _SongPlayer extends PlayerController {
   final song = Track(
@@ -61,7 +62,7 @@ class _SourceMenuPlayer extends _SongPlayer {
 void main() {
   testWidgets('desktop player More exposes Audio source without requiring sign-in', (tester) async {
     SharedPreferences.setMockInitialValues({'discord.enabled': false});
-    await LayoutPrefs.instance.reset();
+    await resetToClassic();
     final c = _SourceMenuPlayer();
     await tester.runAsync(c.load);
     String? copied;
@@ -105,7 +106,7 @@ void main() {
   for (final style in DesktopBarStyle.values) {
     testWidgets('${style.name}: Lyrics and Queue toggle Home and follow Back/Forward', (tester) async {
       SharedPreferences.setMockInitialValues({'discord.enabled': false});
-      await LayoutPrefs.instance.reset();
+      await resetToClassic();
       await LayoutPrefs.instance.setDesktopBar(style);
       fullScreenPlayer.value = false;
       expandedPlayerPanel.value = ExpandedPanel.none;
@@ -211,14 +212,14 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(() async => c.dispose());
       history.dispose();
-      await LayoutPrefs.instance.reset();
+      await resetToClassic();
     });
   }
 
   for (final style in DesktopBarStyle.values) {
     testWidgets('${style.name} sits along the window\'s foot, under the page, never over it', (tester) async {
       SharedPreferences.setMockInitialValues({'discord.enabled': false});
-      await LayoutPrefs.instance.reset();
+      await resetToClassic();
       await LayoutPrefs.instance.setDesktopBar(style);
       final c = _SongPlayer();
       await tester.runAsync(c.load);
@@ -239,7 +240,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(() async => c.dispose());
-      await LayoutPrefs.instance.reset();
+      await resetToClassic();
     });
   }
 
@@ -253,7 +254,7 @@ void main() {
 
   testWidgets('the Add music menu on Home adds songs and imports, the rest is left to the library', (tester) async {
     SharedPreferences.setMockInitialValues({'discord.enabled': false});
-    await LayoutPrefs.instance.reset();
+    await resetToClassic();
     final c = _SongPlayer();
     await tester.runAsync(c.load);
     tester.view.physicalSize = const Size(1440, 900);
@@ -283,7 +284,7 @@ void main() {
 
   testWidgets('desktop keeps shuffle and repeat visible and volume available in narrow windows', (tester) async {
     SharedPreferences.setMockInitialValues({'discord.enabled': false});
-    await LayoutPrefs.instance.reset();
+    await resetToClassic();
     final c = _MenuPlayer();
     await tester.runAsync(c.load);
     tester.view.physicalSize = const Size(700, 900);
@@ -337,7 +338,7 @@ void main() {
       for (final scale in [1.0, 2.0]) {
         testWidgets('${style.name} at $width and text scale $scale keeps metadata and time aligned', (tester) async {
           SharedPreferences.setMockInitialValues({'discord.enabled': false});
-          await LayoutPrefs.instance.reset();
+          await resetToClassic();
           await LayoutPrefs.instance.setDesktopBar(style);
           final c = _SongPlayer();
           await tester.runAsync(c.load);
@@ -387,7 +388,7 @@ void main() {
           }
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.runAsync(() async => c.dispose());
-          await LayoutPrefs.instance.reset();
+          await resetToClassic();
         });
       }
     }
