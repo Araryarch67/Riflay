@@ -8283,6 +8283,43 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chordsNotFound => 'この曲のコードがありません: ChordProファイルを追加するか、この端末のファイルから再生してください';
 
   @override
+  String get chordsAnalyzing => 'コードを解析中…';
+
+  @override
+  String get chordsOriginalKey => '原曲キー';
+
+  @override
+  String chordsCapo(int capo) {
+    return 'カポ $capo';
+  }
+
+  @override
+  String get chordsEasy => 'かんたん';
+
+  @override
+  String get chordsEasyHint => 'すべてのコードをシンプルなメジャー/マイナーで表示します: Cmaj7 は C、Am7 は Am、D/F# は D';
+
+  @override
+  String chordsUseCapo(int capo) {
+    return 'カポ $capo: オープンコードで';
+  }
+
+  @override
+  String get chordsEdit => 'コードを編集';
+
+  @override
+  String get chordsEditHint => 'コードを角かっこで、始まる単語の直前に書きます。例: [C]hello [G]world。保存したコードは自動のコードの代わりに使われます。';
+
+  @override
+  String get chordsGuessedShort => 'コードは自動検出';
+
+  @override
+  String get chordsTapForDiagram => 'コードをタップでダイアグラム';
+
+  @override
+  String get chordsAutoWarning => 'このコードは自動で生成されたもので、間違っていることがあります';
+
+  @override
   String get appIcon => 'アプリアイコン';
 
   @override

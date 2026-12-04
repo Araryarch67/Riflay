@@ -79,6 +79,7 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               'timing' => showLyricsTiming(context, widget.track),
               'use' => useMyLyricsFile(context, widget.track),
               'chordFile' => useMyChordFile(context, widget.track),
+              'editChords' => editChords(context, widget.track, l),
               'noChordFile' => removeMyChordFile(context, widget.track),
               _ => removeMyLyrics(context, widget.track),
             },
@@ -91,6 +92,7 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               if (Features.userLyrics) PopupMenuItem(value: 'use', child: Text(tr.useMyLyricsFile)),
               if (l.source == _userLyricsSource) PopupMenuItem(value: 'remove', child: Text(tr.removeMyLyrics)),
               if (Features.userLyrics && l.synced) PopupMenuItem(value: 'chordFile', child: Text(tr.useMyChordFile)),
+              if (has && l.synced) PopupMenuItem(value: 'editChords', child: Text(tr.chordsEdit)),
               if (_hasChordFile) PopupMenuItem(value: 'noChordFile', child: Text(tr.removeMyChordFile)),
             ],
           ),
@@ -187,6 +189,7 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           'vocab' => showLyricsVocabPicker(context, widget.track, l!),
           'flashcards' => ShellScope.of(context).open(const LyricsVocabPage(), location: 'vocab'),
           'chordFile' => useMyChordFile(context, widget.track),
+          'editChords' => editChords(context, widget.track, l!),
           'noChordFile' => removeMyChordFile(context, widget.track),
           'copy' => copyLyrics(context, l!),
           'timing' => showLyricsTiming(context, widget.track),
@@ -209,6 +212,7 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
             option('remove', Icons.delete_outline_rounded, tr.removeMyLyrics),
           if (Features.userLyrics && l != null && l.synced)
             option('chordFile', Icons.library_music_outlined, tr.useMyChordFile),
+          if (has && l.synced) option('editChords', Icons.edit_note_rounded, tr.chordsEdit),
           if (_hasChordFile) option('noChordFile', Icons.delete_outline_rounded, tr.removeMyChordFile),
           option('player', Icons.tune_rounded, tr.playerOptions),
         ],
@@ -308,6 +312,74 @@ Future<void> useMyChordFile(BuildContext context, Track track) async {
   } catch (e) {
     debugPrint('Chord file: $e');
     say(tr.couldntReadFile);
+  }
+}
+
+/// The song whose guessed chords were last warned about, so the lyrics opening again do not repeat it.
+String? _warnedGuessed;
+
+/// Says the chords were worked out from the sound and can be wrong, with a way to correct them.
+void _warnGuessed(BuildContext context, Track track, Lyrics lyrics) {
+  if (_warnedGuessed == track.id) return;
+  _warnedGuessed = track.id;
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    LinkedToast(
+      tr.chordsAutoWarning,
+      label: tr.chordsEdit,
+      icon: Icons.music_note_rounded,
+      open: () => editChords(context, track, lyrics),
+    ),
+  );
+}
+
+/// Opens the song's chords (the person's own, a sheet beside the file, or the guessed ones) as ChordPro text to
+/// correct; saving keeps them as the person's chord file, which comes before any guess.
+Future<void> editChords(BuildContext context, Track track, Lyrics lyrics) async {
+  final streamInput = PlayerScope.read(context).pcmInputFor(track);
+  final sheet = await Chords.forTrack(track, lyrics, streamInput: streamInput);
+  if (!context.mounted) return;
+  final field = TextEditingController(text: toChordPro(lyrics.lines, sheet?.lines ?? const []));
+  final saved = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(tr.chordsEdit),
+      content: SizedBox(
+        width: 560,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr.chordsEditHint, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            Flexible(
+              child: TextField(
+                controller: field,
+                maxLines: null,
+                minLines: 8,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                decoration: const InputDecoration(border: OutlineInputBorder()),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, field.text), child: Text(tr.save)),
+      ],
+    ),
+  );
+  field.dispose();
+  if (saved == null) return;
+  try {
+    await Chords.saveMine(track, saved);
+    Chords.show.value = true;
+    _chordsChanged.value++;
+  } catch (e) {
+    debugPrint('Save chords: $e');
+    if (context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr.couldntSaveChanges)));
+    }
   }
 }
 

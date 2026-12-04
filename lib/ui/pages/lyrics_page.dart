@@ -37,6 +37,7 @@ import 'chord_sheet_page.dart';
 import 'lyrics_vocab_page.dart';
 import 'wrap_page.dart' show showLyricCard;
 import '../widgets/frosted.dart';
+import '../widgets/glass_toast.dart' show LinkedToast;
 
 part 'lyrics/lyrics_view.dart';
 part 'lyrics/lyrics_extras.dart';

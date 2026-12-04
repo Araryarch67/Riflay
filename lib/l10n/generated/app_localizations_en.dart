@@ -8534,6 +8534,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chordsNotFound => 'No chords for this song: add a ChordPro file, or play it from a file on this device';
 
   @override
+  String get chordsAnalyzing => 'Working out the chords…';
+
+  @override
+  String get chordsOriginalKey => 'Original key';
+
+  @override
+  String chordsCapo(int capo) {
+    return 'Capo $capo';
+  }
+
+  @override
+  String get chordsEasy => 'Easy';
+
+  @override
+  String get chordsEasyHint =>
+      'Shows every chord as a plain major or minor chord: Cmaj7 plays as C, Am7 as Am, D/F# as D';
+
+  @override
+  String chordsUseCapo(int capo) {
+    return 'Capo $capo: open shapes';
+  }
+
+  @override
+  String get chordsEdit => 'Edit chords';
+
+  @override
+  String get chordsEditHint =>
+      'Put each chord in brackets just before the word it starts on, like [C]hello [G]world. Saved chords are used instead of the automatic ones.';
+
+  @override
+  String get chordsGuessedShort => 'Chords detected automatically';
+
+  @override
+  String get chordsTapForDiagram => 'Tap a chord for its diagram';
+
+  @override
+  String get chordsAutoWarning => 'These chords were generated automatically and can be wrong';
+
+  @override
   String get appIcon => 'App icon';
 
   @override

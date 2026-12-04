@@ -39,6 +39,7 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
     if (mounted && Chords.show.value) {
       _chordsLoading.value = false;
       _chords.value = sheet ?? const ChordSheet([], guessed: false);
+      if (sheet != null && sheet.guessed && !sheet.isEmpty) _warnGuessed(context, widget.track, widget.lyrics);
     }
   }
 
@@ -72,6 +73,7 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
     lyrics: widget.lyrics,
     chords: _chords,
     chordsLoading: _chordsLoading,
+    onEditChords: () => editChords(context, widget.track, widget.lyrics),
     ticks: _ticks,
     smoothTicks: _ticks,
     playing: _playing,
@@ -111,6 +113,7 @@ class SyncedLyricsView extends StatefulWidget {
     required this.lyrics,
     this.chords,
     this.chordsLoading,
+    this.onEditChords,
     required this.ticks,
     required this.smoothTicks,
     this.playing,
@@ -127,6 +130,9 @@ class SyncedLyricsView extends StatefulWidget {
 
   /// Whether chords are currently being analyzed from audio.
   final ValueListenable<bool>? chordsLoading;
+
+  /// Opens the song's chords to correct them.
+  final VoidCallback? onEditChords;
 
   /// A line was held (long-pressed, or right-clicked): its card to share.
   final ValueChanged<int>? onHold;
@@ -196,15 +202,15 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
     widget.chords?.addListener(_chordsArrived);
     widget.chordsLoading?.addListener(_chordsArrived);
     Chords.transpose.addListener(_chordsArrived);
+    Chords.easy.addListener(_chordsArrived);
   }
 
   void _chordsArrived() => setState(() {});
 
   List<PlacedChord> chordsFor(int i) {
     final raw = widget.chords?.value?.lines.elementAtOrNull(i) ?? const [];
-    final shift = Chords.transpose.value;
-    if (shift == 0 || raw.isEmpty) return raw;
-    return [for (final (at, name) in raw) (at, transposeChord(name, shift))];
+    if (raw.isEmpty || (Chords.transpose.value == 0 && !Chords.easy.value)) return raw;
+    return [for (final (at, name) in raw) (at, Chords.display(name))];
   }
 
   @override
@@ -212,6 +218,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
     widget.chords?.removeListener(_chordsArrived);
     widget.chordsLoading?.removeListener(_chordsArrived);
     Chords.transpose.removeListener(_chordsArrived);
+    Chords.easy.removeListener(_chordsArrived);
     _sub?.cancel();
     _showBack.dispose();
     _at.dispose();
@@ -418,12 +425,26 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                                 children: [
                                   SizedBox.square(
                                     dimension: 14,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
+                                    child: ValueListenableBuilder(
+                                      valueListenable: Chords.progress,
+                                      builder: (context, progress, _) => CircularProgressIndicator(
+                                        value: progress,
+                                        strokeWidth: 2,
+                                        color: AppColors.accent,
+                                      ),
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    'Analyzing chords...',
+                                    tr.chordsAnalyzing,
                                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                                  ),
+                                  TextButton(
+                                    onPressed: () {
+                                      Chords.cancel();
+                                      Chords.show.value = false;
+                                    },
+                                    child: Text(tr.cancel),
                                   ),
                                 ],
                               ),
@@ -431,7 +452,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                           else if (widget.chords?.value case final sheet?)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 16),
-                              child: _ChordsControlBanner(sheet: sheet, centred: _centred),
+                              child: _ChordsControlBanner(sheet: sheet, centred: _centred, onEdit: widget.onEditChords),
                             ),
                           if (widget.lyrics.otherVersion)
                             Padding(
@@ -629,7 +650,9 @@ class _LineSlotState extends State<_LineSlot> {
             for (final part in widget.extra!.split('\n'))
               if (part.trim().isNotEmpty) part,
           ];
-    final firstExtraWords = timed && rawExtraLines.isNotEmpty ? _syncExtraWords(rawExtraLines.first, words) : const <LyricWord>[];
+    final firstExtraWords = timed && rawExtraLines.isNotEmpty
+        ? _syncExtraWords(rawExtraLines.first, words)
+        : const <LyricWord>[];
     Widget? extraKaraoke;
     if (firstExtraWords.isNotEmpty) {
       final firstWidget = KaraokeLine(
@@ -669,6 +692,11 @@ class _LineSlotState extends State<_LineSlot> {
       alignment: alignment,
       extra: widget.extra,
       chords: widget.chords,
+      chordTimes: _place == _LinePlace.current && widget.chords.isNotEmpty
+          ? chordTimes(line, widget.nextLineTime, widget.chords)
+          : const [],
+      position: widget.position,
+      ticks: widget.ticks,
       style: widget.style,
       karaoke: timed
           ? KaraokeLine(
@@ -746,9 +774,7 @@ List<LyricWord> estimateLineWords(LyricLine line, Duration? nextLineTime) {
   for (var i = 0; i < tokens.length; i++) {
     final wStart = startUs + (spanUs * (cursor / totalWeight)).round();
     cursor += weights[i];
-    final wEnd = i == tokens.length - 1
-        ? startUs + spanUs
-        : startUs + (spanUs * (cursor / totalWeight)).round();
+    final wEnd = i == tokens.length - 1 ? startUs + spanUs : startUs + (spanUs * (cursor / totalWeight)).round();
     out.add(LyricWord(Duration(microseconds: wStart), Duration(microseconds: wEnd), tokens[i]));
   }
   return out;
@@ -784,6 +810,9 @@ class _Line extends StatefulWidget {
     required this.text,
     this.extra,
     this.chords = const [],
+    this.chordTimes = const [],
+    this.position,
+    this.ticks,
     required this.style,
     required this.color,
     this.extraColor,
@@ -806,6 +835,11 @@ class _Line extends StatefulWidget {
 
   /// Chords over the line's words.
   final List<PlacedChord> chords;
+
+  /// When each of [chords] comes in, on the line being sung (empty elsewhere: none lit).
+  final List<Duration> chordTimes;
+  final Duration Function()? position;
+  final Stream<Duration>? ticks;
   final TextStyle? style;
   final Color color;
 
@@ -868,6 +902,9 @@ class _LineState extends State<_Line> {
                   if (widget.chords.isNotEmpty)
                     _ChordRow(
                       chords: widget.chords,
+                      times: widget.chordTimes,
+                      position: widget.position,
+                      ticks: widget.ticks,
                       text: widget.text,
                       style: widget.style,
                       align: widget.alignment ?? _textAlign,
@@ -958,34 +995,100 @@ Duration _lineChange(int ms) => LayoutPrefs.frugal ? Duration.zero : LayoutPrefs
 /// Chords over a line, each over the character it starts on (where the line's first row puts it), or right after the
 /// chord before when that would overlap it.
 // shortcut: a line wrapped over several rows gets its later chords on the one row above, in order.
-class _ChordRow extends StatelessWidget {
-  const _ChordRow({required this.chords, required this.text, required this.style, required this.align});
+class _ChordRow extends StatefulWidget {
+  const _ChordRow({
+    required this.chords,
+    this.times = const [],
+    this.position,
+    this.ticks,
+    required this.text,
+    required this.style,
+    required this.align,
+  });
 
   final List<PlacedChord> chords;
+
+  /// When each chord comes in; empty when the line is not being sung, so none is lit.
+  final List<Duration> times;
+  final Duration Function()? position;
+  final Stream<Duration>? ticks;
   final String text;
   final TextStyle? style;
   final TextAlign align;
 
   @override
+  State<_ChordRow> createState() => _ChordRowState();
+}
+
+class _ChordRowState extends State<_ChordRow> {
+  /// The chord playing now (lit), or -1 before the first one comes in.
+  int _lit = -1;
+  StreamSubscription<Duration>? _sub;
+
+  int _litAt(Duration now) {
+    var lit = -1;
+    for (var i = 0; i < widget.times.length; i++) {
+      if (widget.times[i] <= now) lit = i;
+    }
+    return lit;
+  }
+
+  void _follow() {
+    _sub?.cancel();
+    _sub = null;
+    if (widget.times.isEmpty || widget.ticks == null) {
+      _lit = -1;
+      return;
+    }
+    if (widget.position != null) _lit = _litAt(widget.position!());
+    // Rebuilds only when another chord comes in, not on every tick.
+    _sub = widget.ticks!.listen((now) {
+      final lit = _litAt(now);
+      if (lit != _lit && mounted) setState(() => _lit = lit);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(_ChordRow old) {
+    super.didUpdateWidget(old);
+    if (!listEquals(old.times, widget.times) || old.ticks != widget.ticks) _follow();
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final base = DefaultTextStyle.of(context).style.merge(style);
+    final base = DefaultTextStyle.of(context).style.merge(widget.style);
     final chordStyle = base.copyWith(
       fontSize: (base.fontSize ?? 20) * 0.6,
       fontWeight: FontWeight.w700,
       color: AppColors.accent,
       height: 1.2,
     );
+    final text = widget.text;
     return LayoutBuilder(
       builder: (context, box) {
         final words = TextPainter(
           text: TextSpan(text: text, style: base),
-          textAlign: align,
+          textAlign: widget.align,
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
         )..layout(maxWidth: box.maxWidth);
         final children = <Widget>[];
         var next = 0.0;
-        for (final (at, name) in chords) {
+        for (var i = 0; i < widget.chords.length; i++) {
+          final (at, name) = widget.chords[i];
+          final lit = i == _lit;
           final label = TextPainter(
             text: TextSpan(text: name, style: chordStyle),
             textDirection: TextDirection.ltr,
@@ -999,13 +1102,23 @@ class _ChordRow extends StatelessWidget {
               left: x,
               child: GestureDetector(
                 onTap: () => _showChordDiagramSheet(context, name),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(6),
+                // Dim until the song reaches it, lit while it plays.
+                child: AnimatedOpacity(
+                  duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+                  opacity: lit ? 1 : 0.45,
+                  child: AnimatedScale(
+                    duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+                    scale: lit ? 1.12 : 1,
+                    child: AnimatedContainer(
+                      duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: lit ? 0.32 : 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(name, style: chordStyle),
+                    ),
                   ),
-                  child: Text(name, style: chordStyle),
                 ),
               ),
             ),
@@ -1025,12 +1138,13 @@ class _ChordRow extends StatelessWidget {
   }
 }
 
-/// Compact transpose / capo / status bar shown above synced lyrics when Chords is enabled.
+/// Compact transpose / capo / Easy / edit bar shown above synced lyrics when Chords is enabled.
 class _ChordsControlBanner extends StatelessWidget {
-  const _ChordsControlBanner({required this.sheet, required this.centred});
+  const _ChordsControlBanner({required this.sheet, required this.centred, this.onEdit});
 
   final ChordSheet sheet;
   final bool centred;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1040,7 +1154,30 @@ class _ChordsControlBanner extends StatelessWidget {
     }
     final shift = Chords.transpose.value;
     final capo = shift == 0 ? 0 : (12 - (shift % 12)) % 12;
-    final label = shift == 0 ? 'Key 0' : '${shift > 0 ? '+$shift' : '$shift'} st${capo > 0 ? ' · Capo $capo' : ''}';
+    final label = shift == 0
+        ? tr.chordsOriginalKey
+        : '${shift > 0 ? '+$shift' : '$shift'}${capo > 0 ? ' · ${tr.chordsCapo(capo)}' : ''}';
+    final easy = Chords.easy.value;
+    final suggested = easy
+        ? suggestCapo([
+            for (final l in sheet.lines)
+              for (final (_, n) in l) n,
+          ])
+        : 0;
+    final chip = Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700);
+    Widget pill(String text, VoidCallback? onTap, {bool on = false}) => InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.accent.withValues(alpha: on ? 0.22 : 0.06),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: Text(text, style: chip),
+      ),
+    );
     return Wrap(
       alignment: centred ? WrapAlignment.center : WrapAlignment.start,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -1074,11 +1211,7 @@ class _ChordsControlBanner extends StatelessWidget {
                 onTap: shift != 0 ? () => Chords.transpose.value = 0 : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
-                  ),
+                  child: Text(label, style: chip),
                 ),
               ),
               InkWell(
@@ -1096,7 +1229,17 @@ class _ChordsControlBanner extends StatelessWidget {
             ],
           ),
         ),
-        Text(sheet.guessed ? '${tr.chordsGuessed} · Tap chord for diagram' : 'Tap chord for diagram', style: muted),
+        Tooltip(
+          message: tr.chordsEasyHint,
+          child: pill(tr.chordsEasy, () => Chords.easy.value = !easy, on: easy),
+        ),
+        if (suggested > 0 && capo != suggested)
+          pill(tr.chordsUseCapo(suggested), () => Chords.transpose.value = -suggested),
+        if (onEdit != null) pill(tr.chordsEdit, onEdit),
+        Text(
+          sheet.guessed ? '${tr.chordsGuessedShort} · ${tr.chordsTapForDiagram}' : tr.chordsTapForDiagram,
+          style: muted,
+        ),
       ],
     );
   }

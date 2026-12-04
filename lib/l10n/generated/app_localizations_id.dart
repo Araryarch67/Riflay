@@ -8474,6 +8474,45 @@ class AppLocalizationsId extends AppLocalizations {
       'Belum ada chord untuk lagu ini: tambahkan file ChordPro, atau putar dari file di perangkat ini';
 
   @override
+  String get chordsAnalyzing => 'Sedang mencari chord…';
+
+  @override
+  String get chordsOriginalKey => 'Kunci asli';
+
+  @override
+  String chordsCapo(int capo) {
+    return 'Capo $capo';
+  }
+
+  @override
+  String get chordsEasy => 'Mudah';
+
+  @override
+  String get chordsEasyHint =>
+      'Semua chord ditampilkan sebagai mayor atau minor biasa: Cmaj7 jadi C, Am7 jadi Am, D/F# jadi D';
+
+  @override
+  String chordsUseCapo(int capo) {
+    return 'Capo $capo: kunci dasar';
+  }
+
+  @override
+  String get chordsEdit => 'Edit chord';
+
+  @override
+  String get chordsEditHint =>
+      'Tulis tiap chord dalam kurung siku tepat sebelum kata tempat chord itu mulai, misalnya [C]halo [G]dunia. Chord yang disimpan dipakai menggantikan chord otomatis.';
+
+  @override
+  String get chordsGuessedShort => 'Chord dideteksi otomatis';
+
+  @override
+  String get chordsTapForDiagram => 'Ketuk chord untuk lihat diagramnya';
+
+  @override
+  String get chordsAutoWarning => 'Chord ini dibuat otomatis dan bisa salah';
+
+  @override
   String get appIcon => 'Ikon aplikasi';
 
   @override

@@ -15,7 +15,17 @@ import 'chords_core.dart';
 import 'lyrics.dart';
 import 'pcm_decoder.dart';
 
-export 'chords_core.dart' show ChordSheet, PlacedChord, transposeChord, chordPitchClasses, chordNoteNames;
+export 'chords_core.dart'
+    show
+        ChordSheet,
+        PlacedChord,
+        transposeChord,
+        chordPitchClasses,
+        chordNoteNames,
+        simplifyChord,
+        suggestCapo,
+        toChordPro,
+        chordTimes;
 
 /// Chords over a song's timed lyrics. A chord sheet comes first: the person's own ChordPro file for the song, or one
 /// beside the song's file (`song.cho`, `.chordpro`, `.crd`). Without one, chords are detected automatically from the
@@ -27,11 +37,28 @@ abstract final class Chords {
   /// Live transpose offset in semitones (-6..+6) applied to displayed chords.
   static final transpose = ValueNotifier<int>(0);
 
+  /// Easy chords: every chord shown as a plain major or minor triad.
+  static final easy = ValueNotifier(false);
+
+  /// [name] as shown: simplified when [easy] is on, then transposed.
+  static String display(String name) => transposeChord(easy.value ? simplifyChord(name) : name, transpose.value);
+
+  /// How far the song being listened to for chords has been read (0..1), or null while none is or its length is not
+  /// known.
+  static final progress = ValueNotifier<double?>(null);
+
+  static int _run = 0;
+
+  /// Stops working out chords from the sound; the song's [forTrack] gives null.
+  static void cancel() => _run++;
+
   static Future<void>? _loading;
   static Future<void> load() => _loading ??= () async {
     final prefs = await SharedPreferences.getInstance();
     show.value = prefs.getBool('lyrics.chords') ?? false;
     show.addListener(() => prefs.setBool('lyrics.chords', show.value));
+    easy.value = prefs.getBool('lyrics.chords.easy') ?? false;
+    easy.addListener(() => prefs.setBool('lyrics.chords.easy', easy.value));
   }();
 
   static const sheetExtensions = ['cho', 'chordpro', 'crd', 'chopro', 'pro'];
@@ -49,7 +76,7 @@ abstract final class Chords {
     }
     final path = AudioAnalysis.fileOf(track);
     if (path != null && AudioAnalysis.supported) {
-      final guess = await (_guesses[path] ??= _guessFile(path));
+      final guess = await (_guesses[path] ??= _guessFile(path, track.duration));
       if (guess == null) {
         _guesses.remove(path);
         return null;
@@ -58,7 +85,7 @@ abstract final class Chords {
     }
     if (streamInput != null && (MpvPcm.supported || (streamInput.path != null && FfmpegPcm.supported))) {
       final key = 'stream:${track.id}';
-      final guess = await (_guesses[key] ??= _guessStream(track.id, streamInput));
+      final guess = await (_guesses[key] ??= _guessStream(track.id, streamInput, track.duration));
       if (guess == null) {
         _guesses.remove(key);
         return null;
@@ -120,7 +147,7 @@ abstract final class Chords {
   /// 11 kHz is plenty for chords (they are read below 1.8 kHz) and keeps a song's samples near 10 MB.
   static const _rate = 11025;
 
-  static Future<List<(double, String)>?> _guessFile(String path) async {
+  static Future<List<(double, String)>?> _guessFile(String path, Duration? length) async {
     final stat = File(path).statSync();
     final cache = File(
       p.join(
@@ -129,10 +156,10 @@ abstract final class Chords {
         '${sha1.convert(utf8.encode('$path|${stat.size}|${stat.modified.millisecondsSinceEpoch}'))}.json',
       ),
     );
-    return _decodeAndDetect(cache, PcmInput.file(path), label: path);
+    return _decodeAndDetect(cache, PcmInput.file(path), length, label: path);
   }
 
-  static Future<List<(double, String)>?> _guessStream(String trackId, PcmInput input) async {
+  static Future<List<(double, String)>?> _guessStream(String trackId, PcmInput input, Duration? length) async {
     final cache = File(
       p.join(
         (await getApplicationSupportDirectory()).path,
@@ -140,10 +167,16 @@ abstract final class Chords {
         '${sha1.convert(utf8.encode('stream|$trackId'))}.json',
       ),
     );
-    return _decodeAndDetect(cache, input, label: trackId);
+    return _decodeAndDetect(cache, input, length, label: trackId);
   }
 
-  static Future<List<(double, String)>?> _decodeAndDetect(File cache, PcmInput input, {required String label}) async {
+  static Future<List<(double, String)>?> _decodeAndDetect(
+    File cache,
+    PcmInput input,
+    Duration? length, {
+    required String label,
+  }) async {
+    final run = _run;
     try {
       if (await cache.exists()) {
         return [
@@ -154,15 +187,19 @@ abstract final class Chords {
           ? await MpvPcm.decode(input, rate: _rate, bits: 16)
           : await FfmpegPcm.decode(input.path!, rate: _rate, bits: 16);
       final bytes = BytesBuilder(copy: false);
+      final expected = (length?.inMilliseconds ?? 0) / 1000 * pcm.rate * pcm.channels * 2;
+      progress.value = expected > 0 ? 0 : null;
       try {
         await for (final chunk in pcm.data) {
+          if (run != _run) return null;
           bytes.add(chunk);
+          if (expected > 0) progress.value = (bytes.length / expected).clamp(0.0, 1.0);
         }
       } finally {
         await pcm.cancel();
       }
       final rawBytes = bytes.takeBytes();
-      if (rawBytes.isEmpty) return null;
+      if (rawBytes.isEmpty || run != _run) return null;
       final data = TransferableTypedData.fromList([rawBytes]);
       final channels = pcm.channels, rate = pcm.rate;
       final chords = await Isolate.run(() {
@@ -188,6 +225,8 @@ abstract final class Chords {
     } catch (e) {
       debugPrint('Chords: could not guess $label: $e');
       return null;
+    } finally {
+      progress.value = null;
     }
   }
 }

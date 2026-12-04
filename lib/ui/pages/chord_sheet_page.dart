@@ -8,6 +8,8 @@ import '../../services/chords.dart';
 import '../../services/lyrics.dart';
 import '../../services/player_controller.dart';
 import '../widgets/controls.dart';
+import '../widgets/glass_toast.dart' show LinkedToast;
+import 'lyrics_page.dart' show editChords;
 import '../../services/language.dart' show tr;
 
 /// Full-screen music-stand Chord Sheet with live Transpose/Capo, Auto-Scroll, and a BPM Metronome with Tap Tempo.
@@ -58,9 +60,18 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
       final streamInput = PlayerScope.read(context).pcmInputFor(widget.track);
       final result = await Chords.forTrack(widget.track, widget.lyrics, streamInput: streamInput);
       if (mounted) setState(() => _sheet = result);
+      if (mounted && result != null && result.guessed && !result.isEmpty) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(LinkedToast(tr.chordsAutoWarning, label: tr.chordsEdit, open: _edit));
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _edit() async {
+    await editChords(context, widget.track, widget.lyrics);
+    if (mounted) await _loadChords();
   }
 
   @override
@@ -174,6 +185,7 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
           ],
         ),
         actions: [
+          IconButton(tooltip: tr.chordsEdit, onPressed: _edit, icon: const Icon(Icons.edit_note_rounded)),
           IconButton(
             tooltip: tr.decreaseFontSize,
             onPressed: _fontScale > 0.8 ? () => setState(() => _fontScale = (_fontScale - 0.1).clamp(0.8, 1.5)) : null,
@@ -200,10 +212,17 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: [
-                    ValueListenableBuilder<int>(
-                      valueListenable: Chords.transpose,
-                      builder: (context, semis, _) {
+                    ListenableBuilder(
+                      listenable: Listenable.merge([Chords.transpose, Chords.easy]),
+                      builder: (context, _) {
+                        final semis = Chords.transpose.value;
                         final capo = (-semis) % 12;
+                        final suggested = Chords.easy.value && _sheet != null
+                            ? suggestCapo([
+                                for (final l in _sheet!.lines)
+                                  for (final (_, n) in l) n,
+                              ])
+                            : 0;
                         return Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -226,8 +245,8 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                                   ),
                                   Text(
                                     semis == 0
-                                        ? 'Original key'
-                                        : 'Transpose ${semis > 0 ? '+$semis' : semis} (Capo $capo)',
+                                        ? tr.chordsOriginalKey
+                                        : '${semis > 0 ? '+$semis' : semis}${capo > 0 ? ' · ${tr.chordsCapo(capo)}' : ''}',
                                     style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
                                   ),
                                   IconButton(
@@ -238,6 +257,19 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                                 ],
                               ),
                             ),
+                            Tooltip(
+                              message: tr.chordsEasyHint,
+                              child: FilterChip(
+                                label: Text(tr.chordsEasy),
+                                selected: Chords.easy.value,
+                                onSelected: (on) => Chords.easy.value = on,
+                              ),
+                            ),
+                            if (suggested > 0 && capo != suggested)
+                              ActionChip(
+                                label: Text(tr.chordsUseCapo(suggested)),
+                                onPressed: () => Chords.transpose.value = -suggested,
+                              ),
                             FilledButton.tonalIcon(
                               onPressed: _toggleAutoScroll,
                               icon: Icon(_autoScroll ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18),
@@ -332,10 +364,23 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
           // Chord sheet body
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : ValueListenableBuilder<int>(
-                    valueListenable: Chords.transpose,
-                    builder: (context, semis, _) => ListView.builder(
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ValueListenableBuilder(
+                          valueListenable: Chords.progress,
+                          builder: (context, progress, _) => CircularProgressIndicator(value: progress),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(tr.chordsAnalyzing),
+                        TextButton(onPressed: Chords.cancel, child: Text(tr.cancel)),
+                      ],
+                    ),
+                  )
+                : ListenableBuilder(
+                    listenable: Listenable.merge([Chords.transpose, Chords.easy]),
+                    builder: (context, _) => ListView.builder(
                       controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(24, 12, 24, 64),
                       itemCount: lines.length,
@@ -360,7 +405,7 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                                       for (final c in placed)
                                         Builder(
                                           builder: (context) {
-                                            final name = semis == 0 ? c.$2 : transposeChord(c.$2, semis);
+                                            final name = Chords.display(c.$2);
                                             return ActionChip(
                                               visualDensity: VisualDensity.compact,
                                               side: BorderSide.none,

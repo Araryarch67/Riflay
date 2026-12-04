@@ -97,6 +97,55 @@ List<int> chordPitchClasses(String name) {
   return [for (final i in intervals) (root + i) % 12];
 }
 
+/// [name] as a plain major or minor triad, for beginners: `Cmaj7` → `C`, `Am7` → `Am`, `G7sus4` → `G`, `D/F#` → `D`,
+/// `Bdim` → `Bm` (it shares the minor third), `Caug` → `C`.
+String simplifyChord(String name) {
+  final m = _chordRootRe.firstMatch(name.split('/').first.trim());
+  if (m == null) return name;
+  final q = m.group(2)!;
+  final minor = q.startsWith('dim') || (q.startsWith('m') && !q.startsWith('maj')) || q.startsWith('-');
+  return '${m.group(1)}${minor ? 'm' : ''}';
+}
+
+const _openShapes = {'C', 'G', 'D', 'A', 'E', 'Am', 'Em', 'Dm'};
+
+/// The capo (0..6) that lets most of [chords]' different triads be played with open shapes; the lowest one on a tie,
+/// and none unless it saves at least two hard shapes (C G Am F stays as it is, not capo 5).
+int suggestCapo(Iterable<String> chords) {
+  final triads = {
+    for (final c in chords)
+      if (c != 'N') simplifyChord(c),
+  };
+  int hard(int capo) => triads.where((c) => !_openShapes.contains(transposeChord(c, -capo))).length;
+  var best = 0;
+  for (var capo = 1; capo <= 6; capo++) {
+    if (hard(capo) < hard(best)) best = capo;
+  }
+  return hard(0) - hard(best) >= 2 ? best : 0;
+}
+
+/// [lines] with their [chords] written in as a ChordPro sheet (`[C]hello [G]world`), one lyric line per row, so
+/// [placeSheetChords] reads it back over the same lines.
+String toChordPro(List<LyricLine> lines, List<List<PlacedChord>> chords) {
+  final out = StringBuffer();
+  for (var i = 0; i < lines.length; i++) {
+    final text = lines[i].text;
+    if (text.trim().isEmpty) continue;
+    final row = StringBuffer();
+    var last = 0;
+    for (final (at, name) in [...?chords.elementAtOrNull(i)]..sort((a, b) => a.$1.compareTo(b.$1))) {
+      final cut = at.clamp(last, text.length);
+      row
+        ..write(text.substring(last, cut))
+        ..write('[$name]');
+      last = cut;
+    }
+    row.write(text.substring(last));
+    out.writeln(row);
+  }
+  return out.toString();
+}
+
 /// Human-readable note names for [name] (e.g. `['A', 'C', 'E']`).
 List<String> chordNoteNames(String name) => [for (final pc in chordPitchClasses(name)) _names[pc]];
 
@@ -218,6 +267,28 @@ List<List<PlacedChord>> placeTimedChords(List<LyricLine> lines, List<TimedChord>
     out.add(placed);
   }
   return out;
+}
+
+/// When each of [chords] over [line] comes in: the start of the word it sits over (the line's word timings), or its
+/// place through the line's time when there are none. The inverse of [placeTimedChords].
+List<Duration> chordTimes(LyricLine line, Duration? nextLineTime, List<PlacedChord> chords) {
+  final text = line.text;
+  final end = line.end ?? nextLineTime ?? line.time + const Duration(seconds: 5);
+  final starts = <(int, Duration)>[];
+  var from = 0;
+  for (final w in line.words) {
+    final found = text.indexOf(w.text.trim(), from);
+    if (found < 0) continue;
+    from = found + w.text.trim().length;
+    starts.add((found, w.start));
+  }
+  return [
+    for (final (at, _) in chords)
+      if (starts.isNotEmpty)
+        starts.lastWhere((s) => s.$1 <= at, orElse: () => (0, line.time)).$2
+      else
+        line.time + (end - line.time) * (text.isEmpty ? 0 : at / text.length),
+  ];
 }
 
 /// Where in [line]'s text the song is at [t] seconds: the start of that word.
