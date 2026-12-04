@@ -192,13 +192,30 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
     if (mounted && _index == index) setState(() => _keepShot(preset.name, shot));
   }
 
-  void _set() {
+  /// Set or Save before any swipe: the picturing may have another look on, but the card in the middle is the look
+  /// from before, so that one is put back first.
+  Future<void> _stopWarming() async {
+    if (!_warming) return;
+    _warmRun++;
+    await _warmStep;
+    _restore();
+    if (!mounted) return;
+    setState(() {
+      _warming = false;
+      _freeze = null;
+    });
+  }
+
+  Future<void> _set() async {
+    await _stopWarming();
     _keep = true;
-    Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop();
   }
 
   /// Saves the look on screen as one of the person's own presets, which then joins the row (and stays on).
   Future<void> _save() async {
+    await _stopWarming();
+    if (!mounted) return;
     final preset = await savePresetFromCurrent(context);
     if (preset == null || !mounted) return;
     final at = _presets.indexWhere((p) => p.name.toLowerCase() == preset.name.toLowerCase());

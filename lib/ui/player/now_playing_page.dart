@@ -309,7 +309,12 @@ class NowPlayingPage extends StatelessWidget {
                                       cover: SizedBox.square(
                                         dimension: size,
                                         child: AudioVisualizer(
-                                          child: Artwork(track: useLogo ? null : track, size: size, radius: radius),
+                                          child: Artwork(
+                                            track: useLogo ? null : track,
+                                            size: size,
+                                            radius: radius,
+                                            keepsGrain: AudioVisualizer.coverKeepsGrain,
+                                          ),
                                         ),
                                       ),
                                     ),

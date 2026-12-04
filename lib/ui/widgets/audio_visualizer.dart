@@ -30,6 +30,10 @@ class AudioVisualizer extends StatelessWidget {
   final bool classicShape;
 
   /// Whether the song playing now shows its music video where the cover was.
+  /// Whether the cover given to it should keep the film grain: cut to a flower (or other non-square shape), a
+  /// grain-free cover's rectangular hole would show as a dark square around it.
+  static bool get coverKeepsGrain => LayoutPrefs.instance.visualizerCoverShape != VisualizerCoverShape.square;
+
   static bool videoShowing(BuildContext context) {
     final c = context.getInheritedWidgetOfExactType<PlayerScope>()?.notifier;
     return c != null && VideoMode.instance.on && VideoMode.instance.videoOf(c.currentTrack) != null;

@@ -939,6 +939,25 @@ void main() {
     await _close(tester, c);
   });
 
+  testWidgets('Set without a swipe keeps the look from before, even while the other cards are being pictured', (
+    tester,
+  ) async {
+    await PlayerPreset.classic.apply(p);
+    final c = await _show(tester, const NowPlayingPage(), const Size(412, 915));
+    final before = jsonEncode(p.toJson());
+    await tester.longPressAt(const Offset(206, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Set').hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.byType(PlayerStylesPage), findsNothing);
+    expect(jsonEncode(p.toJson()), before);
+    // The picturing it cut short waits out its last short delay.
+    await tester.pump(const Duration(seconds: 1));
+    expect(jsonEncode(p.toJson()), before);
+    await _close(tester, c);
+  });
+
   testWidgets('Styles saves the look on screen as one of your own presets, which joins the row', (tester) async {
     await PlayerPreset.classic.apply(p);
     final c = await _show(tester, const NowPlayingPage(), const Size(412, 915));

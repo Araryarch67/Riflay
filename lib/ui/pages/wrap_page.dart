@@ -120,6 +120,9 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
   final Map<int, PageController> _inner = {};
   int _index = 0;
 
+  /// The card a Next is sliding to, until it lands.
+  int? _slidingTo;
+
   int get _chapter => _chapterOf[_index];
   int _cardsIn(int chapter) =>
       (chapter + 1 < _chapterStart.length ? _chapterStart[chapter + 1] : _cards.length) - _chapterStart[chapter];
@@ -461,7 +464,20 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
     const time = Duration(milliseconds: 320);
     final c = _chapterOf[to], j = to - _chapterStart[c];
     if (c == _chapter) {
-      _inner[c]?.animateToPage(j, duration: time, curve: Curves.easeOutCubic);
+      // Counted now, not when the slide is halfway: a second Next meanwhile goes one card further.
+      setState(() => _index = to);
+      _restartStoryTimer();
+      final inner = _inner[c];
+      if (inner != null && inner.hasClients) {
+        _slidingTo = to;
+        inner.animateToPage(j, duration: time, curve: Curves.easeOutCubic).whenComplete(() {
+          if (_slidingTo == to) _slidingTo = null;
+        });
+      } else {
+        // The chapter is still scrolling in, its cards not built yet: they start on this one.
+        inner?.dispose();
+        _inner[c] = PageController(initialPage: j);
+      }
       return;
     }
     final inner = _inner[c];
@@ -487,6 +503,8 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
 
   /// A swipe within chapter [c] landed on its card [j].
   void _cardShown(int c, int j) {
+    // A card passed on the way to the one Next asked for.
+    if (_slidingTo != null) return;
     if (c != _chapter || _chapterStart[c] + j == _index) return;
     setState(() => _index = _chapterStart[c] + j);
     _restartStoryTimer();

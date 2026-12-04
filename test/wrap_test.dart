@@ -424,6 +424,19 @@ void main() {
       expect(find.text('Share this story'), findsOneWidget);
     });
 
+    testWidgets('Next pressed again while the card is still sliding in goes one further', (tester) async {
+      final d = MonthlyWrap.compute(march(), const WrapMonth(2026, 3))!;
+      await pump(tester, MaterialApp(home: WrapStory(data: d, trackFor: (s) => s.toTrack())));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text('You listened for'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text('You played'), findsOneWidget);
+    });
+
     testWidgets('the story\'s top-song card names the song and its plays', (tester) async {
       final d = MonthlyWrap.compute(march(), const WrapMonth(2026, 3))!;
       await pump(

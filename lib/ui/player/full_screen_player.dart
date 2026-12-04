@@ -115,6 +115,7 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                         key: ValueKey(track.id),
                         track: LayoutPrefs.instance.playerCover == PlayerCover.logo ? null : track,
                         radius: 12,
+                        keepsGrain: AudioVisualizer.coverKeepsGrain,
                       ),
                     ),
                   ),

@@ -352,6 +352,7 @@ class _PanelCover extends StatelessWidget {
                       key: ValueKey(track.id),
                       track: LayoutPrefs.instance.playerCover == PlayerCover.logo ? null : track,
                       radius: 8,
+                      keepsGrain: AudioVisualizer.coverKeepsGrain,
                     ),
                   ),
                 ),
