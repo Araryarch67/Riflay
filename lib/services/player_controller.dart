@@ -1164,7 +1164,8 @@ class PlayerController extends ChangeNotifier {
   }
 
   static const _fadeOnPauseKey = 'playback.fadeOnPause.v1';
-  static const _fadeOnPauseMsKey = 'playback.fadeOnPauseMs.v2';
+  // v3: everyone starts again from the 0.5 s default.
+  static const _fadeOnPauseMsKey = 'playback.fadeOnPauseMs.v3';
   static const minFadeOnPauseMs = 200;
   static const maxFadeOnPauseMs = 3000;
   bool _fadeOnPause = true;
