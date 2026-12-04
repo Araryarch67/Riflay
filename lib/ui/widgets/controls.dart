@@ -1175,6 +1175,8 @@ class _MediaCardState extends State<MediaCard> {
                         children: [
                           Positioned.fill(
                             child: AnimatedContainer(
+                              // A new container when the shape flips: a box can't tween into a circle (asserts).
+                              key: ValueKey(widget.circle),
                               duration: LayoutPrefs.dur(const Duration(milliseconds: 280)),
                               curve: expoOut,
                               decoration: BoxDecoration(
