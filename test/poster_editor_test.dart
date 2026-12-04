@@ -838,11 +838,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(ReorderableListView), matching: find.text('Song 0')));
     await tester.pumpAndSettle();
-    expect(
-      drawn(),
-      ['Song 0', 'Song 1', 'Song 2'],
-      reason: 'layers keep their true z-order; only the selection outline draws on top',
-    );
+    expect(drawn(), [
+      'Song 0',
+      'Song 1',
+      'Song 2',
+    ], reason: 'layers keep their true z-order; only the selection outline draws on top');
     expect(outline('Song 0'), Colors.white);
     expect(outline('Song 1').a, 0);
     expect(opacity('Song 0'), 1);
@@ -869,11 +869,23 @@ void main() {
     final old = PosterItem.fromJson(PosterItem(song, at: const Offset(0.5, 0.5)).toJson()..remove('motion'));
     expect(old.motion, PosterMotion.none, reason: 'a poster saved before animations');
 
-    expect(item.motionAt(null), (opacity: 1.0, drop: 0.0, grow: 1.0), reason: 'still when not playing, and saved so');
+    expect(item.motionAt(null), (
+      opacity: 1.0,
+      drop: 0.0,
+      grow: 1.0,
+      turn: 0.0,
+      shine: null,
+    ), reason: 'still when not playing, and saved so');
     expect(item.motionAt(0.2).opacity, 0, reason: 'not in yet, before its delay');
     expect(item.motionAt(0.2).drop, greaterThan(0));
     expect(item.motionAt(1.5).opacity, inExclusiveRange(0, 1));
-    expect(item.motionAt(2.5), (opacity: 1.0, drop: 0.0, grow: 1.0), reason: 'in place once done');
+    expect(item.motionAt(2.5), (
+      opacity: 1.0,
+      drop: 0.0,
+      grow: 1.0,
+      turn: 0.0,
+      shine: null,
+    ), reason: 'in place once done');
 
     final zoom = PosterItem(song, at: Offset.zero)..motion = PosterMotion.zoom;
     expect(zoom.motionAt(0).grow, lessThan(1));
@@ -883,6 +895,10 @@ void main() {
     expect(pulse.motionAt(0.5).grow, greaterThan(1.04));
     expect(pulse.motionAt(1).grow, closeTo(1, 1e-9), reason: 'a beat, back each length');
     expect(pulse.motionAt(5.5).grow, greaterThan(1.04), reason: 'over and over');
+    expect(item.motionAt(1.5).shine, inExclusiveRange(0, 1), reason: 'light runs across as it comes in');
+    final turn = PosterItem(song, at: Offset.zero)..motion = PosterMotion.turn;
+    expect(turn.motionAt(0.1).turn, lessThan(-0.5), reason: 'swung in from near edge-on');
+    expect(turn.motionAt(5).turn, 0, reason: 'facing the eye once done');
   });
 
   testWidgets('a card given Fade plays from Play on the poster, then stands still again', (tester) async {

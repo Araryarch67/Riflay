@@ -5163,6 +5163,12 @@ abstract class AppLocalizations {
   /// **'Pulse'**
   String get posterMotionPulse;
 
+  /// No description provided for @posterMotionTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn'**
+  String get posterMotionTurn;
+
   /// No description provided for @posterMotionLength.
   ///
   /// In en, this message translates to:

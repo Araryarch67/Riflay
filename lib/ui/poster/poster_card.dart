@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import '../../models/track.dart';
 import '../../services/ui_beat.dart';
 import '../theme.dart';
+import '../widgets/card_3d.dart';
 import '../widgets/controls.dart' show AccentBuilder, Artwork;
 
 /// How a poster's song cards look: a light or dark widget, frosted glass (the photo blurred through it), liquid glass
@@ -149,10 +150,7 @@ class _PosterCardState extends State<PosterCard> {
                 Container(
                   height: 4,
                   width: w * v,
-                  decoration: BoxDecoration(
-                    color: ink.withValues(alpha: 0.90),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+                  decoration: BoxDecoration(color: ink.withValues(alpha: 0.90), borderRadius: BorderRadius.circular(2)),
                 ),
                 if (thumb)
                   Positioned(
@@ -396,50 +394,21 @@ class PosterSlab extends StatelessWidget {
   /// How deep the card is, before it is scaled.
   final double thickness;
 
-  static const _layers = 10;
-
   @override
-  Widget build(BuildContext context) {
-    final face = Transform(alignment: Alignment.center, transform: transform, child: child);
-    if (thickness <= 0) return face;
-    final edge = switch (style) {
+  Widget build(BuildContext context) => Slab3D(
+    transform: transform,
+    thickness: thickness,
+    // Glass is a rim only: filled, the layers piled up behind a flat card into a grey sheet.
+    rim: style == PosterCardStyle.glass || style == PosterCardStyle.liquid,
+    edge: switch (style) {
       PosterCardStyle.light => const Color(0xFFAEB3BC),
       PosterCardStyle.dark => const Color(0xFF0B0B0D),
       PosterCardStyle.glass => Colors.white.withValues(alpha: 0.28),
       PosterCardStyle.liquid => Colors.white.withValues(alpha: 0.16),
       PosterCardStyle.cover => const Color(0xB3000000),
-    };
-    final clear = style == PosterCardStyle.glass || style == PosterCardStyle.liquid;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // The farthest first; the card's own face over them.
-        for (var i = _layers; i >= 1; i--)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Transform(
-                alignment: Alignment.center,
-                transform: transform * Matrix4.translationValues(0, 0, thickness * i / _layers),
-                child: DecoratedBox(
-                  // The edge darker towards the back. Glass is a rim only: filled, the layers piled up behind a flat
-                  // card into a grey sheet and nothing was seen through it.
-                  decoration: clear
-                      ? BoxDecoration(
-                          border: Border.all(color: edge, width: 1.5),
-                          borderRadius: BorderRadius.circular(30),
-                        )
-                      : BoxDecoration(
-                          color: Color.lerp(edge, Colors.black, i / _layers * 0.35),
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                ),
-              ),
-            ),
-          ),
-        face,
-      ],
-    );
-  }
+    },
+    child: child,
+  );
 }
 
 /// The photo behind [child] enlarged by [scale] about [child]'s middle and blurred by [blur]: a lens. Worked out where it
@@ -606,10 +575,7 @@ class _LiveEqBars extends StatelessWidget {
             Container(
               width: 3.5,
               height: 4 + (11 * (0.5 + 0.5 * math.sin(phase * (4.2 + i * 1.1) + i * 1.7))),
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(2),
-              ),
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
             ),
         ],
       ),

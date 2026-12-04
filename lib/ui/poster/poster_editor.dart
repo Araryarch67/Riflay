@@ -22,6 +22,7 @@ import '../../services/subject_cutout.dart';
 import '../card_export.dart';
 import '../player_scope.dart';
 import '../widgets/app_logo.dart';
+import '../widgets/card_3d.dart';
 import '../widgets/controls.dart' show Artwork;
 import '../widgets/faded_cover.dart';
 import 'photo_grade.dart';
@@ -129,8 +130,9 @@ class _PosterSongPickerState extends State<_PosterSongPicker> {
   }
 }
 
-/// How a card moves when the poster plays: comes in faded, slid up or zoomed, or beats over and over.
-enum PosterMotion { none, fade, slide, zoom, pulse }
+/// How a card moves when the poster plays: comes in faded, slid up, zoomed or swung round in 3D, or beats over and
+/// over.
+enum PosterMotion { none, fade, slide, zoom, pulse, turn }
 
 /// One song card on the poster: where its centre is (0–1 of the poster), its size, how it is turned in space
 /// (radians: [pitch] about the across axis, [yaw] about the up axis, [tilt] in the poster's plane), how far along
@@ -183,23 +185,30 @@ class PosterItem {
         ..motionDelay = motionDelay;
 
   /// Its [motion] [t] seconds into playing (null: still, as edited and saved): how see-through (0–1), how far moved
-  /// down (part of the poster's height) and how much bigger.
-  ({double opacity, double drop, double grow}) motionAt(double? t) {
-    const still = (opacity: 1.0, drop: 0.0, grow: 1.0);
+  /// down (part of the poster's height), how much bigger, how much more turned about its up axis (radians), and where
+  /// a streak of light is across it (0–1 from left to right; null: none).
+  ({double opacity, double drop, double grow, double turn, double? shine}) motionAt(double? t) {
+    const still = (opacity: 1.0, drop: 0.0, grow: 1.0, turn: 0.0, shine: null);
     if (t == null || motion == PosterMotion.none) return still;
     final run = (t - motionDelay) / motionLength;
     final p = Curves.easeOutCubic.transform(run.clamp(0.0, 1.0));
+    // Light runs across the card as it comes in, and on each beat of a pulse.
+    final shine = run <= 0 || (run >= 1 && motion != PosterMotion.pulse) ? null : run % 1;
     return switch (motion) {
       PosterMotion.none => still,
-      PosterMotion.fade => (opacity: p, drop: 0.0, grow: 1.0),
-      PosterMotion.slide => (opacity: p, drop: (1 - p) * 0.06, grow: 1.0),
-      PosterMotion.zoom => (opacity: p, drop: 0.0, grow: 0.8 + 0.2 * p),
+      PosterMotion.fade => (opacity: p, drop: 0.0, grow: 1.0, turn: 0.0, shine: shine),
+      PosterMotion.slide => (opacity: p, drop: (1 - p) * 0.06, grow: 1.0, turn: 0.0, shine: shine),
+      PosterMotion.zoom => (opacity: p, drop: 0.0, grow: 0.8 + 0.2 * p, turn: 0.0, shine: shine),
       // Over and over, a soft beat each [motionLength]; still before its delay.
       PosterMotion.pulse => (
         opacity: 1.0,
         drop: 0.0,
         grow: run < 0 ? 1.0 : 1 + 0.025 * (1 - math.cos(2 * math.pi * run)),
+        turn: 0.0,
+        shine: shine,
       ),
+      // Swung in from edge-on, its thickness showing as it turns to face the eye.
+      PosterMotion.turn => (opacity: (p * 3).clamp(0.0, 1.0), drop: 0.0, grow: 1.0, turn: (p - 1) * 1.2, shine: shine),
     };
   }
 
@@ -243,11 +252,11 @@ class PosterItem {
       ..motionDelay = n('motionDelay', 0);
   }
 
-  /// The card as drawn: seen in perspective, turned about its three axes, then sized.
-  Matrix4 transform(double unit) => Matrix4.identity()
+  /// The card as drawn: seen in perspective, turned about its three axes ([turn] more about the up one), then sized.
+  Matrix4 transform(double unit, {double turn = 0}) => Matrix4.identity()
     ..setEntry(3, 2, 0.0022)
     ..rotateX(pitch)
-    ..rotateY(yaw)
+    ..rotateY(yaw + turn)
     ..rotateZ(tilt)
     ..scaleByDouble(scale * unit, scale * unit, 1, 1);
 }
@@ -1119,11 +1128,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                                       : scheme.surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: Icon(
-                                  icon,
-                                  size: 20,
-                                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                                ),
+                                child: Icon(icon, size: 20, color: selected ? scheme.primary : scheme.onSurfaceVariant),
                               ),
                               const Spacer(),
                               if (selected)
@@ -1159,8 +1164,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: text.bodySmall?.copyWith(
-                              color: (selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant)
-                                  .withValues(alpha: 0.85),
+                              color: (selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant).withValues(
+                                alpha: 0.85,
+                              ),
                             ),
                           ),
                         ],
@@ -1252,7 +1258,10 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                                   style: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
                                 ),
                               ),
-                              Text(tr.posterAdjust, style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700)),
+                              Text(
+                                tr.posterAdjust,
+                                style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
+                              ),
                             ],
                           ),
                         ),
@@ -1345,9 +1354,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 ),
                 label: Text(tr.posterLive),
                 selectedColor: scheme.primaryContainer,
-                side: BorderSide(
-                  color: _livePoster ? scheme.primary.withValues(alpha: 0.45) : scheme.outlineVariant,
-                ),
+                side: BorderSide(color: _livePoster ? scheme.primary.withValues(alpha: 0.45) : scheme.outlineVariant),
                 shape: const StadiumBorder(),
                 onSelected: _makingGif ? null : (v) => setState(() => _livePoster = v),
               ),
@@ -1369,10 +1376,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               child: FilledButton.icon(
                 onPressed: _items.isEmpty || _makingGif ? null : _openExportSheet,
                 icon: _makingGif
-                    ? const SizedBox.square(
-                        dimension: 15,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const SizedBox.square(dimension: 15, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.ios_share_rounded, size: 17),
                 label: Text(tr.export),
                 style: FilledButton.styleFrom(
@@ -1389,118 +1393,121 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               // A wide window gets a picture editor's layout: the steps down the side, the poster as big as it can be,
               // and the settings in a panel at full height; a phone, the poster over its panel and the steps' tabs.
               child: LayoutBuilder(
-            builder: (context, box) {
-              final wide = _wide = box.maxWidth >= 840;
-              final panel = AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                // At the top, not floating in the middle of a tall side panel.
-                layoutBuilder: (current, previous) =>
-                    Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-                child: card != null
-                    ? _cardControls(card)
-                    : decoration != null
-                    ? _decorationControls(decoration)
-                    : _stepPanel(),
-              );
-              return Column(
-                children: [
-                  if (_draft != null)
-                    MaterialBanner(
-                      leading: const Icon(Icons.restore_rounded),
-                      content: Text(tr.posterResume),
-                      actions: [
-                        TextButton(onPressed: () => _answerDraft(resume: false), child: Text(tr.posterStartNew)),
-                        FilledButton(onPressed: () => _answerDraft(resume: true), child: Text(tr.posterContinue)),
-                      ],
-                    ),
-                  if (wide)
-                    Expanded(
-                      // Separate panels floating on the page, a gap between each, as an editor's are.
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 12,
-                          children: [
-                            Material(
-                              color: scheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(10),
-                              clipBehavior: Clip.antiAlias,
-                              child: _stepRail(),
-                            ),
-                            Expanded(child: _posterArea(scheme)),
-                            // A Material, not a coloured box: the list tiles in it draw their ink on it.
-                            Material(
-                              color: scheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(10),
-                              clipBehavior: Clip.antiAlias,
-                              // A quieter, denser kit for the side panel, as an editor's panels are.
-                              child: Theme(
-                                data: Theme.of(context).copyWith(
-                                  visualDensity: VisualDensity.compact,
-                                  chipTheme: ChipThemeData(
-                                    labelStyle: Theme.of(context).textTheme.labelMedium,
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                                    side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
-                                    shape: const StadiumBorder(),
-                                    showCheckmark: false,
-                                  ),
-                                  iconButtonTheme: IconButtonThemeData(
-                                    style: IconButton.styleFrom(iconSize: 20, foregroundColor: scheme.onSurfaceVariant),
-                                  ),
-                                ),
-                                child: Container(
-                                  width: 380,
-                                  padding: const EdgeInsets.only(top: 20),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (card == null)
-                                        Padding(
-                                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                                          child: Text(
-                                            switch (_step) {
-                                              _Step.photo => tr.posterPhoto,
-                                              _Step.songs => tr.posterSongs,
-                                              _Step.sound => 'Backsound',
-                                              _Step.layout => tr.posterLayout,
-                                              _Step.decor => tr.posterDecor,
-                                              _Step.layers => tr.posterLayers,
-                                              _Step.canvas => tr.posterCanvas,
-                                            },
-                                            style: Theme.of(context).textTheme.titleMedium
-                                                ?.copyWith(fontWeight: FontWeight.w600),
-                                          ),
-                                        ),
-                                      Expanded(child: panel),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
+                builder: (context, box) {
+                  final wide = _wide = box.maxWidth >= 840;
+                  final panel = AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    // At the top, not floating in the middle of a tall side panel.
+                    layoutBuilder: (current, previous) =>
+                        Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                    child: card != null
+                        ? _cardControls(card)
+                        : decoration != null
+                        ? _decorationControls(decoration)
+                        : _stepPanel(),
+                  );
+                  return Column(
+                    children: [
+                      if (_draft != null)
+                        MaterialBanner(
+                          leading: const Icon(Icons.restore_rounded),
+                          content: Text(tr.posterResume),
+                          actions: [
+                            TextButton(onPressed: () => _answerDraft(resume: false), child: Text(tr.posterStartNew)),
+                            FilledButton(onPressed: () => _answerDraft(resume: true), child: Text(tr.posterContinue)),
                           ],
                         ),
-                      ),
-                    )
-                  else ...[
-                    Expanded(child: _posterArea(scheme)),
-                    // A sheet of its own under the poster, at a steady height: the poster doesn't jump as panels change.
-                    Material(
-                      color: scheme.surfaceContainerLow,
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                      clipBehavior: Clip.antiAlias,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 14),
-                        child: SizedBox(height: 248, child: panel),
-                      ),
-                    ),
-                    if (card == null && decoration == null) _stepTabs(),
-                  ],
-                ],
-              );
-            },
-          ),
-        ),
+                      if (wide)
+                        Expanded(
+                          // Separate panels floating on the page, a gap between each, as an editor's are.
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 12,
+                              children: [
+                                Material(
+                                  color: scheme.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(10),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: _stepRail(),
+                                ),
+                                Expanded(child: _posterArea(scheme)),
+                                // A Material, not a coloured box: the list tiles in it draw their ink on it.
+                                Material(
+                                  color: scheme.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(10),
+                                  clipBehavior: Clip.antiAlias,
+                                  // A quieter, denser kit for the side panel, as an editor's panels are.
+                                  child: Theme(
+                                    data: Theme.of(context).copyWith(
+                                      visualDensity: VisualDensity.compact,
+                                      chipTheme: ChipThemeData(
+                                        labelStyle: Theme.of(context).textTheme.labelMedium,
+                                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                                        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+                                        shape: const StadiumBorder(),
+                                        showCheckmark: false,
+                                      ),
+                                      iconButtonTheme: IconButtonThemeData(
+                                        style: IconButton.styleFrom(
+                                          iconSize: 20,
+                                          foregroundColor: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Container(
+                                      width: 380,
+                                      padding: const EdgeInsets.only(top: 20),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          if (card == null)
+                                            Padding(
+                                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                                              child: Text(
+                                                switch (_step) {
+                                                  _Step.photo => tr.posterPhoto,
+                                                  _Step.songs => tr.posterSongs,
+                                                  _Step.sound => 'Backsound',
+                                                  _Step.layout => tr.posterLayout,
+                                                  _Step.decor => tr.posterDecor,
+                                                  _Step.layers => tr.posterLayers,
+                                                  _Step.canvas => tr.posterCanvas,
+                                                },
+                                                style: Theme.of(context).textTheme.titleMedium
+                                                    ?.copyWith(fontWeight: FontWeight.w600),
+                                              ),
+                                            ),
+                                          Expanded(child: panel),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else ...[
+                        Expanded(child: _posterArea(scheme)),
+                        // A sheet of its own under the poster, at a steady height: the poster doesn't jump as panels change.
+                        Material(
+                          color: scheme.surfaceContainerLow,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                          clipBehavior: Clip.antiAlias,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 14),
+                            child: SizedBox(height: 248, child: panel),
+                          ),
+                        ),
+                        if (card == null && decoration == null) _stepTabs(),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ),
             if (_makingGif)
               Positioned.fill(
                 child: ColoredBox(
@@ -1585,10 +1592,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 listenable: _view,
                 builder: (context, child) => Transform(transform: _view.value, child: child),
                 child: Center(
-                  child: AspectRatio(
-                    aspectRatio: _shape.ratio,
-                    child: _canvas(scheme),
-                  ),
+                  child: AspectRatio(aspectRatio: _shape.ratio, child: _canvas(scheme)),
                 ),
               ),
             if (_live != null) Positioned(left: 0, right: 0, bottom: 16, child: Center(child: _liveLabel(_live!))),
@@ -2097,52 +2101,71 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
             listenable: _play,
             builder: (context, child) {
               final m = item.motionAt(_playAt);
+              // Reduced motion: no swing and no light; it still fades, slides and grows in.
+              final moves = LayoutPrefs.moves && !MediaQuery.disableAnimationsOf(context);
+              final shine = moves ? m.shine : null;
               return Transform.translate(
                 offset: Offset(0, m.drop * size.height),
                 child: Transform.scale(
                   scale: m.grow,
-                  child: Opacity(opacity: m.opacity, child: child),
+                  child: Opacity(
+                    opacity: m.opacity,
+                    child: AnimatedOpacity(
+                      opacity: item.opacity * (dimmed ? 0.6 : 1),
+                      duration: _pickFade,
+                      child: PosterSlab(
+                        style: item.style,
+                        thickness: item.depth,
+                        transform: item.transform(unit, turn: moves ? m.turn : 0),
+                        child: shine == null
+                            ? child!
+                            : Stack(
+                                children: [
+                                  child!,
+                                  Positioned.fill(
+                                    child: CardGlare(
+                                      radius: 32,
+                                      light: Offset(shine * 2 - 1, -0.6),
+                                      band: -2.2 + 4.4 * shine,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
                 ),
               );
             },
-            child: AnimatedOpacity(
-              opacity: item.opacity * (dimmed ? 0.6 : 1),
-              duration: _pickFade,
-              child: PosterSlab(
-                style: item.style,
-                thickness: item.depth,
-                transform: item.transform(unit),
-                child: Listener(
-                  onPointerDown: (e) => _touched(item, e.position),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _selected = item),
-                    onScaleStart: (d) => _dragStart(item, d.focalPoint),
-                    onScaleUpdate: (d) => _dragUpdate(item, d, size),
-                    onScaleEnd: (_) => _dragEnd(),
-                    // A thin, firm white outline (2 points on screen whatever the card's size), faded in and out.
-                    child: AnimatedContainer(
-                      duration: _pickFade,
-                      curve: Curves.easeOut,
-                      foregroundDecoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(32),
-                        border: Border.all(
-                          color: selected ? Colors.white : Colors.white.withValues(alpha: 0),
-                          width: 2 / (item.scale * unit),
-                        ),
-                      ),
-                      // A hand over what can be dragged, closed while dragging.
-                      child: MouseRegion(
-                        cursor: _dragging && selected ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-                        child: PosterCard(
-                          key: _keyFor(item),
-                          track: item.track,
-                          progress: item.progress,
-                          style: item.style,
-                          live: _livePoster,
-                          livePhase: _liveCapturePhase,
-                        ),
-                      ),
+            child: Listener(
+              onPointerDown: (e) => _touched(item, e.position),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _selected = item),
+                onScaleStart: (d) => _dragStart(item, d.focalPoint),
+                onScaleUpdate: (d) => _dragUpdate(item, d, size),
+                onScaleEnd: (_) => _dragEnd(),
+                // A thin, firm white outline (2 points on screen whatever the card's size), faded in and out.
+                child: AnimatedContainer(
+                  duration: _pickFade,
+                  curve: Curves.easeOut,
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(
+                      color: selected ? Colors.white : Colors.white.withValues(alpha: 0),
+                      width: 2 / (item.scale * unit),
+                    ),
+                  ),
+                  // A hand over what can be dragged, closed while dragging.
+                  child: MouseRegion(
+                    cursor: _dragging && selected ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
+                    child: PosterCard(
+                      key: _keyFor(item),
+                      track: item.track,
+                      progress: item.progress,
+                      style: item.style,
+                      live: _livePoster,
+                      livePhase: _liveCapturePhase,
                     ),
                   ),
                 ),
@@ -2386,11 +2409,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        icon,
-                        size: 19,
-                        color: active ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
-                      ),
+                      Icon(icon, size: 19, color: active ? scheme.onSecondaryContainer : scheme.onSurfaceVariant),
                       const SizedBox(width: 6),
                       Text(
                         label,
@@ -3154,6 +3173,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                     PosterMotion.slide => tr.posterMotionSlide,
                     PosterMotion.zoom => tr.posterMotionZoom,
                     PosterMotion.pulse => tr.posterMotionPulse,
+                    PosterMotion.turn => tr.posterMotionTurn,
                   }),
                   selected: item.motion == m,
                   // Played as soon as picked, as PixelLab shows a look at once: seen before anything else is asked.
