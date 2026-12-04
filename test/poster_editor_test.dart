@@ -303,6 +303,48 @@ void main() {
     expect(chip('RMBG').selected, isFalse);
   });
 
+  testWidgets('an HD model shows its size, is asked for before it is downloaded, and Cancel picks nothing', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = PlayerController();
+    addTearDown(() async => tester.runAsync(() async => c.dispose()));
+    final song = Track(id: 'a', uri: Uri.file('/music/a.flac'), title: 'About You', artist: 'The 1975');
+    await tester.pumpWidget(
+      PlayerScope(
+        controller: c,
+        child: MaterialApp(home: PosterEditor(songs: [song])),
+      ),
+    );
+    await tester.pump();
+    ChoiceChip chip(String name) => tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, name));
+    expect(chip('Fast · 5 MB').selected, isFalse);
+    expect(chip('Best · 64 MB').selected, isFalse);
+    expect(
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(of: find.text('Make HD'), matching: find.bySubtype<ButtonStyleButton>()),
+          )
+          .onPressed,
+      isNull,
+      reason: 'no photo and no model yet',
+    );
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Best · 64 MB'));
+    await tester.pumpAndSettle();
+    expect(find.text('Download Best?'), findsOneWidget);
+    expect(find.textContaining('64 MB'), findsWidgets);
+    expect(find.text('Download'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Download Best?'), findsNothing);
+    expect(chip('Best · 64 MB').selected, isFalse);
+    expect(chip('Fast · 5 MB').selected, isFalse);
+  });
+
   testWidgets('liquid glass cards draw over a photo, flat and turned, without a filled body behind them', (
     tester,
   ) async {

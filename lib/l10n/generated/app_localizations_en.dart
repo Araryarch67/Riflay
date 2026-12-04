@@ -2710,6 +2710,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posterModelFailed => 'Couldn\'t download the model. Try again.';
 
   @override
+  String get posterHd => 'HD photo';
+
+  @override
+  String get posterHdFast => 'Fast';
+
+  @override
+  String get posterHdBest => 'Best';
+
+  @override
+  String posterHdModel(String name, int size) {
+    return '$name · $size MB';
+  }
+
+  @override
+  String get posterHdHint =>
+      'Makes the photo four times larger and sharper, on this device. Pick a model to download it once.';
+
+  @override
+  String get posterHdFastHint => 'Real-ESRGAN general: quick, natural detail.';
+
+  @override
+  String get posterHdBestHint => 'Real-ESRGAN x4plus: the sharpest detail, slower.';
+
+  @override
+  String get posterMakeHd => 'Make HD';
+
+  @override
+  String get posterHdWorking => 'Making the photo HD…';
+
+  @override
+  String get posterHdDelete => 'Delete the downloaded model';
+
+  @override
+  String get posterHdFailed => 'Couldn\'t make the photo HD.';
+
+  @override
   String posterPickAtLeast(int count) {
     return 'Pick at least $count songs';
   }
