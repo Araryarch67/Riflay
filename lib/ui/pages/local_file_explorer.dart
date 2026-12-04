@@ -233,6 +233,8 @@ class LocalFileExplorerSliver extends StatefulWidget {
 class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
   String? _currentPath;
   bool _flatAllFiles = false;
+  LocalExplorerTree? _tree;
+  Object? _treeKey;
 
   @override
   Widget build(BuildContext context) {
@@ -240,7 +242,14 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
     final shell = ShellScope.of(context);
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final tree = LocalExplorerTree.build(c.library, FolderWatch.instance.folders);
+    // Built once per library and folder list: a big library took 100 ms, and this builds again on every change.
+    // The library list is a new one whenever it changes.
+    final key = (c.library, FolderWatch.instance.folders.join('\u0000'));
+    if (key != _treeKey) {
+      _treeKey = key;
+      _tree = LocalExplorerTree.build(c.library, FolderWatch.instance.folders);
+    }
+    final tree = _tree!;
 
     // If the open folder disappeared after a rescan, fall back to root.
     if (_currentPath != null && !tree.byPath.containsKey(_currentPath)) {
