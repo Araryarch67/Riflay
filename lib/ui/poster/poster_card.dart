@@ -9,10 +9,18 @@ import '../../services/ui_beat.dart';
 import '../theme.dart';
 import '../widgets/card_3d.dart';
 import '../widgets/controls.dart' show AccentBuilder, Artwork;
+import '../widgets/flower_cover.dart' show FlowerBorder;
+import '../widgets/wavy_seek_track.dart';
 
 /// How a poster's song cards look: a light or dark widget, frosted glass (the photo blurred through it), liquid glass
 /// (clear, the photo bent by its thick edge, light caught on its rim), or the cover's own colour.
 enum PosterCardStyle { light, dark, glass, liquid, cover }
+
+/// The shape behind a song card's play button.
+enum PosterPlayShape { circle, flower, square }
+
+/// How a song card's progress bar is drawn: a straight line or the player's wave.
+enum PosterBarStyle { straight, wavy }
 
 /// A song as a phone's "now playing" widget, drawn for a poster: the cover, the song, a progress bar at [progress]
 /// (0–1) with its times, the transport and a volume bar. When [live] is true, it gently floats with subtle 3D motion,
@@ -23,6 +31,8 @@ class PosterCard extends StatefulWidget {
     required this.track,
     this.progress = 0.4,
     this.style = PosterCardStyle.light,
+    this.playShape = PosterPlayShape.circle,
+    this.bar = PosterBarStyle.straight,
     this.live = false,
     this.livePhase,
   });
@@ -30,6 +40,8 @@ class PosterCard extends StatefulWidget {
   final Track track;
   final double progress;
   final PosterCardStyle style;
+  final PosterPlayShape playShape;
+  final PosterBarStyle bar;
   final bool live;
 
   /// Optional fixed phase (radians) used while capturing seamless Live Poster GIF frames.
@@ -172,6 +184,24 @@ class _PosterCardState extends State<PosterCard> {
       );
     }
 
+    // The player's own wave, still: a disabled slider, so it draws in the card's ink and takes no input.
+    Widget wavyBar(double value) => SizedBox(
+      height: 14,
+      child: SliderTheme(
+        data: SliderTheme.of(context).copyWith(
+          trackHeight: 4,
+          trackShape: const WavySeekTrack(),
+          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5, disabledThumbRadius: 5, elevation: 0),
+          overlayShape: SliderComponentShape.noOverlay,
+          disabledActiveTrackColor: ink.withValues(alpha: 0.90),
+          disabledInactiveTrackColor: ink.withValues(alpha: light ? 0.14 : 0.20),
+          disabledThumbColor: ink,
+          padding: EdgeInsets.zero,
+        ),
+        child: Slider(value: value.clamp(0.0, 1.0), onChanged: null),
+      ),
+    );
+
     final borderColor = switch (style) {
       PosterCardStyle.light => Colors.white.withValues(alpha: 0.78),
       PosterCardStyle.dark => Colors.white.withValues(alpha: 0.14),
@@ -201,7 +231,7 @@ class _PosterCardState extends State<PosterCard> {
           PosterCardStyle.liquid => LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.white.withValues(alpha: 0.10), Colors.black.withValues(alpha: 0.36)],
+            colors: [Colors.white.withValues(alpha: 0.12), Colors.black.withValues(alpha: 0.22)],
           ),
           PosterCardStyle.glass => LinearGradient(
             begin: Alignment.topLeft,
@@ -279,7 +309,7 @@ class _PosterCardState extends State<PosterCard> {
             ],
           ),
           const SizedBox(height: 12),
-          progressBar(liveProgress, thumb: true),
+          if (widget.bar == PosterBarStyle.wavy) wavyBar(liveProgress) else progressBar(liveProgress, thumb: true),
           const SizedBox(height: 3),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -311,9 +341,13 @@ class _PosterCardState extends State<PosterCard> {
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: ink.withValues(alpha: light ? 0.10 : 0.16),
-                  shape: BoxShape.circle,
+                  shape: switch (widget.playShape) {
+                    PosterPlayShape.circle => const CircleBorder(),
+                    PosterPlayShape.flower => const FlowerBorder(),
+                    PosterPlayShape.square => RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  },
                 ),
                 child: Icon(Icons.pause_rounded, size: 26, color: ink),
               ),
@@ -347,14 +381,14 @@ class _PosterCardState extends State<PosterCard> {
         child: ClipRRect(
           borderRadius: corners,
           child: _Lens(
-            scale: 1.03,
-            blur: 7,
+            scale: 1.05,
+            blur: 3.5,
             child: Stack(
               children: [
                 Positioned.fill(
                   child: ClipPath(
-                    clipper: _Ring(9, corners.topLeft.x),
-                    child: const _Lens(scale: 1.14, blur: 0.8, child: SizedBox.expand()),
+                    clipper: _Ring(15, corners.topLeft.x),
+                    child: const _Lens(scale: 1.24, blur: 0.6, child: SizedBox.expand()),
                   ),
                 ),
                 body,
@@ -503,10 +537,48 @@ class _Rim extends CustomPainter {
       Paint()
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
-          end: const Alignment(0, -0.4),
-          colors: [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0)],
+          end: const Alignment(0, -0.2),
+          colors: [Colors.white.withValues(alpha: 0.24), Colors.white.withValues(alpha: 0)],
         ).createShader(rect),
     );
+    // Reflections on its face: a soft glint of light at the top left and a faint streak across it, as a window
+    // shows on a drop of water.
+    canvas.save();
+    canvas.clipRRect(rrect);
+    canvas.drawOval(
+      Rect.fromLTWH(-size.width * 0.15, -size.height * 0.12, size.width * 0.75, size.height * 0.32),
+      Paint()
+        ..shader = RadialGradient(
+          colors: [Colors.white.withValues(alpha: 0.30), Colors.white.withValues(alpha: 0)],
+        ).createShader(Rect.fromLTWH(-size.width * 0.15, -size.height * 0.12, size.width * 0.75, size.height * 0.32)),
+    );
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: 0.13),
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: 0.07),
+            Colors.white.withValues(alpha: 0),
+          ],
+          stops: const [0.30, 0.38, 0.46, 0.52, 0.58],
+        ).createShader(rect),
+    );
+    // Light gathered through the glass onto its foot, as a lens focuses it.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: const Alignment(0, 0.55),
+          colors: [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0)],
+        ).createShader(rect),
+    );
+    canvas.restore();
     // Shade just inside the edge, deepest at the foot: the glass has thickness.
     canvas.drawRRect(
       rrect.deflate(6),
@@ -525,15 +597,15 @@ class _Rim extends CustomPainter {
       rrect.deflate(3.25),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
+        ..strokeWidth = 2
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Colors.white.withValues(alpha: 0.95),
-            Colors.white.withValues(alpha: 0.25),
-            Colors.white.withValues(alpha: 0.1),
-            Colors.white.withValues(alpha: 0.55),
+            Colors.white,
+            Colors.white.withValues(alpha: 0.35),
+            Colors.white.withValues(alpha: 0.12),
+            Colors.white.withValues(alpha: 0.75),
           ],
           stops: const [0, 0.3, 0.65, 1],
         ).createShader(rect),
@@ -547,7 +619,7 @@ class _Rim extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.center,
-          colors: [Colors.white.withValues(alpha: 0.35), Colors.white.withValues(alpha: 0)],
+          colors: [Colors.white.withValues(alpha: 0.5), Colors.white.withValues(alpha: 0)],
         ).createShader(rect),
     );
   }

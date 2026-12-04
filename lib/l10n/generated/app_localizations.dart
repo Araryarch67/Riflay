@@ -4611,6 +4611,12 @@ abstract class AppLocalizations {
   /// **'Cover colour'**
   String get posterCoverColour;
 
+  /// No description provided for @posterProgressBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress bar'**
+  String get posterProgressBar;
+
   /// No description provided for @posterSize.
   ///
   /// In en, this message translates to:
@@ -5258,6 +5264,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The Riflay mark at the foot of the poster'**
   String get posterWatermarkHint;
+
+  /// No description provided for @posterGrainHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A fine film grain over the whole poster, kept in the saved picture'**
+  String get posterGrainHint;
 
   /// No description provided for @posterLock.
   ///

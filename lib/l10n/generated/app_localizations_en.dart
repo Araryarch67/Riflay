@@ -2461,6 +2461,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posterCoverColour => 'Cover colour';
 
   @override
+  String get posterProgressBar => 'Progress bar';
+
+  @override
   String get posterSize => 'Size';
 
   @override
@@ -2808,6 +2811,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get posterWatermarkHint => 'The Riflay mark at the foot of the poster';
+
+  @override
+  String get posterGrainHint => 'A fine film grain over the whole poster, kept in the saved picture';
 
   @override
   String get posterLock => 'Lock';

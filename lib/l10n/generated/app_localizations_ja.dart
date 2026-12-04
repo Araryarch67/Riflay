@@ -2407,6 +2407,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get posterCoverColour => 'カバーの色';
 
   @override
+  String get posterProgressBar => 'プログレスバー';
+
+  @override
   String get posterSize => 'サイズ';
 
   @override
@@ -2748,6 +2751,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get posterWatermarkHint => 'ポスター下部の Riflay マーク';
+
+  @override
+  String get posterGrainHint => 'ポスター全体に細かいフィルムグレインを重ね、保存する画像にも残します';
 
   @override
   String get posterLock => 'ロック';

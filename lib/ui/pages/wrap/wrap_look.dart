@@ -431,7 +431,7 @@ class WrapBackdrop extends CustomPainter {
         _aurora(canvas, size, seed, e, drift);
     }
     // One grain over every look, so all of them share the same film.
-    _filmGrain(canvas, size, seed);
+    filmGrain(canvas, size, seed);
   }
 
   /// Blurred bands of light coming in from the top and bottom edges, the middle left dark for the words. [seed]
@@ -492,7 +492,7 @@ class WrapBackdrop extends CustomPainter {
   }
 
   /// Film grain over the whole card, the same for a card each time it is drawn.
-  static void _filmGrain(Canvas canvas, Size size, int seed) {
+  static void filmGrain(Canvas canvas, Size size, int seed) {
     final rnd = math.Random(seed * 7919 + 13);
     final n = (size.width * size.height / 60).round();
     final light = <Offset>[], dark = <Offset>[];

@@ -15,6 +15,7 @@ import 'package:riflay/ui/poster/poster_editor.dart';
 import 'package:riflay/ui/poster/poster_presets.dart';
 
 void main() {
+  _posterClipAndGrainTests();
   test('every preset places each card, inside the poster; scatter: one big in the middle, more get smaller', () {
     final one = PosterPreset.scatter.layout(1);
     expect(one.single.at, const Offset(0.5, 0.5));
@@ -960,7 +961,12 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Play'), findsNothing, reason: 'nothing to play yet');
     await tester.tap(find.byType(PosterCard));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Fade'));
+    // The side panel is a lazy list: the Animation section is built only once scrolled to.
+    await tester.scrollUntilVisible(
+      find.widgetWithText(ChoiceChip, 'Fade'),
+      200,
+      scrollable: find.ancestor(of: find.widgetWithText(ChoiceChip, 'Dark').first, matching: find.byType(Scrollable)).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Fade'));
     await tester.pumpAndSettle();
@@ -987,4 +993,69 @@ Future<void> _step(WidgetTester tester, String label) async {
   await tester.ensureVisible(find.text(label));
   await tester.pumpAndSettle();
   await tester.tap(find.text(label));
+}
+
+void _posterClipAndGrainTests() {
+  Future<void> open(WidgetTester tester, Track song) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final c = PlayerController();
+    addTearDown(() async => tester.runAsync(() async => c.dispose()));
+    await tester.pumpWidget(
+      PlayerScope(
+        controller: c,
+        child: MaterialApp(home: PosterEditor(songs: [song])),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('the audio clip is picked by both ends, 3 to 30 seconds long, with a Preview', (tester) async {
+    final song = Track(
+      id: 'a',
+      uri: Uri.file('/music/a.flac'),
+      title: 'About You',
+      artist: 'The 1975',
+      duration: const Duration(minutes: 3),
+    );
+    await open(tester, song);
+    await _step(tester, 'Audio');
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('posterClipPreview')),
+      80,
+      scrollable: find.ancestor(of: find.text('Durasi MP4'), matching: find.byType(Scrollable)).first,
+    );
+    expect(find.byKey(const ValueKey('posterClipPreview')), findsOneWidget);
+    RangeSlider range() => tester.widget<RangeSlider>(find.byType(RangeSlider));
+
+    range().onChanged!(const RangeValues(10, 22));
+    await tester.pump();
+    expect(find.text('0:10 → 0:22'), findsOneWidget);
+
+    range().onChanged!(const RangeValues(10, 90));
+    await tester.pump();
+    expect(find.text('0:10 → 0:40'), findsOneWidget, reason: 'held to 30 seconds');
+
+    range().onChanged!(const RangeValues(39, 40));
+    await tester.pump();
+    expect(find.text('0:37 → 0:40'), findsOneWidget, reason: 'the start held back to keep 3 seconds');
+  });
+
+  testWidgets('the poster can have its own film grain, off at first', (tester) async {
+    await open(tester, Track(id: 'a', uri: Uri.file('/music/a.flac'), title: 'About You', artist: 'The 1975'));
+    bool grained() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .any((p) => p.painter.runtimeType.toString() == '_PosterGrain');
+    expect(grained(), isFalse);
+
+    await _step(tester, 'Canvas');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('posterGrain')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('posterGrain')));
+    await tester.pumpAndSettle();
+    expect(grained(), isTrue);
+  });
 }

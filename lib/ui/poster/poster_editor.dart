@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -26,6 +27,8 @@ import '../widgets/app_logo.dart';
 import '../widgets/card_3d.dart';
 import '../widgets/controls.dart' show Artwork;
 import '../widgets/faded_cover.dart';
+import '../pages/wrap/wrap_look.dart' show WrapBackdrop;
+import '../widgets/grain_overlay.dart';
 import 'photo_grade.dart';
 import 'poster_draft.dart';
 import 'poster_card.dart';
@@ -148,6 +151,8 @@ class PosterItem {
     this.yaw = 0,
     this.progress = 0.4,
     this.style = PosterCardStyle.light,
+    this.playShape = PosterPlayShape.circle,
+    this.bar = PosterBarStyle.straight,
   });
 
   /// The song on the card; another can be put in its place, the card staying as it is.
@@ -159,6 +164,8 @@ class PosterItem {
   double yaw;
   double progress;
   PosterCardStyle style;
+  PosterPlayShape playShape;
+  PosterBarStyle bar;
 
   /// Shown on the poster, and how see-through (Layers).
   bool visible = true;
@@ -177,6 +184,8 @@ class PosterItem {
 
   PosterItem copy() =>
       PosterItem(track, at: at, scale: scale, tilt: tilt, pitch: pitch, yaw: yaw, progress: progress, style: style)
+        ..playShape = playShape
+        ..bar = bar
         ..visible = visible
         ..opacity = opacity
         ..depth = depth
@@ -223,6 +232,8 @@ class PosterItem {
     'yaw': yaw,
     'progress': progress,
     'style': style.name,
+    'playShape': playShape.name,
+    'bar': bar.name,
     'visible': visible,
     'opacity': opacity,
     'depth': depth,
@@ -243,6 +254,8 @@ class PosterItem {
         yaw: n('yaw', 0),
         progress: n('progress', 0.4),
         style: PosterCardStyle.values.asNameMap()[j['style']] ?? PosterCardStyle.light,
+        playShape: PosterPlayShape.values.asNameMap()[j['playShape']] ?? PosterPlayShape.circle,
+        bar: PosterBarStyle.values.asNameMap()[j['bar']] ?? PosterBarStyle.straight,
       )
       ..visible = j['visible'] != false
       ..opacity = n('opacity', 1)
@@ -441,6 +454,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
 
   /// "Riflay" at the foot of the poster; off on request.
   bool _watermark = true;
+
+  /// Film grain over the whole poster, saved into the picture too; off on request.
+  bool _grain = false;
   _Step _step = _Step.photo;
 
   /// The poster's zoom while editing (pinch or drag an empty spot); a saved poster is never zoomed.
@@ -487,6 +503,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     'filter': _filter?.name,
     'shape': _shape.name,
     'watermark': _watermark,
+    'grain': _grain,
     'preset': _preset.name,
   };
 
@@ -527,6 +544,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     _filter = PhotoFilter.values.asNameMap()[j['filter']];
     _shape = PosterShape.values.asNameMap()[j['shape']] ?? PosterShape.story;
     _watermark = j['watermark'] != false;
+    _grain = j['grain'] == true;
     _preset = PosterPreset.values.asNameMap()[j['preset']] ?? PosterPreset.scatter;
     _selected = null;
     _undo.clear();
@@ -617,6 +635,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     filter: _filter,
     shape: _shape,
     watermark: _watermark,
+    grain: _grain,
     preset: _preset,
   );
 
@@ -638,6 +657,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     _filter = s.filter;
     _shape = s.shape;
     _watermark = s.watermark;
+    _grain = s.grain;
     _preset = s.preset;
     _selected = null;
   }
@@ -678,6 +698,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     _hdCancel?.call();
     _view.dispose();
     _play.dispose();
+    unawaited(_clipPlayer?.dispose());
     super.dispose();
   }
 
@@ -924,6 +945,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
             yaw: item.yaw,
             progress: item.progress,
             style: item.style,
+            playShape: item.playShape,
+            bar: item.bar,
           )
           ..opacity = item.opacity
           ..depth = item.depth
@@ -1709,93 +1732,97 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       // as edited and a wide one doesn't blow them up.
       final unit = math.min(size.width, size.height * 9 / 16) / 390;
       var startZoom = _photoZoom;
-      // Square corners, as the saved picture has: what is edited is exactly what is kept.
-      return ClipRect(
-        child: Listener(
-          onPointerDown: _fingerDown,
-          onPointerMove: (e) => _fingerMove(e, size),
-          onPointerUp: _fingerUp,
-          onPointerCancel: _fingerUp,
-          onPointerSignal: _wheel,
-          child: RepaintBoundary(
-            key: _poster,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // The empty poster and the photo: a tap clears the pick; a drag moves the photo, a pinch zooms it.
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _selected = null),
-                  onScaleStart: (_) {
-                    startZoom = _photoZoom;
-                    _pending = _movingPhoto ? _snapshot() : null;
-                  },
-                  onScaleUpdate: !_movingPhoto
-                      ? null
-                      : (d) => setState(() {
-                          if (_pending case final before?) {
-                            _remember(before);
-                            _pending = null;
-                          }
-                          _photoAt += Offset(d.focalPointDelta.dx / size.width, d.focalPointDelta.dy / size.height);
-                          if (d.pointerCount > 1) _photoZoom = (startZoom * d.scale).clamp(1.0, 4.0);
-                        }),
-                  child: _background(scheme, size),
-                ),
-                // Keep every layer in its true z-order so the preview stays accurate (e.g. cards behind the person
-                // cutout stay behind); only the selection border is drawn on top below.
-                for (final layer in _layers)
-                  KeyedSubtree(
-                    key: ObjectKey(layer),
-                    child: switch (layer) {
-                      final PosterItem item when item.visible => _card(item, size, unit),
-                      final PosterDecoration d when d.visible => _decoration(d, size, unit),
-                      // The person over the cards below them, from the same photo at the same place.
-                      PosterPerson() when _cutout != null && _personShown => IgnorePointer(
-                        child: Opacity(opacity: _personOpacity, child: _placed(_cutout!, size)),
-                      ),
-                      _ => const SizedBox.shrink(),
+      // Square corners, as the saved picture has: what is edited is exactly what is kept. No film grain over it.
+      return GrainFree(
+        child: ClipRect(
+          child: Listener(
+            onPointerDown: _fingerDown,
+            onPointerMove: (e) => _fingerMove(e, size),
+            onPointerUp: _fingerUp,
+            onPointerCancel: _fingerUp,
+            onPointerSignal: _wheel,
+            child: RepaintBoundary(
+              key: _poster,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // The empty poster and the photo: a tap clears the pick; a drag moves the photo, a pinch zooms it.
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _selected = null),
+                    onScaleStart: (_) {
+                      startZoom = _photoZoom;
+                      _pending = _movingPhoto ? _snapshot() : null;
                     },
+                    onScaleUpdate: !_movingPhoto
+                        ? null
+                        : (d) => setState(() {
+                            if (_pending case final before?) {
+                              _remember(before);
+                              _pending = null;
+                            }
+                            _photoAt += Offset(d.focalPointDelta.dx / size.width, d.focalPointDelta.dy / size.height);
+                            if (d.pointerCount > 1) _photoZoom = (startZoom * d.scale).clamp(1.0, 4.0);
+                          }),
+                    child: _background(scheme, size),
                   ),
-                if (_selected case final PosterItem item when item.visible && !_zoomMode)
-                  _cardSelectionOutline(item, size, unit),
-                if (_guideX)
-                  IgnorePointer(
-                    child: Center(child: Container(width: 1.5, color: Colors.pinkAccent.withValues(alpha: 0.9))),
-                  ),
-                if (_guideY)
-                  IgnorePointer(
-                    child: Center(child: Container(height: 1.5, color: Colors.pinkAccent.withValues(alpha: 0.9))),
-                  ),
-                if (_watermark) _watermarkMark(unit),
-                if (_items.isEmpty && _photo == null)
-                  IgnorePointer(
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          tr.posterEmpty,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white70),
+                  // Keep every layer in its true z-order so the preview stays accurate (e.g. cards behind the person
+                  // cutout stay behind); only the selection border is drawn on top below.
+                  for (final layer in _layers)
+                    KeyedSubtree(
+                      key: ObjectKey(layer),
+                      child: switch (layer) {
+                        final PosterItem item when item.visible => _card(item, size, unit),
+                        final PosterDecoration d when d.visible => _decoration(d, size, unit),
+                        // The person over the cards below them, from the same photo at the same place.
+                        PosterPerson() when _cutout != null && _personShown => IgnorePointer(
+                          child: Opacity(opacity: _personOpacity, child: _placed(_cutout!, size)),
+                        ),
+                        _ => const SizedBox.shrink(),
+                      },
+                    ),
+                  if (_grain)
+                    IgnorePointer(child: CustomPaint(painter: _PosterGrain(), size: Size.infinite)),
+                  if (_selected case final PosterItem item when item.visible && !_zoomMode)
+                    _cardSelectionOutline(item, size, unit),
+                  if (_guideX)
+                    IgnorePointer(
+                      child: Center(child: Container(width: 1.5, color: Colors.pinkAccent.withValues(alpha: 0.9))),
+                    ),
+                  if (_guideY)
+                    IgnorePointer(
+                      child: Center(child: Container(height: 1.5, color: Colors.pinkAccent.withValues(alpha: 0.9))),
+                    ),
+                  if (_watermark) _watermarkMark(unit),
+                  if (_items.isEmpty && _photo == null)
+                    IgnorePointer(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Text(
+                            tr.posterEmpty,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white70),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                if (_cutting)
-                  ColoredBox(
-                    color: Colors.black45,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CircularProgressIndicator(),
-                          const SizedBox(height: 16),
-                          Text(tr.posterFindingYou, style: const TextStyle(color: Colors.white)),
-                        ],
+                  if (_cutting)
+                    ColoredBox(
+                      color: Colors.black45,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const CircularProgressIndicator(),
+                            const SizedBox(height: 16),
+                            Text(tr.posterFindingYou, style: const TextStyle(color: Colors.white)),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -2175,6 +2202,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       track: item.track,
                       progress: item.progress,
                       style: item.style,
+                      playShape: item.playShape,
+                      bar: item.bar,
                       live: _livePoster,
                       livePhase: _liveCapturePhase,
                     ),
@@ -2461,6 +2490,71 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     return '$m:${rem.toString().padLeft(2, '0')}';
   }
 
+  /// The shortest and longest clip (and so MP4) the range can make; the longest is the longest length chip.
+  static const _minClipSec = 3, _maxClipSec = 30;
+
+  /// Plays the picked part of the backsound, apart from the app's own player.
+  AudioPlayer? _clipPlayer;
+  bool _clipPlaying = false;
+
+  /// Where in the file the clip being previewed starts.
+  Duration _clipFrom = Duration.zero;
+
+  /// Moves the clip's ends to [start] and [end] seconds, keeping it [_minClipSec]–[_maxClipSec] long inside a
+  /// [total]-second song: the end that went too far is the one held back.
+  void _setClip(int start, int end, int total) {
+    final oldStart = _backsoundStart.inSeconds;
+    var length = (end - start).clamp(_minClipSec, _maxClipSec);
+    if (start != oldStart) {
+      // The start handle moved: the end stays put unless the clip would get too short or too long.
+      start = (end - length).clamp(0, math.max(0, total - _minClipSec));
+    }
+    length = math.min(length, total - start);
+    _backsoundStart = Duration(seconds: start);
+    _videoDurationSec = length;
+  }
+
+  /// Plays the clip once from its start, restarting it if it was playing.
+  Future<void> _playClip() async {
+    final t = _backsoundTrack;
+    if (t == null) return;
+    final c = PlayerScope.read(context);
+    final local = t.path != null && t.extensionId == null ? t : c.downloadedCopy(t);
+    final AudioSource song;
+    var offset = Duration.zero;
+    if (local?.path case final path?) {
+      song = AudioSource.file(path);
+      offset = local!.start ?? Duration.zero;
+    } else if (t.videoId case final id?) {
+      song = YoutubeAudioSource(id, yt: c.youtube.client, aac: true);
+    } else {
+      return;
+    }
+    if (c.isPlaying) unawaited(c.pause());
+    _clipFrom = offset + _backsoundStart;
+    // A stream (YouTube) can't be clipped: it is played from the clip's start and stopped at its end.
+    final player = _clipPlayer ??= AudioPlayer()
+      ..positionStream.listen((at) {
+        if (_clipPlaying && at >= _clipFrom + Duration(seconds: _videoDurationSec)) unawaited(_stopClip());
+      })
+      ..playerStateStream.listen((s) {
+        if (s.processingState == ProcessingState.completed && mounted) unawaited(_stopClip());
+      });
+    setState(() => _clipPlaying = true);
+    try {
+      await player.setAudioSource(song, initialPosition: _clipFrom);
+      if (_clipPlaying) unawaited(player.play());
+    } catch (e) {
+      debugPrint('Poster clip preview failed: $e');
+      if (mounted) setState(() => _clipPlaying = false);
+    }
+  }
+
+  Future<void> _stopClip() async {
+    if (mounted && _clipPlaying) setState(() => _clipPlaying = false);
+    await _clipPlayer?.stop();
+  }
+
   Widget _soundStep() {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -2528,6 +2622,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       setState(() {
                         _backsoundTrack = picked;
                         _backsoundStart = Duration.zero;
+                        unawaited(_stopClip());
                       });
                     }
                   },
@@ -2542,7 +2637,10 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                   IconButton(
                     tooltip: tr.posterRemoveBacksound,
                     visualDensity: VisualDensity.compact,
-                    onPressed: () => setState(() => _backsoundTrack = null),
+                    onPressed: () {
+                      unawaited(_stopClip());
+                      setState(() => _backsoundTrack = null);
+                    },
                     icon: const Icon(Icons.close_rounded, size: 18),
                   ),
                 ],
@@ -2563,6 +2661,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                     onSelected: (_) => setState(() {
                       _backsoundTrack = item.track;
                       _backsoundStart = Duration.zero;
+                      unawaited(_stopClip());
                     }),
                   ),
                   const SizedBox(width: 6),
@@ -2572,25 +2671,27 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           ),
         ],
         const SizedBox(height: 12),
-        Row(
+        // Wraps: on a phone the title and four chips didn't fit on one line.
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text('Durasi MP4', style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-            const Spacer(),
-            for (final sec in const [5, 10, 15, 30]) ...[
-              Padding(
-                padding: const EdgeInsets.only(left: 6),
-                child: ChoiceChip(
-                  selected: _videoDurationSec == sec,
-                  showCheckmark: false,
-                  visualDensity: VisualDensity.compact,
-                  label: Text('${sec}d'),
-                  onSelected: (_) => setState(() => _videoDurationSec = sec),
-                ),
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Text('Durasi MP4', style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+            ),
+            for (final sec in const [5, 10, 15, 30])
+              ChoiceChip(
+                selected: _videoDurationSec == sec,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                label: Text('${sec}d'),
+                onSelected: (_) => setState(() => _videoDurationSec = sec),
               ),
-            ],
           ],
         ),
-        if (track != null && maxStartSec > 0) ...[
+        if (track != null && trackDur.inSeconds > _minClipSec) ...[
           const SizedBox(height: 8),
           Row(
             children: [
@@ -2602,11 +2703,61 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               ),
             ],
           ),
-          Slider(
-            value: clampedStartSec.toDouble(),
-            min: 0,
-            max: maxStartSec.toDouble(),
-            onChanged: (v) => setState(() => _backsoundStart = Duration(seconds: v.round())),
+          // Both ends of the clip: the start, and the end that sets the video's length.
+          RangeSlider(
+            values: RangeValues(
+              clampedStartSec.toDouble(),
+              math.min(trackDur.inSeconds, clampedStartSec + _videoDurationSec).toDouble(),
+            ),
+            max: trackDur.inSeconds.toDouble(),
+            divisions: trackDur.inSeconds,
+            labels: RangeLabels(
+              _mmss(_backsoundStart),
+              _mmss(_backsoundStart + Duration(seconds: _videoDurationSec)),
+            ),
+            onChanged: (v) => setState(() => _setClip(v.start.round(), v.end.round(), trackDur.inSeconds)),
+            onChangeEnd: (_) {
+              if (_clipPlaying) unawaited(_playClip());
+            },
+          ),
+          Row(
+            children: [
+              FilledButton.tonalIcon(
+                key: const ValueKey('posterClipPreview'),
+                onPressed: _clipPlaying ? _stopClip : _playClip,
+                icon: Icon(_clipPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded),
+                label: Text(_clipPlaying ? tr.stop : tr.settingsPreview),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: StreamBuilder<Duration>(
+                  stream: _clipPlayer?.positionStream,
+                  builder: (context, snap) {
+                    final played = (snap.data ?? Duration.zero) - _clipFrom;
+                    final at = _clipPlaying && played > Duration.zero ? played : Duration.zero;
+                    final length = Duration(seconds: _videoDurationSec);
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: LinearProgressIndicator(
+                            value: (at.inMilliseconds / length.inMilliseconds).clamp(0.0, 1.0),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${_mmss(_backsoundStart + at)} / ${_mmss(_backsoundStart + length)}',
+                          style: text.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ],
       ],
@@ -3329,6 +3480,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           ),
           const SizedBox(height: 8),
           _lrSlider(k[5], locked: locked),
+          ..._controlChips(item, locked: locked),
+          const SizedBox(height: 8),
           _lrSlider(k[6], locked: locked),
         ]),
         _motionSection(item),
@@ -3752,6 +3905,18 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
             onChanged: (v) => setState(() {
               _remember();
               _watermark = v;
+            }),
+          ),
+          SwitchListTile(
+            key: const ValueKey('posterGrain'),
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.grain_rounded),
+            title: Text(tr.grainTexture),
+            subtitle: Text(tr.posterGrainHint),
+            value: _grain,
+            onChanged: (v) => setState(() {
+              _remember();
+              _grain = v;
             }),
           ),
         ],
@@ -4308,12 +4473,77 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                   ),
               ],
             ),
+            ..._controlChips(item, locked: item.locked),
             _motionSection(item),
           ],
         ),
       ),
     );
   }
+
+  /// The card's play button shape and progress bar look, each a row of chips under its name.
+  List<Widget> _controlChips(PosterItem item, {required bool locked}) {
+    Widget choices<T>(String name, List<T> values, T current, String Function(T) label, void Function(T) pick) =>
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: Theme.of(context).textTheme.labelMedium),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final v in values)
+                    ChoiceChip(
+                      label: Text(label(v)),
+                      selected: current == v,
+                      onSelected: locked
+                          ? null
+                          : (_) => setState(() {
+                              _remember();
+                              pick(v);
+                            }),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+    return [
+      choices(
+        tr.playButton,
+        PosterPlayShape.values,
+        item.playShape,
+        (v) => switch (v) {
+          PosterPlayShape.circle => tr.shapeCircle,
+          PosterPlayShape.flower => tr.shapeFlower,
+          PosterPlayShape.square => tr.shapeSquare,
+        },
+        (v) => item.playShape = v,
+      ),
+      choices(
+        tr.posterProgressBar,
+        PosterBarStyle.values,
+        item.bar,
+        (v) => switch (v) {
+          PosterBarStyle.straight => tr.shapeStraight,
+          PosterBarStyle.wavy => tr.shapeWavy,
+        },
+        (v) => item.bar = v,
+      ),
+    ];
+  }
+}
+
+/// Film grain over the whole poster: the Wrap cards' own, the same each time it is drawn.
+class _PosterGrain extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) => WrapBackdrop.filmGrain(canvas, size, 1);
+
+  @override
+  bool shouldRepaint(_PosterGrain old) => false;
 }
 
 /// The poster at one moment, for Undo and Redo.
@@ -4333,6 +4563,7 @@ class _Snapshot {
     required this.filter,
     required this.shape,
     required this.watermark,
+    required this.grain,
     required this.preset,
   });
 
@@ -4340,7 +4571,7 @@ class _Snapshot {
   final Uint8List? photo, cutout;
   final Offset photoAt;
   final double photoZoom, photoOpacity, personOpacity;
-  final bool photoShown, photoLocked, personShown, watermark;
+  final bool photoShown, photoLocked, personShown, watermark, grain;
   final PhotoGrade grade;
   final PhotoFilter? filter;
   final PosterShape shape;

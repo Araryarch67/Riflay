@@ -2455,6 +2455,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get posterCoverColour => 'Warna cover';
 
   @override
+  String get posterProgressBar => 'Bar progres';
+
+  @override
   String get posterSize => 'Ukuran';
 
   @override
@@ -2805,6 +2808,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get posterWatermarkHint => 'Tanda Riflay di bagian bawah poster';
+
+  @override
+  String get posterGrainHint => 'Film grain halus di seluruh poster, ikut tersimpan di gambarnya';
 
   @override
   String get posterLock => 'Kunci';
