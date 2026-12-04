@@ -4695,5 +4695,72 @@
   "estimateWordSyncSubtitle": "Estimates word timing on line-synced LRC so lines glide smoothly into the next.",
   "onboardingGuide": "Guide & first setup",
   "continuePlaying": "Continue Playing",
-  "heatmapTapHint": "Tap any day to see what you played"
+  "heatmapTapHint": "Tap any day to see what you played",
+  "presetsTabAppTheme": "App & Theme",
+  "mediaPlayer": "Media Player",
+  "mediaPlayerPresetActive": "Active: {name} (changes only the Now Playing look)",
+  "@mediaPlayerPresetActive": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mediaPlayerPresetHint": "Pick a Media Player (Now Playing) style without changing Home or the Tab Bar",
+  "stylesCount": "{count, plural, =1{1 style} other{{count} styles}}",
+  "@stylesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "grainTextureSubtitle": "A fine film grain over solid and gradient backgrounds so they feel alive",
+  "coverGlassRailsOn": "On (Rails mode / see-through cover). Turn it off for a solid background",
+  "coverGlassRailsOff": "See-through cover background behind the panels",
+  "autoScanChosenOnlySubtitle": "Restrict Auto scan to the folders listed below instead of scanning the whole device",
+  "startOnStartupSubtitle": "Launch {appName} automatically when you sign in to your computer",
+  "@startOnStartupSubtitle": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "extensionsBadge": "Extensions",
+  "connectPlayingOnBoth": "Playing on {host} and this device at the same time.",
+  "@connectPlayingOnBoth": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "connectHostOnlyPlays": "Only {host} plays audio (this device stays silent).",
+  "@connectHostOnlyPlays": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "connectHostOnly": "{host} only",
+  "@connectHostOnly": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "sortArtistAZ": "Artist A–Z",
+  "sortTitleAZ": "Title A–Z",
+  "folderUp": "Up",
+  "foldersCount": "{count, plural, =1{1 folder} other{{count} folders}}",
+  "@foldersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

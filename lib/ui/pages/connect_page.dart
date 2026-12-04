@@ -540,9 +540,7 @@ class _RemotePanelState extends State<_RemotePanel> {
                       Text(tr.audioOutput, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
                       Text(
-                        both
-                            ? 'Playing on $hostName and this device at the same time.'
-                            : 'Only $hostName plays audio (this device stays silent).',
+                        both ? tr.connectPlayingOnBoth(hostName) : tr.connectHostOnlyPlays(hostName),
                         style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                       ),
                       const SizedBox(height: 12),
@@ -554,7 +552,7 @@ class _RemotePanelState extends State<_RemotePanel> {
                             ButtonSegment(
                               value: false,
                               icon: const Icon(Icons.computer_rounded, size: 18),
-                              label: Text('$hostName only'),
+                              label: Text(tr.connectHostOnly(hostName)),
                             ),
                             ButtonSegment(
                               value: true,

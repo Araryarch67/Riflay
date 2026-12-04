@@ -9276,4 +9276,72 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get heatmapTapHint => '日付をタップすると再生した曲が見られます';
+
+  @override
+  String get presetsTabAppTheme => 'アプリとテーマ';
+
+  @override
+  String get mediaPlayer => 'メディアプレーヤー';
+
+  @override
+  String mediaPlayerPresetActive(String name) {
+    return '使用中: $name（再生画面の見た目だけを変更）';
+  }
+
+  @override
+  String get mediaPlayerPresetHint => 'ホームやタブバーを変えずに、メディアプレーヤー（再生画面）のスタイルを選びます';
+
+  @override
+  String stylesCount(int count) {
+    return '$count種類のスタイル';
+  }
+
+  @override
+  String get grainTextureSubtitle => '単色やグラデーションの背景に細かいフィルムグレインを重ねて、より生き生きと見せます';
+
+  @override
+  String get coverGlassRailsOn => 'オン（レールモード／カバー透過）。単色の背景にするにはオフにします';
+
+  @override
+  String get coverGlassRailsOff => 'パネルの背後にカバーを透かして表示';
+
+  @override
+  String get autoScanChosenOnlySubtitle => 'デバイス全体ではなく、下に並べたフォルダだけを自動スキャンします';
+
+  @override
+  String startOnStartupSubtitle(String appName) {
+    return 'コンピューターにサインインしたときに$appNameを自動で起動します';
+  }
+
+  @override
+  String get extensionsBadge => '拡張機能';
+
+  @override
+  String connectPlayingOnBoth(String host) {
+    return '$hostとこのデバイスで同時に再生中です。';
+  }
+
+  @override
+  String connectHostOnlyPlays(String host) {
+    return '$hostだけが音を再生します（このデバイスは無音）。';
+  }
+
+  @override
+  String connectHostOnly(String host) {
+    return '$hostのみ';
+  }
+
+  @override
+  String get sortArtistAZ => 'アーティスト名順';
+
+  @override
+  String get sortTitleAZ => '曲名順';
+
+  @override
+  String get folderUp => '上へ';
+
+  @override
+  String foldersCount(int count) {
+    return '$count個のフォルダ';
+  }
 }

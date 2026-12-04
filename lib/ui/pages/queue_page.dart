@@ -208,11 +208,11 @@ class _QueuePageState extends State<QueuePage> {
                         ),
                         PopupMenuItem(
                           value: _QueueSortMode.artist,
-                          child: MenuRow(leading: Icon(Icons.person_outline_rounded), title: Text('Artist A–Z')),
+                          child: MenuRow(leading: Icon(Icons.person_outline_rounded), title: Text(tr.sortArtistAZ)),
                         ),
                         PopupMenuItem(
                           value: _QueueSortMode.title,
-                          child: MenuRow(leading: Icon(Icons.sort_by_alpha_rounded), title: Text('Title A–Z')),
+                          child: MenuRow(leading: Icon(Icons.sort_by_alpha_rounded), title: Text(tr.sortTitleAZ)),
                         ),
                       ],
                       child: IgnorePointer(
@@ -564,12 +564,12 @@ Future<void> _smartSortQueue(BuildContext context, PlayerController c, List<Trac
   }
   if (!context.mounted) return;
   final label = switch (mode) {
-    _QueueSortMode.energyUp => 'Energy ramp up (Chill → Hype)',
-    _QueueSortMode.energyDown => 'Wind down (Hype → Chill)',
-    _QueueSortMode.durationAsc => 'Shortest first',
-    _QueueSortMode.durationDesc => 'Longest first',
-    _QueueSortMode.artist => 'Artist A–Z',
-    _QueueSortMode.title => 'Title A–Z',
+    _QueueSortMode.energyUp => tr.sortEnergyUp,
+    _QueueSortMode.energyDown => tr.sortWindDown,
+    _QueueSortMode.durationAsc => tr.sortShortestFirst,
+    _QueueSortMode.durationDesc => tr.sortLongestFirst,
+    _QueueSortMode.artist => tr.sortArtistAZ,
+    _QueueSortMode.title => tr.sortTitleAZ,
   };
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.queueSorted(label))));
 }

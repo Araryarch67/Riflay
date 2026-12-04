@@ -47,16 +47,16 @@ class _PlayerPresetsPageState extends State<PlayerPresetsPage> {
             children: [
               SegmentedButton<int>(
                 showSelectedIcon: false,
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: 0,
                     icon: Icon(Icons.play_circle_outline_rounded, size: 18),
-                    label: Text('Media Player'),
+                    label: Text(tr.mediaPlayer),
                   ),
                   ButtonSegment(
                     value: 1,
                     icon: Icon(Icons.auto_awesome_mosaic_rounded, size: 18),
-                    label: Text('App & Tema'),
+                    label: Text(tr.presetsTabAppTheme),
                   ),
                 ],
                 selected: {_tab},
@@ -66,8 +66,8 @@ class _PlayerPresetsPageState extends State<PlayerPresetsPage> {
               if (_tab == 0) ...[
                 Text(
                   currentMobile != null
-                      ? 'Aktif: $currentMobile (hanya mengubah tampilan Now Playing)'
-                      : 'Pilih gaya Media Player (Now Playing) tanpa mengubah Home atau Tab Bar',
+                      ? tr.mediaPlayerPresetActive(currentMobile)
+                      : tr.mediaPlayerPresetHint,
                   style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 14),

@@ -131,10 +131,7 @@ class LibrarySettings extends StatelessWidget {
                   SwitchListTile(
                     secondary: const Icon(Icons.radar_rounded),
                     title: Text(tr.autoScanChosenOnly),
-                    subtitle: Text(
-                      'Restrict Auto scan to the folders listed below instead of scanning the whole device',
-                      style: muted,
-                    ),
+                    subtitle: Text(tr.autoScanChosenOnlySubtitle, style: muted),
                     value: watch.autoScanOnlyWatched,
                     onChanged: watch.setAutoScanOnlyWatched,
                   ),

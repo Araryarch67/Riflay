@@ -17168,6 +17168,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap any day to see what you played'**
   String get heatmapTapHint;
+
+  /// No description provided for @presetsTabAppTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'App & Theme'**
+  String get presetsTabAppTheme;
+
+  /// No description provided for @mediaPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Player'**
+  String get mediaPlayer;
+
+  /// No description provided for @mediaPlayerPresetActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: {name} (changes only the Now Playing look)'**
+  String mediaPlayerPresetActive(String name);
+
+  /// No description provided for @mediaPlayerPresetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a Media Player (Now Playing) style without changing Home or the Tab Bar'**
+  String get mediaPlayerPresetHint;
+
+  /// No description provided for @stylesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 style} other{{count} styles}}'**
+  String stylesCount(int count);
+
+  /// No description provided for @grainTextureSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A fine film grain over solid and gradient backgrounds so they feel alive'**
+  String get grainTextureSubtitle;
+
+  /// No description provided for @coverGlassRailsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On (Rails mode / see-through cover). Turn it off for a solid background'**
+  String get coverGlassRailsOn;
+
+  /// No description provided for @coverGlassRailsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'See-through cover background behind the panels'**
+  String get coverGlassRailsOff;
+
+  /// No description provided for @autoScanChosenOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restrict Auto scan to the folders listed below instead of scanning the whole device'**
+  String get autoScanChosenOnlySubtitle;
+
+  /// No description provided for @startOnStartupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch {appName} automatically when you sign in to your computer'**
+  String startOnStartupSubtitle(String appName);
+
+  /// No description provided for @extensionsBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Extensions'**
+  String get extensionsBadge;
+
+  /// No description provided for @connectPlayingOnBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing on {host} and this device at the same time.'**
+  String connectPlayingOnBoth(String host);
+
+  /// No description provided for @connectHostOnlyPlays.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {host} plays audio (this device stays silent).'**
+  String connectHostOnlyPlays(String host);
+
+  /// No description provided for @connectHostOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{host} only'**
+  String connectHostOnly(String host);
+
+  /// No description provided for @sortArtistAZ.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist A–Z'**
+  String get sortArtistAZ;
+
+  /// No description provided for @sortTitleAZ.
+  ///
+  /// In en, this message translates to:
+  /// **'Title A–Z'**
+  String get sortTitleAZ;
+
+  /// No description provided for @folderUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Up'**
+  String get folderUp;
+
+  /// No description provided for @foldersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 folder} other{{count} folders}}'**
+  String foldersCount(int count);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

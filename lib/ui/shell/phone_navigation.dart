@@ -14,7 +14,6 @@ import '../../models/track.dart';
 import '../../services/player_controller.dart';
 import '../debug_switches.dart';
 import '../pages/search/search_input.dart';
-import '../pages/search/soundcloud_results.dart' show SearchSourceButton;
 import '../player/mini_player.dart';
 import '../player/player_glass.dart';
 import '../theme.dart';
@@ -196,9 +195,8 @@ class PhoneBottomBar extends StatelessWidget {
   /// Off when the tabs sit in [PhoneSideTabs] instead.
   final bool showTabs;
 
-  /// Liquid glass: the round button the tabs shrink into, and the search field on the Search tab.
+  /// Liquid glass: the round button the tabs shrink into.
   static const tabsButtonKey = ValueKey('glass-tabs-button');
-  static const searchFieldKey = ValueKey('glass-search-field');
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -206,10 +204,6 @@ class PhoneBottomBar extends StatelessWidget {
     builder: (context, _) {
       final style = LayoutPrefs.instance.tabBar;
       final mini = MiniPlayer(onOpen: onOpenPlayer);
-      // Keep the search field cleanly at the top of the Search page even with the Liquid glass bottom bar.
-      if (link.searchInBar.value) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => link.searchInBar.value = false);
-      }
       if (showTabs && style == TabBarStyle.glass) {
         return _GlassBar(tab: tab, onSelect: onSelect, onOpenPlayer: onOpenPlayer, link: link);
       }
@@ -253,11 +247,10 @@ class PhoneBottomBar extends StatelessWidget {
 }
 
 /// What the shell, the pages and the Liquid glass bar share: whether the bar is shrunk to one row, fed by the
-/// pages' scrolling through [onScroll] (one listener around them all, so no page needs its own), and the search
-/// field the bar carries on the Search tab ([search]; [searchInBar] tells the search page to leave out its own).
+/// pages' scrolling through [onScroll] (one listener around them all, so no page needs its own), and the Search
+/// tab's input ([search]), kept across visits to the tab.
 class GlassBarLink {
   final collapsed = ValueNotifier(false);
-  final searchInBar = ValueNotifier(false);
   final search = SearchInput();
 
   /// How far the page has scrolled one way since it last turned.
@@ -289,15 +282,12 @@ class GlassBarLink {
 
   void dispose() {
     collapsed.dispose();
-    searchInBar.dispose();
     search.dispose();
   }
 }
 
-/// Liquid glass (see [PhoneBottomBar]). Three animations drive one layout: [_collapse] (scrolled down: the tabs
-/// shrink to a round button and the mini player joins their row), [_search] (the Search tab: the search button
-/// grows into a field, the tabs shrink, a close button takes the corner) and [_typing] (the field focused: it
-/// stays alone with the close button, on top of the keyboard).
+/// Liquid glass (see [PhoneBottomBar]): the tabs and a round Search button. Scrolled down ([_collapse]) the tabs
+/// shrink to a round button and the mini player joins their row. The search box itself is on the Search page.
 class _GlassBar extends StatefulWidget {
   const _GlassBar({required this.tab, required this.onSelect, required this.onOpenPlayer, required this.link});
 
@@ -328,10 +318,7 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
       !DebugSwitches.noTabBarCollapse &&
       (_hasSong || DebugSwitches.tabBarCollapseIdle);
 
-  late final _search = _anim(false);
-  late final _typing = _anim(false);
-
-  /// The tab open before Search (where Close returns), and the one the round button shows when the bar shrinks.
+  /// The tab open before Search: the one the round button shows when the bar shrinks.
   late PhoneTab _last = widget.tab == PhoneTab.search ? PhoneTab.home : widget.tab;
 
   SearchInput get _input => widget.link.search;
@@ -347,12 +334,10 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
 
   void _listen(GlassBarLink link) {
     link.collapsed.addListener(_follow);
-    link.search.focus.addListener(_follow);
   }
 
   void _unlisten(GlassBarLink link) {
     link.collapsed.removeListener(_follow);
-    link.search.focus.removeListener(_follow);
   }
 
   @override
@@ -374,33 +359,18 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
   void dispose() {
     _unlisten(widget.link);
     _collapse.dispose();
-    _search.dispose();
-    _typing.dispose();
     super.dispose();
   }
 
+  /// Animates [_collapse] to the current rule; without full motion it switches at once.
   void _follow() {
-    _to(_collapse, _collapses);
-    _to(_search, false);
-    _to(_typing, false);
-  }
-
-  /// Animates [a] to on or off; without full motion it switches at once.
-  void _to(AnimationController a, bool on) {
-    final v = on ? 1.0 : 0.0;
-    if (a.value == v && !a.isAnimating) return;
+    final v = _collapses ? 1.0 : 0.0;
+    if (_collapse.value == v && !_collapse.isAnimating) return;
     if (LayoutPrefs.moves) {
-      a.animateTo(v, curve: Curves.easeOutCubic);
+      _collapse.animateTo(v, curve: Curves.easeOutCubic);
     } else {
-      a.value = v;
+      _collapse.value = v;
     }
-  }
-
-  /// The close button: leaves Search for the tab before it, the field emptied.
-  void _close() {
-    _input.controller.clear();
-    _input.focus.unfocus();
-    widget.onSelect(_last);
   }
 
   @override
@@ -423,7 +393,7 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
 
   Widget _bar(BuildContext context, Track? track, double keyboard) {
     return AnimatedBuilder(
-      animation: Listenable.merge([_collapse, _search, _typing]),
+      animation: _collapse,
       builder: (context, _) {
         final mini = track != null;
         final height = mini ? _size * 2 + _gap : _size;
@@ -458,62 +428,27 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
 
   List<Widget> _parts(BuildContext context, double width, double height, Track? track) {
     final colors = AppColors.of(context);
-    final search = _search.value, typing = _typing.value;
-    // Search keeps the bar full: the field needs the room.
-    final collapse = _collapse.value * (1 - search);
-    final shrink = math.max(collapse, search);
+    final collapse = _collapse.value;
     final row = height - _size;
     final side = _size + _gap;
     final full = width - side;
-    final tabs = Rect.fromLTWH(0, row, lerpDouble(full, _size, shrink)!, _size);
-    final corner = Rect.fromLTWH(width - _size, row, _size, _size);
-    final field = Rect.fromLTWH(side, row, full, _size);
-    final searchRect = Rect.lerp(corner, field, search)!;
     return [
-      if (typing < 1)
-        Positioned.fromRect(
-          rect: tabs,
-          child: _fade(
-            1 - typing,
-            IgnorePointer(ignoring: typing > 0.5, child: _tabsPill(colors, full, shrink, search)),
-          ),
-        ),
-      // The tabs disappear at the end of the typing animation. Keep Search's subtree in place when its
-      // position in this list changes, so its text input connection and keyboard survive the animation.
       Positioned.fromRect(
-        key: const ValueKey('glass-search-pill-bottom'),
-        rect: searchRect,
-        child: _searchPill(colors, searchRect.width, field.width, search, allowInput: false),
+        rect: Rect.fromLTWH(0, row, lerpDouble(full, _size, collapse)!, _size),
+        child: _tabsPill(colors, full, collapse),
       ),
-      if (search > 0 && typing > 0)
-        Positioned.fromRect(
-          rect: Rect.fromLTWH(0, row, _size, _size),
-          child: _fade(
-            typing * search,
-            IgnorePointer(
-              ignoring: typing < 0.5 || search < 0.5,
-              child: _round(
-                tooltip: tr.close,
-                onTap: _close,
-                child: Icon(Icons.arrow_back_rounded, color: _glassInk(colors), size: 26),
-              ),
-            ),
-          ),
-        ),
-      if (track != null && typing < 1)
+      Positioned.fromRect(rect: Rect.fromLTWH(width - _size, row, _size, _size), child: _searchPill(colors)),
+      if (track != null)
         Positioned.fromRect(
           rect: Rect.lerp(
             Rect.fromLTWH(0, 0, width, _size),
             Rect.fromLTWH(side, row, width - 2 * side, _size),
             collapse,
           )!,
-          child: _fade(
-            1 - typing,
-            _glass(
-              colors,
-              GlassMiniPlayer(track: track, onOpen: widget.onOpenPlayer, compact: collapse),
-              tint: LayoutPrefs.instance.miniGlassTint,
-            ),
+          child: _glass(
+            colors,
+            GlassMiniPlayer(track: track, onOpen: widget.onOpenPlayer, compact: collapse),
+            tint: LayoutPrefs.instance.miniGlassTint,
           ),
         ),
     ];
@@ -521,7 +456,7 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
 
   /// The tabs, laid out at their full width while the pill shrinks around them and they fade, and the round
   /// button's icon sliding from its tab's place to the button's middle: the open tab's, or on Search Home's.
-  Widget _tabsPill(AppColorsView colors, double full, double shrink, double search) {
+  Widget _tabsPill(AppColorsView colors, double full, double shrink) {
     final shown = [
       for (final i in _shownTabs)
         if (i.tab != PhoneTab.search) i,
@@ -560,7 +495,7 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
                     tab: widget.tab,
                     // While the bar shrinks the round button's glass is the open tab's, moving: one drop of glass,
                     // not this one left behind (glass ignores the fade around it) and that one already there.
-                    hideGlass: shrink > 0 && search <= 0.5,
+                    hideGlass: shrink > 0,
                     onSelect: widget.onSelect,
                     onDragChanged: (dragging) {
                       if (mounted && dragging != _draggingLens) setState(() => _draggingLens = dragging);
@@ -585,11 +520,11 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
                   info: last,
                   selected: widget.tab == round,
                   // Shrunk by scrolling it brings the tabs back; on Search it goes Home.
-                  onTap: search > 0.5 ? () => widget.onSelect(round) : () => widget.link.collapsed.value = false,
+                  onTap: () => widget.link.collapsed.value = false,
                   // The open tab on its accent disc, as its capsule was; Home on Search is plain.
                   child: Center(
                     child: _GlassButtonFace(
-                      active: search <= 0.5,
+                      active: true,
                       // The open tab's bubble (a tab wide, the row's height) growing round into the button.
                       child: SizedBox(
                         width: lerpDouble(glassFrom - 4, 44, shrink),
@@ -608,44 +543,28 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
     );
   }
 
-  /// Search: a round button that grows into the search field ([search] from 0 to 1), [fieldWidth] wide in the end.
-  Widget _searchPill(AppColorsView colors, double width, double fieldWidth, double search, {bool allowInput = true}) {
+  /// Search: a round button that opens the Search tab, its box focused.
+  Widget _searchPill(AppColorsView colors) {
     final open = widget.tab == PhoneTab.search;
-    const inset = 16.0 + 24 + 10;
     return _glass(
       colors,
-      Stack(
-        children: [
-          if (search < 1)
-            Positioned.fill(
-              child: IgnorePointer(
-                ignoring: search > 0.5,
-                child: Semantics(
-                  button: true,
-                  selected: open,
-                  label: tr.navSearch,
-                  excludeSemantics: true,
-                  child: Tooltip(
-                    message: tr.navSearch,
-                    child: InkWell(
-                      onTap: () {
-                        _input.notifyOpened();
-                        widget.onSelect(PhoneTab.search);
-                        // The shell must finish switching focus scopes before the field takes focus.
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted && widget.tab == PhoneTab.search) _input.focus.requestFocus();
-                        });
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          Positioned(
-            left: lerpDouble((_size - 24) / 2, 16, search),
-            top: 0,
-            bottom: 0,
-            child: IgnorePointer(
+      Semantics(
+        button: true,
+        selected: open,
+        label: tr.navSearch,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: tr.navSearch,
+          child: InkWell(
+            onTap: () {
+              _input.notifyOpened();
+              widget.onSelect(PhoneTab.search);
+              // The shell must finish switching focus scopes before the box takes focus.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && widget.tab == PhoneTab.search) _input.focus.requestFocus();
+              });
+            },
+            child: Center(
               child: Icon(
                 Icons.search_rounded,
                 size: 24,
@@ -653,95 +572,10 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
               ),
             ),
           ),
-          // Built as soon as Search opens, so "focus the search box" finds it before the field has grown.
-          if (open && allowInput)
-            Positioned(
-              key: const ValueKey('glass-search-input'),
-              left: inset,
-              top: 0,
-              bottom: 0,
-              width: math.max(0.0, width - inset),
-              child: Opacity(
-                opacity: search,
-                child: IgnorePointer(
-                  ignoring: search < 0.5,
-                  child: OverflowBox(
-                    alignment: Alignment.centerLeft,
-                    minWidth: fieldWidth - inset,
-                    maxWidth: fieldWidth - inset,
-                    child: _field(context, colors),
-                  ),
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
-
-  Widget _field(BuildContext context, AppColorsView colors) {
-    final text = Theme.of(context).textTheme;
-    final ink = _glassInk(colors);
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            key: PhoneBottomBar.searchFieldKey,
-            groupId: _input,
-            controller: _input.controller,
-            focusNode: _input.focus,
-            textInputAction: TextInputAction.search,
-            onSubmitted: _input.submit,
-            style: text.bodyLarge?.copyWith(color: ink),
-            cursorColor: ink,
-            // The pill is the field: no fill or outline of the theme's, focused or not.
-            decoration: InputDecoration(
-              isCollapsed: true,
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              contentPadding: EdgeInsets.zero,
-              hintText: tr.searchHint,
-              hintStyle: text.bodyLarge?.copyWith(color: ink.withValues(alpha: 0.72)),
-            ),
-          ),
-        ),
-        ValueListenableBuilder(
-          valueListenable: _input.controller,
-          builder: (context, value, _) => value.text.isEmpty
-              ? const SizedBox(width: 8)
-              : IconButton(
-                  tooltip: tr.clear,
-                  icon: const Icon(Icons.close_rounded),
-                  color: ink,
-                  onPressed: () {
-                    _input.controller.clear();
-                    _input.focus.requestFocus();
-                  },
-                ),
-        ),
-        SearchSourceButton(color: ink, onSelected: _input.selectSource),
-        const SizedBox(width: 4),
-      ],
-    );
-  }
-
-  Widget _round({required String tooltip, required VoidCallback onTap, required Widget child}) => _glass(
-    AppColors.of(context),
-    Semantics(
-      button: true,
-      label: tooltip,
-      excludeSemantics: true,
-      child: Tooltip(
-        message: tooltip,
-        child: InkWell(
-          onTap: onTap,
-          child: Center(child: child),
-        ),
-      ),
-    ),
-  );
 
   /// Whether the pills are drawn by liquid_glass_renderer, which refracts the page behind them and melts pills that
   /// touch into one (it falls back to its own frosted glass where the GPU path isn't there, as on the web).
@@ -762,11 +596,6 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
       child: LiquidGlassBlendGroup(blend: _gap - 2, child: child),
     );
   }
-
-  /// [child] faded to [visibility]: the renderer's glass fades through its own scope, which [Opacity] doesn't reach.
-  Widget _fade(double visibility, Widget child) => _renderer
-      ? LiquidGlassVisibility(visibility: visibility, child: child)
-      : Opacity(opacity: visibility, child: child);
 
   /// [child] on a glass pill.
   Widget _glass(AppColorsView colors, Widget child, {GlassTint? tint}) {

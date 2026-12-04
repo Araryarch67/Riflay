@@ -9477,4 +9477,72 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get heatmapTapHint => 'Ketuk hari mana saja untuk melihat yang kamu putar';
+
+  @override
+  String get presetsTabAppTheme => 'App & Tema';
+
+  @override
+  String get mediaPlayer => 'Media Player';
+
+  @override
+  String mediaPlayerPresetActive(String name) {
+    return 'Aktif: $name (hanya mengubah tampilan Now Playing)';
+  }
+
+  @override
+  String get mediaPlayerPresetHint => 'Pilih gaya Media Player (Now Playing) tanpa mengubah Home atau Tab Bar';
+
+  @override
+  String stylesCount(int count) {
+    return '$count gaya';
+  }
+
+  @override
+  String get grainTextureSubtitle => 'Lapisan film grain halus di atas latar solid & gradasi agar terasa lebih hidup';
+
+  @override
+  String get coverGlassRailsOn => 'Aktif (mode Rails / transparansi sampul). Matikan jika ingin latar solid';
+
+  @override
+  String get coverGlassRailsOff => 'Latar sampul transparan di belakang panel';
+
+  @override
+  String get autoScanChosenOnlySubtitle => 'Batasi Auto scan ke folder di bawah, bukan seluruh perangkat';
+
+  @override
+  String startOnStartupSubtitle(String appName) {
+    return 'Buka $appName otomatis saat kamu masuk ke komputer';
+  }
+
+  @override
+  String get extensionsBadge => 'Ekstensi';
+
+  @override
+  String connectPlayingOnBoth(String host) {
+    return 'Diputar di $host dan perangkat ini sekaligus.';
+  }
+
+  @override
+  String connectHostOnlyPlays(String host) {
+    return 'Hanya $host yang memutar audio (perangkat ini diam).';
+  }
+
+  @override
+  String connectHostOnly(String host) {
+    return 'Hanya $host';
+  }
+
+  @override
+  String get sortArtistAZ => 'Artis A–Z';
+
+  @override
+  String get sortTitleAZ => 'Judul A–Z';
+
+  @override
+  String get folderUp => 'Naik';
+
+  @override
+  String foldersCount(int count) {
+    return '$count folder';
+  }
 }

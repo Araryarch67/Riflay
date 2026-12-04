@@ -382,12 +382,11 @@ class NavLink extends StatelessWidget {
   }
 }
 
-/// The title bar's ⋯ button: Downloads and Settings. A ring around it shows
-/// downloads in progress.
+/// The title bar's ⋯ button: Listen together and Settings. A ring around it shows
+/// downloads in progress (Downloads itself is Library › Downloaded).
 class TitleBarMenu extends StatelessWidget {
-  const TitleBarMenu({super.key, required this.onDownloads, required this.onListen, required this.onSettings});
+  const TitleBarMenu({super.key, required this.onListen, required this.onSettings});
 
-  final VoidCallback onDownloads;
   final VoidCallback onListen;
   final VoidCallback onSettings;
 

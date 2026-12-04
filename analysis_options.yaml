@@ -22,6 +22,8 @@ analyzer:
     - macos/**
     - linux/**
     - third_party/**
+    # Its own package (own pubspec and analysis_options): analyze it there, after its own pub get.
+    - tool/web_proxy/**
     - web/**
 
 linter:

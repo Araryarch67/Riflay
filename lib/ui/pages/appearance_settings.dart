@@ -221,10 +221,7 @@ class AppearanceSettings extends StatelessWidget {
           SwitchListTile(
             secondary: const Icon(Icons.grain_rounded),
             title: Text(tr.grainTexture),
-            subtitle: Text(
-              'Lapisan film grain halus di atas latar solid & gradasi agar terasa lebih hidup',
-              style: muted,
-            ),
+            subtitle: Text(tr.grainTextureSubtitle, style: muted),
             value: look.grain,
             onChanged: look.setGrain,
           ),
@@ -233,9 +230,7 @@ class AppearanceSettings extends StatelessWidget {
               secondary: const Icon(Icons.view_sidebar_outlined),
               title: Text(tr.coverGlassRails),
               subtitle: Text(
-                LayoutPrefs.instance.coverGlass
-                    ? 'Aktif (mode Rails / transparansi sampul) — matikan jika ingin latar solid'
-                    : 'Latar sampul transparan di belakang panel',
+                LayoutPrefs.instance.coverGlass ? tr.coverGlassRailsOn : tr.coverGlassRailsOff,
                 style: muted,
               ),
               value: LayoutPrefs.instance.coverGlass,

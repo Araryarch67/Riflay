@@ -18,6 +18,7 @@ import 'package:riflay/main.dart';
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/layout_prefs.dart';
 import 'package:riflay/services/player_controller.dart';
+import 'package:riflay/ui/pages/search/search_box.dart';
 import 'package:riflay/ui/player/mini_player.dart';
 import 'package:riflay/ui/shell/phone_navigation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -100,7 +101,6 @@ void main() {
     }
 
     final collapsed = find.byKey(PhoneBottomBar.tabsButtonKey);
-    final field = find.byKey(PhoneBottomBar.searchFieldKey);
     final mini = find.byType(GlassMiniPlayer);
 
     try {
@@ -133,19 +133,15 @@ void main() {
 
       await tester.tap(find.byTooltip('Search').last);
       await settle(1000);
-      expect(field, findsOneWidget);
-      expect(find.byTooltip('Close'), findsOneWidget);
+      // The box is on the Search page, focused; the bar keeps its tabs and mini player.
+      final box = find.byType(SearchBox);
+      expect(box, findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.descendant(of: box, matching: find.byType(TextField))).focusNode?.hasFocus,
+        isTrue,
+      );
+      expect(mini, findsOneWidget);
       await shot('glass-3-search');
-
-      await tester.tap(field);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      await settle(1000);
-      await tester.enterText(field, 'more than');
-      await settle(1000);
-      expect(mini, findsNothing, reason: 'typing: the field alone with Close');
-      expect(tester.getRect(field).bottom, lessThan(800 - 300));
-      await shot('glass-4-typing');
-      tester.view.resetViewInsets();
     } finally {
       JustAudioMediaKit.onPlayerCreated = apply;
       await tester.runAsync(look.reset);

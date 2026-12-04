@@ -410,7 +410,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                               fixedSize: const Size(32, 32),
                               padding: EdgeInsets.zero,
                             ),
-                            tooltip: 'Up',
+                            tooltip: tr.folderUp,
                             onPressed: () => setState(() => _currentPath = currentNode?.parentPath),
                             icon: const Icon(Icons.arrow_upward_rounded, size: 17),
                           ),
@@ -476,8 +476,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                             _flatAllFiles
                                 ? tr.songsCount(files.length)
                                 : [
-                                    if (subfolders.isNotEmpty)
-                                      '${subfolders.length} ${subfolders.length == 1 ? 'folder' : 'folders'}',
+                                    if (subfolders.isNotEmpty) tr.foldersCount(subfolders.length),
                                     tr.songsCount(playableTracks.length),
                                   ].join(' • '),
                             style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
@@ -672,7 +671,7 @@ class _ExplorerFolderTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final subtitleParts = <String>[
-      if (node.subfolders.isNotEmpty) '${node.subfolders.length} ${node.subfolders.length == 1 ? 'folder' : 'folders'}',
+      if (node.subfolders.isNotEmpty) tr.foldersCount(node.subfolders.length),
       tr.songsCount(node.totalTrackCount),
     ];
     final subtitle = subtitleParts.join(' • ');

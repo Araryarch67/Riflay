@@ -9539,4 +9539,75 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get heatmapTapHint => 'Tap any day to see what you played';
+
+  @override
+  String get presetsTabAppTheme => 'App & Theme';
+
+  @override
+  String get mediaPlayer => 'Media Player';
+
+  @override
+  String mediaPlayerPresetActive(String name) {
+    return 'Active: $name (changes only the Now Playing look)';
+  }
+
+  @override
+  String get mediaPlayerPresetHint => 'Pick a Media Player (Now Playing) style without changing Home or the Tab Bar';
+
+  @override
+  String stylesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count styles', one: '1 style');
+    return '$_temp0';
+  }
+
+  @override
+  String get grainTextureSubtitle => 'A fine film grain over solid and gradient backgrounds so they feel alive';
+
+  @override
+  String get coverGlassRailsOn => 'On (Rails mode / see-through cover). Turn it off for a solid background';
+
+  @override
+  String get coverGlassRailsOff => 'See-through cover background behind the panels';
+
+  @override
+  String get autoScanChosenOnlySubtitle =>
+      'Restrict Auto scan to the folders listed below instead of scanning the whole device';
+
+  @override
+  String startOnStartupSubtitle(String appName) {
+    return 'Launch $appName automatically when you sign in to your computer';
+  }
+
+  @override
+  String get extensionsBadge => 'Extensions';
+
+  @override
+  String connectPlayingOnBoth(String host) {
+    return 'Playing on $host and this device at the same time.';
+  }
+
+  @override
+  String connectHostOnlyPlays(String host) {
+    return 'Only $host plays audio (this device stays silent).';
+  }
+
+  @override
+  String connectHostOnly(String host) {
+    return '$host only';
+  }
+
+  @override
+  String get sortArtistAZ => 'Artist A–Z';
+
+  @override
+  String get sortTitleAZ => 'Title A–Z';
+
+  @override
+  String get folderUp => 'Up';
+
+  @override
+  String foldersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count folders', one: '1 folder');
+    return '$_temp0';
+  }
 }

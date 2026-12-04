@@ -262,7 +262,6 @@ void main() {
     await show(tester, const Size(412, 915), tab: PhoneTab.library);
     await tester.tap(find.byTooltip('Search'));
     await tester.pumpAndSettle();
-    expect(find.byKey(PhoneBottomBar.searchFieldKey), findsNothing, reason: 'the box is on the Search page');
     await tester.drag(list, const Offset(0, -300));
     await tester.pumpAndSettle();
     final round = tester.widget<Tooltip>(find.descendant(of: collapsedButton, matching: find.byType(Tooltip)));
@@ -306,7 +305,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.tap(find.byTooltip('Search'));
     await tester.pump(const Duration(milliseconds: 800));
-    expect(find.byKey(PhoneBottomBar.searchFieldKey), findsNothing);
     expect(find.byType(SearchBox), findsOneWidget);
     final field = tester.widget<TextField>(
       find.descendant(of: find.byType(SearchBox), matching: find.byType(TextField)),

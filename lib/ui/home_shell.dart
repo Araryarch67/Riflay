@@ -478,10 +478,9 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     leading: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // The rail holds Downloads, Listen together and Settings.
+        // The rail holds Listen together and Settings.
         if (!_fullHeightRail) ...[
           TitleBarMenu(
-            onDownloads: () => _openDownloads(),
             onListen: () => _open(const ListenTogetherPage(), location: Locations.listen),
             onSettings: _openSettings,
           ),
@@ -1083,7 +1082,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     key: _navigators[tab],
     onGenerateRoute: (_) => _route(switch (tab) {
       PhoneTab.home => const HomePage(),
-      PhoneTab.search => SearchPage(focusNode: _searchFocus, input: _bar.search, boxInBar: _bar.searchInBar),
+      PhoneTab.search => SearchPage(focusNode: _searchFocus, input: _bar.search, boxOnPage: true),
       PhoneTab.library => const LibraryPage(),
       PhoneTab.settings => const SettingsPage(),
     }),

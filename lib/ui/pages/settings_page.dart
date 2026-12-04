@@ -576,7 +576,7 @@ class _SettingsGroups extends StatelessWidget {
             MascotSettingBanner(
               title: SettingsTopic.sources.label,
               subtitle: 'JioSaavn, Monochrome, SoundCloud & SpotiFLAC',
-              badge: 'Extensions',
+              badge: tr.extensionsBadge,
               onTap: () => shell.open(
                 const SettingsTopicPage(section: SettingsTopic.sources),
                 location: SettingsTopic.sources.location,
@@ -1790,10 +1790,7 @@ class _StartupSectionState extends State<_StartupSection> {
               builder: (context, on, _) => SwitchListTile(
                 secondary: const SettingsIcon(Icons.power_settings_new_rounded),
                 title: Text(tr.startOnStartup),
-                subtitle: Text(
-                  'Launch $appName automatically when you sign in to your computer',
-                  style: settingsMuted(context),
-                ),
+                subtitle: Text(tr.startOnStartupSubtitle(appName), style: settingsMuted(context)),
                 value: on,
                 onChanged: _busy ? null : _toggle,
               ),

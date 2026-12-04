@@ -49,7 +49,8 @@ class NowPlayingSettings extends StatelessWidget {
                   title: Text(tr.mediaPlayerPresets),
                   subtitle: Text(
                     mobilePlayerPresetName() == null
-                        ? '13 gaya (Crescent, Aurora, Prism, Vinyl Studio, Cassette Tape…)'
+                        ? '${tr.stylesCount(PlayerPreset.mobilePlayerPresets.length)} '
+                              '(${PlayerPreset.mobilePlayerPresets.take(5).map((p) => p.name).join(', ')}…)'
                         : tr.matchesPreset('${mobilePlayerPresetName()}'),
                     style: muted,
                   ),

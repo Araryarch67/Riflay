@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'home_page.dart' show openHomeArtist;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../models/track.dart';
@@ -115,7 +114,7 @@ class SearchPopup extends StatelessWidget {
 }
 
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key, this.focusNode, this.input, this.boxInBar, this.popup = false});
+  const SearchPage({super.key, this.focusNode, this.input, this.boxOnPage = false, this.popup = false});
 
   final FocusNode? focusNode;
 
@@ -126,9 +125,8 @@ class SearchPage extends StatefulWidget {
   /// shows no box of its own.
   final SearchInput? input;
 
-  /// Phone: while true the Liquid glass tab bar carries the box (typing into [input]); the page shows its own,
-  /// on the same [input], otherwise.
-  final ValueListenable<bool>? boxInBar;
+  /// Phone: the page shows its own box under its title, typing into [input] (kept by the shell across visits).
+  final bool boxOnPage;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -536,7 +534,7 @@ class _SearchPageState extends State<SearchPage> {
       child: SearchBox(
         controller: _controller,
         // Centered beside a title bar without its box: Ctrl+F and the rail's Search still put the cursor here.
-        focusNode: widget.focusNode ?? (widget.boxInBar?.value == true ? null : widget.input?.focus),
+        focusNode: widget.focusNode ?? widget.input?.focus,
         onChanged: onChanged,
         onSubmitted: _submit,
         onSourceSelected: _selectSource,
@@ -564,7 +562,7 @@ class _SearchPageState extends State<SearchPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (shell.compact && widget.boxInBar == null) ...[
+                if (shell.compact) ...[
                   Row(
                     children: [
                       Expanded(
@@ -576,35 +574,11 @@ class _SearchPageState extends State<SearchPage> {
                 ],
                 if (widget.input == null && !centered)
                   box(onChanged: _onQuery)
-                else if (widget.boxInBar case final inBar?)
+                else if (widget.boxOnPage)
                   // Typing reaches [_onQuery] through the input's listener.
-                  ValueListenableBuilder(
-                    valueListenable: inBar,
-                    // Carried by the Liquid glass bar (gliding to the top): leave room for it and draw suggestions below.
-                    builder: (context, carried, _) => carried
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 68),
-                              Padding(
-                                padding: EdgeInsets.only(bottom: searching ? 16 : 0),
-                                child: SearchSuggestions(input: widget.input!),
-                              ),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (shell.compact) ...[
-                                Text(tr.navSearch, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                                const SizedBox(height: 16),
-                              ],
-                              Padding(
-                                padding: EdgeInsets.only(bottom: searching ? 16 : 0),
-                                child: box(onChanged: (_) {}),
-                              ),
-                            ],
-                          ),
+                  Padding(
+                    padding: EdgeInsets.only(bottom: searching ? 16 : 0),
+                    child: box(onChanged: (_) {}),
                   ),
                 if (_onExtensions) const Padding(padding: EdgeInsets.only(top: 12), child: SpotiflacNotice()),
                 if (searching) ...[
