@@ -1567,7 +1567,8 @@ class _ArtistArt extends StatelessWidget {
     height: size,
     child: ClipPath(
       clipper: const ShapeBorderClipper(shape: _flower),
-      child: Artwork(track: track, size: size, radius: 0, icon: Icons.person_outline_rounded),
+      // Cut to a flower: the grain's rectangular hole would show around it.
+      child: Artwork(track: track, size: size, radius: 0, icon: Icons.person_outline_rounded, keepsGrain: true),
     ),
   );
 }

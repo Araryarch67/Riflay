@@ -121,7 +121,8 @@ class Artwork extends StatelessWidget implements ColorFreeSubtree {
           ? child
           : ClipRRect(borderRadius: BorderRadius.circular(r), child: child),
     );
-    return keepsGrain ? cover : GrainFree(child: cover);
+    // The grain's holes are rectangles: a circle or flower keeps the grain, or its corners show as a dark square.
+    return keepsGrain || circle || flower ? cover : GrainFree(child: cover);
   }
 
   // The placeholder and flower glow follow the theme in their own widgets,

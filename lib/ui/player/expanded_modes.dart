@@ -409,7 +409,7 @@ class _Record extends StatelessWidget {
             ),
           ),
           ClipOval(
-            child: Artwork(track: track, size: d * 0.38, radius: 0),
+            child: Artwork(track: track, size: d * 0.38, radius: 0, keepsGrain: true),
           ),
           // Machined steel center spindle with subtle shadow rim.
           Container(
@@ -980,7 +980,7 @@ class _CdDiscDeckState extends State<CdDiscDeck> with SingleTickerProviderStateM
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          ClipOval(child: Artwork(track: widget.track, size: d * 0.90, radius: 0)),
+                          ClipOval(child: Artwork(track: widget.track, size: d * 0.90, radius: 0, keepsGrain: true)),
                           // Iridescent optical disc sheen overlay
                           DecoratedBox(
                             decoration: BoxDecoration(
