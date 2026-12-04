@@ -2,7 +2,13 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:window_manager/window_manager.dart';
+
+import 'title_bar.dart' show hasNativeWindow;
 
 import '../../services/appearance.dart';
 import '../../services/layout_prefs.dart';
@@ -23,7 +29,7 @@ class GrainOverlay extends StatefulWidget {
   State<GrainOverlay> createState() => _GrainOverlayState();
 }
 
-class _GrainOverlayState extends State<GrainOverlay> {
+class _GrainOverlayState extends State<GrainOverlay> with WindowListener {
   static ui.Image? _tile;
   static Future<ui.Image>? _building;
 
@@ -55,25 +61,50 @@ class _GrainOverlayState extends State<GrainOverlay> {
       pixels[o + 3] = alpha;
     }
     final completer = Completer<ui.Image>();
-    ui.decodeImageFromPixels(
-      pixels,
-      side,
-      side,
-      ui.PixelFormat.rgba8888,
-      completer.complete,
-    );
+    ui.decodeImageFromPixels(pixels, side, side, ui.PixelFormat.rgba8888, completer.complete);
     return completer.future;
   }
+
+  /// A maximized window gets softer grain: spread over the whole screen it read as noise.
+  bool _maximized = false;
 
   @override
   void initState() {
     super.initState();
+    if (hasNativeWindow) {
+      windowManager.addListener(this);
+      _syncMaximized();
+    }
     if (_tile == null) {
       _ensureTile().then((_) {
         if (mounted) setState(() {});
       });
     }
   }
+
+  @override
+  void dispose() {
+    if (hasNativeWindow) windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  Future<void> _syncMaximized() async {
+    try {
+      final maximized = await windowManager.isMaximized();
+      if (mounted && maximized != _maximized) setState(() => _maximized = maximized);
+    } catch (_) {
+      // No window plugin (e.g. widget tests).
+    }
+  }
+
+  @override
+  void onWindowMaximize() => setState(() => _maximized = true);
+
+  @override
+  void onWindowUnmaximize() => setState(() => _maximized = false);
+
+  @override
+  void onWindowResized() => _syncMaximized();
 
   @override
   Widget build(BuildContext context) {
@@ -86,11 +117,11 @@ class _GrainOverlayState extends State<GrainOverlay> {
         final tile = _tile;
         if (tile == null) return const SizedBox.shrink();
         final isLight = Theme.of(context).brightness == Brightness.light;
-        final strength = widget.opacity ?? (isLight ? 0.018 : 0.026);
+        final strength = (widget.opacity ?? (isLight ? 0.018 : 0.026)) * (_maximized ? 0.5 : 1);
         return IgnorePointer(
           child: RepaintBoundary(
             child: CustomPaint(
-              painter: _GrainPainter(tile: tile, opacity: strength),
+              painter: _GrainPainter(tile: tile, opacity: strength, holes: _GrainHoles.instance),
               size: Size.infinite,
             ),
           ),
@@ -101,10 +132,11 @@ class _GrainOverlayState extends State<GrainOverlay> {
 }
 
 class _GrainPainter extends CustomPainter {
-  const _GrainPainter({required this.tile, required this.opacity});
+  _GrainPainter({required this.tile, required this.opacity, required this.holes}) : super(repaint: holes);
 
   final ui.Image tile;
   final double opacity;
+  final _GrainHoles holes;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -115,10 +147,71 @@ class _GrainPainter extends CustomPainter {
       ..shader = ImageShader(tile, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage)
       ..color = Color.fromRGBO(255, 255, 255, effectiveOpacity)
       ..filterQuality = FilterQuality.none;
-    canvas.drawRect(Offset.zero & size, paint);
+    final screen = Offset.zero & size;
+    if (holes.rects.isEmpty) return canvas.drawRect(screen, paint);
+    // Covers stay clean: the grain is drawn everywhere but over them.
+    final covers = Path();
+    for (final r in holes.rects) {
+      covers.addRect(r);
+    }
+    canvas.drawPath(Path.combine(PathOperation.difference, Path()..addRect(screen), covers), paint);
   }
 
   @override
-  bool shouldRepaint(covariant _GrainPainter oldDelegate) =>
-      tile != oldDelegate.tile || opacity != oldDelegate.opacity;
+  bool shouldRepaint(covariant _GrainPainter oldDelegate) => tile != oldDelegate.tile || opacity != oldDelegate.opacity;
+}
+
+/// A cover with no grain over it: [GrainOverlay] leaves its rectangle out.
+class GrainFree extends SingleChildRenderObjectWidget {
+  const GrainFree({super.key, super.child});
+
+  /// The covers' rectangles on screen, and what tells they moved (kept up only while something listens).
+  @visibleForTesting
+  static List<Rect> get holes => _GrainHoles.instance.rects;
+
+  @visibleForTesting
+  static Listenable get moved => _GrainHoles.instance;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderGrainFree();
+}
+
+class _RenderGrainFree extends RenderProxyBox {
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _GrainHoles.instance.boxes.add(this);
+  }
+
+  @override
+  void detach() {
+    _GrainHoles.instance.boxes.remove(this);
+    super.detach();
+  }
+}
+
+/// Where the [GrainFree] covers are on screen, checked after every frame the app draws anyway (no extra frames):
+/// a cover that moved repaints the grain once.
+// shortcut: a hole is the cover's whole box, also where a scroll view clips it; fine at grain's 2–3% strength.
+class _GrainHoles extends ChangeNotifier {
+  _GrainHoles._() {
+    SchedulerBinding.instance.addPersistentFrameCallback((_) => _check());
+  }
+
+  static final instance = _GrainHoles._();
+
+  final boxes = <RenderBox>{};
+  List<Rect> rects = const [];
+
+  void _check() {
+    if (!hasListeners) return;
+    final now = [
+      for (final b in boxes)
+        if (b.attached && b.hasSize && !b.size.isEmpty)
+          MatrixUtils.transformRect(b.getTransformTo(null), Offset.zero & b.size),
+    ];
+    if (listEquals(now, rects)) return;
+    rects = now;
+    notifyListeners();
+  }
 }

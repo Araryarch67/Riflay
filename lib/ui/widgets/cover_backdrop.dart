@@ -72,7 +72,7 @@ class CoverBackdrop extends StatelessWidget {
                   key: ValueKey('$key:${prefs.glassBlur}'),
                   child: prefs.glassBlur
                       ? BlurredCover(track: cover)
-                      : SizedBox.expand(child: Artwork(track: cover, radius: 0)),
+                      : SizedBox.expand(child: Artwork(track: cover, radius: 0, keepsGrain: true)),
                 );
               }
               return _ShadeProbe(

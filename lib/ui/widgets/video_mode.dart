@@ -10,6 +10,7 @@ import '../../services/video_mode.dart';
 import '../theme.dart';
 import '../player/video_full_view.dart';
 import 'controls.dart';
+import 'grain_overlay.dart';
 import 'live_preview.dart';
 import 'native_video_surface.dart';
 import 'skeleton.dart';
@@ -284,13 +285,15 @@ class _VideoViewState extends State<_VideoView> with _VisibleVideoView<_VideoVie
             child: _withButton(
               ClipRRect(
                 borderRadius: LayoutPrefs.corner(8),
-                child: Video(
-                  controller: video,
-                  controls: NoVideoControls,
-                  fill: Colors.black,
-                  // Video mode turns itself off in the background; nothing to resume.
-                  pauseUponEnteringBackgroundMode: false,
-                  resumeUponEnteringForegroundMode: false,
+                child: GrainFree(
+                  child: Video(
+                    controller: video,
+                    controls: NoVideoControls,
+                    fill: Colors.black,
+                    // Video mode turns itself off in the background; nothing to resume.
+                    pauseUponEnteringBackgroundMode: false,
+                    resumeUponEnteringForegroundMode: false,
+                  ),
                 ),
               ),
             ),
@@ -399,13 +402,15 @@ class _VideoPictureState extends State<VideoPicture> with _VisibleVideoView<Vide
             ],
           );
         }
-        return Video(
-          controller: video,
-          controls: NoVideoControls,
-          fit: BoxFit.contain,
-          fill: Colors.black,
-          pauseUponEnteringBackgroundMode: false,
-          resumeUponEnteringForegroundMode: false,
+        return GrainFree(
+          child: Video(
+            controller: video,
+            controls: NoVideoControls,
+            fit: BoxFit.contain,
+            fill: Colors.black,
+            pauseUponEnteringBackgroundMode: false,
+            resumeUponEnteringForegroundMode: false,
+          ),
         );
       },
     );

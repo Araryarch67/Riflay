@@ -22,6 +22,7 @@ import '../shortcuts.dart';
 import '../theme.dart';
 import 'app_logo.dart';
 import 'flower_cover.dart';
+import 'grain_overlay.dart';
 import 'monochrome_mark.dart';
 import 'marquee_text.dart';
 import 'parallax.dart';
@@ -57,6 +58,7 @@ class Artwork extends StatelessWidget implements ColorFreeSubtree {
     this.flower = false,
     this.scalloped = false,
     this.icon,
+    this.keepsGrain = false,
   });
 
   final Track? track;
@@ -70,6 +72,9 @@ class Artwork extends StatelessWidget implements ColorFreeSubtree {
   /// With [flower]: fewer, deeper petals, for a small cover.
   final bool scalloped;
   final IconData? icon;
+
+  /// Film grain over it too (a backdrop); a cover shown as a cover stays clean.
+  final bool keepsGrain;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +101,7 @@ class Artwork extends StatelessWidget implements ColorFreeSubtree {
       }
     }
     final r = LayoutPrefs.radius(radius);
-    return SizedBox(
+    final cover = SizedBox(
       width: size,
       height: size,
       child: circle
@@ -116,6 +121,7 @@ class Artwork extends StatelessWidget implements ColorFreeSubtree {
           ? child
           : ClipRRect(borderRadius: BorderRadius.circular(r), child: child),
     );
+    return keepsGrain ? cover : GrainFree(child: cover);
   }
 
   // The placeholder and flower glow follow the theme in their own widgets,
@@ -268,10 +274,8 @@ class _CoverImageState extends State<_CoverImage> {
     duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
     switchInCurve: Curves.easeOutCubic,
     switchOutCurve: Curves.easeInCubic,
-    layoutBuilder: (currentChild, previousChildren) => Stack(
-      fit: StackFit.expand,
-      children: [...previousChildren, ?currentChild],
-    ),
+    layoutBuilder: (currentChild, previousChildren) =>
+        Stack(fit: StackFit.expand, children: [...previousChildren, ?currentChild]),
     child: child,
   );
 
@@ -1238,56 +1242,60 @@ class _MediaCardState extends State<MediaCard> {
                         ],
                       ),
                     ),
-                  SizedBox(height: LayoutPrefs.dense(10, 6)),
-                  // A long name slides to show itself whole (it draws only while it moves); a short one stays put,
-                  // centred under a round picture. With a mouse it slides while hovered: a Home page of long names
-                  // sliding by themselves never stopped drawing. On a phone, once when it shows up.
-                  widget.circle
-                      ? Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                        )
-                      : MarqueeText(
-                          widget.title,
-                          moving: _hover || _touch(context),
-                          loops: _hover ? null : 1,
-                          whilePaused: _hover || _touch(context),
-                          pause: _hover ? const Duration(milliseconds: 500) : const Duration(seconds: 3),
-                          style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                  const SizedBox(height: 2),
-                  Row(
-                    mainAxisAlignment: widget.circle ? MainAxisAlignment.center : MainAxisAlignment.start,
-                    children: [
-                      if (widget.online) ...[
-                        if (widget.mergedMark && widget.track != null)
-                          SmartMergeMark(
-                            track: widget.track!,
-                            size: 13,
-                            fallback: SourceMark(online: true, source: widget.track!.source, size: 13),
+                    SizedBox(height: LayoutPrefs.dense(10, 6)),
+                    // A long name slides to show itself whole (it draws only while it moves); a short one stays put,
+                    // centred under a round picture. With a mouse it slides while hovered: a Home page of long names
+                    // sliding by themselves never stopped drawing. On a phone, once when it shows up.
+                    widget.circle
+                        ? Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                           )
-                        else
-                          SourceMark(online: true, source: widget.track?.source ?? TrackSource.youtubeMusic, size: 13),
-                        const SizedBox(width: 4),
-                      ],
-                      Flexible(
-                        child: _SecondaryText(
-                          widget.subtitle,
-                          textAlign: widget.circle ? TextAlign.center : TextAlign.start,
-                          style: text.bodySmall,
+                        : MarqueeText(
+                            widget.title,
+                            moving: _hover || _touch(context),
+                            loops: _hover ? null : 1,
+                            whilePaused: _hover || _touch(context),
+                            pause: _hover ? const Duration(milliseconds: 500) : const Duration(seconds: 3),
+                            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                    const SizedBox(height: 2),
+                    Row(
+                      mainAxisAlignment: widget.circle ? MainAxisAlignment.center : MainAxisAlignment.start,
+                      children: [
+                        if (widget.online) ...[
+                          if (widget.mergedMark && widget.track != null)
+                            SmartMergeMark(
+                              track: widget.track!,
+                              size: 13,
+                              fallback: SourceMark(online: true, source: widget.track!.source, size: 13),
+                            )
+                          else
+                            SourceMark(
+                              online: true,
+                              source: widget.track?.source ?? TrackSource.youtubeMusic,
+                              size: 13,
+                            ),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: _SecondaryText(
+                            widget.subtitle,
+                            textAlign: widget.circle ? TextAlign.center : TextAlign.start,
+                            style: text.bodySmall,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

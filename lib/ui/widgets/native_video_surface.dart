@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../platform/host.dart';
+import 'grain_overlay.dart';
 import 'over_video.dart';
 
 /// A Windows child window or Linux GTK surface that mpv draws into independently of Flutter.
@@ -180,7 +181,9 @@ class _NativeVideoSurfaceState extends State<NativeVideoSurface> {
   }
 
   @override
-  Widget build(BuildContext context) => _Clear(clear: _clear, child: widget.child);
+  Widget build(BuildContext context) => GrainFree(
+    child: _Clear(clear: _clear, child: widget.child),
+  );
 }
 
 /// Paints [child] (the cover), or clears its box while [clear] is on: the video's window under the Flutter view
