@@ -35,6 +35,19 @@ void main() {
     expect(crumbs.map((n) => n.name).toList(), ['Music', 'JPop', 'Kobo']);
   });
 
+  test('LocalExplorerTree: album folders outside a home folder are roots, a folder inside one is not', () {
+    final tree = LocalExplorerTree.build([
+      _localTrack('/mnt/data/Music/A/1.flac'),
+      _localTrack('/mnt/data/Music/B/1.flac'),
+      _localTrack('/mnt/data/Music/B/Disc 2/1.flac'),
+    ], const []);
+    expect(tree.roots.map((n) => n.name).toList(), ['A', 'B']);
+    final b = tree.roots.last;
+    expect(b.subfolders.map((n) => n.name).toList(), ['Disc 2']);
+    expect(b.totalTrackCount, 2);
+    expect(tree.breadcrumbs(b.subfolders.single.path).map((n) => n.name).toList(), ['B', 'Disc 2']);
+  });
+
   test('LocalExplorerTree ignores remote tracks and keeps empty watched folders visible', () {
     final remote = Track.youtube(videoId: 'abc123', title: 'Remote', artist: 'Artist');
     final tree = LocalExplorerTree.build([remote], const ['/storage/emulated/0/Music']);

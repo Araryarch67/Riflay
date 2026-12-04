@@ -418,7 +418,10 @@ class Track {
   bool get isCueTrack => start != null;
 
   /// Local filesystem path, when the URI points at one (not Android content URIs).
-  String? get path => uri.scheme == 'file' ? uri.toFilePath() : null;
+  String? get path => uri.scheme == 'file' ? _paths[this] ??= uri.toFilePath() : null;
+
+  // Decoding the file URI costs ~2 µs, and a Library view asks for every song's path several times per build.
+  static final _paths = Expando<String>('Track.path');
 
   /// Groups tracks of the same album together, even across differently-tagged artists.
   String? get albumKey => album == null ? null : '${album!.toLowerCase()}|${artist.toLowerCase()}';

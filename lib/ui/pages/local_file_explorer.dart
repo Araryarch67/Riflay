@@ -66,21 +66,35 @@ class LocalExplorerTree {
       (filesByDir[dir] ??= []).add(t);
     }
 
+    // Roots by a key as equal as p.equals sees them, found by walking up from a folder: comparing every folder
+    // with every root was quadratic (a library outside the user's folder has a root per album).
+    String key(String path) => p.style == p.Style.windows ? path.toLowerCase() : path;
+    String? rootOf(Map<String, String> roots, String dir) {
+      for (var d = dir;;) {
+        if (roots[key(d)] case final root?) return root;
+        final up = p.dirname(d);
+        if (up == d) return null;
+        d = up;
+      }
+    }
+
     // Determine clean top-level roots.
-    final rawRoots = <String>{for (final w in watchedFolders) p.normalize(w)};
+    final rawRoots = <String, String>{for (final w in watchedFolders) key(p.normalize(w)): p.normalize(w)};
     for (final dir in filesByDir.keys) {
-      final covered = rawRoots.any((r) => p.equals(r, dir) || p.isWithin(r, dir));
-      if (!covered) {
-        rawRoots.add(_smartRootFor(dir));
+      if (rootOf(rawRoots, dir) == null) {
+        final root = _smartRootFor(dir);
+        rawRoots.putIfAbsent(key(root), () => root);
       }
     }
 
     // Deduplicate nested roots: if root B is inside root A, A owns the subtree.
-    final sortedRoots = rawRoots.toList()..sort((a, b) => a.length.compareTo(b.length));
+    final sortedRoots = rawRoots.values.toList()..sort((a, b) => a.length.compareTo(b.length));
     final topRoots = <String>[];
+    final topByKey = <String, String>{};
     for (final r in sortedRoots) {
-      if (topRoots.any((parent) => p.equals(parent, r) || p.isWithin(parent, r))) continue;
+      if (rootOf(topByKey, r) != null) continue;
       topRoots.add(r);
+      topByKey[key(r)] = r;
     }
 
     // Build parent -> child adjacency across all directories that hold tracks.
@@ -88,15 +102,10 @@ class LocalExplorerTree {
     final parentByDir = <String, String?>{for (final r in topRoots) r: null};
 
     for (final dir in filesByDir.keys) {
-      String? owner;
-      for (final r in topRoots) {
-        if (p.equals(r, dir) || p.isWithin(r, dir)) {
-          owner = r;
-          break;
-        }
-      }
+      final owner = rootOf(topByKey, dir);
       if (owner == null) {
         topRoots.add(dir);
+        topByKey[key(dir)] = dir;
         childrenByDir[dir] = <String>{};
         parentByDir[dir] = null;
         continue;
@@ -233,8 +242,9 @@ class LocalFileExplorerSliver extends StatefulWidget {
 class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
   String? _currentPath;
   bool _flatAllFiles = false;
-  LocalExplorerTree? _tree;
-  Object? _treeKey;
+  // Shared: the sidebar's Library and the Library page both show this tab.
+  static LocalExplorerTree? _tree;
+  static Object? _treeKey;
 
   @override
   Widget build(BuildContext context) {
