@@ -29,6 +29,9 @@ class StartupSplash extends StatefulWidget {
   /// Lightweight keep the plain mark).
   final bool? intro;
 
+  /// True while the splash is on screen; the film grain stays off it.
+  static final covering = ValueNotifier(false);
+
   static bool get _introByDefault => !Host.isWeb && LayoutPrefs.effectiveMotion == Motion.full;
 
   @override
@@ -48,6 +51,8 @@ class _StartupSplashState extends State<StartupSplash> {
   @override
   void initState() {
     super.initState();
+    // Safe in initState: the splash is the first route, built before GrainOverlay starts listening.
+    StartupSplash.covering.value = true;
     if (_intro) return;
     widget.ready.then((_) {
       _loaded = true;
@@ -64,7 +69,10 @@ class _StartupSplashState extends State<StartupSplash> {
   }
 
   void _finish() {
-    if (mounted && _loaded && _elapsed && !_finished) setState(() => _finished = true);
+    if (mounted && _loaded && _elapsed && !_finished) {
+      setState(() => _finished = true);
+      StartupSplash.covering.value = false;
+    }
   }
 
   @override
@@ -81,7 +89,10 @@ class _StartupSplashState extends State<StartupSplash> {
         iconStyle: widget.iconStyle,
         transparent: _window,
         onFirstFrame: _window ? SplashWindow.show : null,
-        beforeApp: _window ? SplashWindow.close : null,
+        beforeApp: () async {
+          if (_window) await SplashWindow.close();
+          StartupSplash.covering.value = false;
+        },
         afterApp: _window ? SplashWindow.reveal : null,
         child: widget.child,
       );

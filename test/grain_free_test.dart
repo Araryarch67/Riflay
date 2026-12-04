@@ -31,4 +31,34 @@ void main() {
     await tester.pump();
     expect(GrainFree.holes, isEmpty);
   });
+
+  testWidgets('a hidden or scrolled-off cover leaves no hole, a half-visible one only its visible part', (tester) async {
+    void moved() {}
+    GrainFree.moved.addListener(moved);
+    addTearDown(() => GrainFree.moved.removeListener(moved));
+    const cover = GrainFree(child: SizedBox(width: 50, height: 50));
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IndexedStack(index: 0, children: [SizedBox(width: 50, height: 50), cover]),
+              TickerMode(enabled: false, child: cover),
+              SizedBox(
+                width: 100,
+                height: 30,
+                child: SingleChildScrollView(child: Column(children: [cover, SizedBox(height: 100), cover])),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(GrainFree.holes, [const Rect.fromLTWH(25, 100, 50, 30)]);
+  });
 }

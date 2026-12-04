@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'startup_splash.dart';
 import 'title_bar.dart' show hasNativeWindow;
 
 import '../../services/appearance.dart';
@@ -109,9 +110,9 @@ class _GrainOverlayState extends State<GrainOverlay> with WindowListener {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Appearance.instance, LayoutPrefs.instance, VideoMode.instance]),
+      listenable: Listenable.merge([Appearance.instance, LayoutPrefs.instance, VideoMode.instance, StartupSplash.covering]),
       builder: (context, _) {
-        if (!Appearance.instance.grain || LayoutPrefs.lightweight || VideoMode.instance.showingPageBackground) {
+        if (!Appearance.instance.grain || StartupSplash.covering.value || LayoutPrefs.lightweight || VideoMode.instance.showingPageBackground) {
           return const SizedBox.shrink();
         }
         final tile = _tile;
@@ -172,11 +173,18 @@ class GrainFree extends SingleChildRenderObjectWidget {
   @visibleForTesting
   static Listenable get moved => _GrainHoles.instance;
 
+  // A route under an opaque one is kept offstage with its tickers off: its covers aren't on screen.
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderGrainFree();
+  RenderObject createRenderObject(BuildContext context) => _RenderGrainFree()..onstage = TickerMode.valuesOf(context).enabled;
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderGrainFree).onstage = TickerMode.valuesOf(context).enabled;
 }
 
 class _RenderGrainFree extends RenderProxyBox {
+  bool onstage = true;
+
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
@@ -192,7 +200,6 @@ class _RenderGrainFree extends RenderProxyBox {
 
 /// Where the [GrainFree] covers are on screen, checked after every frame the app draws anyway (no extra frames):
 /// a cover that moved repaints the grain once.
-// shortcut: a hole is the cover's whole box, also where a scroll view clips it; fine at grain's 2–3% strength.
 class _GrainHoles extends ChangeNotifier {
   _GrainHoles._() {
     SchedulerBinding.instance.addPersistentFrameCallback((_) => _check());
@@ -200,18 +207,41 @@ class _GrainHoles extends ChangeNotifier {
 
   static final instance = _GrainHoles._();
 
-  final boxes = <RenderBox>{};
+  final boxes = <_RenderGrainFree>{};
   List<Rect> rects = const [];
 
   void _check() {
     if (!hasListeners) return;
     final now = [
       for (final b in boxes)
-        if (b.attached && b.hasSize && !b.size.isEmpty)
-          MatrixUtils.transformRect(b.getTransformTo(null), Offset.zero & b.size),
+        if (b.onstage && b.attached && b.hasSize && !b.size.isEmpty) ?_onScreen(b),
     ];
     if (listEquals(now, rects)) return;
     rects = now;
     notifyListeners();
+  }
+
+  /// The part of [box] actually painted: null when an ancestor doesn't paint it (another tab of an
+  /// IndexedStack, Offstage), else its rectangle cut to the scroll views and clips around it.
+  static Rect? _onScreen(RenderBox box) {
+    var rect = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+    RenderObject child = box;
+    for (var parent = box.parent; parent != null; child = parent, parent = parent.parent) {
+      if (!parent.paintsChild(child) || (parent is RenderIndexedStack && !_shown(parent, child))) return null;
+      final clip = parent.describeApproximatePaintClip(child);
+      if (clip == null) continue;
+      rect = rect.intersect(MatrixUtils.transformRect(parent.getTransformTo(null), clip));
+      if (rect.width <= 0 || rect.height <= 0) return null;
+    }
+    return rect;
+  }
+
+  // RenderIndexedStack doesn't answer paintsChild for its hidden children.
+  static bool _shown(RenderIndexedStack stack, RenderObject child) {
+    var i = 0;
+    for (var c = stack.firstChild; c != null && c != child; c = stack.childAfter(c)) {
+      i++;
+    }
+    return i == stack.index;
   }
 }
