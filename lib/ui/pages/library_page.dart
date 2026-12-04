@@ -1734,46 +1734,29 @@ class _Overview extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     const gap = 8.0, row = 72.0;
-    // Playful Material 3 Expressive asymmetric corner rhythm across the bento grid.
+    // Playful Material 3 Expressive asymmetric corner rhythm across the bento grid. Every card keeps at least one
+    // nearly square corner, so none reads as a plain rounded box.
+    BorderRadius corners(double tl, double tr, double bl, double br) => BorderRadius.only(
+      topLeft: Radius.circular(LayoutPrefs.radius(tl)),
+      topRight: Radius.circular(LayoutPrefs.radius(tr)),
+      bottomLeft: Radius.circular(LayoutPrefs.radius(bl)),
+      bottomRight: Radius.circular(LayoutPrefs.radius(br)),
+    );
+    const sharp = 4.0;
     BorderRadius expressiveRadius(int slot, {bool fullRow = false}) {
-      if (fullRow) return BorderRadius.circular(LayoutPrefs.radius(36));
+      if (fullRow) return corners(36, sharp, 14, 36);
       return switch (slot % 5) {
-        0 => BorderRadius.only(
-          topLeft: Radius.circular(LayoutPrefs.radius(14)),
-          topRight: Radius.circular(LayoutPrefs.radius(30)),
-          bottomLeft: Radius.circular(LayoutPrefs.radius(14)),
-          bottomRight: Radius.circular(LayoutPrefs.radius(14)),
-        ),
-        1 => BorderRadius.only(
-          topLeft: Radius.circular(LayoutPrefs.radius(14)),
-          topRight: Radius.circular(LayoutPrefs.radius(14)),
-          bottomLeft: Radius.circular(LayoutPrefs.radius(14)),
-          bottomRight: Radius.circular(LayoutPrefs.radius(30)),
-        ),
-        2 => BorderRadius.only(
-          topLeft: Radius.circular(LayoutPrefs.radius(28)),
-          topRight: Radius.circular(LayoutPrefs.radius(14)),
-          bottomLeft: Radius.circular(LayoutPrefs.radius(14)),
-          bottomRight: Radius.circular(LayoutPrefs.radius(28)),
-        ),
-        3 => BorderRadius.circular(LayoutPrefs.radius(36)),
-        _ => BorderRadius.only(
-          topLeft: Radius.circular(LayoutPrefs.radius(14)),
-          topRight: Radius.circular(LayoutPrefs.radius(28)),
-          bottomLeft: Radius.circular(LayoutPrefs.radius(28)),
-          bottomRight: Radius.circular(LayoutPrefs.radius(14)),
-        ),
+        0 => corners(14, 30, sharp, 14),
+        1 => corners(sharp, 14, 14, 30),
+        2 => corners(28, sharp, 14, 28),
+        3 => corners(30, sharp, sharp, 30),
+        _ => corners(sharp, 28, 28, sharp),
       };
     }
 
     final big = Material(
       color: cs.primaryContainer,
-      borderRadius: BorderRadius.only(
-        topLeft: Radius.circular(LayoutPrefs.radius(34)),
-        topRight: Radius.circular(LayoutPrefs.radius(16)),
-        bottomLeft: Radius.circular(LayoutPrefs.radius(16)),
-        bottomRight: Radius.circular(LayoutPrefs.radius(34)),
-      ),
+      borderRadius: corners(34, 16, sharp, 34),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onSongs,
