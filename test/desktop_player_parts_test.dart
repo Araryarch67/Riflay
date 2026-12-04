@@ -390,9 +390,7 @@ void main() {
             expect(_real, isEmpty);
             // Crescent takes the same full-bleed top as Background.
             final hero = cover == PlayerCover.background || cover == PlayerCover.arcWave;
-            final art = tester.getRect(
-              hero ? find.byType(FadedCover) : find.byType(Artwork).first,
-            );
+            final art = tester.getRect(hero ? find.byType(FadedCover) : find.byType(Artwork).first);
             // Native video needs its title below a square surface. Texture video
             // keeps the taller hero with text above the image.
             expect(art.width, hero ? 340 : 340 - 32);
@@ -432,30 +430,17 @@ void main() {
           await _pump(tester, 200);
           expect(_real, isEmpty);
           expect(find.byType(LyricsTopHeader), layout == LyricsLayout.topHeader ? findsOneWidget : findsNothing);
-          expect(find.byType(LyricsBottomCard), layout == LyricsLayout.bottomCard ? findsOneWidget : findsNothing);
+          expect(find.byType(LyricsBottomCard), findsNothing, reason: 'the player bar has play and More');
           expect(find.byType(LyricsPlainPlayer), findsNothing, reason: 'the player bar has the controls');
           expect(find.byType(SeekBar), findsNothing, reason: 'the player bar has the seek bar');
           // The player's More sheet isn't here on desktop (the lyrics' own options menu may be).
           expect(find.byType(PlayerMoreAction), findsNothing);
-          expect(_tip('Expanded player'), layout == LyricsLayout.bottomCard ? findsOneWidget : findsNothing);
-          expect(find.text('Desk song'), layout == LyricsLayout.classic ? findsNothing : findsOneWidget);
+          expect(_tip('Expanded player'), findsNothing);
+          expect(find.text('Desk song'), layout == LyricsLayout.topHeader ? findsOneWidget : findsNothing);
           await _close(tester, c);
         });
       }
     }
-
-    testWidgets('the bottom card opens the expanded player on the lyrics', (tester) async {
-      await tester.runAsync(() => UserLyrics.save(_track, '[00:00.00]Some words'));
-      p.lyricsLayout = LyricsLayout.bottomCard;
-      final c = await _show(tester, const Scaffold(body: LyricsPage()), const Size(1280, 800));
-      await tester.tap(_tip('Expanded player'));
-      await _pump(tester);
-      expect(expandedPlayerPanel.value, ExpandedPanel.lyrics);
-      expect(fullScreenPlayer.value, isTrue);
-      fullScreenPlayer.value = false;
-      windowFullScreen.value = false;
-      await _close(tester, c);
-    });
   });
 
   group('album and playlist top', () {

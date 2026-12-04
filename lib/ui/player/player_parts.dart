@@ -30,7 +30,6 @@ import '../ytmusic_edit.dart';
 import 'more_sheet.dart';
 import 'now_playing_page.dart';
 import 'player_glass.dart';
-import 'full_screen_player.dart' show ExpandedPanel, expandedPlayerPanel, showExpandedPlayer;
 import 'player_common.dart' show ArtistLinks;
 import '../widgets/frosted.dart';
 import '../widgets/live_preview.dart' show LivePreview;
@@ -1378,20 +1377,16 @@ void showNowPlayingFromLyrics(BuildContext context) {
   if (!under) shell.openNowPlaying();
 }
 
-/// The lyrics page's player as a mini card (a thumbnail, the song, play, expand and More) with the seek bar.
+/// The lyrics page's player on a phone: the song, open the player, More and the seek bar. Desktop has none, the bar below holds it all.
 class LyricsBottomCard extends StatelessWidget {
-  const LyricsBottomCard({super.key, required this.track, this.desktop = false});
+  const LyricsBottomCard({super.key, required this.track});
 
   final Track track;
-
-  /// On desktop the player bar below has the seek bar and More, so the card keeps the song, play and expand.
-  final bool desktop;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final text = Theme.of(context).textTheme;
-    final c = PlayerScope.read(context);
     final song = Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1411,71 +1406,28 @@ class LyricsBottomCard extends StatelessWidget {
         ],
       ),
     );
-    if (!desktop) {
-      // The song, a joined white pair (open the player, More) and the progress bar, on the page itself.
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Artwork(track: track, size: 56, radius: LayoutPrefs.radius(8)),
-              const SizedBox(width: 12),
-              song,
-              JoinedButtons(
-                height: 44,
-                segmentWidth: 46,
-                segments: [
-                  joinedSegment(Icons.fullscreen_rounded, tr.nowPlayingTitle, () => showNowPlayingFromLyrics(context)),
-                  joinedSegment(Icons.more_horiz_rounded, tr.more, () => showPlayerMore(context, closePlayer: true)),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const SeekBar(phonePlayer: true),
-        ],
-      );
-    }
-    return PlayerGlassSurface(
-      radius: 18,
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: LayoutPrefs.instance.playerGlassControls
-              ? Colors.transparent
-              : colors.textPrimary.withValues(alpha: 0.08),
-          borderRadius: LayoutPrefs.corner(18),
-        ),
-        child: Row(
+    // The song, a joined white pair (open the player, More) and the progress bar, on the page itself.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
           children: [
-            Artwork(track: track, size: 44, radius: LayoutPrefs.radius(10)),
-            const SizedBox(width: 10),
+            Artwork(track: track, size: 56, radius: LayoutPrefs.radius(8)),
+            const SizedBox(width: 12),
             song,
-            PlayerSelect<({bool playing, bool canPlay})>(
-              select: (c) => (playing: c.showsPlaying, canPlay: c.canPlay),
-              builder: (context, s, _) => PartButton(
-                icon: s.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                tooltip: tipWith(s.playing ? tr.pause : tr.play, AppAction.playPause),
-                look: PartLook.muted,
-                round: true,
-                size: 40,
-                onPressed: s.canPlay ? c.togglePlay : null,
-              ),
-            ),
-            const SizedBox(width: 6),
-            PartButton(
-              icon: Icons.open_in_full_rounded,
-              tooltip: tr.expandedPlayer,
-              size: 40,
-              iconSize: 20,
-              onPressed: () {
-                expandedPlayerPanel.value = ExpandedPanel.lyrics;
-                showExpandedPlayer(true);
-              },
+            JoinedButtons(
+              height: 44,
+              segmentWidth: 46,
+              segments: [
+                joinedSegment(Icons.fullscreen_rounded, tr.nowPlayingTitle, () => showNowPlayingFromLyrics(context)),
+                joinedSegment(Icons.more_horiz_rounded, tr.more, () => showPlayerMore(context, closePlayer: true)),
+              ],
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 14),
+        const SeekBar(phonePlayer: true),
+      ],
     );
   }
 }

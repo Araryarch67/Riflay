@@ -136,14 +136,15 @@ class LyricsPage extends StatelessWidget {
                     ),
                   ),
                 Expanded(child: track == null ? _Message(tr.playToSeeLyrics) : LyricsView(track: track)),
-                if (layout == LyricsLayout.bottomCard)
+                // Desktop has no card: the player bar below already holds play, expand and More.
+                if (layout == LyricsLayout.bottomCard && fullScreen)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
                     // On desktop the card is a strip in the middle, not as wide as the window.
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 720),
-                        child: LyricsBottomCard(track: track!, desktop: !fullScreen),
+                        child: LyricsBottomCard(track: track!),
                       ),
                     ),
                   )

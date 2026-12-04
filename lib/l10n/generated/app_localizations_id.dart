@@ -1675,10 +1675,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get measure => 'Ukur';
 
   @override
-  String get fadeOnPause => 'Fade saat jeda & lanjut';
+  String get fadeOnPause => 'Fade out saat jeda';
 
   @override
-  String get fadeOnPauseSubtitle => 'Volume memudar saat dijeda dan naik lagi saat diputar';
+  String get fadeOnPauseSubtitle => 'Volume memudar saat dijeda. Saat diputar lagi, langsung dengan volume penuh';
 
   @override
   String get fadeOnPauseLength => 'Lama fade saat jeda';

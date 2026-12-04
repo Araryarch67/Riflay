@@ -1168,7 +1168,7 @@ class PlayerController extends ChangeNotifier {
   static const minFadeOnPauseMs = 200;
   static const maxFadeOnPauseMs = 3000;
   bool _fadeOnPause = true;
-  int _fadeOnPauseMs = 2000;
+  int _fadeOnPauseMs = 500;
   bool get fadeOnPause => _fadeOnPause;
   int get fadeOnPauseMs => _fadeOnPauseMs;
 
@@ -1189,7 +1189,6 @@ class PlayerController extends ChangeNotifier {
 
   int _pauseFadeGen = 0;
   bool _fadingOut = false;
-  double _currentFadeLevel = 1.0;
 
   bool get _canFadePause =>
       _fadeOnPause && !casting && !audio.bitPerfect && audio.dopPlaying == null && _level.value > 0.01;
@@ -1210,7 +1209,6 @@ class PlayerController extends ChangeNotifier {
       final level = fadingDown
           ? (to + (from - to) * math.pow(1 - t, 1.6)).clamp(0.0, 1.0)
           : (from + (to - from) * (1 - math.pow(1 - t, 1.5))).clamp(0.0, 1.0);
-      _currentFadeLevel = level;
       await _playAt(level);
       if (i < steps) await Future<void>.delayed(Duration(milliseconds: stepMs));
     }
@@ -1337,7 +1335,6 @@ class PlayerController extends ChangeNotifier {
       _fadingOut = true;
       notifyListeners();
       final target = _level.value;
-      _currentFadeLevel = target;
       await _rampVolume(from: target, to: 0, durationMs: _fadeOnPauseMs, gen: gen);
       if (_disposed || gen != _pauseFadeGen) {
         _fadingOut = false;
@@ -2219,7 +2216,7 @@ class PlayerController extends ChangeNotifier {
     final seekStep = prefs.getInt(_seekStepKey);
     _seekStepSeconds = seekSteps.contains(seekStep) ? seekStep! : 5;
     _fadeOnPause = prefs.getBool(_fadeOnPauseKey) ?? true;
-    _fadeOnPauseMs = (prefs.getInt(_fadeOnPauseMsKey) ?? 2000).clamp(minFadeOnPauseMs, maxFadeOnPauseMs);
+    _fadeOnPauseMs = (prefs.getInt(_fadeOnPauseMsKey) ?? 500).clamp(minFadeOnPauseMs, maxFadeOnPauseMs);
     final loop = LoopMode.values.asNameMap()[prefs.getString(_loopKey)];
     final level = prefs.getDouble(_volumeKey);
     if (level != null) _level.value = level.clamp(0, 1);
@@ -3834,24 +3831,10 @@ class PlayerController extends ChangeNotifier {
         }
       }
       final wasFadingOut = _fadingOut;
-      final gen = ++_pauseFadeGen;
+      _pauseFadeGen++; // Stops a fade-out still running.
       _fadingOut = false;
       notifyListeners();
-      if (_canFadePause && !restart && (wasFadingOut || !player.playing)) {
-        final target = _level.value;
-        final startLevel = wasFadingOut ? _currentFadeLevel.clamp(0.0, target) : 0.0;
-        if (!wasFadingOut) {
-          await _playAt(0);
-          unawaited(player.play());
-        }
-        await _rampVolume(
-          from: startLevel,
-          to: target,
-          durationMs: (_fadeOnPauseMs * 0.4).round().clamp(250, 900),
-          gen: gen,
-        );
-        return;
-      }
+      // Only pausing fades: Play starts at full level right away, also mid fade-out.
       if (wasFadingOut) await _playAt(_level.value);
       return player.play();
     }

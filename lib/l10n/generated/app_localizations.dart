@@ -3180,13 +3180,13 @@ abstract class AppLocalizations {
   /// No description provided for @fadeOnPause.
   ///
   /// In en, this message translates to:
-  /// **'Fade on pause & resume'**
+  /// **'Fade out on pause'**
   String get fadeOnPause;
 
   /// No description provided for @fadeOnPauseSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'The volume fades out when you pause and back in when you play'**
+  /// **'The volume fades out when you pause. Play starts at full volume right away'**
   String get fadeOnPauseSubtitle;
 
   /// No description provided for @fadeOnPauseLength.

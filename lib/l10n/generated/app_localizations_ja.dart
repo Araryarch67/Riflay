@@ -1654,10 +1654,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get measure => '測る';
 
   @override
-  String get fadeOnPause => '一時停止と再開でフェード';
+  String get fadeOnPause => '一時停止でフェードアウト';
 
   @override
-  String get fadeOnPauseSubtitle => '一時停止で音量が下がり、再生でまた上がります';
+  String get fadeOnPauseSubtitle => '一時停止で音量が下がります。再生はすぐに元の音量で始まります';
 
   @override
   String get fadeOnPauseLength => '一時停止フェードの長さ';

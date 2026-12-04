@@ -1683,10 +1683,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get measure => 'Measure';
 
   @override
-  String get fadeOnPause => 'Fade on pause & resume';
+  String get fadeOnPause => 'Fade out on pause';
 
   @override
-  String get fadeOnPauseSubtitle => 'The volume fades out when you pause and back in when you play';
+  String get fadeOnPauseSubtitle => 'The volume fades out when you pause. Play starts at full volume right away';
 
   @override
   String get fadeOnPauseLength => 'Pause fade length';
