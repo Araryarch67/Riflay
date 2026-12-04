@@ -1356,6 +1356,8 @@
   "spPadded": "({bits}-bit, diisi tanpa kehilangan)",
   "spUntouched": "100% (tidak diubah)",
   "spMuted": "Dibisukan",
+  "spLevelingYoutube": "Loudness YouTube, {gain}",
+  "spLevelingNoData": "Tidak ada data loudness untuk lagu ini, dibiarkan apa adanya",
   "spClipProtection": "Perlindungan clipping",
   "spClipProtectionBody": "Melunakkan puncak yang melewati skala penuh, bukan memotongnya",
   "spResampled": "Di-resample",

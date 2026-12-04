@@ -646,8 +646,9 @@ class MediaKitPlayer extends AudioPlayerPlatform {
     switch (audioSource) {
       case final UriAudioSourceMessage uriSource:
         // Riflay: stable identity survives a playlist move, even with duplicate URLs.
+        // Riflay: the song (the source's tag) rides along, so the audio engine can tell which one mpv opens.
         return Media(uriSource.uri, httpHeaders: audioSource.headers,
-            extras: {'riflaySourceId': audioSource.id});
+            extras: {'riflaySourceId': audioSource.id, 'riflayTag': uriSource.tag});
 
       // removed because it doesn't seem to be actually working.
       // Related media-kit issue: https://github.com/media-kit/media-kit/issues/28

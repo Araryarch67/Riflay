@@ -414,7 +414,17 @@ class _SignalPathSheet extends StatelessWidget {
                       '${p.sourceBits != null && p.sourceBits != SignalPath.bitsOf(p.inFormat) && !p.inFormat.startsWith('float') ? ' ${tr.spPadded(p.sourceBits!)}' : ''}',
                 ),
                 for (final f in p.filters) _Stage(title: 'DSP', value: f, changes: true),
-                if (p.leveling) _Stage(title: tr.volumeLeveling, value: 'ReplayGain', changes: true),
+                if (p.leveling)
+                  _Stage(
+                    title: tr.volumeLeveling,
+                    value: !p.levelingStream
+                        ? 'ReplayGain'
+                        : switch (p.levelingGain) {
+                            final g? => tr.spLevelingYoutube('${g > 0 ? '+' : ''}${g.toStringAsFixed(1)} dB'),
+                            null => tr.spLevelingNoData,
+                          },
+                    changes: !p.levelingStream || (p.levelingGain ?? 0).abs() >= 0.05,
+                  ),
                 _Stage(
                   title: tr.volume,
                   value: (p.volume - 100).abs() < 0.01

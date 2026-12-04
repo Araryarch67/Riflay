@@ -4347,6 +4347,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get spMuted => 'ミュート';
 
   @override
+  String spLevelingYoutube(String gain) {
+    return 'YouTube のラウドネス、$gain';
+  }
+
+  @override
+  String get spLevelingNoData => 'この曲にはラウドネス情報がないため、そのままです';
+
+  @override
   String get spClipProtection => 'クリップ保護';
 
   @override

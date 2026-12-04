@@ -8181,6 +8181,18 @@ abstract class AppLocalizations {
   /// **'Muted'**
   String get spMuted;
 
+  /// No description provided for @spLevelingYoutube.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube loudness, {gain}'**
+  String spLevelingYoutube(String gain);
+
+  /// No description provided for @spLevelingNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'No loudness data for this song, left as it is'**
+  String get spLevelingNoData;
+
   /// No description provided for @spClipProtection.
   ///
   /// In en, this message translates to:

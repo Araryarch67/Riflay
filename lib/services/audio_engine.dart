@@ -34,6 +34,8 @@ import 'usb_dac.dart';
 import 'visualizer_levels.dart';
 import 'visualizer_spectrum.dart';
 import 'language.dart';
+import 'youtube_audio_source.dart';
+import '../models/track.dart' as model;
 
 /// How loudness differences between songs are evened out (mpv `replaygain`).
 enum VolumeLeveling {
@@ -230,6 +232,8 @@ class SignalPath {
     this.volumeAtOutput = false,
     this.clipGuard = false,
     required this.leveling,
+    this.levelingStream = false,
+    this.levelingGain,
     required this.bitrate,
     this.sourceBits,
     this.dac,
@@ -293,6 +297,10 @@ class SignalPath {
       : 'fixed point';
 
   final bool leveling;
+
+  /// Leveling a stream by YouTube's loudness: [levelingGain] is the gain it gives, null when there is none.
+  final bool levelingStream;
+  final double? levelingGain;
   final int? bitrate;
 
   /// Bit depth stored in the file (24 for a 24-bit FLAC that decodes to `s32`), when known.
@@ -1953,17 +1961,57 @@ class AudioEngine extends ChangeNotifier {
     }
   }
 
-  /// A file without ReplayGain tags is leveled by the gain measured from its sound ([AudioAnalysis]), which mpv
-  /// takes as its fallback; a stream or an unmeasured file keeps 0 dB.
+  /// A file without ReplayGain tags is leveled by the gain measured from its sound ([AudioAnalysis]), a YouTube
+  /// stream by YouTube's own loudness measurement ([YoutubeAudioSource.gainOf]); mpv takes either as its fallback.
+  /// Anything else keeps 0 dB.
   Future<void> _scannedGain(NativePlayer p) async {
+    _streamGainSub?.cancel();
+    _levelingStream = false;
+    _levelingGain = null;
     if (effectiveLeveling == VolumeLeveling.off) return;
     try {
       final path = await _read(p, 'path');
-      final gain = path.isEmpty || path.contains('://') ? null : AudioAnalysis.gainFor(path);
+      final videoId = streamVideoId(path);
+      double? gain;
+      if (videoId != null) {
+        _levelingStream = true;
+        gain = YoutubeAudioSource.gainOf(videoId);
+        // A stream is mostly looked up when mpv opens it, after this hook: its gain follows then. mpv applies a
+        // changed fallback at once.
+        if (gain == null) {
+          _streamGainSub = YoutubeAudioSource.resolved.where((id) => id == videoId).take(1).listen((_) async {
+            final later = YoutubeAudioSource.gainOf(videoId);
+            if (later == null || _disposed || !identical(_native, p) || await _read(p, 'path') != path) return;
+            _levelingGain = later;
+            await p.setProperty('replaygain-fallback', later.toStringAsFixed(2));
+          });
+        }
+      } else if (path.isNotEmpty && !path.contains('://')) {
+        gain = AudioAnalysis.gainFor(path);
+      }
+      _levelingGain = gain;
       await p.setProperty('replaygain-fallback', (gain ?? 0).toStringAsFixed(2));
     } catch (e) {
       debugPrint('Measured leveling: $e');
     }
+  }
+
+  StreamSubscription<String>? _streamGainSub;
+  bool _levelingStream = false;
+  double? _levelingGain;
+
+  /// The YouTube video behind an mpv path: a stream just_audio serves from its local proxy, with the song as
+  /// the source's tag.
+  @visibleForTesting
+  static String? streamVideoId(String path) {
+    final uri = Uri.tryParse(path);
+    if (uri == null || !const {'127.0.0.1', 'localhost'}.contains(uri.host) || !uri.path.startsWith('/id/')) {
+      return null;
+    }
+    return switch (Media(path).extras?['riflayTag']) {
+      final model.Track t => t.videoId,
+      _ => null,
+    };
   }
 
   /// iOS: before a song opens the output, asks the session for the song's rate (or the fixed output
@@ -2323,6 +2371,7 @@ class AudioEngine extends ChangeNotifier {
     LayoutPrefs.instance.removeListener(_onLayoutChanged);
     _visualizerTimer?.cancel();
     visualizerLevels.dispose();
+    _streamGainSub?.cancel();
     _channelsSub?.cancel();
     _paramsSub?.cancel();
     if (Host.isAndroid) usb.clear().ignore();
@@ -2720,6 +2769,8 @@ class AudioEngine extends ChangeNotifier {
       volumeAtOutput: _volumeAtOutput,
       clipGuard: af.contains('@limiter:'),
       leveling: effectiveLeveling != VolumeLeveling.off,
+      levelingStream: _levelingStream,
+      levelingGain: _levelingGain,
       bitrate: int.tryParse(await g('audio-bitrate')),
       dopBitRate: _dop?.bitRate,
       usbDacName: androidUsb && bitPerfect ? usb.device!.name : null,

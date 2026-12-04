@@ -145,7 +145,23 @@ class YoutubeAudioSource extends StreamAudioSource {
 
   /// YouTube's player API (yt-dlp on desktop if refused), with
   /// youtube_explode as a last resort on phones. Always has a size.
-  Future<ResolvedAudio> _resolve() async => _statsFor(videoId).stream = await (resolveAudio?.call() ?? _find());
+  Future<ResolvedAudio> _resolve() async {
+    final r = _statsFor(videoId).stream = await (resolveAudio?.call() ?? _find());
+    _resolved.add(videoId);
+    return r;
+  }
+
+  static final _resolved = StreamController<String>.broadcast();
+
+  /// A video whose stream (and with it YouTube's loudness for it) was just looked up.
+  static Stream<String> get resolved => _resolved.stream;
+
+  /// Volume leveling's gain for [videoId] (dB, ReplayGain's −18 LUFS reference) from YouTube's own loudness
+  /// measurement, once its stream has been looked up; null before, or when YouTube gave none.
+  static double? gainOf(String videoId) => switch (_stats[videoId]?.stream?.loudness) {
+    final lufs? => (-18 - lufs).clamp(-24.0, 12.0),
+    null => null,
+  };
 
   Future<ResolvedAudio> _find() async {
     try {

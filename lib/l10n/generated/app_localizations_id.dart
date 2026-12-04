@@ -4441,6 +4441,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get spMuted => 'Dibisukan';
 
   @override
+  String spLevelingYoutube(String gain) {
+    return 'Loudness YouTube, $gain';
+  }
+
+  @override
+  String get spLevelingNoData => 'Tidak ada data loudness untuk lagu ini, dibiarkan apa adanya';
+
+  @override
   String get spClipProtection => 'Perlindungan clipping';
 
   @override

@@ -1349,6 +1349,8 @@
   "spPadded": "（{bits}bit、ロスレスで補完）",
   "spUntouched": "100%（そのまま）",
   "spMuted": "ミュート",
+  "spLevelingYoutube": "YouTube のラウドネス、{gain}",
+  "spLevelingNoData": "この曲にはラウドネス情報がないため、そのままです",
   "spClipProtection": "クリップ保護",
   "spClipProtectionBody": "フルスケールを超えたピークを切らずになめらかに抑える",
   "spResampled": "リサンプリング",
