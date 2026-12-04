@@ -68,9 +68,16 @@ class _PageScaffoldState extends State<PageScaffold> {
     _scroll.addListener(() {
       if (widget.hideToolbar) return;
       final o = _scroll.offset.clamp(0.0, 300.0);
-      if ((o - _offset).abs() > 4 || o == 0 || o == 300) setState(() => _offset = o);
+      final bar = _barOpacity(o);
+      // Steps of 4px, but always land on fully hidden / fully shown (a stop near the top left the title faintly showing).
+      if ((o - _offset).abs() > 4 || ((bar == 0 || bar == 1) && bar != _barOpacity(_offset))) {
+        setState(() => _offset = o);
+      }
     });
   }
+
+  double _barOpacity(double offset) =>
+      (widget.overHero ? (offset - 180) / 80 : (offset - 8) / 64).clamp(0.0, 1.0);
 
   @override
   void didUpdateWidget(covariant PageScaffold oldWidget) {
@@ -98,7 +105,7 @@ class _PageScaffoldState extends State<PageScaffold> {
     final showBar = !widget.hideToolbar && (history != null || canPop || widget.actions.isNotEmpty || brand);
     // Progressive blur kicks in smoothly right as content starts sliding under the header,
     // while hero pages wait until the hero artwork has mostly scrolled away.
-    final barOpacity = (widget.overHero ? (_offset - 180) / 80 : (_offset - 8) / 64).clamp(0.0, 1.0);
+    final barOpacity = _barOpacity(_offset);
     final phoneGlass =
         shell.compact &&
         LayoutPrefs.instance.tabBar == TabBarStyle.glass &&
