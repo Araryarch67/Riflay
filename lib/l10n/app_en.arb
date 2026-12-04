@@ -1216,6 +1216,7 @@
   "posterMotionSlide": "Slide",
   "posterMotionZoom": "Zoom",
   "posterMotionPulse": "Pulse",
+  "posterMotionTurn": "Turn",
   "posterMotionLength": "Length",
   "posterMotionDelay": "Delay",
   "posterPlay": "Play",

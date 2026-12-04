@@ -2756,6 +2756,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get posterMotionPulse => 'Denyut';
 
   @override
+  String get posterMotionTurn => 'Putar';
+
+  @override
   String get posterMotionLength => 'Durasi';
 
   @override

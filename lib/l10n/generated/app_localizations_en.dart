@@ -2759,6 +2759,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posterMotionPulse => 'Pulse';
 
   @override
+  String get posterMotionTurn => 'Turn';
+
+  @override
   String get posterMotionLength => 'Length';
 
   @override

@@ -11,6 +11,7 @@ import '../../services/language.dart';
 import '../../services/monochrome.dart';
 import '../../services/player_controller.dart';
 import '../../services/soundcloud.dart';
+import '../widgets/card_3d.dart';
 import '../widgets/controls.dart';
 import 'full_screen_player.dart' show ExpandedPanel, expandedPlayerPanel, toggleExpandedPanel;
 import 'kinetic_lyrics_mode.dart';
@@ -34,10 +35,7 @@ class DesktopCardDeckMode extends StatefulWidget {
 }
 
 class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTickerProviderStateMixin {
-  late final AnimationController _snap = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 360),
-  );
+  late final AnimationController _snap = AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
   final _searchCtrl = TextEditingController();
   final _searchFocus = FocusNode();
   Timer? _searchDebounce;
@@ -305,19 +303,16 @@ class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTi
                                                 alignment: Alignment.centerRight,
                                                 child: Padding(
                                                   padding: const EdgeInsets.only(right: 20),
-                                                  child: Transform(
-                                                    alignment: Alignment.center,
-                                                    transform: Matrix4.identity()
+                                                  child: _LiquidGlassDeckCard(
+                                                    track: widget.track,
+                                                    width: (cardW * 0.88).clamp(160.0, 218.0),
+                                                    accent: widget.accent,
+                                                    focused: true,
+                                                    tiltDelta: -0.75,
+                                                    base: Matrix4.identity()
                                                       ..setEntry(3, 2, 0.0014)
                                                       ..rotateY(-0.22),
-                                                    child: _LiquidGlassDeckCard(
-                                                      track: widget.track,
-                                                      width: (cardW * 0.88).clamp(160.0, 218.0),
-                                                      accent: widget.accent,
-                                                      focused: true,
-                                                      tiltDelta: -0.75,
-                                                      onTap: c.togglePlay,
-                                                    ),
+                                                    onTap: c.togglePlay,
                                                   ),
                                                 ),
                                               ),
@@ -340,186 +335,196 @@ class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTi
                                         ),
                                       )
                                     : Column(
-                                    key: const ValueKey('deck-carousel'),
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Expanded(
-                                        child: Padding(
-                                          padding: EdgeInsets.symmetric(horizontal: showQueueRail ? 230 : 0),
-                                          child: ClipRect(
-                                            child: Listener(
-                                              onPointerSignal: (event) {
-                                                if (event is PointerScrollEvent) {
-                                                  final delta = event.scrollDelta.dy != 0
-                                                      ? event.scrollDelta.dy
-                                                      : event.scrollDelta.dx;
-                                                  if (delta.abs() > 8) {
-                                                    _stepBy(delta > 0 ? 1 : -1, deck.length);
-                                                  }
-                                                }
-                                              },
-                                              child: GestureDetector(
-                                                behavior: HitTestBehavior.opaque,
-                                                onHorizontalDragStart: (_) {
-                                                  _snap.stop();
-                                                  _dragging = true;
-                                                },
-                                                onHorizontalDragUpdate: (d) {
-                                                  if (deck.length <= 1) return;
-                                                  setState(() {
-                                                    _page = (_page - d.delta.dx / (cardW * 0.72))
-                                                        .clamp(-0.35, deck.length - 0.65);
-                                                  });
-                                                },
-                                                onHorizontalDragEnd: (d) {
-                                                  _dragging = false;
-                                                  final vx = d.primaryVelocity ?? 0;
-                                                  var target = _page.round();
-                                                  if (vx < -320) {
-                                                    target = math.min(deck.length - 1, _page.floor() + 1);
-                                                  } else if (vx > 320) {
-                                                    target = math.max(0, _page.ceil() - 1);
-                                                  }
-                                                  target = target.clamp(0, math.max(0, deck.length - 1));
-                                                  _animateTo(target.toDouble(), count: deck.length);
-                                                },
-                                                onHorizontalDragCancel: () {
-                                                  _dragging = false;
-                                                  _animateTo(_page.round().toDouble(), count: deck.length);
-                                                },
-                                                child: MouseRegion(
-                                                  cursor: _dragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-                                                  child: LayoutBuilder(
-                                                    builder: (context, box) {
-                                                      final cx = box.maxWidth / 2;
-                                                      final cy = box.maxHeight / 2;
-                                                      final stepX = cardW * 0.62;
-
-                                                      return Stack(
-                                                        clipBehavior: Clip.none,
-                                                        children: [
-                                                          for (final i in visible)
-                                                            () {
-                                                              final t = deck[i];
-                                                              final delta = i - _page;
-                                                              final absDelta = delta.abs();
-                                                              final scale = (1.0 - absDelta * 0.16).clamp(0.62, 1.0);
-                                                              final rotateY = (delta.clamp(-2.0, 2.0)) * 0.30;
-                                                              final opacity = (1.0 - absDelta * 0.19).clamp(0.38, 1.0);
-                                                              final tx =
-                                                                  delta * stepX * (1.0 - (absDelta * 0.09).clamp(0.0, 0.22));
-                                                              final ty = (absDelta.clamp(0.0, 2.0)) * 6.0;
-                                                              final isCenter = absDelta < 0.42;
-
-                                                              return Positioned(
-                                                                left: cx + tx - cardW / 2,
-                                                                top: cy + ty - cardH / 2,
-                                                                width: cardW,
-                                                                child: Transform(
-                                                                  alignment: Alignment.center,
-                                                                  transform: Matrix4.identity()
-                                                                    ..setEntry(3, 2, 0.0014)
-                                                                    ..rotateY(rotateY)
-                                                                    ..scaleByDouble(scale, scale, 1.0, 1.0),
-                                                                  child: Opacity(
-                                                                    opacity: opacity,
-                                                                    child: _LiquidGlassDeckCard(
-                                                                      track: t,
-                                                                      width: cardW,
-                                                                      accent: widget.accent,
-                                                                      focused: isCenter,
-                                                                      tiltDelta: delta,
-                                                                      onTap: () => _activateTrack(c, t, i, deck.length),
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              );
-                                                            }(),
-                                                        ],
-                                                      );
+                                        key: const ValueKey('deck-carousel'),
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Expanded(
+                                            child: Padding(
+                                              padding: EdgeInsets.symmetric(horizontal: showQueueRail ? 230 : 0),
+                                              child: ClipRect(
+                                                child: Listener(
+                                                  onPointerSignal: (event) {
+                                                    if (event is PointerScrollEvent) {
+                                                      final delta = event.scrollDelta.dy != 0
+                                                          ? event.scrollDelta.dy
+                                                          : event.scrollDelta.dx;
+                                                      if (delta.abs() > 8) {
+                                                        _stepBy(delta > 0 ? 1 : -1, deck.length);
+                                                      }
+                                                    }
+                                                  },
+                                                  child: GestureDetector(
+                                                    behavior: HitTestBehavior.opaque,
+                                                    onHorizontalDragStart: (_) {
+                                                      _snap.stop();
+                                                      _dragging = true;
                                                     },
+                                                    onHorizontalDragUpdate: (d) {
+                                                      if (deck.length <= 1) return;
+                                                      setState(() {
+                                                        _page = (_page - d.delta.dx / (cardW * 0.72)).clamp(
+                                                          -0.35,
+                                                          deck.length - 0.65,
+                                                        );
+                                                      });
+                                                    },
+                                                    onHorizontalDragEnd: (d) {
+                                                      _dragging = false;
+                                                      final vx = d.primaryVelocity ?? 0;
+                                                      var target = _page.round();
+                                                      if (vx < -320) {
+                                                        target = math.min(deck.length - 1, _page.floor() + 1);
+                                                      } else if (vx > 320) {
+                                                        target = math.max(0, _page.ceil() - 1);
+                                                      }
+                                                      target = target.clamp(0, math.max(0, deck.length - 1));
+                                                      _animateTo(target.toDouble(), count: deck.length);
+                                                    },
+                                                    onHorizontalDragCancel: () {
+                                                      _dragging = false;
+                                                      _animateTo(_page.round().toDouble(), count: deck.length);
+                                                    },
+                                                    child: MouseRegion(
+                                                      cursor: _dragging
+                                                          ? SystemMouseCursors.grabbing
+                                                          : SystemMouseCursors.grab,
+                                                      child: LayoutBuilder(
+                                                        builder: (context, box) {
+                                                          final cx = box.maxWidth / 2;
+                                                          final cy = box.maxHeight / 2;
+                                                          final stepX = cardW * 0.62;
+
+                                                          return Stack(
+                                                            clipBehavior: Clip.none,
+                                                            children: [
+                                                              for (final i in visible)
+                                                                () {
+                                                                  final t = deck[i];
+                                                                  final delta = i - _page;
+                                                                  final absDelta = delta.abs();
+                                                                  final scale = (1.0 - absDelta * 0.16).clamp(
+                                                                    0.62,
+                                                                    1.0,
+                                                                  );
+                                                                  final rotateY = (delta.clamp(-2.0, 2.0)) * 0.30;
+                                                                  final opacity = (1.0 - absDelta * 0.19).clamp(
+                                                                    0.38,
+                                                                    1.0,
+                                                                  );
+                                                                  final tx =
+                                                                      delta *
+                                                                      stepX *
+                                                                      (1.0 - (absDelta * 0.09).clamp(0.0, 0.22));
+                                                                  final ty = (absDelta.clamp(0.0, 2.0)) * 6.0;
+                                                                  final isCenter = absDelta < 0.42;
+
+                                                                  return Positioned(
+                                                                    left: cx + tx - cardW / 2,
+                                                                    top: cy + ty - cardH / 2,
+                                                                    width: cardW,
+                                                                    child: Opacity(
+                                                                      opacity: opacity,
+                                                                      child: _LiquidGlassDeckCard(
+                                                                        track: t,
+                                                                        width: cardW,
+                                                                        accent: widget.accent,
+                                                                        focused: isCenter,
+                                                                        tiltDelta: delta,
+                                                                        base: Matrix4.identity()
+                                                                          ..setEntry(3, 2, 0.0014)
+                                                                          ..rotateY(rotateY)
+                                                                          ..scaleByDouble(scale, scale, 1.0, 1.0),
+                                                                        onTap: () =>
+                                                                            _activateTrack(c, t, i, deck.length),
+                                                                      ),
+                                                                    ),
+                                                                  );
+                                                                }(),
+                                                            ],
+                                                          );
+                                                        },
+                                                      ),
+                                                    ),
                                                   ),
                                                 ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                      ),
-                                      // Pagination dots dead-center below the deck (Search lives cleanly inside the capsule dock).
-                                      if (dotCount > 1) ...[
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            for (var d = 0; d < dotCount; d++)
-                                              AnimatedContainer(
-                                                duration: const Duration(milliseconds: 220),
-                                                margin: const EdgeInsets.symmetric(horizontal: 4),
-                                                width: d == (activeDot % dotCount) ? 16 : 6,
-                                                height: 6,
-                                                decoration: BoxDecoration(
-                                                  borderRadius: BorderRadius.circular(3),
-                                                  color: (d == (activeDot % dotCount) ? cs.primary : cs.onSurface)
-                                                      .withValues(alpha: d == (activeDot % dotCount) ? 0.96 : 0.28),
-                                                ),
-                                              ),
+                                          // Pagination dots dead-center below the deck (Search lives cleanly inside the capsule dock).
+                                          if (dotCount > 1) ...[
+                                            const SizedBox(height: 8),
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                for (var d = 0; d < dotCount; d++)
+                                                  AnimatedContainer(
+                                                    duration: const Duration(milliseconds: 220),
+                                                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                                                    width: d == (activeDot % dotCount) ? 16 : 6,
+                                                    height: 6,
+                                                    decoration: BoxDecoration(
+                                                      borderRadius: BorderRadius.circular(3),
+                                                      color: (d == (activeDot % dotCount) ? cs.primary : cs.onSurface)
+                                                          .withValues(alpha: d == (activeDot % dotCount) ? 0.96 : 0.28),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
                                           ],
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                          ),
-                        ),
-
-                        // Floating spatial 3D Continue Playing rail on the left edge (does not shift the center!).
-                        if (showQueueRail)
-                          Positioned(
-                            left: 0,
-                            top: 8,
-                            bottom: 8,
-                            width: 236,
-                            child: Transform(
-                              alignment: Alignment.centerLeft,
-                              transform: Matrix4.identity()
-                                ..setEntry(3, 2, 0.0012)
-                                ..rotateY(-0.16),
-                              child: _ContinuePlayingRail(
-                                current: widget.track,
-                                upNext: upNext,
-                                accent: widget.accent,
-                                onSelect: (t) {
-                                  final idx = deck.indexWhere((d) => d.id == t.id);
-                                  _activateTrack(c, t, idx >= 0 ? idx : currentIndex, deck.length);
-                                },
+                                        ],
+                                      ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ),
 
-                  const SizedBox(height: 12),
+                            // Floating spatial 3D Continue Playing rail on the left edge (does not shift the center!).
+                            if (showQueueRail)
+                              Positioned(
+                                left: 0,
+                                top: 8,
+                                bottom: 8,
+                                width: 236,
+                                child: Transform(
+                                  alignment: Alignment.centerLeft,
+                                  transform: Matrix4.identity()
+                                    ..setEntry(3, 2, 0.0012)
+                                    ..rotateY(-0.16),
+                                  child: _ContinuePlayingRail(
+                                    current: widget.track,
+                                    upNext: upNext,
+                                    accent: widget.accent,
+                                    onSelect: (t) {
+                                      final idx = deck.indexWhere((d) => d.id == t.id);
+                                      _activateTrack(c, t, idx >= 0 ? idx : currentIndex, deck.length);
+                                    },
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
 
-                  // 3. Dedicated Material You Floating Liquid Glass Pill Dock using Riflay's native PlayButton, SeekBar & VolumeSlider.
-                  _FloatingGlassPillDock(
-                    track: widget.track,
-                    accent: widget.accent,
-                    maxWidth: w,
-                    searchOpen: _searchOpen,
-                    lyricsOpen: lyricsOpen,
-                    onToggleSearch: () => _toggleSearch(),
-                    onToggleLyrics: () {
-                      if (_searchOpen) _toggleSearch(false);
-                      toggleExpandedPanel(ExpandedPanel.lyrics);
-                    },
+                      const SizedBox(height: 12),
+
+                      // 3. Dedicated Material You Floating Liquid Glass Pill Dock using Riflay's native PlayButton, SeekBar & VolumeSlider.
+                      _FloatingGlassPillDock(
+                        track: widget.track,
+                        accent: widget.accent,
+                        maxWidth: w,
+                        searchOpen: _searchOpen,
+                        lyricsOpen: lyricsOpen,
+                        onToggleSearch: () => _toggleSearch(),
+                        onToggleLyrics: () {
+                          if (_searchOpen) _toggleSearch(false);
+                          toggleExpandedPanel(ExpandedPanel.lyrics);
+                        },
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             );
           },
         );
-      },
-    );
       },
     );
   }
@@ -719,8 +724,8 @@ class _DeckQuickSearchPanel extends StatelessWidget {
   }
 }
 
-/// Physical 3D Liquid Glass card with visible extruded slab thickness,
-/// frosted blur, glossy diagonal reflection, and luminous refraction rim.
+/// Liquid Glass card as a real 3D slab ([TiltCard]): stood at [base] in the deck, leaning towards the pointer when
+/// focused, with frosted blur, a light streak and a luminous rim.
 class _LiquidGlassDeckCard extends StatefulWidget {
   const _LiquidGlassDeckCard({
     required this.track,
@@ -728,6 +733,7 @@ class _LiquidGlassDeckCard extends StatefulWidget {
     required this.accent,
     required this.focused,
     required this.tiltDelta,
+    required this.base,
     required this.onTap,
   });
 
@@ -736,6 +742,7 @@ class _LiquidGlassDeckCard extends StatefulWidget {
   final Color accent;
   final bool focused;
   final double tiltDelta;
+  final Matrix4 base;
   final VoidCallback onTap;
 
   @override
@@ -755,8 +762,6 @@ class _LiquidGlassDeckCardState extends State<_LiquidGlassDeckCard> {
     )!.withValues(alpha: widget.focused ? 0.54 : 0.42);
 
     final sheenShift = (widget.tiltDelta * 0.25).clamp(-0.65, 0.65);
-    // Physical 3D extruded glass edge offset (shows card thickness along tilt axis!).
-    final edgeDx = (-widget.tiltDelta * 6.5).clamp(-9.0, 9.0);
     final edgeColor = Color.lerp(Colors.black, widget.accent, 0.30)!.withValues(alpha: 0.78);
 
     return MouseRegion(
@@ -768,165 +773,144 @@ class _LiquidGlassDeckCardState extends State<_LiquidGlassDeckCard> {
         curve: Curves.easeOutCubic,
         child: GestureDetector(
           onTap: widget.onTap,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // 3D extruded acrylic/glass slab wall behind the front face for real thickness.
-              Positioned.fill(
-                child: Transform.translate(
-                  offset: Offset(edgeDx == 0 ? 0 : edgeDx, 6),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: edgeColor,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: widget.focused ? 0.22 : 0.10),
-                        width: 1.0,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: widget.focused ? 0.62 : 0.40),
-                          blurRadius: widget.focused ? 38 : 22,
-                          offset: Offset(edgeDx * 1.1, 18),
-                        ),
-                        if (widget.focused)
-                          BoxShadow(
-                            color: widget.accent.withValues(alpha: 0.28),
-                            blurRadius: 34,
-                            spreadRadius: 1,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // Front Liquid Glass face with glossy specular reflections.
-              SizedBox(
-                width: widget.width,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
-                    child: Stack(
-                      children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            color: glassFill,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: widget.focused ? 0.44 : 0.22),
-                              width: widget.focused ? 1.6 : 1.1,
+          child: TiltCard(
+            interactive: widget.focused,
+            base: widget.base,
+            radius: 24,
+            thickness: widget.focused ? 12 : 8,
+            edge: edgeColor,
+            shadowOpacity: widget.focused ? 0.62 : 0.40,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Front Liquid Glass face with glossy specular reflections.
+                SizedBox(
+                  width: widget.width,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: BackdropFilter(
+                      filter: ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+                      child: Stack(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: glassFill,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: widget.focused ? 0.44 : 0.22),
+                                width: widget.focused ? 1.6 : 1.1,
+                              ),
+                              gradient: LinearGradient(
+                                begin: Alignment(-1.0 + sheenShift, -1.0),
+                                end: Alignment(1.0 + sheenShift, 1.0),
+                                colors: [
+                                  Colors.white.withValues(alpha: widget.focused ? 0.30 : 0.16),
+                                  glassFill,
+                                  Color.lerp(glassFill, widget.accent, 0.22)!.withValues(alpha: 0.62),
+                                  Colors.white.withValues(alpha: widget.focused ? 0.14 : 0.06),
+                                ],
+                                stops: const [0.0, 0.36, 0.78, 1.0],
+                              ),
                             ),
-                            gradient: LinearGradient(
-                              begin: Alignment(-1.0 + sheenShift, -1.0),
-                              end: Alignment(1.0 + sheenShift, 1.0),
-                              colors: [
-                                Colors.white.withValues(alpha: widget.focused ? 0.30 : 0.16),
-                                glassFill,
-                                Color.lerp(glassFill, widget.accent, 0.22)!.withValues(alpha: 0.62),
-                                Colors.white.withValues(alpha: widget.focused ? 0.14 : 0.06),
-                              ],
-                              stops: const [0.0, 0.36, 0.78, 1.0],
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(7, 7, 7, 0),
-                                child: AspectRatio(
-                                  aspectRatio: 1,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(18),
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        Artwork(track: widget.track, size: widget.width - 14, radius: 18),
-                                        // Glossy Liquid Glass diagonal reflection sheen across the artwork.
-                                        IgnorePointer(
-                                          child: DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              gradient: LinearGradient(
-                                                begin: Alignment(-1.2 + sheenShift, -1.0),
-                                                end: Alignment(0.7 + sheenShift, 0.9),
-                                                colors: [
-                                                  Colors.white.withValues(alpha: widget.focused ? 0.34 : 0.20),
-                                                  Colors.white.withValues(alpha: widget.focused ? 0.10 : 0.04),
-                                                  Colors.transparent,
-                                                  Colors.transparent,
-                                                  Colors.white.withValues(alpha: widget.focused ? 0.12 : 0.05),
-                                                ],
-                                                stops: const [0.0, 0.22, 0.48, 0.80, 1.0],
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(7, 7, 7, 0),
+                                  child: AspectRatio(
+                                    aspectRatio: 1,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(18),
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          Artwork(track: widget.track, size: widget.width - 14, radius: 18),
+                                          // Glossy Liquid Glass diagonal reflection sheen across the artwork.
+                                          IgnorePointer(
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                gradient: LinearGradient(
+                                                  begin: Alignment(-1.2 + sheenShift, -1.0),
+                                                  end: Alignment(0.7 + sheenShift, 0.9),
+                                                  colors: [
+                                                    Colors.white.withValues(alpha: widget.focused ? 0.34 : 0.20),
+                                                    Colors.white.withValues(alpha: widget.focused ? 0.10 : 0.04),
+                                                    Colors.transparent,
+                                                    Colors.transparent,
+                                                    Colors.white.withValues(alpha: widget.focused ? 0.12 : 0.05),
+                                                  ],
+                                                  stops: const [0.0, 0.22, 0.48, 0.80, 1.0],
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      widget.track.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.2,
-                                        color: Colors.white,
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        widget.track.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.2,
+                                          color: Colors.white,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      widget.track.artist,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: Colors.white.withValues(alpha: 0.78),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        widget.track.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: Colors.white.withValues(alpha: 0.78),
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        // Top-edge luminous Liquid Glass refraction glint.
-                        Positioned(
-                          left: 16,
-                          right: 16,
-                          top: 0,
-                          height: 1.8,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Colors.transparent,
-                                    Colors.white.withValues(alpha: widget.focused ? 0.82 : 0.42),
-                                    Colors.transparent,
-                                  ],
+                          // Top-edge luminous Liquid Glass refraction glint.
+                          Positioned(
+                            left: 16,
+                            right: 16,
+                            top: 0,
+                            height: 1.8,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.white.withValues(alpha: widget.focused ? 0.82 : 0.42),
+                                      Colors.transparent,
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -969,11 +953,7 @@ class _FloatingGlassPillDock extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.38),
-              blurRadius: 28,
-              offset: const Offset(0, 12),
-            ),
+            BoxShadow(color: Colors.black.withValues(alpha: 0.38), blurRadius: 28, offset: const Offset(0, 12)),
           ],
         ),
         child: ClipRRect(
@@ -982,179 +962,174 @@ class _FloatingGlassPillDock extends StatelessWidget {
             filter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
             child: Material(
               color: dockBg,
-              shape: StadiumBorder(
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.18), width: 1.0),
-              ),
+              shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.18), width: 1.0)),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: PlayerSelect<({bool playing, bool loading, bool hasQueue, bool hasNext, bool shuffle, LoopMode loop})>(
-                  select: (p) => (
-                    playing: p.isPlaying,
-                    loading: p.isBuffering && p.showsPlaying,
-                    hasQueue: p.queue.isNotEmpty,
-                    hasNext: p.hasNext,
-                    shuffle: p.shuffle,
-                    loop: p.loopMode,
-                  ),
-                  builder: (context, t, _) => Row(
-                    children: [
-                      // Transport cluster inside a subtle tonal pill group
-                      IconButton(
-                        tooltip: tr.previous,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: t.hasQueue ? c.previous : null,
-                        icon: Icon(Icons.skip_previous_rounded, color: cs.onSurface, size: 22),
+                child:
+                    PlayerSelect<
+                      ({bool playing, bool loading, bool hasQueue, bool hasNext, bool shuffle, LoopMode loop})
+                    >(
+                      select: (p) => (
+                        playing: p.isPlaying,
+                        loading: p.isBuffering && p.showsPlaying,
+                        hasQueue: p.queue.isNotEmpty,
+                        hasNext: p.hasNext,
+                        shuffle: p.shuffle,
+                        loop: p.loopMode,
                       ),
-                      PlayButton(
-                        playing: t.playing,
-                        loading: t.loading,
-                        size: 42,
-                        color: cs.primary,
-                        iconColor: cs.onPrimary,
-                        onPressed: c.togglePlay,
-                      ),
-                      IconButton(
-                        tooltip: tr.next,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: t.hasNext ? c.next : null,
-                        icon: Icon(Icons.skip_next_rounded, color: cs.onSurface, size: 22),
-                      ),
-                      if (!compactDock) ...[
-                        IconButton(
-                          tooltip: tr.trayShuffle,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: c.toggleShuffle,
-                          icon: Icon(
-                            Icons.shuffle_rounded,
-                            color: t.shuffle ? cs.primary : cs.onSurfaceVariant.withValues(alpha: 0.75),
-                            size: 18,
+                      builder: (context, t, _) => Row(
+                        children: [
+                          // Transport cluster inside a subtle tonal pill group
+                          IconButton(
+                            tooltip: tr.previous,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: t.hasQueue ? c.previous : null,
+                            icon: Icon(Icons.skip_previous_rounded, color: cs.onSurface, size: 22),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: switch (t.loop) {
-                            LoopMode.off => 'Repeat off',
-                            LoopMode.all => 'Repeat all',
-                            LoopMode.one => 'Repeat one',
-                          },
-                          visualDensity: VisualDensity.compact,
-                          onPressed: c.cycleLoopMode,
-                          icon: Icon(
-                            t.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                            color: t.loop != LoopMode.off ? cs.primary : cs.onSurfaceVariant.withValues(alpha: 0.75),
-                            size: 18,
+                          PlayButton(
+                            playing: t.playing,
+                            loading: t.loading,
+                            size: 42,
+                            color: cs.primary,
+                            iconColor: cs.onPrimary,
+                            onPressed: c.togglePlay,
                           ),
-                        ),
-                      ],
-                      const SizedBox(width: 8),
-                      // Center: Sleek single-pill track capsule with integrated SeekBar (compact, no bulky footer)
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.fromLTRB(8, 5, 12, 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.22),
-                            borderRadius: BorderRadius.circular(22),
+                          IconButton(
+                            tooltip: tr.next,
+                            visualDensity: VisualDensity.compact,
+                            onPressed: t.hasNext ? c.next : null,
+                            icon: Icon(Icons.skip_next_rounded, color: cs.onSurface, size: 22),
                           ),
-                          child: Row(
-                            children: [
-                              Artwork(track: track, size: 36, radius: 10),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
+                          if (!compactDock) ...[
+                            IconButton(
+                              tooltip: tr.trayShuffle,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: c.toggleShuffle,
+                              icon: Icon(
+                                Icons.shuffle_rounded,
+                                color: t.shuffle ? cs.primary : cs.onSurfaceVariant.withValues(alpha: 0.75),
+                                size: 18,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: switch (t.loop) {
+                                LoopMode.off => 'Repeat off',
+                                LoopMode.all => 'Repeat all',
+                                LoopMode.one => 'Repeat one',
+                              },
+                              visualDensity: VisualDensity.compact,
+                              onPressed: c.cycleLoopMode,
+                              icon: Icon(
+                                t.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                                color: t.loop != LoopMode.off
+                                    ? cs.primary
+                                    : cs.onSurfaceVariant.withValues(alpha: 0.75),
+                                size: 18,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 8),
+                          // Center: Sleek single-pill track capsule with integrated SeekBar (compact, no bulky footer)
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(8, 5, 12, 4),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(22),
+                              ),
+                              child: Row(
+                                children: [
+                                  Artwork(track: track, size: 36, radius: 10),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Expanded(
-                                          child: Text(
-                                            track.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: cs.onSurface,
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                track.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: cs.onSurface,
+                                                ),
+                                              ),
                                             ),
-                                          ),
+                                            const SizedBox(width: 8),
+                                            Flexible(
+                                              child: Text(
+                                                track.artist,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            track.artist,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                                          ),
-                                        ),
+                                        const SizedBox(height: 1),
+                                        const SeekBar(desktopPlayer: true, inline: true, compact: true),
                                       ],
                                     ),
-                                    const SizedBox(height: 1),
-                                    const SeekBar(desktopPlayer: true, inline: true, compact: true),
-                                  ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          if (track.isRemote && c.ytMusic.canEdit)
+                            PlayerLike(
+                              track: track,
+                              builder: (context, liked, toggle) => IconButton(
+                                tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
+                                visualDensity: VisualDensity.compact,
+                                onPressed: toggle,
+                                icon: Icon(
+                                  liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                  color: liked ? cs.primary : cs.onSurfaceVariant,
+                                  size: 19,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      if (track.isRemote && c.ytMusic.canEdit)
-                        PlayerLike(
-                          track: track,
-                          builder: (context, liked, toggle) => IconButton(
-                            tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
+                            ),
+                          IconButton(
+                            tooltip: tr.navSearch,
                             visualDensity: VisualDensity.compact,
-                            onPressed: toggle,
+                            onPressed: onToggleSearch,
+                            style: searchOpen ? IconButton.styleFrom(backgroundColor: cs.primaryContainer) : null,
                             icon: Icon(
-                              liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              color: liked ? cs.primary : cs.onSurfaceVariant,
+                              Icons.search_rounded,
+                              color: searchOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
                               size: 19,
                             ),
                           ),
-                        ),
-                      IconButton(
-                        tooltip: tr.navSearch,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: onToggleSearch,
-                        style: searchOpen
-                            ? IconButton.styleFrom(backgroundColor: cs.primaryContainer)
-                            : null,
-                        icon: Icon(
-                          Icons.search_rounded,
-                          color: searchOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-                          size: 19,
-                        ),
+                          if (!compactDock) ...[
+                            IconButton(
+                              tooltip: tr.lyrics,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: onToggleLyrics,
+                              style: lyricsOpen ? IconButton.styleFrom(backgroundColor: cs.primaryContainer) : null,
+                              icon: Icon(
+                                Icons.lyrics_outlined,
+                                color: lyricsOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+                                size: 19,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: tr.equalizer,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => toggleExpandedPanel(ExpandedPanel.equalizer),
+                              icon: Icon(Icons.tune_rounded, color: cs.onSurfaceVariant, size: 19),
+                            ),
+                          ],
+                          if (showVolume)
+                            Transform.scale(scale: 0.86, alignment: Alignment.centerRight, child: const VolumeSlider()),
+                        ],
                       ),
-                      if (!compactDock) ...[
-                        IconButton(
-                          tooltip: tr.lyrics,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: onToggleLyrics,
-                          style: lyricsOpen
-                              ? IconButton.styleFrom(backgroundColor: cs.primaryContainer)
-                              : null,
-                          icon: Icon(
-                            Icons.lyrics_outlined,
-                            color: lyricsOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-                            size: 19,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: tr.equalizer,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => toggleExpandedPanel(ExpandedPanel.equalizer),
-                          icon: Icon(Icons.tune_rounded, color: cs.onSurfaceVariant, size: 19),
-                        ),
-                      ],
-                      if (showVolume)
-                        Transform.scale(
-                          scale: 0.86,
-                          alignment: Alignment.centerRight,
-                          child: const VolumeSlider(),
-                        ),
-                    ],
-                  ),
-                ),
+                    ),
               ),
             ),
           ),
@@ -1291,13 +1266,7 @@ class _ContinuePlayingRail extends StatelessWidget {
                         Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: Colors.white.withValues(alpha: 0.65)),
                       ],
                     ),
-                    Text(
-                      tr.upNext,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.58),
-                      ),
-                    ),
+                    Text(tr.upNext, style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.58))),
                   ],
                 ),
               ),
@@ -1327,10 +1296,7 @@ class _ContinuePlayingRail extends StatelessWidget {
                           blurRadius: 24,
                           offset: const Offset(-6, 12),
                         ),
-                        BoxShadow(
-                          color: accent.withValues(alpha: 0.22),
-                          blurRadius: 20,
-                        ),
+                        BoxShadow(color: accent.withValues(alpha: 0.22), blurRadius: 20),
                       ],
                     ),
                   ),
@@ -1386,10 +1352,7 @@ class _ContinuePlayingRail extends StatelessWidget {
                                       current.artist,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.white.withValues(alpha: 0.80),
-                                      ),
+                                      style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.80)),
                                     ),
                                   ],
                                 ),
@@ -1414,11 +1377,7 @@ class _ContinuePlayingRail extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        colors: [
-                          Colors.transparent,
-                          Colors.white.withValues(alpha: 0.72),
-                          Colors.transparent,
-                        ],
+                        colors: [Colors.transparent, Colors.white.withValues(alpha: 0.72), Colors.transparent],
                       ),
                     ),
                   ),
@@ -1475,10 +1434,7 @@ class _ContinuePlayingRail extends StatelessWidget {
                                   t.artist,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.white.withValues(alpha: 0.54),
-                                  ),
+                                  style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.54)),
                                 ),
                               ],
                             ),
@@ -1497,7 +1453,6 @@ class _ContinuePlayingRail extends StatelessWidget {
   }
 }
 
-
 /// Live animated 3-bar mini equalizer for the active track pill in [_ContinuePlayingRail].
 class _AnimatedMiniEq extends StatefulWidget {
   const _AnimatedMiniEq({required this.color});
@@ -1509,10 +1464,7 @@ class _AnimatedMiniEq extends StatefulWidget {
 }
 
 class _AnimatedMiniEqState extends State<_AnimatedMiniEq> with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  );
+  late final AnimationController _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   bool get _isRealApp => WidgetsBinding.instance is WidgetsFlutterBinding;
 
@@ -1547,13 +1499,8 @@ class _AnimatedMiniEqState extends State<_AnimatedMiniEq> with SingleTickerProvi
                   for (var i = 0; i < 3; i++)
                     Container(
                       width: 3.5,
-                      height: playing
-                          ? 4.0 + 11.0 * (0.5 + 0.5 * math.sin(phase + offsets[i]))
-                          : (i == 1 ? 8.0 : 5.0),
-                      decoration: BoxDecoration(
-                        color: widget.color,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+                      height: playing ? 4.0 + 11.0 * (0.5 + 0.5 * math.sin(phase + offsets[i])) : (i == 1 ? 8.0 : 5.0),
+                      decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2)),
                     ),
                 ],
               );
