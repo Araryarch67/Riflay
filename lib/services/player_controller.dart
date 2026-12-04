@@ -3113,7 +3113,12 @@ class PlayerController extends ChangeNotifier {
   /// The same song on YouTube Music, for a Spotify song the account can't play (no Premium).
   Future<YoutubeAudioSource?> _youtubeInstead(Track t, {required Track tag}) async {
     final song = ForeignSong(title: t.title, artist: t.artist, duration: t.duration);
-    final hit = PlaylistTransfer.best(song, await searchYoutube('${t.title} ${t.artist.replaceAll(',', '')}'));
+    final hit = await PlaylistTransfer.find(
+      song,
+      searchYoutube,
+      // The video search failing leaves the song unplayable, as no match would; it isn't an error of its own.
+      (q) => ytMusic.searchVideos(q).catchError((Object _) => const <Track>[]),
+    );
     return hit == null ? null : YoutubeAudioSource(hit.videoId!, yt: youtube.client, tag: tag);
   }
 

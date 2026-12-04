@@ -474,22 +474,8 @@ class PlaylistTransfer {
     Future<void> worker() async {
       while (next < songs.length && !(cancelled?.call() ?? false)) {
         final i = next++;
-        final s = songs[i];
-        final query = '${s.title} ${s.artist.replaceAll(',', '')}';
         try {
-          picks[i] = best(s, await search(query));
-          if (picks[i] == null && videos != null) {
-            // Uploaders name videos loosely; the song keeps its own names.
-            if (best(s, await videos(query)) case final v?) {
-              picks[i] = Track.youtube(
-                videoId: v.videoId!,
-                title: s.title,
-                artist: s.artist,
-                duration: v.duration,
-                artworkUrl: v.artworkUrl,
-              );
-            }
-          }
+          picks[i] = await find(songs[i], search, videos);
         } catch (_) {
           // One failed lookup leaves that song out, not the whole playlist.
         }
@@ -499,6 +485,28 @@ class PlaylistTransfer {
 
     await Future.wait([for (var w = 0; w < parallel; w++) worker()]);
     return picks;
+  }
+
+  /// [s] on YouTube: the song search's match ([best]), else a video's ([bestVideo]) under the song's own names
+  /// (uploaders name videos loosely). Null when neither has it.
+  static Future<Track?> find(
+    ForeignSong s,
+    Future<List<Track>> Function(String query) search,
+    Future<List<Track>> Function(String query)? videos,
+  ) async {
+    final query = '${s.title} ${s.artist.replaceAll(',', '')}';
+    if (best(s, await search(query)) case final hit?) return hit;
+    if (videos == null) return null;
+    final v = bestVideo(s, await videos(query));
+    return v == null
+        ? null
+        : Track.youtube(
+            videoId: v.videoId!,
+            title: s.title,
+            artist: s.artist,
+            duration: v.duration,
+            artworkUrl: v.artworkUrl,
+          );
   }
 
   /// The search hit that is this song: the title and an artist agree, and the
@@ -515,18 +523,75 @@ class PlaylistTransfer {
         score += 4;
       } else if (t.isNotEmpty && title.isNotEmpty && (t.contains(title) || title.contains(t))) {
         score += 2;
+      } else {
+        continue;
       }
+      // Many songs share a title; only one of its artists makes it this song (a song listed without one is let be).
       final hitArtist = _norm(hit.artist);
-      if (artists.any(hitArtist.contains)) score += 3;
+      if (artists.isNotEmpty && !artists.any(hitArtist.contains)) continue;
+      score += 3;
       if (song.duration != null && hit.duration != null) {
         final diff = (song.duration! - hit.duration!).abs().inSeconds;
         score += diff <= 3 ? 3 : (diff <= 10 ? 1 : (diff > 30 ? -4 : 0));
       }
       if (score > top) (pick, top) = (hit, score);
     }
-    // Title alone (4) isn't enough; it needs the artist or the length too.
+    // A title and an artist (5 at least); a length off by over 30 seconds sinks it.
     return top >= 5 ? pick : null;
   }
+
+  /// Words that mark a video as another take of a song, unless the song's own title has them.
+  static final _otherTake = RegExp(
+    r'\b(cover|covered|karaoke|remix|live|reaction|reacts?|reacting|instrumental|acoustic|nightcore|sped up|slowed|'
+    r'8d|reverb|tutorial|lesson|piano|guitar|drum|dance|practice|mirror|mashup|medley|parody|fan ?made|teaser|'
+    r'trailer|behind the scenes|interview|hours?|loop)\b|歌ってみた|踊ってみた|弾いてみた|叩いてみた|カバー|ライブ',
+  );
+
+  /// The video upload that is this song, for songs YouTube Music's song search doesn't have: a title such as
+  /// "Artist - Song (Official Video)" that names the song, by one of its artists (the channel, or the title's
+  /// "Artist - " part), no cover, live, remix or reaction words the song lacks, and within 15 seconds of its length
+  /// when both are known. A "- Topic" channel beats an official upload (VEVO, "official", the artist's own channel),
+  /// which beats anyone else's; then the closer length, then the higher hit. Null when none fits.
+  static Track? bestVideo(ForeignSong song, List<Track> hits) {
+    final title = _norm(_videoTitle(_bareTitle(song.title)));
+    if (title.isEmpty) return null;
+    final songWords = _norm(song.title);
+    final artists = [for (final a in song.artist.split(',')) ?_normOrNull(a)];
+    bool names(String text) {
+      final spaced = ' ${_norm(text)} ', compact = _norm(text).replaceAll(' ', '');
+      // "oliviarodrigovevo" holds the artist only without spaces; short names must stand as words.
+      return artists.any((a) => spaced.contains(' $a ') || (a.length >= 4 && compact.contains(a.replaceAll(' ', ''))));
+    }
+
+    Track? pick;
+    var top = 0;
+    for (final hit in hits.take(10)) {
+      final raw = hit.title.toLowerCase();
+      if (_otherTake.allMatches(raw).any((m) => !songWords.contains(_norm(m[0]!)))) continue;
+      final parts = _videoTitle(hit.title).split(RegExp(r'\s+[-–—|]\s+')).map(_norm).toList();
+      if (!parts.contains(title)) continue;
+      final channel = hit.artist;
+      final inTitle = parts.where((p) => p != title).any(names);
+      if (!names(channel) && !inTitle) continue;
+      var diff = 0;
+      if (song.duration != null && hit.duration != null) {
+        diff = (song.duration! - hit.duration!).abs().inSeconds;
+        if (diff > 15) continue;
+      }
+      final lowChannel = channel.toLowerCase();
+      final official = lowChannel.contains('vevo') || raw.contains('official') || artists.contains(_norm(channel));
+      final tier = lowChannel.endsWith('- topic') ? 3 : (official ? 2 : 1);
+      final score = tier * 100 - diff;
+      if (score > top) (pick, top) = (hit, score);
+    }
+    return pick;
+  }
+
+  /// A video title without its bracketed tags ("(Official Video)", "[MV]", "【公式】") and "ft. X" tail.
+  static String _videoTitle(String s) => s
+      .replaceAll(RegExp(r'\s*[(\[【（][^)\]】）]*[)\]】）]'), '')
+      .replaceAll(RegExp(r'\s+(ft|feat)\.?\s.*$', caseSensitive: false), '')
+      .trim();
 
   /// "Song (feat. X) - Remastered 2011" → "Song".
   static String _bareTitle(String s) => s

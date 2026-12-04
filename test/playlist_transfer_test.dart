@@ -203,6 +203,16 @@ void main() {
       );
     });
 
+    test('the same title and length by someone else, or another song by the artist, is no match', () {
+      expect(
+        PlaylistTransfer.best(song('Hello', 'Adele', 295), [
+          yt('a', 'Hello', 'Lionel Richie', 295),
+          yt('b', 'Rolling in the Deep', 'Adele', 295),
+        ]),
+        isNull,
+      );
+    });
+
     test('a same-named song by someone else is no match', () {
       expect(
         PlaylistTransfer.best(song('By your side', 'Shota Shimizu', 242), [
@@ -213,6 +223,101 @@ void main() {
       );
     });
   });
+
+  group('picks the right video when the song search has none', () {
+    final s = song('drivers license', 'Olivia Rodrigo', 242);
+
+    test('the official upload beats covers, live takes and reactions', () {
+      final pick = PlaylistTransfer.bestVideo(s, [
+        yt('cover', 'drivers license - Olivia Rodrigo (Cover)', 'Some Singer', 242),
+        yt('live', 'Olivia Rodrigo - drivers license (Live at the BRITs)', 'Olivia Rodrigo', 243),
+        yt('react', 'REACTING to drivers license - Olivia Rodrigo', 'Vocal Coach', 240),
+        yt('fan', 'Olivia Rodrigo - drivers license (lyrics)', 'Lyric Vault', 242),
+        yt('vevo', 'Olivia Rodrigo - drivers license (Official Video)', 'OliviaRodrigoVEVO', 250),
+      ]);
+      expect(pick?.videoId, 'vevo');
+    });
+
+    test('a Topic channel beats the official video, which beats an upload by anyone', () {
+      expect(
+        PlaylistTransfer.bestVideo(s, [
+          yt('fan', 'Olivia Rodrigo - drivers license (lyrics)', 'Lyric Vault', 242),
+          yt('mv', 'drivers license [Official Music Video]', 'Olivia Rodrigo', 248),
+          yt('topic', 'drivers license', 'Olivia Rodrigo - Topic', 242),
+        ])?.videoId,
+        'topic',
+      );
+      expect(
+        PlaylistTransfer.bestVideo(s, [
+          yt('fan', 'Olivia Rodrigo - drivers license (lyrics)', 'Lyric Vault', 242),
+        ])?.videoId,
+        'fan',
+        reason: 'the artist named in the title is enough when nothing better is there',
+      );
+    });
+
+    test('wrong length, wrong artist or another song is no match', () {
+      expect(
+        PlaylistTransfer.bestVideo(s, [
+          yt('long', 'Olivia Rodrigo - drivers license (Official Video)', 'OliviaRodrigoVEVO', 300),
+          yt('other', 'drivers license (Official Video)', 'Someone Else', 242),
+          yt('song', 'Olivia Rodrigo - good 4 u (Official Video)', 'OliviaRodrigoVEVO', 242),
+          yt('hour', 'Olivia Rodrigo - drivers license 1 hour', 'Loops', 242),
+        ]),
+        isNull,
+      );
+    });
+
+    test('"Artist | Song (Beatbox Video)" by the artist\'s own channel', () {
+      expect(
+        PlaylistTransfer.bestVideo(song('Hard Sometimes', 'D-low', 120), [
+          yt('d', 'D-low | Hard Sometimes (Beatbox Video)', 'D-low', 121),
+        ])?.videoId,
+        'd',
+      );
+    });
+
+    test('a live song may come from a live video', () {
+      expect(
+        PlaylistTransfer.bestVideo(song('Bohemian Rhapsody - Live Aid', 'Queen', 360), [
+          yt('a', 'Queen - Bohemian Rhapsody (Live Aid 1985)', 'Queen Official', 362),
+        ])?.videoId,
+        'a',
+      );
+    });
+  });
+
+  test(
+    'find (a Spotify song played from YouTube): the song search first, then a video under the song\'s names',
+    () async {
+      final s = song('drivers license', 'Olivia Rodrigo', 242);
+      final video = yt('mv', 'Olivia Rodrigo - drivers license (Official Video)', 'OliviaRodrigoVEVO', 245);
+      var videoSearches = 0;
+      Future<List<Track>> videos(String q) async {
+        videoSearches++;
+        return [yt('cover', 'drivers license (cover)', 'Someone', 242), video];
+      }
+
+      final fromSong = await PlaylistTransfer.find(
+        s,
+        (q) async => [yt('song', 'drivers license', 'Olivia Rodrigo', 242)],
+        videos,
+      );
+      expect(fromSong?.videoId, 'song');
+      expect(videoSearches, 0, reason: 'a song match needs no video search');
+
+      final fromVideo = await PlaylistTransfer.find(
+        s,
+        (q) async => [yt('x', 'drivers license', 'Other Artist', 242)],
+        videos,
+      );
+      expect(fromVideo?.videoId, 'mv');
+      expect((fromVideo?.title, fromVideo?.artist), ('drivers license', 'Olivia Rodrigo'));
+      expect(fromVideo?.duration, const Duration(seconds: 245));
+
+      expect(await PlaylistTransfer.find(s, (q) async => [], null), isNull);
+    },
+  );
 
   test('matches in order, once each, falls back to videos, lists the rest', () async {
     final songs = [song('One', 'A', 100), song('Two', 'B', 100), song('One', 'A', 100), song('Gone', 'C', 100)];
