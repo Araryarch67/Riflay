@@ -1029,6 +1029,11 @@ class Appearance extends ChangeNotifier {
   /// windows are cheaper, so Windows, macOS and Android only turn it on then; on Android that restarts
   /// the screen once (the music and the app's state carry on). Linux needs nothing.
   Future<void> applyWindow() async {
+    if (Host.isWindows && _backdrop == null) {
+      _backdrop = 0;
+      addListener(_applyBackdrop);
+      _applyBackdrop();
+    }
     if (!hasWindowOpacity || Host.isLinux) return;
     final on = windowOpacity < 1 || (hasComponentOpacity && componentOpacity < 1);
     if (on == _seeThrough) return;
@@ -1038,6 +1043,17 @@ class Appearance extends ChangeNotifier {
     } catch (e) {
       debugPrint('See-through window not switched: $e');
     }
+  }
+
+  int? _backdrop;
+
+  /// Windows paints the window in this colour where Flutter hasn't drawn yet (the new area while
+  /// maximizing or restoring): the theme's background instead of a black flash.
+  void _applyBackdrop() {
+    final argb = palette.background.toARGB32();
+    if (argb == _backdrop) return;
+    _backdrop = argb;
+    _window.invokeMethod('setBackdrop', argb).catchError((Object e) => debugPrint('Window backdrop not set: $e'));
   }
 
   Future<void> load() async {

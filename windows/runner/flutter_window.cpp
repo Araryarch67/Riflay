@@ -221,6 +221,19 @@ bool FlutterWindow::OnCreate() {
       SetIsland(GetHandle(), island_hit_, see_through_);
       return result->Success();
     }
+    if (call.method_name() == "setBackdrop") {
+      // 0xAARRGGBB: what Windows paints where Flutter hasn't drawn yet, e.g. the new area while
+      // maximizing (was a fixed near-black, flashed before every maximize and restore).
+      const auto* argb = std::get_if<int32_t>(call.arguments());
+      const auto* argb64 = std::get_if<int64_t>(call.arguments());
+      if (argb == nullptr && argb64 == nullptr) return result->Error("bad-args", "An int is expected");
+      const auto c = static_cast<uint32_t>(argb ? *argb : *argb64);
+      HBRUSH brush = CreateSolidBrush(RGB((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF));
+      auto old = reinterpret_cast<HBRUSH>(
+          SetClassLongPtr(GetHandle(), GCLP_HBRBACKGROUND, reinterpret_cast<LONG_PTR>(brush)));
+      if (old != nullptr) DeleteObject(old);
+      return result->Success();
+    }
     if (call.method_name() != "setSeeThrough") return result->NotImplemented();
     const auto* on = std::get_if<bool>(call.arguments());
     if (on == nullptr) return result->Error("bad-args", "A bool is expected");
