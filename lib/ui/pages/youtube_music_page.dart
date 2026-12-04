@@ -377,7 +377,7 @@ class RemoteCollectionPage extends StatefulWidget {
 }
 
 class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
-  late final Future<Collection> _future = widget.load();
+  late Future<Collection> _future = widget.load();
 
   /// The collection with the older episodes loaded since.
   Collection? _grown;
@@ -430,7 +430,21 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.all(snap.hasError ? 48 : 0),
-                child: Center(child: snap.hasError ? Text(tr.playlistLoadFailed) : const SkeletonPage()),
+                child: Center(
+                  child: !snap.hasError
+                      ? const SkeletonPage()
+                      : Column(
+                          children: [
+                            Text(tr.playlistLoadFailed),
+                            const SizedBox(height: 16),
+                            OutlinedButton.icon(
+                              onPressed: () => setState(() => _future = widget.load()),
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: Text(tr.tryAgain),
+                            ),
+                          ],
+                        ),
+                ),
               ),
             ),
           ],

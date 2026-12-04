@@ -467,6 +467,15 @@ void main() {
     expect(f.requests, hasLength(3));
   });
 
+  test('a passing server error or dropped connection is tried again', () async {
+    final f = Fake((b, n) => n == 1 ? http.Response('', 503) : ok(libraryPage(0, [])));
+    await f.spotify.albums();
+    expect(f.requests, hasLength(2));
+    final g = Fake((b, n) => n == 1 ? throw http.ClientException('connection reset') : ok(libraryPage(0, [])));
+    await g.spotify.albums();
+    expect(g.requests, hasLength(2));
+  });
+
   test('a server error ends as one calm sentence', () async {
     final f = Fake((b, n) => http.Response('{"secret":"stack trace"}', 500));
     await expectLater(

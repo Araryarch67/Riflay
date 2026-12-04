@@ -481,6 +481,7 @@ class SpotifyLibraryClient {
     var refreshed = false;
     var rescanned = false;
     var throttled = 0;
+    var dropped = 0;
     var forceAuth = false;
     while (true) {
       final hash = (await _operationHashes())[operation];
@@ -518,6 +519,11 @@ class SpotifyLibraryClient {
       } on SpotifySignedOut {
         rethrow;
       } catch (e) {
+        // A dropped connection or a timeout is often gone a moment later.
+        if (dropped < 2) {
+          await Future<void>.delayed(Duration(milliseconds: 500 * ++dropped));
+          continue;
+        }
         if (optional) return null;
         throw _bad('$operation request failed: $e');
       }
@@ -531,6 +537,11 @@ class SpotifyLibraryClient {
         throttled++;
         final secs = int.tryParse(res.headers['retry-after'] ?? '') ?? 2;
         await Future<void>.delayed(Duration(seconds: secs.clamp(0, 10)));
+        continue;
+      }
+      // Spotify's servers answer 5xx now and then under load; the same request usually goes through next time.
+      if (res.statusCode >= 500 && dropped < 2) {
+        await Future<void>.delayed(Duration(milliseconds: 500 * ++dropped));
         continue;
       }
       Object? body;
