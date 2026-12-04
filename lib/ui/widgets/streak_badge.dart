@@ -10,6 +10,21 @@ import '../../services/ui_beat.dart';
 import '../theme.dart';
 import 'frosted.dart';
 
+/// How long the flame flickers each time it comes on screen, easing in and settling back at the end.
+const _flameMs = 8400;
+
+/// A flame's motion at [t] seconds: the tip stretching and swaying, never the same twice in a row (sums of
+/// sines at unrelated rates), faded in and out so it starts and ends at rest.
+@visibleForTesting
+({double stretch, double sway, double glow}) streakFlameMotion(double t, {double phase = 0}) {
+  final ms = t * 1000;
+  final env = ms <= 0 || ms >= _flameMs ? 0.0 : math.sin(math.pi * ms / _flameMs).clamp(0.0, 1.0);
+  final x = t + phase;
+  final stretch = 0.07 * math.sin(x * 3.7) + 0.035 * math.sin(x * 9.3 + 1.1) + 0.02 * math.sin(x * 15.7 + 2.3);
+  final sway = 0.6 * math.sin(x * 2.3 + 0.4) + 0.3 * math.sin(x * 5.9 + 1.7);
+  return (stretch: env * stretch, sway: env * sway, glow: env * (0.5 + 0.5 * math.sin(x * 4.1 + 0.8)));
+}
+
 /// The flame of [tier]: the fire icon filled with the tier's colours and lit from behind. [dim] greys it (a tier
 /// not reached yet, or no streak at all).
 class StreakFlame extends StatefulWidget {
@@ -27,17 +42,12 @@ class StreakFlame extends StatefulWidget {
 }
 
 class _StreakFlameState extends State<StreakFlame> with WidgetsBindingObserver {
-  /// How many times it breathes in and out each time it comes on screen.
-  static const _breaths = 3;
-  static const _halfCycleMs = 1400;
-  static const _totalMs = _halfCycleMs * _breaths * 2;
-
   // Driven on the shared [UiBeat] (60 Hz aligned) instead of an unaligned display-rate Ticker
   // (which forced 240 full SwapChain presents/sec on 240 Hz laptops for a 24 px flame icon).
-  final _scale = ValueNotifier<double>(0.94);
+  final _t = ValueNotifier<double>(0);
   UiBeatListener? _beat;
   int _elapsedMs = 0;
-  bool _breathed = false;
+  bool _burned = false;
   bool _hidden = false;
   bool _shown = true;
 
@@ -79,60 +89,92 @@ class _StreakFlameState extends State<StreakFlame> with WidgetsBindingObserver {
       _stopBeat();
       return;
     }
-    if (_beat != null || _breathed) return;
-    _breathed = true;
+    if (_beat != null || _burned) return;
+    _burned = true;
     _elapsedMs = 0;
     _beat = UiBeat.listen(UiBeat.period, (elapsed) {
       _elapsedMs += elapsed.inMilliseconds;
-      if (_elapsedMs >= _totalMs) {
-        _scale.value = 0.94;
+      if (_elapsedMs >= _flameMs) {
+        _t.value = 0;
         _stopBeat();
         return;
       }
-      // Smooth sinusoidal easeInOut breath from 0.94 to 1.06 and back.
-      final phase = _elapsedMs / _halfCycleMs;
-      final wave = 0.5 - 0.5 * math.cos(phase * math.pi);
-      _scale.value = 0.94 + 0.12 * wave;
+      _t.value = _elapsedMs / 1000;
     });
   }
+
+  /// Stretched up and narrowed by as much (a flame keeps its body), the tip leaning with [sway] from a still base.
+  static Matrix4 _flameMatrix(double stretch, double sway, double size) => Matrix4.identity()
+    ..translateByDouble(size / 2, size, 0, 1)
+    ..multiply(Matrix4.skewX(-0.09 * sway))
+    ..scaleByDouble(1 - stretch * 0.5, 1 + stretch, 1, 1)
+    ..translateByDouble(-size / 2, -size, 0, 1);
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stopBeat();
-    _scale.dispose();
+    _t.dispose();
     super.dispose();
   }
 
+  Widget _flame(List<Color> colors, double size) => ShaderMask(
+    blendMode: BlendMode.srcIn,
+    // The tip is the lightest colour, the base the deepest.
+    shaderCallback: (r) =>
+        LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors).createShader(r),
+    child: Icon(Icons.local_fire_department_rounded, size: size, color: Colors.white),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final size = widget.size;
     final colors = widget.dim ? [AppColors.textMuted, AppColors.textMuted] : widget.tier.colors;
-    final flame = ShaderMask(
-      blendMode: BlendMode.srcIn,
-      // The tip is the lightest colour, the base the deepest.
-      shaderCallback: (r) =>
-          LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors).createShader(r),
-      child: Icon(Icons.local_fire_department_rounded, size: widget.size, color: Colors.white),
-    );
-    // Isolate the ShaderMask + BoxShadow into its own GPU texture so Transform.scale composites
-    // purely on the GPU without re-rasterizing the gradient/shadow or invalidating parent blur layers.
-    final lit = RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: widget.dim
-              ? const []
-              : [BoxShadow(color: colors[colors.length ~/ 2].withValues(alpha: 0.45), blurRadius: widget.size * 0.7)],
+    // Each part in its own GPU texture: the motion only moves and fades them, nothing is painted again.
+    final glow = RepaintBoundary(
+      child: SizedBox.square(
+        dimension: size,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [BoxShadow(color: colors[colors.length ~/ 2].withValues(alpha: 0.55), blurRadius: size * 0.8)],
+          ),
         ),
-        child: flame,
       ),
     );
-    if (!widget.flicker || widget.dim) return lit;
+    final outer = RepaintBoundary(child: _flame(colors, size));
+    // The hot core: a smaller, paler flame low in the body.
+    final coreSize = size * 0.5;
+    final core = RepaintBoundary(
+      child: _flame([
+        Color.lerp(colors.first, Colors.white, 0.75)!,
+        Color.lerp(colors.first, Colors.white, 0.3)!,
+      ], coreSize),
+    );
+    final coreAt = Offset((size - coreSize) / 2, size - coreSize - size * 0.06);
+    Widget frame(({double stretch, double sway, double glow}) m, ({double stretch, double sway, double glow}) c) =>
+        SizedBox.square(
+          dimension: size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (!widget.dim) Opacity(opacity: (0.75 + 0.25 * m.glow).clamp(0.0, 1.0), child: glow),
+              Transform(transform: _flameMatrix(m.stretch, m.sway, size), child: outer),
+              if (!widget.dim)
+                Positioned(
+                  left: coreAt.dx,
+                  top: coreAt.dy,
+                  child: Transform(transform: _flameMatrix(c.stretch * 1.6, c.sway * 0.7, coreSize), child: core),
+                ),
+            ],
+          ),
+        );
+    const still = (stretch: 0.0, sway: 0.0, glow: 0.0);
+    if (!widget.flicker || widget.dim) return frame(still, still);
     return RepaintBoundary(
       child: ValueListenableBuilder<double>(
-        valueListenable: _scale,
-        builder: (context, s, child) => Transform.scale(scale: s, alignment: Alignment.bottomCenter, child: child),
-        child: lit,
+        valueListenable: _t,
+        builder: (context, t, _) => frame(streakFlameMotion(t), streakFlameMotion(t, phase: 1.9)),
       ),
     );
   }
