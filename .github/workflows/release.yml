@@ -431,7 +431,7 @@ jobs:
           mkdir -p dist dmg
           cp -R "$app" dmg/
           ln -s /Applications dmg/Applications
-          hdiutil create -volname Riflay -srcfolder dmg -ov -format UDZO dist/Riflay-macos.dmg
+          hdiutil create -volname Riflay -srcfolder dmg -ov -format ULMO dist/Riflay-macos.dmg  # LZMA: smaller than UDZO; opens on macOS 10.15+, Riflay needs 12
           ditto -c -k --keepParent "$app" dist/Riflay-macos.zip
       - uses: actions/upload-artifact@v7
         with:

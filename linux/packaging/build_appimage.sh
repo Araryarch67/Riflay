@@ -56,4 +56,5 @@ exec "$here/usr/share/riflay/riflay" "$@"
 APPRUN
 chmod +x "$appdir/AppRun"
 
-ARCH=x86_64 "$tools/appimagetool" --runtime-file "$tools/runtime-x86_64" --no-appstream "$appdir" "$out"
+# zstd at a high level with 1 MiB blocks: a noticeably smaller download, unpacked as fast as the default.
+ARCH=x86_64 "$tools/appimagetool" --runtime-file "$tools/runtime-x86_64" --no-appstream --comp zstd   --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19 --mksquashfs-opt -b --mksquashfs-opt 1M   "$appdir" "$out"
