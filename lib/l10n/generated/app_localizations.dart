@@ -15303,6 +15303,72 @@ abstract class AppLocalizations {
   /// **'No chords for this song: add a ChordPro file, or play it from a file on this device'**
   String get chordsNotFound;
 
+  /// No description provided for @chordsAnalyzing.
+  ///
+  /// In en, this message translates to:
+  /// **'Working out the chords…'**
+  String get chordsAnalyzing;
+
+  /// No description provided for @chordsOriginalKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Original key'**
+  String get chordsOriginalKey;
+
+  /// No description provided for @chordsCapo.
+  ///
+  /// In en, this message translates to:
+  /// **'Capo {capo}'**
+  String chordsCapo(int capo);
+
+  /// No description provided for @chordsEasy.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy'**
+  String get chordsEasy;
+
+  /// No description provided for @chordsEasyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows every chord as a plain major or minor chord: Cmaj7 plays as C, Am7 as Am, D/F# as D'**
+  String get chordsEasyHint;
+
+  /// No description provided for @chordsUseCapo.
+  ///
+  /// In en, this message translates to:
+  /// **'Capo {capo}: open shapes'**
+  String chordsUseCapo(int capo);
+
+  /// No description provided for @chordsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit chords'**
+  String get chordsEdit;
+
+  /// No description provided for @chordsEditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Put each chord in brackets just before the word it starts on, like [C]hello [G]world. Saved chords are used instead of the automatic ones.'**
+  String get chordsEditHint;
+
+  /// No description provided for @chordsGuessedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Chords detected automatically'**
+  String get chordsGuessedShort;
+
+  /// No description provided for @chordsTapForDiagram.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a chord for its diagram'**
+  String get chordsTapForDiagram;
+
+  /// No description provided for @chordsAutoWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'These chords were generated automatically and can be wrong'**
+  String get chordsAutoWarning;
+
   /// No description provided for @appIcon.
   ///
   /// In en, this message translates to:

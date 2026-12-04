@@ -78,4 +78,68 @@ void main() {
     expect(placed[2], isEmpty);
     expect(placed[3], [(0, 'Am'), (8, 'F')]);
   });
+
+  test('guesses a C, G, Am, F progression with a bass note and some noise', () {
+    final noise = math.Random(1);
+    final parts = [
+      triad([36, 48, 52, 55], 2.5, rate), // C
+      triad([43, 47, 50, 55], 2.5, rate), // G
+      triad([45, 48, 52, 57], 2.5, rate), // Am
+      triad([41, 45, 48, 53], 2.5, rate), // F
+    ];
+    final song = Float32List.fromList([
+      for (final p in parts)
+        for (final s in p) s + (noise.nextDouble() - 0.5) * 0.05,
+    ]);
+    expect(detectChords(song, rate).map((c) => c.$2), ['C', 'G', 'Am', 'F']);
+  });
+
+  test('Easy: chords become plain major or minor triads', () {
+    const cases = {
+      'Cmaj7': 'C',
+      'Am7': 'Am',
+      'G7sus4': 'G',
+      'D/F#': 'D',
+      'Bdim': 'Bm',
+      'Caug': 'C',
+      'F#m7b5': 'F#m',
+      'Ebadd9': 'Eb',
+      'Bbm': 'Bbm',
+      'Gsus2': 'G',
+      'N': 'N',
+    };
+    for (final MapEntry(:key, :value) in cases.entries) {
+      expect(simplifyChord(key), value, reason: key);
+    }
+  });
+
+  test('suggests the capo that turns a hard key into open shapes', () {
+    // Eb Bb Cm Fm with capo 3 plays as C G Am Dm.
+    expect(suggestCapo(['Eb', 'Bb', 'Cm', 'Fm']), 3);
+    expect(suggestCapo(['C', 'G', 'Am', 'F']), 0);
+    expect(suggestCapo(['Ebmaj7', 'Bb/D', 'Cm7', 'Fm7']), 3);
+  });
+
+  test('chords written out as ChordPro read back over the same lines', () {
+    const lines = [
+      LyricLine(Duration(seconds: 0), 'hello there my friend'),
+      LyricLine(Duration(seconds: 4), ''),
+      LyricLine(Duration(seconds: 6), 'hello there my friend'),
+    ];
+    const chords = [
+      [(0, 'C'), (12, 'G')],
+      <PlacedChord>[],
+      [(6, 'Am7')],
+    ];
+    final text = toChordPro(lines, chords);
+    expect(text, startsWith('[C]hello there [G]my friend'));
+    expect(placeSheetChords(lines, parseChordPro(text)), chords);
+  });
+
+  test('a chord comes in when the word under it is sung', () {
+    const line = LyricLine(Duration(seconds: 10), 'hello there my friend', end: Duration(seconds: 14));
+    final times = chordTimes(line, null, const [(0, 'C'), (12, 'G')]);
+    expect(times[0], const Duration(seconds: 10));
+    expect(times[1].inMilliseconds, closeTo(12286, 1)); // 12 of 21 characters through four seconds
+  });
 }
