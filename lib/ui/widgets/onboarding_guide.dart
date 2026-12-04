@@ -41,7 +41,7 @@ abstract final class OnboardingGuide {
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Welcome to Riflay',
+      barrierLabel: tr.onboardingWelcomeTitle,
       barrierColor: Colors.black.withValues(alpha: 0.65),
       transitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (dialogContext, _, _) => _OnboardingDialog(shell: shell),
@@ -49,10 +49,7 @@ abstract final class OnboardingGuide {
         final ease = CurvedAnimation(parent: anim, curve: const Cubic(0.2, 0.9, 0.25, 1));
         return FadeTransition(
           opacity: ease,
-          child: ScaleTransition(
-            scale: Tween(begin: 0.96, end: 1.0).animate(ease),
-            child: child,
-          ),
+          child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(ease), child: child),
         );
       },
     );
@@ -190,14 +187,11 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Selamat datang di Riflay',
+          tr.onboardingWelcomeTitle,
           style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.5),
         ),
         const SizedBox(height: 6),
-        Text(
-          'Apakah ini pertama kalinya kamu pakai Riflay? Kami bisa bantu atur tampilan dasar & kenalkan gestur pentingnya sebentar.',
-          style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.4),
-        ),
+        Text(tr.onboardingWelcomeBody, style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.4)),
         const SizedBox(height: 20),
         _ChoiceCard(
           icon: Icons.auto_awesome_rounded,
@@ -227,26 +221,23 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Kustomisasi Dasar',
+              tr.onboardingCustomizeTitle,
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
             ),
             const SizedBox(height: 4),
-            Text(
-              'Semua perubahan langsung terlihat secara live. Kamu bisa ubah detail lainnya kapan saja di Settings.',
-              style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.35),
-            ),
+            Text(tr.onboardingCustomizeBody, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.35)),
             const SizedBox(height: 18),
-            Text('Mode Tampilan', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            Text(tr.onboardingThemeMode, style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final mode in [
-                  (ThemeBrightness.dark, 'Dark', Icons.dark_mode_rounded),
-                  (ThemeBrightness.black, 'AMOLED', Icons.contrast_rounded),
-                  (ThemeBrightness.light, 'Light', Icons.light_mode_rounded),
-                  (ThemeBrightness.system, 'System', Icons.brightness_auto_rounded),
+                  (ThemeBrightness.dark, tr.modeDark, Icons.dark_mode_rounded),
+                  (ThemeBrightness.black, tr.modeBlack, Icons.contrast_rounded),
+                  (ThemeBrightness.light, tr.modeLight, Icons.light_mode_rounded),
+                  (ThemeBrightness.system, tr.modeSystem, Icons.brightness_auto_rounded),
                 ])
                   ChoiceChip(
                     avatar: Icon(mode.$3, size: 16),
@@ -257,7 +248,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
               ],
             ),
             const SizedBox(height: 16),
-            Text('Sudut Kartu & Cover', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+            Text(tr.onboardingCorners, style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -281,11 +272,8 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
               child: SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                 secondary: const Icon(Icons.blur_on_rounded),
-                title: const Text('Efek Frosted Glass'),
-                subtitle: Text(
-                  'Panel tembus pandang lembut mengikuti warna sampul lagu',
-                  style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                title: Text(tr.onboardingGlass),
+                subtitle: Text(tr.onboardingGlassHint, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 value: app.glass,
                 onChanged: app.setGlass,
               ),
@@ -299,7 +287,11 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
                   onPressed: () => _go(2),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [Text(tr.onboardingToGestures), SizedBox(width: 6), Icon(Icons.arrow_forward_rounded, size: 18)],
+                    children: [
+                      Text(tr.onboardingToGestures),
+                      SizedBox(width: 6),
+                      Icon(Icons.arrow_forward_rounded, size: 18),
+                    ],
                   ),
                 ),
               ],
@@ -316,14 +308,11 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Gestur & Tips Cepat',
+          tr.onboardingGesturesTitle,
           style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
         ),
         const SizedBox(height: 4),
-        Text(
-          'Riflay punya banyak aksi cepat lewat tekan-tahan (hold) dan geser biar navigasi terasa instan.',
-          style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.35),
-        ),
+        Text(tr.onboardingGesturesBody, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.35)),
         const SizedBox(height: 14),
         // Interactive hold sandbox
         GestureDetector(
@@ -335,14 +324,10 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: _triedHold
-                  ? cs.primary.withValues(alpha: 0.14)
-                  : cs.onSurface.withValues(alpha: 0.05),
+              color: _triedHold ? cs.primary.withValues(alpha: 0.14) : cs.onSurface.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: _triedHold
-                    ? cs.primary.withValues(alpha: 0.45)
-                    : cs.onSurface.withValues(alpha: 0.09),
+                color: _triedHold ? cs.primary.withValues(alpha: 0.45) : cs.onSurface.withValues(alpha: 0.09),
                 width: 0.9,
               ),
             ),
@@ -367,12 +352,12 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _triedHold ? 'Mantap! Seperti itu cara Hold' : 'Coba Tekan & Tahan (Hold) di sini',
+                        _triedHold ? tr.onboardingHoldDone : tr.onboardingHoldTry,
                         style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Tekan & tahan pada kartu lagu, playlist, atau tampilan Now Playing untuk membuka menu cepat & ganti preset player.',
+                        tr.onboardingHoldHint,
                         style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.3),
                       ),
                     ],
@@ -383,18 +368,12 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
           ),
         ),
         const SizedBox(height: 10),
-        _TipRow(
-          icon: Icons.swipe_rounded,
-          title: 'Geser Mini-Player & Bottom Bar',
-          subtitle: tr.onboardingGestureHint,
-        ),
+        _TipRow(icon: Icons.swipe_rounded, title: tr.onboardingSwipeTitle, subtitle: tr.onboardingGestureHint),
         const SizedBox(height: 8),
         _TipRow(
           icon: isDesktop ? Icons.keyboard_rounded : Icons.headphones_rounded,
-          title: isDesktop ? 'Quick Search (Ctrl + K) & Klik Kanan' : 'Kontrol TWS & Car Mode',
-          subtitle: isDesktop
-              ? 'Tekan Ctrl+K kapan saja untuk mencari lagu cepat, dan klik kanan lagu untuk antrean/download.'
-              : 'Tombol play/next di TWS otomatis terhubung, plus ada Car Mode layar penuh untuk berkendara.',
+          title: isDesktop ? tr.onboardingDesktopTitle : tr.onboardingMobileTitle,
+          subtitle: isDesktop ? tr.onboardingDesktopHint : tr.onboardingMobileHint,
         ),
         const SizedBox(height: 20),
         Row(
@@ -403,9 +382,13 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
             const Spacer(),
             FilledButton(
               onPressed: _finish,
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [Text('Mulai Pakai Riflay'), SizedBox(width: 6), Icon(Icons.check_rounded, size: 18)],
+                children: [
+                  Text(tr.onboardingStart),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.check_rounded, size: 18),
+                ],
               ),
             ),
           ],
@@ -419,25 +402,22 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Selamat datang kembali!',
+          tr.onboardingBackTitle,
           style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
         ),
         const SizedBox(height: 4),
-        Text(
-          'Mau langsung pulihkan pengaturan lama atau login akun dulu?',
-          style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.35),
-        ),
+        Text(tr.onboardingBackBody, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.35)),
         const SizedBox(height: 16),
         _ChoiceCard(
           icon: Icons.settings_backup_restore_rounded,
-          title: 'Restore Backup',
+          title: tr.onboardingRestore,
           subtitle: tr.onboardingRestoreHint,
           onTap: () => _openTopic(SettingsTopic.backup),
         ),
         const SizedBox(height: 10),
         _ChoiceCard(
           icon: Icons.person_outline_rounded,
-          title: 'Login YouTube Music',
+          title: tr.onboardingSignIn,
           subtitle: tr.onboardingSyncHint,
           onTap: () => _openTopic(SettingsTopic.account),
         ),
@@ -446,7 +426,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
           children: [
             TextButton(onPressed: () => _go(0), child: Text(tr.back)),
             const Spacer(),
-            FilledButton(onPressed: _finish, child: const Text('Langsung Masuk')),
+            FilledButton(onPressed: _finish, child: Text(tr.onboardingSkip)),
           ],
         ),
       ],

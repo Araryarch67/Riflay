@@ -9580,6 +9580,83 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skip => 'Skip';
 
   @override
+  String get onboardingWelcomeTitle => 'Welcome to Riflay';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'Is this your first time using Riflay? We can set up the basic look and show you the key gestures in a moment.';
+
+  @override
+  String get onboardingCustomizeTitle => 'Basic customization';
+
+  @override
+  String get onboardingCustomizeBody => 'Every change shows live. You can adjust the rest any time in Settings.';
+
+  @override
+  String get onboardingThemeMode => 'Theme mode';
+
+  @override
+  String get onboardingCorners => 'Card & cover corners';
+
+  @override
+  String get onboardingGlass => 'Frosted glass';
+
+  @override
+  String get onboardingGlassHint => 'Soft see-through panels that take the colour of the song\'s cover';
+
+  @override
+  String get onboardingGesturesTitle => 'Gestures & quick tips';
+
+  @override
+  String get onboardingGesturesBody =>
+      'Riflay has lots of quick actions behind press-and-hold and swipes, so getting around feels instant.';
+
+  @override
+  String get onboardingHoldTry => 'Try pressing & holding here';
+
+  @override
+  String get onboardingHoldDone => 'Nice! That\'s how you hold';
+
+  @override
+  String get onboardingHoldHint =>
+      'Press & hold a song card, a playlist or Now Playing to open quick actions and switch player presets.';
+
+  @override
+  String get onboardingSwipeTitle => 'Swipe the mini player & bottom bar';
+
+  @override
+  String get onboardingDesktopTitle => 'Quick search (Ctrl + K) & right-click';
+
+  @override
+  String get onboardingDesktopHint =>
+      'Press Ctrl+K any time to find a song fast, and right-click a song to queue or download it.';
+
+  @override
+  String get onboardingMobileTitle => 'Earbud controls & Car Mode';
+
+  @override
+  String get onboardingMobileHint =>
+      'Your earbuds\' play/next buttons work right away, and a full-screen Car Mode is there for driving.';
+
+  @override
+  String get onboardingStart => 'Start using Riflay';
+
+  @override
+  String get onboardingBackTitle => 'Welcome back!';
+
+  @override
+  String get onboardingBackBody => 'Restore your old settings or sign in first?';
+
+  @override
+  String get onboardingRestore => 'Restore backup';
+
+  @override
+  String get onboardingSignIn => 'Sign in to YouTube Music';
+
+  @override
+  String get onboardingSkip => 'Go straight in';
+
+  @override
   String get onboardingFirstTime => 'Yes, it\'s my first time';
 
   @override

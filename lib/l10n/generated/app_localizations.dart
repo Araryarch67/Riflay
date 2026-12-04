@@ -17229,6 +17229,150 @@ abstract class AppLocalizations {
   /// **'Skip'**
   String get skip;
 
+  /// No description provided for @onboardingWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Riflay'**
+  String get onboardingWelcomeTitle;
+
+  /// No description provided for @onboardingWelcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this your first time using Riflay? We can set up the basic look and show you the key gestures in a moment.'**
+  String get onboardingWelcomeBody;
+
+  /// No description provided for @onboardingCustomizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic customization'**
+  String get onboardingCustomizeTitle;
+
+  /// No description provided for @onboardingCustomizeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Every change shows live. You can adjust the rest any time in Settings.'**
+  String get onboardingCustomizeBody;
+
+  /// No description provided for @onboardingThemeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme mode'**
+  String get onboardingThemeMode;
+
+  /// No description provided for @onboardingCorners.
+  ///
+  /// In en, this message translates to:
+  /// **'Card & cover corners'**
+  String get onboardingCorners;
+
+  /// No description provided for @onboardingGlass.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted glass'**
+  String get onboardingGlass;
+
+  /// No description provided for @onboardingGlassHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft see-through panels that take the colour of the song\'s cover'**
+  String get onboardingGlassHint;
+
+  /// No description provided for @onboardingGesturesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Gestures & quick tips'**
+  String get onboardingGesturesTitle;
+
+  /// No description provided for @onboardingGesturesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Riflay has lots of quick actions behind press-and-hold and swipes, so getting around feels instant.'**
+  String get onboardingGesturesBody;
+
+  /// No description provided for @onboardingHoldTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try pressing & holding here'**
+  String get onboardingHoldTry;
+
+  /// No description provided for @onboardingHoldDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nice! That\'s how you hold'**
+  String get onboardingHoldDone;
+
+  /// No description provided for @onboardingHoldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Press & hold a song card, a playlist or Now Playing to open quick actions and switch player presets.'**
+  String get onboardingHoldHint;
+
+  /// No description provided for @onboardingSwipeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe the mini player & bottom bar'**
+  String get onboardingSwipeTitle;
+
+  /// No description provided for @onboardingDesktopTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick search (Ctrl + K) & right-click'**
+  String get onboardingDesktopTitle;
+
+  /// No description provided for @onboardingDesktopHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Ctrl+K any time to find a song fast, and right-click a song to queue or download it.'**
+  String get onboardingDesktopHint;
+
+  /// No description provided for @onboardingMobileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earbud controls & Car Mode'**
+  String get onboardingMobileTitle;
+
+  /// No description provided for @onboardingMobileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your earbuds\' play/next buttons work right away, and a full-screen Car Mode is there for driving.'**
+  String get onboardingMobileHint;
+
+  /// No description provided for @onboardingStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start using Riflay'**
+  String get onboardingStart;
+
+  /// No description provided for @onboardingBackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back!'**
+  String get onboardingBackTitle;
+
+  /// No description provided for @onboardingBackBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore your old settings or sign in first?'**
+  String get onboardingBackBody;
+
+  /// No description provided for @onboardingRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore backup'**
+  String get onboardingRestore;
+
+  /// No description provided for @onboardingSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to YouTube Music'**
+  String get onboardingSignIn;
+
+  /// No description provided for @onboardingSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Go straight in'**
+  String get onboardingSkip;
+
   /// No description provided for @onboardingFirstTime.
   ///
   /// In en, this message translates to:

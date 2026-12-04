@@ -9316,6 +9316,78 @@ class AppLocalizationsJa extends AppLocalizations {
   String get skip => 'スキップ';
 
   @override
+  String get onboardingWelcomeTitle => 'Riflay へようこそ';
+
+  @override
+  String get onboardingWelcomeBody => 'Riflay を使うのは初めてですか？基本の見た目を整えて、大事なジェスチャーを手短に紹介します。';
+
+  @override
+  String get onboardingCustomizeTitle => '基本のカスタマイズ';
+
+  @override
+  String get onboardingCustomizeBody => '変更はすぐに反映されます。そのほかの設定はいつでも設定画面で変えられます。';
+
+  @override
+  String get onboardingThemeMode => '表示モード';
+
+  @override
+  String get onboardingCorners => 'カードとカバーの角';
+
+  @override
+  String get onboardingGlass => 'すりガラス効果';
+
+  @override
+  String get onboardingGlassHint => '曲のカバーの色に合わせた、やわらかな半透明パネル';
+
+  @override
+  String get onboardingGesturesTitle => 'ジェスチャーと小技';
+
+  @override
+  String get onboardingGesturesBody => 'Riflay は長押しやスワイプでたくさんの操作がすぐにできます。';
+
+  @override
+  String get onboardingHoldTry => 'ここを長押ししてみて';
+
+  @override
+  String get onboardingHoldDone => 'その調子！これが長押しです';
+
+  @override
+  String get onboardingHoldHint => '曲カード、プレイリスト、再生中画面を長押しすると、クイックメニューやプレーヤーのプリセット切り替えが開きます。';
+
+  @override
+  String get onboardingSwipeTitle => 'ミニプレーヤーと下部バーをスワイプ';
+
+  @override
+  String get onboardingDesktopTitle => 'クイック検索 (Ctrl + K) と右クリック';
+
+  @override
+  String get onboardingDesktopHint => 'Ctrl+K でいつでも曲をすばやく検索、曲を右クリックすればキューに追加やダウンロードができます。';
+
+  @override
+  String get onboardingMobileTitle => 'イヤホン操作とカーモード';
+
+  @override
+  String get onboardingMobileHint => 'イヤホンの再生/次へボタンがそのまま使えます。運転用に全画面のカーモードもあります。';
+
+  @override
+  String get onboardingStart => 'Riflay を使い始める';
+
+  @override
+  String get onboardingBackTitle => 'おかえりなさい！';
+
+  @override
+  String get onboardingBackBody => '以前の設定を復元しますか？それとも先にサインインしますか？';
+
+  @override
+  String get onboardingRestore => 'バックアップを復元';
+
+  @override
+  String get onboardingSignIn => 'YouTube Music にサインイン';
+
+  @override
+  String get onboardingSkip => 'このまま始める';
+
+  @override
   String get onboardingFirstTime => 'はい、初めてです';
 
   @override

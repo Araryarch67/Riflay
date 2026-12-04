@@ -9518,6 +9518,84 @@ class AppLocalizationsId extends AppLocalizations {
   String get skip => 'Lewati';
 
   @override
+  String get onboardingWelcomeTitle => 'Selamat datang di Riflay';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'Apakah ini pertama kalinya kamu pakai Riflay? Kami bisa bantu atur tampilan dasar & kenalkan gestur pentingnya sebentar.';
+
+  @override
+  String get onboardingCustomizeTitle => 'Kustomisasi Dasar';
+
+  @override
+  String get onboardingCustomizeBody =>
+      'Semua perubahan langsung terlihat secara live. Kamu bisa ubah detail lainnya kapan saja di Settings.';
+
+  @override
+  String get onboardingThemeMode => 'Mode Tampilan';
+
+  @override
+  String get onboardingCorners => 'Sudut Kartu & Cover';
+
+  @override
+  String get onboardingGlass => 'Efek Frosted Glass';
+
+  @override
+  String get onboardingGlassHint => 'Panel tembus pandang lembut mengikuti warna sampul lagu';
+
+  @override
+  String get onboardingGesturesTitle => 'Gestur & Tips Cepat';
+
+  @override
+  String get onboardingGesturesBody =>
+      'Riflay punya banyak aksi cepat lewat tekan-tahan (hold) dan geser biar navigasi terasa instan.';
+
+  @override
+  String get onboardingHoldTry => 'Coba Tekan & Tahan (Hold) di sini';
+
+  @override
+  String get onboardingHoldDone => 'Mantap! Seperti itu cara Hold';
+
+  @override
+  String get onboardingHoldHint =>
+      'Tekan & tahan pada kartu lagu, playlist, atau tampilan Now Playing untuk membuka menu cepat & ganti preset player.';
+
+  @override
+  String get onboardingSwipeTitle => 'Geser Mini-Player & Bottom Bar';
+
+  @override
+  String get onboardingDesktopTitle => 'Quick Search (Ctrl + K) & Klik Kanan';
+
+  @override
+  String get onboardingDesktopHint =>
+      'Tekan Ctrl+K kapan saja untuk mencari lagu cepat, dan klik kanan lagu untuk antrean/download.';
+
+  @override
+  String get onboardingMobileTitle => 'Kontrol TWS & Car Mode';
+
+  @override
+  String get onboardingMobileHint =>
+      'Tombol play/next di TWS otomatis terhubung, plus ada Car Mode layar penuh untuk berkendara.';
+
+  @override
+  String get onboardingStart => 'Mulai Pakai Riflay';
+
+  @override
+  String get onboardingBackTitle => 'Selamat datang kembali!';
+
+  @override
+  String get onboardingBackBody => 'Mau langsung pulihkan pengaturan lama atau login akun dulu?';
+
+  @override
+  String get onboardingRestore => 'Pulihkan Backup';
+
+  @override
+  String get onboardingSignIn => 'Login YouTube Music';
+
+  @override
+  String get onboardingSkip => 'Langsung Masuk';
+
+  @override
   String get onboardingFirstTime => 'Ya, baru pertama kali';
 
   @override
