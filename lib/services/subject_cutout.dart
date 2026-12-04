@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:crypto/crypto.dart';
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -123,33 +123,7 @@ abstract final class SubjectCutout {
     final dir = _dir, url = m.url;
     if (dir == null || url == null) return;
     await dir.create(recursive: true);
-    final target = _file(m)!;
-    final part = File('${target.path}.part');
-    final client = http.Client();
-    try {
-      final res = await client.send(http.Request('GET', Uri.parse(url))).timeout(const Duration(seconds: 30));
-      if (res.statusCode != 200) throw HttpException('cutout model ${res.statusCode}');
-      final sink = part.openWrite();
-      final digest = _DigestSink();
-      final hash = sha256.startChunkedConversion(digest);
-      var received = 0;
-      try {
-        await for (final chunk in res.stream.timeout(const Duration(seconds: 30))) {
-          sink.add(chunk);
-          hash.add(chunk);
-          received += chunk.length;
-          if (m.bytes > 0) progress?.call(received / m.bytes);
-        }
-      } finally {
-        await sink.close();
-        hash.close();
-      }
-      if (digest.value.toString() != m.sha256) throw const FormatException('cutout model checksum mismatch');
-      await part.rename(target.path);
-    } finally {
-      client.close();
-      if (part.existsSync()) await part.delete();
-    }
+    await downloadModel(url, sha256: m.sha256!, bytes: m.bytes, target: _file(m)!, progress: progress);
   }
 
   /// [photo] (any format `package:image` reads) as a PNG with only its subject left, the rest see-through, at the
@@ -257,12 +231,48 @@ abstract final class SubjectCutout {
   }
 }
 
+/// Fetches [url] into [target], [progress] 0–1 on the way, kept only when it is whole and its SHA-256 is [sha256].
+Future<void> downloadModel(
+  String url, {
+  required String sha256,
+  required int bytes,
+  required File target,
+  void Function(double)? progress,
+}) async {
+  final part = File('${target.path}.part');
+  final client = http.Client();
+  try {
+    final res = await client.send(http.Request('GET', Uri.parse(url))).timeout(const Duration(seconds: 30));
+    if (res.statusCode != 200) throw HttpException('model ${res.statusCode}');
+    final sink = part.openWrite();
+    final digest = _DigestSink();
+    final hash = crypto.sha256.startChunkedConversion(digest);
+    var received = 0;
+    try {
+      await for (final chunk in res.stream.timeout(const Duration(seconds: 30))) {
+        sink.add(chunk);
+        hash.add(chunk);
+        received += chunk.length;
+        if (bytes > 0) progress?.call(received / bytes);
+      }
+    } finally {
+      await sink.close();
+      hash.close();
+    }
+    if (digest.value.toString() != sha256) throw const FormatException('model checksum mismatch');
+    await part.rename(target.path);
+  } finally {
+    client.close();
+    if (part.existsSync()) await part.delete();
+  }
+}
+
 /// Receives the one digest a chunked hash produces.
-class _DigestSink implements Sink<Digest> {
-  Digest? value;
+class _DigestSink implements Sink<crypto.Digest> {
+  crypto.Digest? value;
 
   @override
-  void add(Digest data) => value = data;
+  void add(crypto.Digest data) => value = data;
 
   @override
   void close() {}

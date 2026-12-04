@@ -2707,6 +2707,42 @@ class AppLocalizationsId extends AppLocalizations {
   String get posterModelFailed => 'Model gagal diunduh. Coba lagi.';
 
   @override
+  String get posterHd => 'Foto HD';
+
+  @override
+  String get posterHdFast => 'Cepat';
+
+  @override
+  String get posterHdBest => 'Terbaik';
+
+  @override
+  String posterHdModel(String name, int size) {
+    return '$name · $size MB';
+  }
+
+  @override
+  String get posterHdHint =>
+      'Membuat foto empat kali lebih besar dan tajam, di perangkat ini. Pilih model untuk mengunduhnya sekali.';
+
+  @override
+  String get posterHdFastHint => 'Real-ESRGAN general: cepat, detail alami.';
+
+  @override
+  String get posterHdBestHint => 'Real-ESRGAN x4plus: detail paling tajam, lebih lambat.';
+
+  @override
+  String get posterMakeHd => 'Jadikan HD';
+
+  @override
+  String get posterHdWorking => 'Menjadikan foto HD…';
+
+  @override
+  String get posterHdDelete => 'Hapus model yang diunduh';
+
+  @override
+  String get posterHdFailed => 'Foto gagal dijadikan HD.';
+
+  @override
   String posterPickAtLeast(int count) {
     return 'Pilih minimal $count lagu';
   }

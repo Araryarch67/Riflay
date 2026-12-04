@@ -5073,6 +5073,72 @@ abstract class AppLocalizations {
   /// **'Couldn\'t download the model. Try again.'**
   String get posterModelFailed;
 
+  /// No description provided for @posterHd.
+  ///
+  /// In en, this message translates to:
+  /// **'HD photo'**
+  String get posterHd;
+
+  /// No description provided for @posterHdFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get posterHdFast;
+
+  /// No description provided for @posterHdBest.
+  ///
+  /// In en, this message translates to:
+  /// **'Best'**
+  String get posterHdBest;
+
+  /// No description provided for @posterHdModel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {size} MB'**
+  String posterHdModel(String name, int size);
+
+  /// No description provided for @posterHdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Makes the photo four times larger and sharper, on this device. Pick a model to download it once.'**
+  String get posterHdHint;
+
+  /// No description provided for @posterHdFastHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-ESRGAN general: quick, natural detail.'**
+  String get posterHdFastHint;
+
+  /// No description provided for @posterHdBestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Real-ESRGAN x4plus: the sharpest detail, slower.'**
+  String get posterHdBestHint;
+
+  /// No description provided for @posterMakeHd.
+  ///
+  /// In en, this message translates to:
+  /// **'Make HD'**
+  String get posterMakeHd;
+
+  /// No description provided for @posterHdWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Making the photo HD…'**
+  String get posterHdWorking;
+
+  /// No description provided for @posterHdDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the downloaded model'**
+  String get posterHdDelete;
+
+  /// No description provided for @posterHdFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make the photo HD.'**
+  String get posterHdFailed;
+
   /// No description provided for @posterPickAtLeast.
   ///
   /// In en, this message translates to:

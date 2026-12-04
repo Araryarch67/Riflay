@@ -18,6 +18,7 @@ import '../../services/layout_prefs.dart';
 import '../../services/lyric_share.dart';
 import '../../services/youtube_audio_source.dart';
 import '../../platform/background.dart';
+import '../../services/photo_upscale.dart';
 import '../../services/subject_cutout.dart';
 import '../card_export.dart';
 import '../player_scope.dart';
@@ -407,6 +408,12 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   CutoutModel _model = CutoutModel.builtIn;
   CutoutModel? _fetching;
   double _fetched = 0;
+
+  /// The model that makes the photo HD (none until one is downloaded), one being fetched, and the photo being made HD
+  /// (stopped by [_hdCancel]), with how far either has got.
+  UpscaleModel? _hd, _hdFetching;
+  void Function()? _hdCancel;
+  double _hdDone = 0;
   PosterShape _shape = PosterShape.story;
 
   /// Shown or hidden, and how see-through, per layer (cards keep theirs).
@@ -668,6 +675,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   void dispose() {
     if (_autosave?.isActive ?? false) unawaited(_saveNow());
     _autosave?.cancel();
+    _hdCancel?.call();
     _view.dispose();
     _play.dispose();
     super.dispose();
@@ -691,6 +699,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     unawaited(_checkDraft());
     SubjectCutout.picked().then((m) {
       if (mounted) setState(() => _model = m);
+    });
+    PhotoUpscale.picked().then((m) {
+      if (mounted) setState(() => _hd = m);
     });
   }
 
@@ -2833,6 +2844,176 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     );
   }
 
+  String _hdName(UpscaleModel m) => switch (m) {
+    UpscaleModel.fast => tr.posterHdFast,
+    UpscaleModel.best => tr.posterHdBest,
+  };
+
+  int _megabytes(UpscaleModel m) => (m.bytes / (1 << 20)).round();
+
+  /// [m] picked to make photos HD: fetched first when it isn't on the device (its size said; Cancel keeps the one
+  /// picked before).
+  Future<void> _chooseHd(UpscaleModel m) async {
+    if (_hdFetching != null || _hdCancel != null) return;
+    if (!m.downloaded) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(tr.posterModelDownloadTitle(_hdName(m))),
+          content: Text(tr.posterModelDownloadBody(_megabytes(m))),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(tr.cancel)),
+            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(tr.posterDownload)),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      setState(() {
+        _hdFetching = m;
+        _hdDone = 0;
+      });
+      try {
+        await PhotoUpscale.download(
+          m,
+          progress: (v) {
+            if (mounted) setState(() => _hdDone = v);
+          },
+        );
+      } catch (e) {
+        debugPrint('Poster: HD model not downloaded: $e');
+        if (mounted) {
+          setState(() => _hdFetching = null);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.posterModelFailed)));
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _hdFetching = null);
+    }
+    setState(() => _hd = m);
+    unawaited(PhotoUpscale.pick(m));
+  }
+
+  /// The photo made HD with the picked model, then cut out again so the person is as sharp; one step to undo.
+  Future<void> _makeHd() async {
+    final photo = _photo, m = _hd;
+    if (photo == null || m == null) return;
+    final run = PhotoUpscale.upscale(
+      photo,
+      m,
+      progress: (v) {
+        if (mounted) setState(() => _hdDone = v);
+      },
+    );
+    setState(() {
+      _hdCancel = run.cancel;
+      _hdDone = 0;
+    });
+    Uint8List? hd;
+    try {
+      hd = await run.result;
+    } catch (e) {
+      debugPrint('Poster: no HD photo: $e');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.posterHdFailed)));
+    }
+    if (!mounted) return;
+    setState(() => _hdCancel = null);
+    if (hd == null || !identical(_photo, photo)) return;
+    setState(() {
+      _remember();
+      _photo = hd;
+      _cutting = true;
+    });
+    Uint8List? cut;
+    try {
+      cut = await SubjectCutout.cutout(hd, model: _model);
+    } catch (e) {
+      debugPrint('Poster: no cutout: $e');
+    }
+    if (!mounted || !identical(_photo, hd)) return;
+    // The cut-out from before stays when the HD photo can't be cut out: it has the same proportions.
+    setState(() {
+      _cutout = cut ?? _cutout;
+      _cutting = false;
+    });
+  }
+
+  /// The HD models to pick from, with their size and a line on each, and the button that makes the photo HD (or a
+  /// download's or the work's progress, with Cancel).
+  Widget _hdChooser() {
+    final text = Theme.of(context).textTheme;
+    final hd = _hd, busy = _hdFetching != null || _hdCancel != null;
+    final ready = hd != null && hd.downloaded;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(tr.posterHd, style: text.labelLarge),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final m in UpscaleModel.values)
+              ChoiceChip(
+                avatar: m.downloaded ? null : const Icon(Icons.download_rounded, size: 16),
+                label: Text(tr.posterHdModel(_hdName(m), _megabytes(m))),
+                selected: hd == m,
+                onSelected: busy || _cutting ? null : (_) => _chooseHd(m),
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (_hdFetching case final m?) ...[
+          Text(tr.posterModelDownloading(_hdName(m)), style: text.bodySmall),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(value: _hdDone > 0 ? _hdDone : null),
+        ] else if (_hdCancel case final cancel?)
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr.posterHdWorking, style: text.bodySmall),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(value: _hdDone > 0 ? _hdDone : null),
+                  ],
+                ),
+              ),
+              TextButton(onPressed: cancel, child: Text(tr.cancel)),
+            ],
+          )
+        else ...[
+          Text(switch (hd) {
+            null => tr.posterHdHint,
+            UpscaleModel.fast => tr.posterHdFastHint,
+            UpscaleModel.best => tr.posterHdBestHint,
+          }, style: text.bodySmall),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: _photo != null && ready && !_cutting ? _makeHd : null,
+                icon: const Icon(Icons.hd_outlined),
+                label: Text(tr.posterMakeHd),
+              ),
+              if (ready)
+                IconButton(
+                  tooltip: tr.posterHdDelete,
+                  onPressed: () async {
+                    await PhotoUpscale.delete(hd);
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   /// The editor in a wide window (a side panel), set as it is laid out.
   bool _wide = false;
 
@@ -2999,6 +3180,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           if (_photo != null) ...[const SizedBox(height: 6), _lrSlider(k[0])],
           const SizedBox(height: 10),
           _modelChooser(),
+          const SizedBox(height: 14),
+          _hdChooser(),
         ]),
         if (_photo != null) ...[
           _section(tr.posterPresets, [
@@ -3345,6 +3528,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               ],
             ),
             _modelChooser(),
+            const SizedBox(height: 14),
+            _hdChooser(),
             const SizedBox(height: 10),
             // Colour: a filter in one tap, then a setting at a time.
             _row(

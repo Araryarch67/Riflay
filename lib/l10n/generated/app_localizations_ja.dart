@@ -2651,6 +2651,41 @@ class AppLocalizationsJa extends AppLocalizations {
   String get posterModelFailed => 'モデルをダウンロードできませんでした。もう一度お試しください。';
 
   @override
+  String get posterHd => 'HD 写真';
+
+  @override
+  String get posterHdFast => '高速';
+
+  @override
+  String get posterHdBest => '最高画質';
+
+  @override
+  String posterHdModel(String name, int size) {
+    return '$name · $size MB';
+  }
+
+  @override
+  String get posterHdHint => '写真をこのデバイス上で 4 倍に拡大し、シャープにします。モデルを選ぶと一度だけダウンロードされます。';
+
+  @override
+  String get posterHdFastHint => 'Real-ESRGAN general：高速で自然なディテール。';
+
+  @override
+  String get posterHdBestHint => 'Real-ESRGAN x4plus：最もシャープなディテール、低速。';
+
+  @override
+  String get posterMakeHd => 'HD にする';
+
+  @override
+  String get posterHdWorking => '写真を HD にしています…';
+
+  @override
+  String get posterHdDelete => 'ダウンロードしたモデルを削除';
+
+  @override
+  String get posterHdFailed => '写真を HD にできませんでした。';
+
+  @override
   String posterPickAtLeast(int count) {
     return '$count 曲以上選んでください';
   }
