@@ -190,7 +190,7 @@ jobs:
         # can then move between the universal and per-ABI APKs without "can't downgrade".
         run: |
           flutter build apk --release --split-debug-info=build/symbols/android $BUILD_ARGS
-          flutter build apk --release --split-per-abi --split-debug-info=build/symbols/android-abi -P force-version-code-ignoring-abi=true $BUILD_ARGS
+          flutter build apk --release --split-per-abi --split-debug-info=build/symbols/android -P force-version-code-ignoring-abi=true $BUILD_ARGS
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/Riflay-android.apk
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/Riflay-android-arm64.apk
@@ -237,21 +237,6 @@ jobs:
       - name: Version from the tag
         shell: bash
         run: echo "BUILD_ARGS=$(tool/ci_version.sh)" >> "$GITHUB_ENV"
-      - name: Audio plugins work (Carla)
-        # Carla is a zip to unpack anywhere; the app looks in Downloads, Program Files... The test plays a tone
-        # through the app's bridge and Carla's own gain plugin and measures -6 dB.
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $zip = "$env:RUNNER_TEMP\carla.zip"
-          python tool/download_release_asset.py https://github.com/falkTX/Carla/releases/download/v2.5.10/Carla-2.5.10-win64.zip $zip --sha256 56264cd860b3e6e7b29221fb1e46d7d8a288fb001500f830bcd739ec7b115650
-          if ($LASTEXITCODE -ne 0) { throw 'Carla download failed' }
-          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '56264CD860B3E6E7B29221FB1E46D7D8A288FB001500F830BCD739EC7B115650') { throw 'Carla download changed' }
-          Expand-Archive $zip "$env:USERPROFILE\Downloads"
-          flutter pub get
-          Get-ChildItem "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\liquid_glass_renderer-*" -Directory -ErrorAction SilentlyContinue | ForEach-Object { New-Item -ItemType Directory -Force -Path (Join-Path $_.FullName "build\shaderbundles") | Out-Null }
-          flutter test integration_test/plugins_test.dart -d windows
       - name: Build
         shell: bash
         run: flutter build windows --release --split-debug-info=build/symbols/windows $BUILD_ARGS
@@ -292,6 +277,40 @@ jobs:
         with:
           name: windows
           path: dist/*
+
+  windows-tests:
+    # Carla through the app on Windows, beside the build rather than before it: a failure still fails the run and
+    # keeps the package managers on the last version.
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'windows')
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: tool/spotiflac_bridge/go.sum
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Audio plugins work (Carla)
+        # Carla is a zip to unpack anywhere; the app looks in Downloads, Program Files... The test plays a tone
+        # through the app's bridge and Carla's own gain plugin and measures -6 dB.
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "$env:RUNNER_TEMP\carla.zip"
+          python tool/download_release_asset.py https://github.com/falkTX/Carla/releases/download/v2.5.10/Carla-2.5.10-win64.zip $zip --sha256 56264cd860b3e6e7b29221fb1e46d7d8a288fb001500f830bcd739ec7b115650
+          if ($LASTEXITCODE -ne 0) { throw 'Carla download failed' }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '56264CD860B3E6E7B29221FB1E46D7D8A288FB001500F830BCD739EC7B115650') { throw 'Carla download changed' }
+          Expand-Archive $zip "$env:USERPROFILE\Downloads"
+          flutter pub get
+          Get-ChildItem "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\liquid_glass_renderer-*" -Directory -ErrorAction SilentlyContinue | ForEach-Object { New-Item -ItemType Directory -Force -Path (Join-Path $_.FullName "build\shaderbundles") | Out-Null }
+          flutter test integration_test/plugins_test.dart -d windows
 
   linux:
     if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'linux')
@@ -391,26 +410,6 @@ jobs:
         run: flutter config --no-enable-swift-package-manager
       - name: Version from the tag
         run: echo "BUILD_ARGS=$(tool/ci_version.sh)" >> "$GITHUB_ENV"
-      - name: Sound settings work on this libmpv
-        # Renders a song through each setting into files and measures it: nothing is heard.
-        run: flutter test integration_test/dsp_test.dart -d macos
-      - name: Audio plugins work (Carla)
-        # Carla has no Homebrew cask; its official disk image, checked against the release's SHA-256.
-        # The test plays a tone through the app's bridge and Carla's own gain plugin and measures -6 dB.
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 tool/download_release_asset.py https://github.com/falkTX/Carla/releases/download/v2.5.10/Carla-2.5.10-macOS-universal.dmg "$RUNNER_TEMP/carla.dmg" \
-            --sha256 a30e98409974493ade18f598566628369fee67f179a84e1c2cc3ae46a71808b1
-          echo "a30e98409974493ade18f598566628369fee67f179a84e1c2cc3ae46a71808b1  $RUNNER_TEMP/carla.dmg" | shasum -a 256 -c
-          hdiutil attach "$RUNNER_TEMP/carla.dmg" -nobrowse -readonly -mountpoint /Volumes/CarlaDisk
-          cp -R /Volumes/CarlaDisk/Carla.app /Applications/
-          hdiutil detach /Volumes/CarlaDisk
-          flutter test integration_test/plugins_test.dart -d macos
-      - name: FFmpeg is fetched on first use (AirPlay, TV conversions, tag editor)
-        run: |
-          brew uninstall --ignore-dependencies ffmpeg 2>/dev/null || true
-          flutter test integration_test/zz_ffmpeg_download_test.dart -d macos
       - name: Build
         run: flutter build macos --release --split-debug-info=build/symbols/macos $BUILD_ARGS
       - name: Build standalone CLI
@@ -437,6 +436,60 @@ jobs:
         with:
           name: macos
           path: dist/*
+
+  macos-tests:
+    # The app's own tests on macOS, beside the build rather than before it: a failure still fails the run and keeps
+    # the package managers on the last version.
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'macos')
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: tool/spotiflac_bridge/go.sum
+      - name: Build tools
+        run: brew install meson ninja nasm pkgconf
+      - name: libmpv from the cache
+        uses: actions/cache@v6
+        with:
+          path: third_party/media_kit_libs_macos_audio/macos/Frameworks
+          key: libmpv-macos-${{ hashFiles('tool/build_libmpv_apple.sh') }}
+      - name: libmpv
+        # CMake 4 (macos-26) refuses projects that ask for compatibility with CMake < 3.5.
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+        run: |
+          [[ -d third_party/media_kit_libs_macos_audio/macos/Frameworks/Mpv.xcframework ]] || tool/build_libmpv_apple.sh macos
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Plugins through CocoaPods
+        # flutter_inappwebview's Swift package targets macOS 10.14 and Xcode 26 rejects it there; through CocoaPods it
+        # builds for the app's own minimum (macos/Podfile).
+        run: flutter config --no-enable-swift-package-manager
+      - name: Sound settings work on this libmpv
+        # Renders a song through each setting into files and measures it: nothing is heard.
+        run: flutter test integration_test/dsp_test.dart -d macos
+      - name: Audio plugins work (Carla)
+        # Carla has no Homebrew cask; its official disk image, checked against the release's SHA-256.
+        # The test plays a tone through the app's bridge and Carla's own gain plugin and measures -6 dB.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tool/download_release_asset.py https://github.com/falkTX/Carla/releases/download/v2.5.10/Carla-2.5.10-macOS-universal.dmg "$RUNNER_TEMP/carla.dmg" \
+            --sha256 a30e98409974493ade18f598566628369fee67f179a84e1c2cc3ae46a71808b1
+          echo "a30e98409974493ade18f598566628369fee67f179a84e1c2cc3ae46a71808b1  $RUNNER_TEMP/carla.dmg" | shasum -a 256 -c
+          hdiutil attach "$RUNNER_TEMP/carla.dmg" -nobrowse -readonly -mountpoint /Volumes/CarlaDisk
+          cp -R /Volumes/CarlaDisk/Carla.app /Applications/
+          hdiutil detach /Volumes/CarlaDisk
+          flutter test integration_test/plugins_test.dart -d macos
+      - name: FFmpeg is fetched on first use (AirPlay, TV conversions, tag editor)
+        run: |
+          brew uninstall --ignore-dependencies ffmpeg 2>/dev/null || true
+          flutter test integration_test/zz_ffmpeg_download_test.dart -d macos
 
   ios:
     if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'ios')
@@ -713,8 +766,9 @@ jobs:
       !contains(github.ref_name, '-rc') && !contains(inputs.publish_tag, '-rc') &&
       ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || inputs.publish_tag != '') &&
       (inputs.platforms == 'packages' || needs.windows-asset.result == 'success' || needs.linux-asset.result == 'success' || needs.macos-asset.result == 'success') &&
-      needs.windows-asset.result != 'failure' && needs.linux-asset.result != 'failure' && needs.macos-asset.result != 'failure'
-    needs: [release, windows-asset, linux-asset, macos-asset]
+      needs.windows-asset.result != 'failure' && needs.linux-asset.result != 'failure' && needs.macos-asset.result != 'failure' &&
+      needs.windows-tests.result != 'failure' && needs.macos-tests.result != 'failure'
+    needs: [release, windows-asset, linux-asset, macos-asset, windows-tests, macos-tests]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
