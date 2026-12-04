@@ -7922,6 +7922,78 @@ class AppLocalizationsId extends AppLocalizations {
       'Video pendek berulang yang ditampilkan Spotify bersama lagu, diputar di Video mode menggantikan music video (nyalakan Video mode di Fitur beta)';
 
   @override
+  String get spotifyHistory => 'Masukkan ke history Spotify';
+
+  @override
+  String get spotifyHistorySubtitle =>
+      'Lagu yang diputar dari Spotify ikut terhitung di Recently played dan Wrapped. Riflay melaporkannya seperti aplikasi desktop Spotify, dan Spotify tidak mengizinkan aplikasi lain melakukannya: risikonya ditanggung akunmu.';
+
+  @override
+  String get spotifyHistoryDesktopOnly =>
+      'Perlu Riflay di komputer: di sini lagu Spotify diputar dari YouTube Music, dan itu tidak terhitung di Spotify.';
+
+  @override
+  String spotifyListenSent(String title) {
+    return 'Terkirim ke Spotify: $title';
+  }
+
+  @override
+  String spotifyListenNotFromSpotify(String title) {
+    return 'Tidak dikirim: $title diputar dari YouTube Music, bukan Spotify';
+  }
+
+  @override
+  String spotifyListenFailed(String title, String reason) {
+    return 'Tidak dikirim: $title ($reason)';
+  }
+
+  @override
+  String get soloist => 'Spotify Soloist';
+
+  @override
+  String get soloistSubtitle =>
+      'Pemutar resmi Spotify, untuk lagu Spotify menggantikan pemutar bawaan. Juga bisa memutar di akun yang tidak bisa diputar pemutar bawaan. Spotify tidak mengizinkan aplikasi menyertakannya: unduh dan buat key-mu di situs Spotify. EQ dan efek Riflay tidak berlaku untuk suaranya.';
+
+  @override
+  String get soloistDownloadPage => 'Halaman unduhan';
+
+  @override
+  String get soloistChooseProgram => 'Pilih program';
+
+  @override
+  String soloistProgramChosen(String name) {
+    return 'Program: $name';
+  }
+
+  @override
+  String get soloistKey => 'Key Soloist-mu';
+
+  @override
+  String get soloistGetKey => 'Buat key';
+
+  @override
+  String get soloistUse => 'Pakai Soloist untuk lagu Spotify';
+
+  @override
+  String get soloistStarting => 'Menjalankan Soloist…';
+
+  @override
+  String soloistNeedsPairing(String device) {
+    return 'Di aplikasi Spotify di jaringan yang sama, pilih “$device” sebagai perangkat sekali saja.';
+  }
+
+  @override
+  String get soloistReady => 'Siap: lagu Spotify diputar lewat Soloist';
+
+  @override
+  String get soloistExpired => 'Build Soloist ini sudah kedaluwarsa. Unduh yang baru dari Spotify lalu pilih.';
+
+  @override
+  String soloistFailed(String reason) {
+    return 'Soloist berhenti ($reason)';
+  }
+
+  @override
   String sourceInSearch(String source) {
     return '$source di pencarian';
   }

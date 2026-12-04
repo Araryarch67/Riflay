@@ -1,10 +1,15 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/track.dart';
 import '../../services/player_controller.dart';
 import '../../services/playlist_transfer.dart';
 import '../../services/spotify_account.dart';
 import '../../services/spotify_bridge.dart';
+import '../../services/spotify_play_report.dart';
+import '../../services/soloist.dart';
 import '../../services/spotify_canvas.dart';
 import '../../services/spotify_import.dart';
 import '../../services/spotify_library.dart';
@@ -384,6 +389,65 @@ class _SpotifyPageState extends State<SpotifyPage> {
           ),
         ),
       ),
+      // History: songs played from Spotify count in its Recently played and Wrapped; the line under it is the
+      // last song's marker (sent, or why not).
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: pad - 16),
+          child: ListenableBuilder(
+            listenable: SpotifyPlayReport.instance,
+            builder: (context, _) {
+              final report = SpotifyPlayReport.instance;
+              final last = report.last;
+              final marker = !report.enabled || last == null
+                  ? null
+                  : switch (last.state) {
+                      SpotifyListenState.sent => (Icons.check_circle_outline, tr.spotifyListenSent(last.track.title)),
+                      SpotifyListenState.notFromSpotify => (
+                        Icons.remove_circle_outline,
+                        tr.spotifyListenNotFromSpotify(last.track.title),
+                      ),
+                      SpotifyListenState.failed => (
+                        Icons.error_outline,
+                        tr.spotifyListenFailed(last.track.title, last.reason ?? '?'),
+                      ),
+                    };
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.history),
+                    title: Text(tr.spotifyHistory),
+                    subtitle: Text(
+                      SpotifyBridge.supported ? tr.spotifyHistorySubtitle : tr.spotifyHistoryDesktopOnly,
+                      style: muted,
+                    ),
+                    value: report.enabled && SpotifyBridge.supported,
+                    onChanged: SpotifyBridge.supported ? report.setEnabled : null,
+                  ),
+                  if (marker case (final icon, final label))
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
+                      child: Row(
+                        children: [
+                          Icon(icon, size: 16, color: AppColors.textSecondary),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+      if (Soloist.supported)
+        SliverToBoxAdapter(
+          child: Padding(padding: EdgeInsets.symmetric(horizontal: pad), child: const _SoloistSettings()),
+        ),
       SliverToBoxAdapter(
         child: Padding(
           padding: EdgeInsets.fromLTRB(pad, 4, pad, 8),
@@ -507,6 +571,121 @@ class _SpotifyPageState extends State<SpotifyPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Spotify Soloist: where to get it, the program and key the user chose, the switch, and where it stands.
+class _SoloistSettings extends StatefulWidget {
+  const _SoloistSettings();
+
+  @override
+  State<_SoloistSettings> createState() => _SoloistSettingsState();
+}
+
+class _SoloistSettingsState extends State<_SoloistSettings> {
+  final _key = TextEditingController();
+  Soloist get _soloist => Soloist.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _soloist.load().ignore();
+  }
+
+  @override
+  void dispose() {
+    _key.dispose();
+    super.dispose();
+  }
+
+  static void _open(String url) =>
+      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication).catchError((_) => false).ignore();
+
+  Future<void> _chooseProgram() async {
+    final file = (await FilePicker.pickFiles(dialogTitle: tr.soloistChooseProgram)).firstOrNull?.path;
+    if (file != null) await _soloist.configure(program: file);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodySmall?.copyWith(color: AppColors.textSecondary);
+    return ListenableBuilder(
+      listenable: _soloist,
+      builder: (context, _) {
+        final s = _soloist;
+        final status = switch (s.status) {
+          SoloistStatus.off => null,
+          SoloistStatus.starting => tr.soloistStarting,
+          SoloistStatus.needsPairing => tr.soloistNeedsPairing(s.deviceName),
+          SoloistStatus.ready => tr.soloistReady,
+          SoloistStatus.expired => tr.soloistExpired,
+          SoloistStatus.failed => tr.soloistFailed(s.problem ?? '?'),
+        };
+        // One row until opened: the setup is done once, the status is what matters after.
+        return ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: EdgeInsets.zero,
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          leading: const Icon(Icons.speaker_outlined),
+          title: Text(tr.soloist),
+          subtitle: status == null ? null : Text(status, style: muted, maxLines: 2, overflow: TextOverflow.ellipsis),
+          children: [
+            Text(tr.soloistSubtitle, style: muted),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: Text(tr.soloistDownloadPage),
+                  onPressed: () => _open(Soloist.downloadsPage),
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.folder_open_outlined, size: 16),
+                  label: Text(tr.soloistChooseProgram),
+                  onPressed: _chooseProgram,
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.key_outlined, size: 16),
+                  label: Text(tr.soloistGetKey),
+                  onPressed: () => _open(Soloist.keyPage),
+                ),
+              ],
+            ),
+            if (s.program case final program?) ...[
+              const SizedBox(height: 6),
+              Text(tr.soloistProgramChosen(p.basename(program)), style: muted),
+            ],
+            const SizedBox(height: 8),
+            TextField(
+              controller: _key,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: tr.soloistKey,
+                hintText: s.hasKey ? '••••••••' : null,
+                isDense: true,
+              ),
+              onSubmitted: (v) {
+                if (v.trim().isEmpty) return;
+                _soloist.configure(key: v).ignore();
+                _key.clear();
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr.soloistUse),
+              value: s.enabled && s.configured,
+              onChanged: s.configured ? (on) => _soloist.configure(enabled: on).ignore() : null,
+            ),
+            const SizedBox(height: 8),
+          ],
+        );
+      },
     );
   }
 }

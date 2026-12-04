@@ -67,6 +67,7 @@ import 'ui/widgets/playing_motion.dart';
 import 'ui/widgets/over_video.dart';
 import 'ui/widgets/title_bar.dart';
 import 'ui/widgets/startup_splash.dart';
+import 'services/soloist.dart';
 
 // On the web every request the browser would block goes through Riflay's proxy (lib/platform/network.dart).
 // [args]: computers' command line, which may hold a YouTube link to open (lib/services/incoming_links.dart).
@@ -419,6 +420,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
   @override
   Future<AppExitResponse> didRequestAppExit() async {
     await widget.controller.flushSaves();
+    await Soloist.instance.stop();
     return AppExitResponse.exit;
   }
 

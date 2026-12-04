@@ -144,6 +144,19 @@ class SpotifyBridge {
     process?.kill();
   }
 
+  /// Tells Spotify a listen of [trackId] happened, so it counts in the account's history (Recently played,
+  /// Wrapped): started at [startedAt], [heard] of it listened to. Only a song this bridge served is taken
+  /// (`not_served` otherwise); throws [SpotifyBridgeError] when Spotify didn't take it.
+  Future<void> reportListen(String trackId, {required DateTime startedAt, required Duration heard, required bool finished}) async {
+    if (_process == null) throw const SpotifyBridgeError('not_served');
+    await _call('report', {
+      'track': trackId,
+      'startedAt': startedAt.millisecondsSinceEpoch,
+      'playedMs': heard.inMilliseconds,
+      'finished': finished,
+    }, const Duration(seconds: 40));
+  }
+
   /// Signing out of Spotify: the bridge stops and the credentials librespot kept are deleted.
   Future<void> signOut() async {
     _stop();

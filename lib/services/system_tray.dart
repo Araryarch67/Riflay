@@ -12,6 +12,7 @@ import '../platform/tray.dart';
 import '../ui/debug_switches.dart';
 import 'player_controller.dart';
 import 'language.dart';
+import 'soloist.dart';
 
 /// Settings › Performance & power › Close to tray (computers): closing the window hides Riflay in the tray and
 /// the music keeps playing; Quit in the tray menu ends it. On by default.
@@ -294,6 +295,7 @@ class SystemTray with WindowListener {
     try {
       await _c.pause();
       await _c.flushSaves();
+      await Soloist.instance.stop();
     } catch (e) {
       debugPrint('Quit: $e');
     }

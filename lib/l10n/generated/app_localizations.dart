@@ -14295,6 +14295,120 @@ abstract class AppLocalizations {
   /// **'The looping video Spotify shows with a song, in Video mode instead of its music video (turn Video mode on in Beta features)'**
   String get spotifyCanvasSubtitle;
 
+  /// No description provided for @spotifyHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Spotify history'**
+  String get spotifyHistory;
+
+  /// No description provided for @spotifyHistorySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs played from Spotify count in Recently played and Wrapped. Riflay reports them the way the Spotify desktop app does, which Spotify doesn\'t allow other apps to do: the risk is on your account.'**
+  String get spotifyHistorySubtitle;
+
+  /// No description provided for @spotifyHistoryDesktopOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Riflay on a computer: here Spotify songs play from YouTube Music, and those don\'t count on Spotify.'**
+  String get spotifyHistoryDesktopOnly;
+
+  /// No description provided for @spotifyListenSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to Spotify: {title}'**
+  String spotifyListenSent(String title);
+
+  /// No description provided for @spotifyListenNotFromSpotify.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: {title} played from YouTube Music, not Spotify'**
+  String spotifyListenNotFromSpotify(String title);
+
+  /// No description provided for @spotifyListenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: {title} ({reason})'**
+  String spotifyListenFailed(String title, String reason);
+
+  /// No description provided for @soloist.
+  ///
+  /// In en, this message translates to:
+  /// **'Spotify Soloist'**
+  String get soloist;
+
+  /// No description provided for @soloistSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Spotify\'s own player, for Spotify songs in place of the built-in one. It also plays on accounts the built-in player can\'t. Spotify doesn\'t let apps include it: download it and make your key on Spotify\'s site. Riflay\'s EQ and effects don\'t apply to its sound.'**
+  String get soloistSubtitle;
+
+  /// No description provided for @soloistDownloadPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Download page'**
+  String get soloistDownloadPage;
+
+  /// No description provided for @soloistChooseProgram.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose program'**
+  String get soloistChooseProgram;
+
+  /// No description provided for @soloistProgramChosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Program: {name}'**
+  String soloistProgramChosen(String name);
+
+  /// No description provided for @soloistKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Soloist key'**
+  String get soloistKey;
+
+  /// No description provided for @soloistGetKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a key'**
+  String get soloistGetKey;
+
+  /// No description provided for @soloistUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Soloist for Spotify songs'**
+  String get soloistUse;
+
+  /// No description provided for @soloistStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting Soloist…'**
+  String get soloistStarting;
+
+  /// No description provided for @soloistNeedsPairing.
+  ///
+  /// In en, this message translates to:
+  /// **'In a Spotify app on this network, choose “{device}” as the device once.'**
+  String soloistNeedsPairing(String device);
+
+  /// No description provided for @soloistReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready: Spotify songs play through Soloist'**
+  String get soloistReady;
+
+  /// No description provided for @soloistExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This Soloist build has expired. Download a new one from Spotify and choose it.'**
+  String get soloistExpired;
+
+  /// No description provided for @soloistFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Soloist stopped ({reason})'**
+  String soloistFailed(String reason);
+
   /// No description provided for @sourceInSearch.
   ///
   /// In en, this message translates to:

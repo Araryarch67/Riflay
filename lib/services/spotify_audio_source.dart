@@ -33,6 +33,9 @@ class SpotifyAudioSource extends StreamAudioSource {
   /// Whether Spotify served this song a part: the rest must come from the same file.
   bool _served = false;
 
+  /// Whether what plays is Spotify's own audio (not [playingInstead]): only then may the listen be reported.
+  bool get fromSpotify => _served && playingInstead == null;
+
   static final _shared = http.Client();
 
   /// Songs in a row the bridge couldn't play. Past two it is the account (no Premium), not the song: later songs

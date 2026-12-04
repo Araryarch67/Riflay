@@ -331,6 +331,9 @@ void main() {
     });
 
     testWidgets('signed in: Import all is on, Import N waits for a tick', (t) async {
+      // The page's settings (Canvas, history, Soloist) come before the list: room for both.
+      await t.binding.setSurfaceSize(const Size(800, 1000));
+      addTearDown(() => t.binding.setSurfaceSize(null));
       final account = FakeAccount(
         library: FakeLibrary(
           lists: {

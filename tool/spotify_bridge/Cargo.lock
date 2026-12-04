@@ -2019,13 +2019,22 @@ dependencies = [
 name = "spotify_bridge"
 version = "0.1.0"
 dependencies = [
+ "bytes",
+ "data-encoding",
+ "flate2",
+ "http",
  "librespot-audio",
  "librespot-core",
  "librespot-metadata",
+ "librespot-protocol",
  "log",
+ "protobuf",
+ "protobuf-codegen",
  "serde_json",
+ "sha1",
  "tiny_http",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -2446,6 +2455,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bed99139f7dac9b5cfe5f17be4d66dc7079a34dee1d74bcc77217119240e267c"
 dependencies = [
  "getrandom 0.4.3",
+ "js-sys",
+ "wasm-bindgen",
 ]
 
 [[package]]

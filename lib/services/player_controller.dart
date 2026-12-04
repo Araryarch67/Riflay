@@ -45,6 +45,9 @@ import 'mv_sidecar.dart';
 import 'sacd.dart';
 import 'sleep_timer.dart';
 import 'spoken_word.dart';
+import 'spotify_play_report.dart';
+import 'soloist.dart';
+import 'soloist_audio_source.dart';
 import 'karaoke.dart';
 import 'pcm_decoder.dart';
 import 'soundcloud.dart';
@@ -193,6 +196,20 @@ class PlayerController extends ChangeNotifier {
     _subs.add(player.positionDiscontinuityStream.listen((_) => _updatePresence(force: true)));
     // Plays count towards the YouTube Music history (signed in, setting on).
     _subs.add(ytMusic.reportPlaysOf(player, secondTicks(), () => currentTrack));
+    // Songs played from Spotify count towards its history (Spotify page, setting on). Soloist's are Spotify's own
+    // playback: it reports them itself.
+    _subs.add(
+      SpotifyPlayReport.instance.follow(
+        secondTicks(),
+        current: () => player.sequenceState.currentSource is SoloistAudioSource ? null : currentTrack,
+        ended: () => player.processingState == ProcessingState.completed,
+        fromSpotify: () => switch (player.sequenceState.currentSource) {
+          final SpotifyAudioSource s => s.fromSpotify,
+          _ => false,
+        },
+      ),
+    );
+    _followSoloist();
     _subs.add(secondTicks().listen(_endPreview));
     _subs.add(secondTicks().listen(_saveBookPosition));
     _subs.add(
@@ -1430,6 +1447,37 @@ class PlayerController extends ChangeNotifier {
         }
       }),
     );
+  }
+
+  final _soloist = SoloistFollower(Soloist.instance);
+
+  /// Spotify songs Soloist plays: their silent tracks' song, play / pause and seeks go to Soloist, and the
+  /// volume slider sets Soloist's too.
+  void _followSoloist() {
+    if (!Soloist.supported) return;
+    Soloist.instance.load().ignore();
+    void follow({bool seeked = false}) {
+      final source = player.sequenceState.currentSource;
+      final jump = _soloist.update(
+        uri: source is SoloistAudioSource ? source.uri : null,
+        playing: player.playing,
+        position: player.position,
+        seeked: seeked,
+      );
+      if (jump != null) player.seek(jump).ignore();
+    }
+
+    _subs.add(secondTicks().listen((_) => follow()));
+    _subs.add(player.playingStream.listen((_) => follow()));
+    _subs.add(player.sequenceStateStream.listen((_) => follow()));
+    _subs.add(
+      player.positionDiscontinuityStream.listen((d) => follow(seeked: d.reason == PositionDiscontinuityReason.seek)),
+    );
+    void volume() => Soloist.instance.setVolume(_level.value);
+    _level.addListener(volume);
+    Soloist.instance.addListener(() {
+      if (Soloist.instance.ready) volume();
+    });
   }
 
   /// 0-1: where the volume slider sits, for this device or the cast device.
@@ -3196,6 +3244,10 @@ class PlayerController extends ChangeNotifier {
     }
     if (t.extensionId != null) return SpotiflacAudioSource(t);
     if (t.spotifyId case final id?) {
+      // Soloist set up and signed in: it plays the song, the queue holds silence of its length.
+      if (t.duration case final length? when Soloist.instance.ready) {
+        return SoloistAudioSource(id, length, tag: identity);
+      }
       return SpotifyAudioSource(
         id,
         tag: identity,

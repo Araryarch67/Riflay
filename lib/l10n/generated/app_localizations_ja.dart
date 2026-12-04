@@ -7744,6 +7744,77 @@ class AppLocalizationsJa extends AppLocalizations {
   String get spotifyCanvasSubtitle => 'Spotifyが曲と一緒に流すループ動画を、MVの代わりにビデオモードで表示する(ベータ機能でビデオモードをオンに)';
 
   @override
+  String get spotifyHistory => 'Spotifyの再生履歴に追加';
+
+  @override
+  String get spotifyHistorySubtitle =>
+      'Spotifyから再生した曲が「最近再生した項目」とWrappedに反映されます。Spotifyデスクトップアプリと同じ方法で報告しますが、Spotifyは他のアプリにこれを許可していません。リスクはアカウントが負います。';
+
+  @override
+  String get spotifyHistoryDesktopOnly => 'パソコン版のRiflayが必要です。この端末ではSpotifyの曲はYouTube Musicから再生され、Spotifyには反映されません。';
+
+  @override
+  String spotifyListenSent(String title) {
+    return 'Spotifyに送信済み: $title';
+  }
+
+  @override
+  String spotifyListenNotFromSpotify(String title) {
+    return '未送信: $title はSpotifyではなくYouTube Musicから再生されました';
+  }
+
+  @override
+  String spotifyListenFailed(String title, String reason) {
+    return '未送信: $title($reason)';
+  }
+
+  @override
+  String get soloist => 'Spotify Soloist';
+
+  @override
+  String get soloistSubtitle =>
+      'Spotify公式のプレーヤーで、内蔵プレーヤーの代わりにSpotifyの曲を再生します。内蔵プレーヤーで再生できないアカウントでも使えます。Spotifyはアプリへの同梱を認めていないため、Spotifyのサイトでダウンロードしてキーを作成してください。RiflayのEQやエフェクトはこの音には適用されません。';
+
+  @override
+  String get soloistDownloadPage => 'ダウンロードページ';
+
+  @override
+  String get soloistChooseProgram => 'プログラムを選択';
+
+  @override
+  String soloistProgramChosen(String name) {
+    return 'プログラム: $name';
+  }
+
+  @override
+  String get soloistKey => 'Soloistのキー';
+
+  @override
+  String get soloistGetKey => 'キーを作成';
+
+  @override
+  String get soloistUse => 'Spotifyの曲にSoloistを使う';
+
+  @override
+  String get soloistStarting => 'Soloistを起動中…';
+
+  @override
+  String soloistNeedsPairing(String device) {
+    return '同じネットワークのSpotifyアプリで、デバイスとして「$device」を一度選んでください。';
+  }
+
+  @override
+  String get soloistReady => '準備完了: Spotifyの曲はSoloistで再生されます';
+
+  @override
+  String get soloistExpired => 'このSoloistのビルドは期限切れです。Spotifyから新しいものをダウンロードして選んでください。';
+
+  @override
+  String soloistFailed(String reason) {
+    return 'Soloistが停止しました($reason)';
+  }
+
+  @override
   String sourceInSearch(String source) {
     return '検索に$source';
   }

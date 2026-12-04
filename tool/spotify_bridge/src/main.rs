@@ -4,7 +4,13 @@
 //! `{"id", "result"}` or `{"id", "error"}` out) and answers `GET /<secret>/<track id>` on 127.0.0.1 with the
 //! track's Ogg Vorbis file, decrypted, with Range. Nothing is written to disk but librespot's reusable
 //! credentials (`<state dir>/credentials.json`), and nothing is logged unless `RIFLAY_SPOTIFY_LOG` is set.
+//! `report` tells Spotify a song it served was listened to (see [listening]).
 #![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod listening;
+mod proto {
+    include!(concat!(env!("OUT_DIR"), "/proto/mod.rs"));
+}
 
 use std::{
     collections::HashMap,
@@ -13,6 +19,7 @@ use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
     thread,
+    time::{Duration, SystemTime},
 };
 
 use librespot_audio::{AudioDecrypt, AudioFile};
@@ -30,7 +37,10 @@ const OGG_HEADER: u64 = 0xa7;
 /// What a track id resolved to; kept so mpv's probe, open and seeks ask Spotify once.
 #[derive(Clone)]
 struct Resolved {
+    /// The song whose file this is: an alternative's when Spotify holds the asked one under another id.
+    uri: SpotifyUri,
     file: FileId,
+    format: AudioFileFormat,
     key: Option<AudioKey>,
     bytes_per_second: usize,
 }
@@ -40,6 +50,9 @@ struct Bridge {
     state: PathBuf,
     session: tokio::sync::Mutex<Option<Session>>,
     resolved: Mutex<HashMap<String, Resolved>>,
+    /// What each track id was last served from: only those songs are reported.
+    served: Mutex<HashMap<String, Resolved>>,
+    reporter: tokio::sync::Mutex<Option<listening::Reporter>>,
 }
 
 impl Bridge {
@@ -82,6 +95,8 @@ impl Bridge {
             session.shutdown();
         }
         self.resolved.lock().unwrap().clear();
+        self.served.lock().unwrap().clear();
+        *self.reporter.lock().await = None;
         let _ = std::fs::remove_file(self.state.join("credentials.json"));
     }
 
@@ -121,15 +136,15 @@ impl Bridge {
         };
         // The asked quality, then lower ones, then higher ones.
         let order = wanted[from..].iter().chain(wanted[..from].iter().rev());
-        let (file, bytes_per_second) = order
-            .filter_map(|(format, rate)| track.files.get(format).map(|file| (*file, *rate)))
+        let (format, file, bytes_per_second) = order
+            .filter_map(|(format, rate)| track.files.get(format).map(|file| (*format, *file, *rate)))
             .next()
             .ok_or_else(|| Error::unavailable("no Ogg Vorbis file"))?;
         let SpotifyUri::Track { id: track_id } = track.id else {
             return Err(Error::unavailable("not a track"));
         };
         let key = session.audio_key().request(track_id, file).await?;
-        let found = Resolved { file, key: Some(key), bytes_per_second };
+        let found = Resolved { uri: track.id.clone(), file, format, key: Some(key), bytes_per_second };
         let mut all = self.resolved.lock().unwrap();
         if all.len() > 64 {
             all.clear();
@@ -144,7 +159,40 @@ impl Bridge {
         let found = self.resolve(&session, id, quality).await?;
         let file = AudioFile::open(&session, found.file, found.bytes_per_second).await?;
         let size = file.get_stream_loader_controller()?.len() as u64;
+        let mut served = self.served.lock().unwrap();
+        if served.len() > 64 {
+            served.clear();
+        }
+        served.insert(id.to_owned(), found.clone());
+        drop(served);
         Ok((AudioDecrypt::new(found.key, file), size.saturating_sub(OGG_HEADER)))
+    }
+
+    /// Reports a listen of track `id`, which this bridge must have served.
+    async fn report(&self, id: &str, started_ms: u64, played_ms: u64, finished: bool) -> Result<(), &'static str> {
+        let Some(found) = self.served.lock().unwrap().get(id).cloned() else {
+            return Err("not_served");
+        };
+        let session = self.session().await.map_err(|e| kind_of(&e))?;
+        let started_at = SystemTime::UNIX_EPOCH + Duration::from_millis(started_ms);
+        let played = Duration::from_millis(played_ms);
+        let listen = listening::Listen {
+            uri: found.uri,
+            file: found.file,
+            audio_format: format!("{:?}", found.format),
+            started_at,
+            ended_at: SystemTime::now().max(started_at + played),
+            played,
+            finished,
+        };
+        let mut slot = self.reporter.lock().await;
+        if !slot.as_ref().is_some_and(|r| r.is_for(&session)) {
+            *slot = Some(listening::Reporter::new(session));
+        }
+        slot.as_mut().unwrap().report(&listen).await.map_err(|e| {
+            log::warn!("listen of {id} not reported: {e}");
+            kind_of(&e)
+        })
     }
 }
 
@@ -169,7 +217,7 @@ fn parse_range(value: &str, size: u64) -> Option<(u64, u64)> {
         return None;
     }
     let end = if to.is_empty() { size - 1 } else { to.parse::<u64>().ok()?.min(size - 1) };
-    (end >= start).then_some((start, end - start + 1))
+    (end >= start).then(|| (start, end - start + 1))
 }
 
 fn header(name: &str, value: &str) -> Header {
@@ -278,6 +326,8 @@ fn main() {
         state,
         session: tokio::sync::Mutex::new(None),
         resolved: Mutex::new(HashMap::new()),
+        served: Mutex::new(HashMap::new()),
+        reporter: tokio::sync::Mutex::new(None),
     });
     let server = Arc::new(Server::http("127.0.0.1:0").expect("loopback port"));
     let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(0);
@@ -292,7 +342,6 @@ fn main() {
         });
     }
 
-    let stdout = io::stdout();
     // Riflay closing its end of the pipe (or exiting) ends the bridge.
     for line in io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -306,21 +355,40 @@ fn main() {
                 .block_on(bridge.login(params["token"].as_str()))
                 .map(|name| json!({ "username": name }))
                 .map_err(|e| kind_of(&e)),
+            "report" => {
+                // Can take seconds (retries): answered from its own thread, so sign-in and songs don't wait.
+                let (bridge, params) = (bridge.clone(), params.clone());
+                thread::spawn(move || {
+                    let answer = bridge.runtime.block_on(bridge.report(
+                        params["track"].as_str().unwrap_or(""),
+                        params["startedAt"].as_u64().unwrap_or(0),
+                        params["playedMs"].as_u64().unwrap_or(0),
+                        params["finished"].as_bool().unwrap_or(false),
+                    ));
+                    reply(id, answer.map(|()| Value::Null));
+                });
+                continue;
+            }
             "logout" => {
                 bridge.runtime.block_on(bridge.logout());
                 Ok(Value::Null)
             }
             _ => Err("unknown"),
         };
-        let reply = match answer {
-            Ok(result) => json!({ "id": id, "result": result }),
-            Err(error) => json!({ "id": id, "error": error }),
-        };
-        let mut out = stdout.lock();
-        if writeln!(out, "{reply}").and_then(|_| out.flush()).is_err() {
+        if !reply(id, answer) {
             break;
         }
     }
+}
+
+/// Writes one answer line; false once Riflay stopped reading.
+fn reply(id: Value, answer: Result<Value, &str>) -> bool {
+    let line = match answer {
+        Ok(result) => json!({ "id": id, "result": result }),
+        Err(error) => json!({ "id": id, "error": error }),
+    };
+    let mut out = io::stdout().lock();
+    writeln!(out, "{line}").and_then(|_| out.flush()).is_ok()
 }
 
 #[cfg(test)]

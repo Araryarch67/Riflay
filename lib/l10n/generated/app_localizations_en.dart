@@ -7985,6 +7985,78 @@ class AppLocalizationsEn extends AppLocalizations {
       'The looping video Spotify shows with a song, in Video mode instead of its music video (turn Video mode on in Beta features)';
 
   @override
+  String get spotifyHistory => 'Add to Spotify history';
+
+  @override
+  String get spotifyHistorySubtitle =>
+      'Songs played from Spotify count in Recently played and Wrapped. Riflay reports them the way the Spotify desktop app does, which Spotify doesn\'t allow other apps to do: the risk is on your account.';
+
+  @override
+  String get spotifyHistoryDesktopOnly =>
+      'Needs Riflay on a computer: here Spotify songs play from YouTube Music, and those don\'t count on Spotify.';
+
+  @override
+  String spotifyListenSent(String title) {
+    return 'Sent to Spotify: $title';
+  }
+
+  @override
+  String spotifyListenNotFromSpotify(String title) {
+    return 'Not sent: $title played from YouTube Music, not Spotify';
+  }
+
+  @override
+  String spotifyListenFailed(String title, String reason) {
+    return 'Not sent: $title ($reason)';
+  }
+
+  @override
+  String get soloist => 'Spotify Soloist';
+
+  @override
+  String get soloistSubtitle =>
+      'Spotify\'s own player, for Spotify songs in place of the built-in one. It also plays on accounts the built-in player can\'t. Spotify doesn\'t let apps include it: download it and make your key on Spotify\'s site. Riflay\'s EQ and effects don\'t apply to its sound.';
+
+  @override
+  String get soloistDownloadPage => 'Download page';
+
+  @override
+  String get soloistChooseProgram => 'Choose program';
+
+  @override
+  String soloistProgramChosen(String name) {
+    return 'Program: $name';
+  }
+
+  @override
+  String get soloistKey => 'Your Soloist key';
+
+  @override
+  String get soloistGetKey => 'Get a key';
+
+  @override
+  String get soloistUse => 'Use Soloist for Spotify songs';
+
+  @override
+  String get soloistStarting => 'Starting Soloist…';
+
+  @override
+  String soloistNeedsPairing(String device) {
+    return 'In a Spotify app on this network, choose “$device” as the device once.';
+  }
+
+  @override
+  String get soloistReady => 'Ready: Spotify songs play through Soloist';
+
+  @override
+  String get soloistExpired => 'This Soloist build has expired. Download a new one from Spotify and choose it.';
+
+  @override
+  String soloistFailed(String reason) {
+    return 'Soloist stopped ($reason)';
+  }
+
+  @override
   String sourceInSearch(String source) {
     return '$source in search';
   }
