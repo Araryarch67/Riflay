@@ -1067,6 +1067,10 @@ vec4 hook() {
   /// What decodes the video now, as mpv names it (`d3d11va`, `vaapi`, `videotoolbox`...; `no` is the
   /// processor), once a video has played; null before.
   String? get decoderInUse => _decoderInUse;
+
+  /// An mpv property of the video's player (the jank probe reads its dropped frames).
+  @visibleForTesting
+  Future<String?> debugProperty(String name) async => _player?.getProperty(name);
   String? _decoderInUse;
 
   Future<void> _readDecoder() async {
@@ -1142,8 +1146,15 @@ vec4 hook() {
   void reportViewBox(Object view, VideoBox? box) {
     if (box == null ? _viewBoxes.remove(view) == null : _viewBoxes[view] == box) return;
     if (box != null) _viewBoxes[view] = box;
-    _fitOutput();
+    // A box that animates (the expanded player opening, the window going full screen) reports a new size every
+    // frame, and every size is a new texture, black until a picture is drawn into it: draw at the size it settles at.
+    _fitLater?.cancel();
+    _fitLater = Timer(const Duration(milliseconds: 250), () {
+      if (!_disposed) _fitOutput();
+    });
   }
+
+  Timer? _fitLater;
 
   VideoController? _sizedVideo;
   (int, int)? _outputSize;
@@ -1348,6 +1359,7 @@ vec4 hook() {
     _c?.removeListener(_changed);
     WidgetsBinding.instance.removeObserver(this);
     _release?.cancel();
+    _fitLater?.cancel();
     _unfocusedRelease?.cancel();
     _stop();
     super.dispose();
