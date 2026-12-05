@@ -39,6 +39,9 @@ class _Player extends PlayerController {
   Future<void> previous() async => previouses++;
   @override
   Future<void> previousTrack() async => previouses++;
+  int toggles = 0;
+  @override
+  Future<void> togglePlay() async => toggles++;
   @override
   bool get canPlay => true;
   @override
@@ -188,40 +191,45 @@ void main() {
 
   Widget crescent(Track track) => Scaffold(body: ArcWavePlayer(track: track, accent: Colors.pink));
 
-  testWidgets('dragging left pulls the next song in beside this one; the pills stay; letting go lands on it', (tester) async {
+  testWidgets('dragging left slides the next cover in over this one; the page itself stays', (tester) async {
     final c = await _show(tester, crescent(_track));
     await tester.pump(const Duration(seconds: 3));
     final pill = tester.getTopLeft(find.byTooltip('Volume'));
-    final page = find.byKey(const ValueKey('crescent-page-crescent-other'));
-    expect(page, findsNothing);
-
+    final incomingCover = find.byKey(const ValueKey('crescent-cover-crescent-other'));
+    final currentCover = find.byKey(const ValueKey('crescent-cover-crescent-motion'));
     final arc = find.byKey(const ValueKey('crescent-arc'));
-    final arcRest = tester.getTopLeft(arc).dx;
+    final blend = find.byKey(const ValueKey('crescent-blend-crescent-other'));
+    expect(incomingCover, findsNothing);
+    final coverRest = tester.getTopLeft(currentCover).dx;
+    final arcRest = tester.getTopLeft(arc);
+
     final g = await tester.startGesture(const Offset(200, 650));
     await g.moveBy(const Offset(-40, 0));
     await g.moveBy(const Offset(-80, 0));
     await tester.pump();
-    expect(page, findsOneWidget, reason: 'the next song slides over');
-    final incoming = 412 - tester.getTopLeft(page).dx;
-    final outgoing = arcRest - tester.getTopLeft(arc).dx;
-    expect(incoming, closeTo(120, 2), reason: 'the new page comes in from the right edge at the finger speed');
-    expect(outgoing, greaterThan(0), reason: 'this page drifts the same way');
-    expect(incoming, greaterThan(outgoing * 3), reason: 'parallax: the old page barely moves');
+    expect(incomingCover, findsOneWidget, reason: 'the next song cover slides in');
+    final incoming = 412 - tester.getTopLeft(incomingCover).dx;
+    final outgoing = coverRest - tester.getTopLeft(currentCover).dx;
+    expect(incoming, closeTo(120, 2), reason: 'from the right edge at the finger speed');
+    expect(outgoing, greaterThan(0), reason: 'this cover drifts the same way');
+    expect(incoming, greaterThan(outgoing * 3), reason: 'parallax: the old cover barely moves');
+    expect(tester.getTopLeft(arc), arcRest, reason: 'the page does not move, only the cover');
+    expect(blend, findsOneWidget, reason: 'the colour under it blends toward the next song');
     final title = find.byKey(const ValueKey('crescent-incoming-title-crescent-other'));
     expect(tester.widget<Opacity>(title).opacity, inExclusiveRange(0, 1), reason: 'its title fades in');
     expect(find.descendant(of: title, matching: find.byType(ImageFiltered)), findsOneWidget, reason: 'blurred');
-    expect(tester.getTopLeft(title).dx, lessThan(24 + 50), reason: 'near its own place, not riding the cover');
     expect(tester.getTopLeft(find.byTooltip('Volume')), pill, reason: 'the controls do not slide');
     await g.moveBy(const Offset(-60, 0));
     await g.up();
     await tester.pumpAndSettle();
     expect(c.nexts, 1, reason: 'drag left: next');
-    expect(tester.getTopLeft(page).dx, closeTo(0, 0.5), reason: 'scrolled fully in, waiting for the player');
+    expect(tester.getTopLeft(incomingCover).dx, closeTo(0, 0.5), reason: 'its cover fills the frame, waiting for the player');
 
     // The player switches: that page is the song's own now, without a jump.
     await tester.pumpWidget(_tree(c, crescent(_other)));
     await tester.pump();
-    expect(page, findsNothing);
+    expect(blend, findsNothing);
+    expect(find.byKey(const ValueKey('crescent-cover-crescent-other')), findsOneWidget, reason: 'now the song own cover');
     expect(find.byType(ArcWavePlayer), findsOneWidget);
     await tester.pumpAndSettle();
     await _close(tester, c);
@@ -337,6 +345,17 @@ void main() {
     final tuck = tester.widget<Transform>(find.byKey(const ValueKey('crescent-arc-tuck')));
     expect(tuck.transform.getTranslation().y, closeTo(-arcTuck, 0.01), reason: 'slid up into the cover');
     expect(handle() * 0.72, closeTo(arcGhost, 0.01));
+    final order = tester.allElements.map((e) => e.widget.key).toList();
+    expect(
+      order.indexOf(const ValueKey('crescent-arc')),
+      greaterThan(order.indexOf(const ValueKey('crescent-cover-crescent-motion'))),
+      reason: 'drawn over the cover, so tucked up onto it it stays in sight',
+    );
+    await tester.tap(find.byKey(const ValueKey('crescent-cover-crescent-motion')));
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.tap(find.byKey(const ValueKey('crescent-cover-crescent-motion')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(c.toggles, 1, reason: 'a double tap on the cover still reaches it through the arc');
     expect(find.text('3:00'), findsOneWidget, reason: 'the times are still laid out, only faded');
     await _close(tester, c);
   });

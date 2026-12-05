@@ -55,7 +55,7 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
   static const _arrivalLength = Duration(milliseconds: 2200);
   static const _settled = 0.2, _flyFrom = 0.6, _flyTo = 0.88;
 
-  /// How fast this page moves under the finger while the neighbour slides over it at full speed.
+  /// How fast this cover moves under the finger while the other song's slides over it at full speed.
   static const _outgoingDrift = 0.3;
 
   Offset? _swipeDown;
@@ -87,6 +87,7 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
     _landing = null;
     _swipe.stop();
     _swipe.value = 0;
+    _dragNeighbours = (null, null);
     _arrive(swiped: swiped);
     _revealArc();
   }
@@ -110,7 +111,13 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
     _arrival.forward(from: swiped ? _settled : 0);
   }
 
-  /// The songs before and after this one in the queue, for the pages beside it.
+  /// The neighbours as the current drag found them (read once per drag: the queue is a fresh list each time).
+  (Track?, Track?) _dragNeighbours = (null, null);
+
+  /// The song a drag of [dx] brings in: the next one dragging left, the previous one dragging right.
+  Track? _over(double dx) => dx == 0 ? null : (dx < 0 ? _dragNeighbours.$2 : _dragNeighbours.$1);
+
+  /// The songs before and after this one in the queue.
   (Track?, Track?) _neighbours(PlayerController c) {
     final id = widget.track?.id;
     final q = c.queue;
@@ -125,6 +132,7 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
     if (_landing != null) return;
     _swipeDown = e.position;
     _swiping = false;
+    _dragNeighbours = _neighbours(PlayerScope.read(context));
     _swipeVelocity = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position);
   }
 
@@ -143,9 +151,8 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
       _swiping = true;
       _swipe.stop();
     }
-    final (prev, next) = _neighbours(PlayerScope.read(context));
     // Dragging left pulls the next song in from the right; dragging right, the previous one from the left.
-    final there = d.dx < 0 ? next : prev;
+    final there = _over(d.dx);
     // With nothing there it only gives a little, like a list at its edge.
     _swipe.value = there != null ? d.dx : d.dx * 0.3;
   }
@@ -161,10 +168,9 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
     final dx = _swipe.value;
     final w = context.size?.width ?? 400;
     final c = PlayerScope.read(context);
-    final (prev, next) = _neighbours(c);
     final toNext = dx < 0;
     final far = dx.abs() > w * 0.25 || (vx.abs() > 650 && vx.sign == dx.sign);
-    if ((toNext ? next : prev) == null || !far) return _springBack();
+    if (_over(dx) == null || !far) return _springBack();
     HapticFeedback.lightImpact();
     _landing = Timer(const Duration(seconds: 3), () {
       // The player never switched (the song failed to open): back to this one.
@@ -274,59 +280,32 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // The pages. While dragged, the neighbouring song's page slides over this one at the finger's speed,
-              // with its own cover and colours, while this one drifts a little the same way and darkens underneath.
-              ClipRect(
-                child: AnimatedBuilder(
-                  animation: _swipe,
-                  builder: (context, current) {
-                    final dx = _swipe.value;
-                    final (prev, next) = dx == 0 ? (null, null) : _neighbours(PlayerScope.read(context));
-                    final over = dx < 0 ? next : prev;
-                    final p = (dx.abs() / w).clamp(0.0, 1.0);
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Transform.translate(offset: Offset(dx * _outgoingDrift, 0), child: current),
-                        if (over != null) ...[
-                          IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.3 * p))),
-                          AccentBuilder(
-                            track: over,
-                            builder: (context, accent) => Transform.translate(
-                              offset: Offset(dx < 0 ? dx + w : dx - w, 0),
-                              child: IgnorePointer(
-                                key: ValueKey('crescent-page-${over.id}'),
-                                child: _CrescentBackdrop(
-                                  geometry: geometry,
-                                  track: over,
-                                  accent: accent,
-                                  stage: const SizedBox.shrink(),
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Its title does not ride the cover: it fades in, blurred, where it will stay, drifting the
-                          // last few pixels into place, and is sharp as the page lands.
-                          Positioned(
-                            left: 24,
-                            right: 92,
-                            top: geometry.startY + 46 + 6,
-                            child: IgnorePointer(
-                              child: Transform.translate(
-                                offset: Offset(dx.sign * (1 - p) * 48, 0),
-                                child: Opacity(
-                                  key: ValueKey('crescent-incoming-title-${over.id}'),
-                                  opacity: Curves.easeIn.transform(p),
-                                  child: _blurred(6 * (1 - p), _BigTitle(track: over)),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    );
-                  },
-                  child: current,
+              // The page stays: a swipe only changes what is in the cover and blends the colour under it.
+              current,
+              // The other song's title fades in, blurred, where it will stay, drifting the last few pixels into
+              // place, and is sharp as its cover lands.
+              Positioned(
+                left: 24,
+                right: 92,
+                top: geometry.startY + 46 + 6,
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _swipe,
+                    builder: (context, _) {
+                      final dx = _swipe.value;
+                      final over = _over(dx);
+                      if (over == null) return const SizedBox.shrink();
+                      final p = (dx.abs() / w).clamp(0.0, 1.0);
+                      return Transform.translate(
+                        offset: Offset(dx.sign * (1 - p) * 48, 0),
+                        child: Opacity(
+                          key: ValueKey('crescent-incoming-title-${over.id}'),
+                          opacity: Curves.easeIn.transform(p),
+                          child: _blurred(6 * (1 - p), _BigTitle(track: over)),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
 
@@ -384,9 +363,11 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
       geometry: g,
       track: track,
       accent: accent,
-      // Interactive curved arc seek bar placed UNDER the top artwork ClipPath so when idle during playback it
-      // fades to a ghost behind the curved cover edge.
-      underCover: _CurvedArcSeekBar(
+      swipe: _swipe,
+      overFor: _over,
+      // Interactive curved arc seek bar, drawn over the cover: idle during playback it moves up onto the cover as a
+      // faint ghost, still in sight.
+      onCover: _CurvedArcSeekBar(
         startY: g.startY + 22,
         ctrlX: g.ctrlX,
         ctrlY: g.ctrlY + 22,
@@ -477,8 +458,7 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
     );
   }
 
-  /// [stage] as a swipe takes its song away: it drifts a little further than its page and fades and blurs out early,
-  /// gone by a third of the way.
+  /// [stage] as a swipe takes its song away: it fades and blurs out in place early, gone by a third of the way.
   Widget _leavesWithSwipe(_CrescentGeometry g, Widget stage) => AnimatedBuilder(
     animation: _swipe,
     builder: (context, stage) {
@@ -486,10 +466,7 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
       final p = (dx.abs() / g.w).clamp(0.0, 1.0);
       if (p == 0) return stage!;
       final out = (p * 3).clamp(0.0, 1.0);
-      return Opacity(
-        opacity: 1 - out,
-        child: Transform.translate(offset: Offset(dx * 0.15, 0), child: _blurred(6 * out, stage!)),
-      );
+      return Opacity(opacity: 1 - out, child: _blurred(6 * out, stage!));
     },
     child: stage,
   );
@@ -524,23 +501,41 @@ class _CrescentGeometry {
 }
 
 /// A Crescent page's look: the gradient of its song's colour, the cover cut by the curve (with its shadow), and the
-/// [stage] under it. [underCover] lies beneath the cover (the seek arc).
+/// [stage] under it. [onCover] lies over the cover (the seek arc).
 class _CrescentBackdrop extends StatelessWidget {
   const _CrescentBackdrop({
     required this.geometry,
     required this.track,
     required this.accent,
     required this.stage,
-    this.underCover,
+    this.onCover,
     this.onCoverTap,
     this.onCoverDoubleTap,
+    this.swipe,
+    this.overFor,
   });
+
+  /// The page's colour from its song's [accent].
+  static Gradient gradient(Color accent) => LinearGradient(
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+    colors: [
+      Color.lerp(accent, const Color(0xFF181116), 0.34)!,
+      Color.lerp(accent, const Color(0xFF120C10), 0.48)!,
+      Color.lerp(accent, const Color(0xFF0A0709), 0.62)!,
+    ],
+    stops: const [0.0, 0.55, 1.0],
+  );
+
+  /// How far the cover is dragged sideways, and which song that brings in ([overFor]).
+  final Animation<double>? swipe;
+  final Track? Function(double dx)? overFor;
 
   final _CrescentGeometry geometry;
   final Track? track;
   final Color accent;
   final Widget stage;
-  final Widget? underCover;
+  final Widget? onCover;
   final VoidCallback? onCoverTap;
   final VoidCallback? onCoverDoubleTap;
 
@@ -548,22 +543,70 @@ class _CrescentBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = geometry;
     final track = this.track;
-    final top = Color.lerp(accent, const Color(0xFF181116), 0.34)!;
     final mid = Color.lerp(accent, const Color(0xFF120C10), 0.48)!;
-    final bot = Color.lerp(accent, const Color(0xFF0A0709), 0.62)!;
+    final swipe = this.swipe;
+    final cover = Stack(
+      key: ValueKey('crescent-cover-${track?.id}'),
+      fit: StackFit.expand,
+      children: [
+        if (track != null)
+          Artwork(track: track, size: math.max(g.w, g.h * 0.58), radius: 0)
+        else
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [accent.withValues(alpha: 0.7), mid],
+              ),
+            ),
+          ),
+        if (track != null && !LayoutPrefs.lightweight)
+          ListenableBuilder(
+            listenable: VideoMode.instance,
+            builder: (context, _) => VideoMode.instance.videoOf(track) != null && VideoMode.instance.on
+                ? VideoBackground(track: track)
+                : const SizedBox.shrink(),
+          ),
+      ],
+    );
     return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [top, mid, bot],
-          stops: const [0.0, 0.55, 1.0],
-        ),
-      ),
+      decoration: BoxDecoration(gradient: gradient(accent)),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (underCover != null) Positioned.fill(child: underCover!),
+          // While dragged, the other song's colour spreads in from the side its cover comes from, a soft gradient
+          // from this song's colour to that one's just ahead of the cover's edge, all of it once the cover lands.
+          if (swipe != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: swipe,
+                  builder: (context, _) {
+                    final dx = swipe.value;
+                    final over = overFor?.call(dx);
+                    if (over == null) return const SizedBox.shrink();
+                    final p = (dx.abs() / g.w).clamp(0.0, 1.0);
+                    final edge = dx < 0 ? g.w + dx : dx;
+                    final band = 0.6 * g.w * p;
+                    double x(double px) => px / g.w * 2 - 1;
+                    return AccentBuilder(
+                      track: over,
+                      builder: (context, theirs) => ShaderMask(
+                        key: ValueKey('crescent-blend-${over.id}'),
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (rect) => LinearGradient(
+                          begin: Alignment(x(dx < 0 ? edge - band : edge), 0),
+                          end: Alignment(x(dx < 0 ? edge : edge + band), 0),
+                          colors: dx < 0 ? const [Colors.transparent, Colors.white] : const [Colors.white, Colors.transparent],
+                        ).createShader(rect),
+                        child: DecoratedBox(decoration: BoxDecoration(gradient: gradient(theirs))),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
 
           // Soft curved drop shadow cast by the diagonal artwork onto the stage below.
           Positioned(
@@ -600,24 +643,37 @@ class _CrescentBackdrop extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (track != null)
-                      Artwork(track: track, size: math.max(g.w, g.h * 0.58), radius: 0)
+                    // While dragged, the other song's cover slides over this one at the finger's speed, while this
+                    // one drifts a little the same way and darkens under it. The MV, if any, starts once it lands.
+                    if (swipe == null)
+                      cover
                     else
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [accent.withValues(alpha: 0.7), mid],
-                          ),
-                        ),
-                      ),
-                    if (track != null && !LayoutPrefs.lightweight && underCover != null)
-                      ListenableBuilder(
-                        listenable: VideoMode.instance,
-                        builder: (context, _) => VideoMode.instance.videoOf(track) != null && VideoMode.instance.on
-                            ? VideoBackground(track: track)
-                            : const SizedBox.shrink(),
+                      AnimatedBuilder(
+                        animation: swipe,
+                        builder: (context, cover) {
+                          final dx = swipe.value;
+                          final over = overFor?.call(dx);
+                          final p = (dx.abs() / g.w).clamp(0.0, 1.0);
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Transform.translate(offset: Offset(dx * _ArcWavePlayerState._outgoingDrift, 0), child: cover),
+                              if (over != null) ...[
+                                ColoredBox(color: Colors.black.withValues(alpha: 0.3 * p)),
+                                Transform.translate(
+                                  offset: Offset(dx < 0 ? dx + g.w : dx - g.w, 0),
+                                  child: Artwork(
+                                    key: ValueKey('crescent-cover-${over.id}'),
+                                    track: over,
+                                    size: math.max(g.w, g.h * 0.58),
+                                    radius: 0,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                        child: cover,
                       ),
                     // Soft top vignette so the status bar, handle pill & chevron stay legible.
                     const DecoratedBox(
@@ -635,6 +691,8 @@ class _CrescentBackdrop extends StatelessWidget {
               ),
             ),
           ),
+
+          if (onCover != null) Positioned.fill(child: onCover!),
 
           Positioned(left: 24, right: 92, top: g.startY + 46, bottom: g.pad.bottom + 24, child: stage),
         ],
@@ -826,7 +884,7 @@ class _DiagonalArcShadowPainter extends CustomPainter {
 @visibleForTesting
 const arcGhost = 0.2;
 
-/// How far up the hidden seek arc slides, past the cover's curved edge (it lies 22 px below it) and in under it.
+/// How far up the hidden seek arc slides, past the cover's curved edge (it lies 22 px below it) and onto it.
 @visibleForTesting
 const arcTuck = 34.0;
 
@@ -921,7 +979,7 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
         return PlayerSelect<bool>(
           select: (p) => p.isPlaying,
           builder: (context, playing, _) {
-            // Idle while playing it slides up into the cover (it lies under it) as a thin faint ghost; revealed,
+            // Idle while playing it slides up onto the cover (it is drawn over it) as a thin faint ghost; revealed,
             // scrubbing or paused it comes back out as the full bar with its two times.
             final visible = widget.revealed || _scrub != null || !playing;
             return TweenAnimationBuilder<double>(
@@ -1118,6 +1176,11 @@ class _ArcTrackPainter extends CustomPainter {
       }
     }
   }
+
+  @override
+  // Over the cover now: only its own gesture detector takes touches, so taps reach the cover under it.
+  @override
+  bool? hitTest(Offset position) => false;
 
   @override
   bool shouldRepaint(_ArcTrackPainter old) =>
