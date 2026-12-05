@@ -16,6 +16,7 @@ import 'theme.dart';
 import 'widgets/skeleton.dart';
 import '../services/language.dart';
 import 'widgets/frosted.dart';
+import 'widgets/app_icon.dart';
 
 /// The "Play on" button: lights up while a TV or speaker is playing.
 class CastButton extends StatelessWidget {
@@ -32,7 +33,7 @@ class CastButton extends StatelessWidget {
       tooltip: target == null ? tr.playOnDevice : tr.playingOn(c.cast.group.map((t) => t.name).join(', ')),
       color: target == null ? color : AppColors.accent,
       onPressed: () => showCastPicker(context),
-      icon: Icon(target == null ? Icons.cast_rounded : Icons.cast_connected_rounded, size: size),
+      icon: AppIcon(target == null ? Icons.cast_rounded : Icons.cast_connected_rounded, size: size),
     );
   }
 }
@@ -156,7 +157,7 @@ class _CastPickerState extends State<_CastPicker> {
         }) {
           final isBusy = busy || (renderer != null && _connecting == renderer);
           return ListTile(
-            leading: Icon(icon, color: selected ? AppColors.accent : null),
+            leading: AppIcon(icon, color: selected ? AppColors.accent : null),
             title: Text(
               name,
               maxLines: 1,
@@ -167,7 +168,7 @@ class _CastPickerState extends State<_CastPicker> {
             trailing: isBusy
                 ? const SkeletonBox.circle(size: 18)
                 : selected
-                ? Icon(Icons.check_rounded, color: AppColors.accent)
+                ? AppIcon(Icons.check_rounded, color: AppColors.accent)
                 : null,
             onTap: busyAny || (selected && !_multi) ? null : onTap,
           );
@@ -209,10 +210,10 @@ class _CastPickerState extends State<_CastPicker> {
                   onTap: () => _pickConnectHost(h),
                 ),
               ListTile(
-                leading: const Icon(Icons.qr_code_scanner_rounded),
+                leading: const AppIcon(Icons.qr_code_scanner_rounded),
                 title: Text(connect.hosts.isEmpty ? '${tr.connectTitle} (${tr.connectPair})' : tr.connectTitle),
                 subtitle: Text(tr.connectControlIntro, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: const AppIcon(Icons.chevron_right_rounded),
                 onTap: busyAny
                     ? null
                     : () {

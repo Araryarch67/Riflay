@@ -415,6 +415,53 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
     });
   }
+  testWidgets('Crescent shows the quality badge right under the title, on phones and on desktop', (tester) async {
+    await tester.runAsync(() => PlayerPreset.arcWave.apply(p));
+    for (final size in const [Size(412, 915), Size(1280, 800)]) {
+      final c = await _show(tester, const NowPlayingPage(), size);
+      final badge = tester.getRect(find.byType(QualityBadge));
+      final title = tester.getRect(find.text('Style test').first);
+      expect(badge.top, closeTo(title.bottom, 8), reason: '$size: under the title');
+      expect(badge.left, closeTo(title.left, 8), reason: '$size: lined up with it');
+      await _close(tester, c);
+    }
+    await p.setShowQualityBadge(false);
+    final c = await _show(tester, const NowPlayingPage(), const Size(412, 915));
+    expect(find.byType(QualityBadge), findsNothing);
+    await _close(tester, c);
+  });
+
+  testWidgets('Crescent has a volume pill under More that opens the volume popup, on phones and desktop', (tester) async {
+    await tester.runAsync(() => PlayerPreset.arcWave.apply(p));
+    for (final size in const [Size(412, 915), Size(1280, 800)]) {
+      final c = await _show(tester, const NowPlayingPage(), size);
+      final volume = find.byTooltip('Volume');
+      expect(volume, findsOneWidget, reason: '$size');
+      final more = tester.getRect(find.byTooltip('More').last);
+      expect(tester.getRect(volume).top, greaterThan(more.bottom), reason: '$size: under More');
+      expect(find.byType(PlayerVolumeRow), findsNothing);
+      await tester.tap(volume);
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerVolumeRow), findsOneWidget, reason: '$size: the shared volume popup');
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      await _close(tester, c);
+    }
+  });
+
+  testWidgets('Crescent has no close arrow, its handle closes, and More sits on top of the pills', (tester) async {
+    await tester.runAsync(() => PlayerPreset.arcWave.apply(p));
+    final c = await _show(tester, const NowPlayingPage(), const Size(412, 915));
+    expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNothing);
+    expect(find.byTooltip('Close'), findsOneWidget, reason: 'the handle');
+    final more = tester.getRect(find.byIcon(Icons.more_vert_rounded));
+    final queue = tester.getRect(find.byIcon(Icons.queue_music_rounded));
+    expect(more.bottom, lessThan(queue.top), reason: 'More above the top pill');
+    expect(more.center.dx, closeTo(queue.center.dx, 1));
+    await _close(tester, c);
+  });
+
   testWidgets('Kawaii puts the quality badge in the time row, between the two times', (tester) async {
     await tester.runAsync(() => PlayerPreset.kawaii.apply(p));
     expect(p.qualityBadgePlace, QualityBadgePlace.timeRow);
@@ -938,6 +985,27 @@ void main() {
     await tester.tap(find.text('Set').hitTestable());
     await tester.pumpAndSettle();
     expect(PlayerPreset.mobilePlayerPresets[1].matches(p), isTrue, reason: 'Set keeps the preset');
+    await _close(tester, c);
+  });
+
+  testWidgets('Styles puts a look on only once the row comes to rest, never in the middle of a swipe', (tester) async {
+    await PlayerPreset.classic.apply(p);
+    final c = await _show(tester, const NowPlayingPage(), const Size(412, 915));
+    final before = jsonEncode(p.toJson());
+    await tester.longPressAt(const Offset(206, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(jsonEncode(p.toJson()), before, reason: 'nothing is tried on while the page is still opening');
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(PlayerPreset.mobilePlayerPresets[1].matches(p), isFalse, reason: 'still moving');
+    await tester.pumpAndSettle();
+    expect(PlayerPreset.mobilePlayerPresets[1].matches(p), isTrue, reason: 'at rest: its look is on');
+    await tester.tap(find.byTooltip('Back').hitTestable());
+    await tester.pumpAndSettle();
+    expect(jsonEncode(p.toJson()), before);
     await _close(tester, c);
   });
 

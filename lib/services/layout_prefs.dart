@@ -245,6 +245,23 @@ enum CornerStyle {
   final double scale;
 }
 
+/// The look of every icon in the app: Material Icons' four styles, or the newer Material Symbols (Rounded).
+enum IconStyle {
+  rounded,
+  outlined,
+  sharp,
+  filled,
+  symbols;
+
+  String get label => switch (this) {
+    rounded => tr.shapeRounded,
+    outlined => tr.iconsOutlined,
+    sharp => tr.iconsSharp,
+    filled => tr.iconsFilled,
+    symbols => tr.iconsSymbols,
+  };
+}
+
 /// How tightly lists and grids are packed.
 enum Density {
   comfortable,
@@ -713,6 +730,17 @@ class LayoutPrefs extends ChangeNotifier {
   static const _key = 'layout.v1';
 
   CornerStyle corners = CornerStyle.rounded;
+  IconStyle icons = IconStyle.rounded;
+
+  /// [icons] for the whole app, apart from the rest so an icon redraws only when its style changes.
+  static final iconStyle = ValueNotifier(IconStyle.rounded);
+
+  @override
+  void notifyListeners() {
+    if (identical(this, instance)) iconStyle.value = icons;
+    super.notifyListeners();
+  }
+
   Density density = Density.comfortable;
   CoverSize coverSize = CoverSize.medium;
 
@@ -1080,6 +1108,8 @@ class LayoutPrefs extends ChangeNotifier {
     final d = LayoutPrefs._();
     T pick<T extends Enum>(List<T> all, String key, T fallback) => all.asNameMap()[j[key]] ?? fallback;
     corners = pick(CornerStyle.values, 'corners', d.corners);
+    icons = pick(IconStyle.values, 'icons', d.icons);
+    if (identical(this, instance)) iconStyle.value = icons;
     density = pick(Density.values, 'density', d.density);
     coverSize = pick(CoverSize.values, 'coverSize', d.coverSize);
     progressBar = pick(ProgressBarStyle.values, 'progressBar', d.progressBar);
@@ -1216,6 +1246,7 @@ class LayoutPrefs extends ChangeNotifier {
 
   Map<String, dynamic> toJson() => {
     'corners': corners.name,
+    'icons': icons.name,
     'density': density.name,
     'coverSize': coverSize.name,
     'progressBar': progressBar.name,
@@ -1341,6 +1372,7 @@ class LayoutPrefs extends ChangeNotifier {
   }
 
   Future<void> setCorners(CornerStyle v) => _set(() => corners = v);
+  Future<void> setIcons(IconStyle v) => _set(() => icons = v);
   Future<void> setDensity(Density v) => _set(() => density = v);
   Future<void> setCoverSize(CoverSize v) => _set(() => coverSize = v);
   Future<void> setProgressBar(ProgressBarStyle v) => _set(() => progressBar = v);

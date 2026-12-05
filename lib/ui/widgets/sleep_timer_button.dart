@@ -7,6 +7,7 @@ import '../../services/sleep_timer.dart';
 import '../theme.dart';
 import 'app_dialog.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// The moon in the player: opens the sleep timer, and while it runs shows how long is left.
 class SleepTimerButton extends StatelessWidget {
@@ -37,7 +38,7 @@ class SleepTimerButton extends StatelessWidget {
           color: sleep.active ? AppColors.accent : color,
           padding: sleep.active && labelBelow ? const EdgeInsets.fromLTRB(8, 4, 8, 14) : null,
           onPressed: () => showSleepTimer(context),
-          icon: Icon(sleep.active ? Icons.bedtime_rounded : Icons.bedtime_outlined, size: size),
+          icon: AppIcon(sleep.active ? Icons.bedtime_rounded : Icons.bedtime_outlined, size: size),
         );
         if (!sleep.active || label.isEmpty) return button;
         if (labelBelow) {
@@ -140,9 +141,9 @@ class SleepTimerPanel extends StatelessWidget {
                 final n => tr.stopsAfterMore(n - 1),
               }, style: text.bodyMedium),
             ),
-            ListTile(leading: const Icon(Icons.add_rounded), title: Text(tr.add10Minutes), onTap: sleep.extend),
+            ListTile(leading: const AppIcon(Icons.add_rounded), title: Text(tr.add10Minutes), onTap: sleep.extend),
             ListTile(
-              leading: const Icon(Icons.close_rounded),
+              leading: const AppIcon(Icons.close_rounded),
               title: Text(tr.cancelTimer),
               onTap: () => closeAfter(sleep.cancel),
             ),
@@ -179,7 +180,7 @@ class SleepTimerPanel extends StatelessWidget {
             ),
           ],
           ListTile(
-            leading: const Icon(Icons.bedtime_outlined),
+            leading: const AppIcon(Icons.bedtime_outlined),
             title: Text(tr.dailySleepTimer),
             subtitle: Text(
               sleep.sleepMinute == null
@@ -190,7 +191,7 @@ class SleepTimerPanel extends StatelessWidget {
                 ? null
                 : IconButton(
                     tooltip: tr.cancelTimer,
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const AppIcon(Icons.close_rounded),
                     onPressed: () => sleep.setDailySleep(null),
                   ),
             onTap: () async {
@@ -199,7 +200,7 @@ class SleepTimerPanel extends StatelessWidget {
             },
           ),
           ListTile(
-            leading: const Icon(Icons.alarm_rounded),
+            leading: const AppIcon(Icons.alarm_rounded),
             title: Text(tr.dailyPlaylistAlarm),
             subtitle: Text(
               [
@@ -213,7 +214,7 @@ class SleepTimerPanel extends StatelessWidget {
                 ? null
                 : IconButton(
                     tooltip: tr.cancelTimer,
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const AppIcon(Icons.close_rounded),
                     onPressed: () => sleep.setDailyAlarm(null, null),
                   ),
             enabled: player.playlists.any((p) => p.tracks.isNotEmpty),
@@ -273,7 +274,7 @@ class _Group extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: colors.textSecondary),
+              AppIcon(icon, size: 18, color: colors.textSecondary),
               const SizedBox(width: 8),
               Text(title, style: label),
             ],
@@ -308,7 +309,7 @@ class _Choice extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[Icon(icon, size: 16, color: colors.textPrimary), const SizedBox(width: 6)],
+              if (icon != null) ...[AppIcon(icon, size: 16, color: colors.textPrimary), const SizedBox(width: 6)],
               Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: colors.textPrimary)),
             ],
           ),

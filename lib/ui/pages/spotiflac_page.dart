@@ -11,6 +11,7 @@ import '../widgets/menus.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/spotiflac_notice.dart';
 import 'sound_settings.dart' show SettingsCard, SettingsIcon, settingsHeading, settingsMuted;
+import '../widgets/app_icon.dart';
 
 class SpotiflacPage extends StatefulWidget {
   const SpotiflacPage({super.key, this.engine});
@@ -95,7 +96,7 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Icon(Icons.public_rounded, color: scheme.primary, size: 22),
+                AppIcon(Icons.public_rounded, color: scheme.primary, size: 22),
                 const SizedBox(width: 10),
                 Expanded(child: Text(tr.spotiflacRepository, style: theme.textTheme.titleSmall)),
               ],
@@ -115,7 +116,7 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                   hintText: 'https://…/registry.json',
                   filled: true,
                   fillColor: scheme.surface,
-                  prefixIcon: const Icon(Icons.link_rounded),
+                  prefixIcon: const AppIcon(Icons.link_rounded),
                   border: fieldShape,
                   enabledBorder: fieldShape.copyWith(borderSide: BorderSide(color: scheme.outlineVariant)),
                   disabledBorder: fieldShape.copyWith(borderSide: BorderSide(color: scheme.outlineVariant)),
@@ -134,7 +135,7 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                 children: [
                   FilledButton.icon(
                     onPressed: busy || value.text.trim().isEmpty ? null : _loadRepository,
-                    icon: const Icon(Icons.arrow_downward_rounded),
+                    icon: const AppIcon(Icons.arrow_downward_rounded),
                     label: Text(tr.spotiflacLoadRepository),
                     style: FilledButton.styleFrom(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary),
                   ),
@@ -145,12 +146,12 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                             repository.text = Spotiflac.defaultRegistryUrl;
                             _loadRepository();
                           },
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    icon: const AppIcon(Icons.auto_awesome_rounded, size: 18),
                     label: const Text('Official Registry'),
                   ),
                   OutlinedButton.icon(
                     onPressed: busy ? null : _import,
-                    icon: const Icon(Icons.file_open_outlined),
+                    icon: const AppIcon(Icons.file_open_outlined),
                     label: Text(tr.importSflx),
                   ),
                 ],
@@ -385,7 +386,7 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                               child: Row(
                                 children: [
-                                  Icon(Icons.error_outline_rounded, color: scheme.onErrorContainer),
+                                  AppIcon(Icons.error_outline_rounded, color: scheme.onErrorContainer),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
@@ -401,7 +402,7 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                       SettingsCard(
                         children: [
                           SwitchListTile(
-                            secondary: const Icon(Icons.lan_outlined),
+                            secondary: const AppIcon(Icons.lan_outlined),
                             title: Text(tr.spotiflacLocalNetwork),
                             value: engine.localNetwork,
                             onChanged: busy ? null : (value) => _run(() => engine.allowLocalNetwork(value)),
@@ -415,7 +416,7 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                             IconButton(
                               tooltip: tr.refresh,
                               onPressed: busy ? null : () => _run(engine.refresh),
-                              icon: const Icon(Icons.refresh_rounded),
+                              icon: const AppIcon(Icons.refresh_rounded),
                             ),
                           ],
                         ),
@@ -423,7 +424,7 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                         SettingsCard(
                           children: [
                             ListTile(
-                              leading: const Icon(Icons.extension_off_outlined),
+                              leading: const AppIcon(Icons.extension_off_outlined),
                               title: Text(tr.spotiflacEmpty, style: muted),
                             ),
                           ],
@@ -455,12 +456,12 @@ class _SpotiflacPageState extends State<SpotiflacPage> {
                                       children: [
                                         TextButton.icon(
                                           onPressed: busy ? null : () => _run(() => _settings(plugin)),
-                                          icon: const Icon(Icons.tune_rounded),
+                                          icon: const AppIcon(Icons.tune_rounded),
                                           label: Text(tr.spotiflacSettings),
                                         ),
                                         TextButton.icon(
                                           onPressed: busy ? null : () => _run(() => engine.remove(plugin['id'])),
-                                          icon: const Icon(Icons.delete_outline_rounded),
+                                          icon: const AppIcon(Icons.delete_outline_rounded),
                                           label: Text(tr.remove),
                                         ),
                                       ],

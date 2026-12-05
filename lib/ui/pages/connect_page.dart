@@ -21,6 +21,7 @@ import '../widgets/page_scaffold.dart';
 import 'connect_share_page.dart';
 import 'listen_qr.dart';
 import 'sound_settings.dart' show SettingTile, SettingsCard, SettingsIcon;
+import '../widgets/app_icon.dart';
 
 /// Riflay Connect: on a computer, allow other devices to control it and pair them; on any device, control a
 /// paired computer. [host] and [controller] are only for tests.
@@ -84,7 +85,7 @@ class _ConnectPageState extends State<ConnectPage> {
                           leading: const SettingsIcon(Icons.library_music_rounded),
                           title: Text(tr.connectShareTitle),
                           subtitle: Text(tr.connectShareSummary),
-                          trailing: const Icon(Icons.chevron_right_rounded),
+                          trailing: const AppIcon(Icons.chevron_right_rounded),
                           onTap: () {
                             final shell = ShellScope.of(context);
                             unawaited(
@@ -166,7 +167,7 @@ class _HostSection extends StatelessWidget {
               children: [
                 for (final c in host.controllers)
                   ListTile(
-                    leading: const Icon(Icons.devices_other_rounded),
+                    leading: const AppIcon(Icons.devices_other_rounded),
                     title: Text(c.name),
                     subtitle: host.isActive(c.id) ? Text(tr.connectActiveNow) : null,
                     trailing: TextButton(onPressed: () => unawaited(host.revoke(c.id)), child: Text(tr.connectRevoke)),
@@ -366,7 +367,7 @@ class _ControllerSectionState extends State<_ControllerSection> {
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _busy ? null : _scan,
-            icon: const Icon(Icons.qr_code_scanner_rounded),
+            icon: const AppIcon(Icons.qr_code_scanner_rounded),
             label: Text(tr.scanQr),
           ),
           if (_busy || _error != null) ...[
@@ -385,7 +386,7 @@ class _ControllerSectionState extends State<_ControllerSection> {
                 for (final h in _c.hosts)
                   ListTile(
                     selected: _c.active?.id == h.id,
-                    leading: const Icon(Icons.computer_rounded),
+                    leading: const AppIcon(Icons.computer_rounded),
                     title: Text(h.name),
                     subtitle: _c.active?.id == h.id ? Text(_statusText()) : null,
                     onTap: _c.active?.id == h.id ? null : () => unawaited(_c.connect(h)),
@@ -487,7 +488,7 @@ class _RemotePanelState extends State<_RemotePanel> {
                         ? cs.onPrimaryContainer.withValues(alpha: 0.14)
                         : cs.surfaceContainerHigh,
                     foregroundColor: connected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-                    child: Icon(connected ? Icons.computer_rounded : Icons.cloud_off_rounded, size: 20),
+                    child: AppIcon(connected ? Icons.computer_rounded : Icons.cloud_off_rounded, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -551,12 +552,12 @@ class _RemotePanelState extends State<_RemotePanel> {
                           segments: [
                             ButtonSegment(
                               value: false,
-                              icon: const Icon(Icons.computer_rounded, size: 18),
+                              icon: const AppIcon(Icons.computer_rounded, size: 18),
                               label: Text(tr.connectHostOnly(hostName)),
                             ),
                             ButtonSegment(
                               value: true,
-                              icon: Icon(Icons.devices_rounded, size: 18),
+                              icon: AppIcon(Icons.devices_rounded, size: 18),
                               label: Text(tr.connectPcAndThisDevice),
                             ),
                           ],
@@ -580,7 +581,7 @@ class _RemotePanelState extends State<_RemotePanel> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                     child: Row(
                       children: [
-                        const Icon(Icons.volume_up_rounded, size: 20),
+                        const AppIcon(Icons.volume_up_rounded, size: 20),
                         const SizedBox(width: 12),
                         Text('$hostName volume', style: text.bodyMedium),
                         const SizedBox(width: 8),
@@ -632,7 +633,7 @@ class _RemotePanelState extends State<_RemotePanel> {
                   ),
                 if (s.hasBitPerfect && s.bitPerfect != null)
                   SwitchListTile(
-                    secondary: const Icon(Icons.verified_outlined),
+                    secondary: const AppIcon(Icons.verified_outlined),
                     title: Text(tr.bitPerfectMode),
                     value: s.bitPerfect!,
                     onChanged: connected ? _c.setBitPerfect : null,
@@ -646,7 +647,7 @@ class _RemotePanelState extends State<_RemotePanel> {
               unawaited(local.castTo(null));
               _c.disconnect();
             },
-            icon: const Icon(Icons.link_off_rounded, size: 18),
+            icon: const AppIcon(Icons.link_off_rounded, size: 18),
             label: Text(tr.connectStopControlling),
           ),
         ],

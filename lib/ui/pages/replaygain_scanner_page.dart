@@ -5,6 +5,7 @@ import '../../services/player_controller.dart';
 import '../../services/replaygain_scanner.dart';
 import '../theme.dart';
 import '../widgets/page_scaffold.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Library › ReplayGain scanner: batch-measures local audio files (EBU R128 LUFS) and writes
 /// standard REPLAYGAIN_TRACK_GAIN / REPLAYGAIN_ALBUM_GAIN tags without re-encoding.
@@ -74,7 +75,7 @@ class _ReplayGainScannerPageState extends State<ReplayGainScannerPage> {
                           onPressed: _scanner.running || localTracks.isEmpty
                               ? null
                               : () => _scanner.run(localTracks, writeTags: _writeTags, includeAlbumGain: _includeAlbum),
-                          icon: const Icon(Icons.graphic_eq_rounded, size: 18),
+                          icon: const AppIcon(Icons.graphic_eq_rounded, size: 18),
                           label: Text(tr.replayGainScanLibrary(localTracks.length)),
                         ),
                         if (_scanner.running) ...[
@@ -104,7 +105,7 @@ class _ReplayGainScannerPageState extends State<ReplayGainScannerPage> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: Icon(
+                          leading: AppIcon(
                             item.ok ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
                             color: item.ok ? cs.primary : cs.error,
                             size: 20,

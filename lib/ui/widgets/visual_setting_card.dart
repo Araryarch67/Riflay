@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/layout_prefs.dart';
 import '../theme.dart';
+import 'app_icon.dart';
 
 /// Material You tonal color role for [VisualSettingCard].
 enum VisualCardTone { primary, secondary, tertiary }
@@ -133,7 +134,7 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> {
                           width: 54,
                           height: 54,
                           color: cs.surfaceContainerHighest,
-                          child: Icon(Icons.library_music_rounded, color: cs.onSurface),
+                          child: AppIcon(Icons.library_music_rounded, color: cs.onSurface),
                         ),
                       ),
                     ),
@@ -183,7 +184,7 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Icon(Icons.chevron_right_rounded, size: 22, color: cs.onSurfaceVariant),
+                  AppIcon(Icons.chevron_right_rounded, size: 22, color: cs.onSurfaceVariant),
                 ],
               ),
             ),
@@ -406,7 +407,7 @@ class FourPetalBadge extends StatelessWidget {
               painter: _FourPetalFlowerPainter(fill: backgroundColor, stroke: borderColor),
             ),
           ),
-          Icon(icon, size: size * 0.44, color: iconColor),
+          AppIcon(icon, size: size * 0.44, color: iconColor),
         ],
       ),
     );
@@ -598,7 +599,7 @@ class _VisualSettingCardState extends State<VisualSettingCard> {
                   ),
                   if (widget.showChevron) ...[
                     const SizedBox(width: 6),
-                    Icon(
+                    AppIcon(
                       Icons.chevron_right_rounded,
                       size: 20,
                       color: cs.onSurfaceVariant.withValues(alpha: 0.7),

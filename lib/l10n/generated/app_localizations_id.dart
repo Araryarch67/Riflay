@@ -3183,6 +3183,24 @@ class AppLocalizationsId extends AppLocalizations {
   String get cornersSubtitle => 'Sampul, kartu, menu, dialog, dan pemutar mini';
 
   @override
+  String get iconTheme => 'Ikon';
+
+  @override
+  String get iconThemeSubtitle => 'Gaya semua ikon di aplikasi';
+
+  @override
+  String get iconsOutlined => 'Garis';
+
+  @override
+  String get iconsSharp => 'Tajam';
+
+  @override
+  String get iconsFilled => 'Penuh';
+
+  @override
+  String get iconsSymbols => 'Material Symbols';
+
+  @override
   String get spacing => 'Jarak';
 
   @override

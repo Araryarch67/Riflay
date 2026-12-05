@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import '../../services/language.dart';
+import 'app_icon.dart';
 
 /// A page title that can be renamed in place: tap it (or the small pencil
 /// beside it) and it becomes a text box. Enter saves, Esc cancels; leaving
@@ -126,7 +127,7 @@ class _EditableTitleState extends State<EditableTitle> {
           visualDensity: VisualDensity.compact,
           color: AppColors.textSecondary,
           onPressed: _start,
-          icon: const Icon(Icons.edit_outlined),
+          icon: const AppIcon(Icons.edit_outlined),
         ),
       ],
     );

@@ -14,6 +14,7 @@ import '../theme.dart';
 import 'menus.dart';
 import '../../services/language.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// Settings › Performance & power: keeping the screen on, keeping a computer awake
 /// while music plays, what closing the window does (computers, [CloseWindowSection]), and (Android) letting Riflay
@@ -131,7 +132,7 @@ class _SleepRow extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: awake,
     builder: (context, _) => SwitchListTile(
-      secondary: const Icon(Icons.bedtime_off_outlined),
+      secondary: const AppIcon(Icons.bedtime_off_outlined),
       title: Text(tr.dontSleepWhilePlaying),
       subtitle: Text(tr.dontSleepSubtitle, style: settingsMuted(context)),
       value: awake.preventSleep,

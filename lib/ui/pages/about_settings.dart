@@ -13,6 +13,7 @@ import '../widgets/onboarding_guide.dart';
 import '../../services/language.dart';
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
 import 'downloaded_tools_page.dart';
+import '../widgets/app_icon.dart';
 
 const _repo = 'https://github.com/Araryarch67/Riflay';
 
@@ -80,7 +81,7 @@ class _UpdateReminderTileState extends State<_UpdateReminderTile> {
     return ValueListenableBuilder<bool>(
       valueListenable: AppUpdates.remindOnStartup,
       builder: (context, enabled, _) => SwitchListTile(
-        secondary: const Icon(Icons.notifications_active_outlined),
+        secondary: const AppIcon(Icons.notifications_active_outlined),
         title: Text(tr.updateReminderTitle),
         subtitle: Text(tr.updateReminderSubtitle, style: muted),
         value: enabled,
@@ -106,10 +107,10 @@ class AboutSettings extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final muted = settingsMuted(context);
     Widget link(IconData icon, String title, String subtitle, VoidCallback onTap) => ListTile(
-      leading: Icon(icon),
+      leading: AppIcon(icon),
       title: Text(title),
       subtitle: Text(subtitle, style: muted),
-      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+      trailing: const AppIcon(Icons.open_in_new_rounded, size: 18),
       onTap: onTap,
     );
     return Column(
@@ -140,39 +141,39 @@ class AboutSettings extends StatelessWidget {
             if (Features.appUpdates) const _UpdateReminderTile(),
             if (Features.downloadedTools)
               ListTile(
-                leading: const Icon(Icons.delete_outline_rounded),
+                leading: const AppIcon(Icons.delete_outline_rounded),
                 title: Text(tr.deleteExecutables),
                 subtitle: Text(tr.downloadedToolsSubtitle, style: muted),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: const AppIcon(Icons.chevron_right_rounded),
                 onTap: () =>
                     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DownloadedToolsPage())),
               ),
             // The command line ships with the desktop app; said here, or nobody finds it.
             if (Host.isWindows || Host.isLinux || Host.isMacOS)
               ListTile(
-                leading: const Icon(Icons.terminal_rounded),
+                leading: const AppIcon(Icons.terminal_rounded),
                 title: Text(tr.commandLine),
                 subtitle: Text(tr.commandLineSubtitle, style: muted),
                 trailing: IconButton(
                   tooltip: tr.copy,
-                  icon: const Icon(Icons.copy_rounded, size: 18),
+                  icon: const AppIcon(Icons.copy_rounded, size: 18),
                   onPressed: () => Clipboard.setData(const ClipboardData(text: 'riflay-cli --help')),
                 ),
               ),
             ListTile(
-              leading: const Icon(Icons.auto_awesome_outlined),
+              leading: const AppIcon(Icons.auto_awesome_outlined),
               title: Text(tr.onboardingGuide),
               subtitle: Text(tr.onboardingReplayHint, style: muted),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              trailing: const AppIcon(Icons.chevron_right_rounded),
               onTap: () => OnboardingGuide.show(context),
             ),
             ListTile(
-              leading: const Icon(Icons.info_outline_rounded),
+              leading: const AppIcon(Icons.info_outline_rounded),
               title: Text(tr.version),
               subtitle: Text(aboutDetails(), style: muted),
               trailing: IconButton(
                 tooltip: tr.copy,
-                icon: const Icon(Icons.copy_rounded, size: 18),
+                icon: const AppIcon(Icons.copy_rounded, size: 18),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: aboutDetails()));
                   if (context.mounted) {
@@ -208,17 +209,17 @@ class AboutSettings extends StatelessWidget {
             ),
             link(Icons.code_rounded, tr.sourceCode, tr.sourceCodeSubtitle, () => _open(context, _repo)),
             ListTile(
-              leading: const Icon(Icons.gavel_rounded),
+              leading: const AppIcon(Icons.gavel_rounded),
               title: Text(tr.licence),
               subtitle: Text('GNU AGPL v3.0', style: muted),
-              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+              trailing: const AppIcon(Icons.open_in_new_rounded, size: 18),
               onTap: () => _open(context, '$_repo/blob/main/LICENSE'),
             ),
             ListTile(
-              leading: const Icon(Icons.description_outlined),
+              leading: const AppIcon(Icons.description_outlined),
               title: Text(tr.openSourceLicences),
               subtitle: Text(tr.openSourceLicencesSubtitle, style: muted),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              trailing: const AppIcon(Icons.chevron_right_rounded),
               onTap: () => showLicensePage(
                 context: context,
                 applicationName: appName,

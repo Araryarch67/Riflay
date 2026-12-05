@@ -877,6 +877,7 @@ abstract final class SettingsOptions {
         available: () => Features.miniPlayer,
       ),
     SettingsOption('corners', .layout, (t) => t.corners, subtitle: (t) => t.cornersSubtitle, find: (t) => t.kwCorners),
+    SettingsOption('icons', .layout, (t) => t.iconTheme, subtitle: (t) => t.iconThemeSubtitle),
     SettingsOption('density', .layout, (t) => t.spacing, subtitle: (t) => t.spacingSubtitle, find: (t) => t.kwDensity),
     SettingsOption(
       'coverSize',

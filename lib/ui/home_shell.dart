@@ -65,6 +65,7 @@ import 'widgets/auto_hide_bar.dart';
 import 'widgets/onboarding_guide.dart';
 import 'widgets/over_video.dart';
 import 'widgets/title_bar.dart';
+import 'widgets/app_icon.dart';
 
 /// Root layout.
 ///  * < 700px: bottom tabs + floating mini player, full-screen now playing.
@@ -511,7 +512,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   foregroundColor: home ? AppColors.textPrimary : AppColors.textSecondary,
                   fixedSize: const Size(48, 48),
                 ),
-                icon: Icon(home ? Icons.home_rounded : Icons.home_outlined, size: 26),
+                icon: AppIcon(home ? Icons.home_rounded : Icons.home_outlined, size: 26),
               );
             },
           ),

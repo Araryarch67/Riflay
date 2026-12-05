@@ -28,6 +28,7 @@ import 'equalizer_page.dart';
 import 'abx_test_page.dart';
 import 'lossless_check_page.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings > Sound > Playback: queue behavior and track changes (gapless, crossfade).
 class PlaybackSettings extends StatelessWidget {
@@ -59,7 +60,7 @@ class PlaybackSettings extends StatelessWidget {
                   ),
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.data_saver_on),
+                  secondary: const AppIcon(Icons.data_saver_on),
                   title: Text(tr.streamSaver),
                   value: MusicSources.instance.dataSaver,
                   onChanged: MusicSources.instance.setDataSaver,
@@ -73,7 +74,7 @@ class PlaybackSettings extends StatelessWidget {
             child: SettingsCard(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.radio_rounded),
+                  secondary: const AppIcon(Icons.radio_rounded),
                   title: Text(tr.autoplay),
                   subtitle: Text(tr.autoplayKeepGoing),
                   value: c.autoplay,
@@ -101,7 +102,7 @@ class PlaybackSettings extends StatelessWidget {
             child: SettingsCard(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.graphic_eq_rounded),
+                  secondary: const AppIcon(Icons.graphic_eq_rounded),
                   title: Text(tr.fadeOnPause),
                   subtitle: Text(c.audio.bitPerfect ? tr.offWhileBitPerfect : tr.fadeOnPauseSubtitle, style: muted),
                   value: c.fadeOnPause && !c.audio.bitPerfect,
@@ -135,7 +136,7 @@ class PlaybackSettings extends StatelessWidget {
                   ),
                 if (AudioEngine.supported)
                   SwitchListTile(
-                    secondary: const Icon(Icons.join_inner_rounded),
+                    secondary: const AppIcon(Icons.join_inner_rounded),
                     title: Text(tr.gaplessPlayback),
                     subtitle: Text(tr.gaplessPlaybackSubtitle),
                     value: c.audio.gapless,
@@ -143,7 +144,7 @@ class PlaybackSettings extends StatelessWidget {
                   ),
                 if (AudioEngine.hasSkipSilence)
                   SwitchListTile(
-                    secondary: const Icon(Icons.fast_forward_rounded),
+                    secondary: const AppIcon(Icons.fast_forward_rounded),
                     title: Text(tr.skipSilence),
                     subtitle: Text(c.audio.bitPerfect ? tr.offWhileBitPerfect : tr.skipSilenceSubtitle),
                     value: c.audio.skipSilence && !c.audio.bitPerfect,
@@ -151,7 +152,7 @@ class PlaybackSettings extends StatelessWidget {
                   ),
                 if (AudioEngine.supported) ...[
                   SwitchListTile(
-                    secondary: const Icon(Icons.compare_arrows_rounded),
+                    secondary: const AppIcon(Icons.compare_arrows_rounded),
                     title: Text(tr.crossfade),
                     subtitle: Text(c.audio.crossfadeBlock ?? tr.crossfadeSubtitle, style: muted),
                     value: c.audio.crossfade,
@@ -181,7 +182,7 @@ class PlaybackSettings extends StatelessWidget {
                       ),
                     ),
                     SwitchListTile(
-                      secondary: const Icon(Icons.album_outlined),
+                      secondary: const AppIcon(Icons.album_outlined),
                       title: Text(tr.skipForAlbums),
                       subtitle: Text(tr.skipForAlbumsSubtitle, style: muted),
                       value: c.audio.crossfadeSkipAlbums,
@@ -227,7 +228,7 @@ class DspSettings extends StatelessWidget {
               child: SettingsCard(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.equalizer_rounded),
+                    leading: const AppIcon(Icons.equalizer_rounded),
                     title: Text(tr.equalizer),
                     subtitle: Text(
                       lockedNote(
@@ -239,7 +240,7 @@ class DspSettings extends StatelessWidget {
                       ),
                       style: muted,
                     ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    trailing: const AppIcon(Icons.chevron_right_rounded),
                     onTap: () => shell.open(const EqualizerPage()),
                   ),
                   if (native) ...[
@@ -268,14 +269,14 @@ class DspSettings extends StatelessWidget {
                       ),
                     if (audio.leveling != VolumeLeveling.off && AudioAnalysis.supported) const _MeasureLoudness(),
                     SwitchListTile(
-                      secondary: const Icon(Icons.vertical_align_top_rounded),
+                      secondary: const AppIcon(Icons.vertical_align_top_rounded),
                       title: Text(tr.truePeakLimiter),
                       subtitle: Text(lockedNote(tr.truePeakLimiterSubtitle), style: muted),
                       value: audio.truePeakLimiter && !locked,
                       onChanged: locked ? null : audio.setTruePeakLimiter,
                     ),
                     SwitchListTile(
-                      secondary: const Icon(Icons.speed),
+                      secondary: const AppIcon(Icons.speed),
                       title: Text(tr.varispeed),
                       value: audio.varispeed,
                       onChanged: locked ? null : audio.setVarispeed,
@@ -291,7 +292,7 @@ class DspSettings extends StatelessWidget {
                 children: [
                   if (native) ...[
                     SwitchListTile(
-                      secondary: const Icon(Icons.spatial_audio_rounded),
+                      secondary: const AppIcon(Icons.spatial_audio_rounded),
                       title: Text(tr.virtualSpeakers),
                       subtitle: Text(lockedNote(monoOn ? tr.offWhileMono : tr.virtualSpeakersSubtitle), style: muted),
                       value: speakersOn,
@@ -310,14 +311,14 @@ class DspSettings extends StatelessWidget {
                       ),
                     if (audio.virtualSpeakers)
                       SwitchListTile(
-                        secondary: const Icon(Icons.surround_sound_rounded),
+                        secondary: const AppIcon(Icons.surround_sound_rounded),
                         title: Text(tr.surroundUpmix),
                         subtitle: Text(lockedNote(monoOn ? tr.offWhileMono : tr.surroundUpmixSubtitle), style: muted),
                         value: audio.surroundUpmix && speakersOn,
                         onChanged: locked || monoOn ? null : audio.setSurroundUpmix,
                       ),
                     SwitchListTile(
-                      secondary: const Icon(Icons.speaker_rounded),
+                      secondary: const AppIcon(Icons.speaker_rounded),
                       title: Text(tr.bassManagement),
                       subtitle: Text(lockedNote(tr.bassManagementSubtitle), style: muted),
                       value: audio.bassManagement && !locked,
@@ -465,10 +466,10 @@ class DspSettings extends StatelessWidget {
                       builder: (context, _) {
                         final hasTrack = c.currentTrack != null;
                         return ListTile(
-                          leading: const Icon(Icons.account_tree_outlined),
+                          leading: const AppIcon(Icons.account_tree_outlined),
                           title: Text(tr.signalPath),
                           subtitle: Text(hasTrack ? tr.signalPathSubtitle : tr.statsNothingPlaying),
-                          trailing: const Icon(Icons.chevron_right_rounded),
+                          trailing: const AppIcon(Icons.chevron_right_rounded),
                           enabled: hasTrack,
                           onTap: hasTrack ? () => showSignalPath(context) : null,
                         );
@@ -528,7 +529,7 @@ class _DspSlider extends StatelessWidget {
           IconButton(
             tooltip: tr.resetNamed(title),
             onPressed: onChanged == null || value == defaultValue ? null : () => onChanged!(defaultValue),
-            icon: const Icon(Icons.restart_alt_rounded),
+            icon: const AppIcon(Icons.restart_alt_rounded),
           ),
         ],
       ),
@@ -626,10 +627,10 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
               ),
             if (AudioEngine.hasOutputChoice)
               ListTile(
-                leading: const Icon(Icons.tune_rounded),
+                leading: const AppIcon(Icons.tune_rounded),
                 title: Text(tr.deviceProfilesTitle),
                 subtitle: Text(tr.deviceProfilesSubtitle, style: muted),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: const AppIcon(Icons.chevron_right_rounded),
                 onTap: () {
                   final match = audio.devices.where((d) => d.name == audio.device).firstOrNull;
                   showDeviceProfilesSheet(context, currentDeviceName: match?.description);
@@ -638,7 +639,7 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
             // Android routes media to a plugged-in USB DAC by itself: say which one, no picker.
             if (android && audio.usb.supported)
               ListTile(
-                leading: const Icon(Icons.speaker_rounded),
+                leading: const AppIcon(Icons.speaker_rounded),
                 title: Text(tr.outputDevice),
                 subtitle: Text(
                   pluggedName == null ? tr.phonesOwnOutput : tr.usbDacNamed(usbName ?? pluggedName),
@@ -647,7 +648,7 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
               ),
             if (audio.hasBitPerfect || android)
               SwitchListTile(
-                secondary: const Icon(Icons.verified_outlined),
+                secondary: const AppIcon(Icons.verified_outlined),
                 title: Text(tr.bitPerfectMode),
                 subtitle: Text(
                   android
@@ -677,7 +678,7 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
             if (android) _DirectUsbBeta(audio: audio),
             if (audio.hasBitPerfect)
               SwitchListTile(
-                secondary: const Icon(Icons.graphic_eq_rounded),
+                secondary: const AppIcon(Icons.graphic_eq_rounded),
                 title: Text(tr.nativeDsd),
                 subtitle: Text(
                   dopReady && audio.dopNote != null
@@ -696,14 +697,14 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
               ),
             if (AudioEngine.hasExclusiveMode)
               SwitchListTile(
-                secondary: const Icon(Icons.lock_outline_rounded),
+                secondary: const AppIcon(Icons.lock_outline_rounded),
                 title: Text(tr.exclusiveMode),
                 subtitle: Text(Host.isMacOS ? tr.exclusiveMac : tr.exclusiveWindows, style: muted),
                 value: audio.exclusive,
                 onChanged: audio.setExclusive,
               ),
             SwitchListTile(
-              secondary: const Icon(Icons.settings_input_hdmi_rounded),
+              secondary: const AppIcon(Icons.settings_input_hdmi_rounded),
               title: Text(tr.passthrough),
               subtitle: Text(tr.passthroughSubtitle, style: muted),
               value: audio.passthroughActive,
@@ -723,7 +724,7 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
               ),
             ),
             SwitchListTile(
-              secondary: const Icon(Icons.high_quality_outlined),
+              secondary: const AppIcon(Icons.high_quality_outlined),
               title: Text(tr.hqResampler),
               subtitle: Text(tr.hqResamplerSubtitle, style: muted),
               value: audio.hqResamplerActive,
@@ -754,10 +755,10 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
               builder: (context, _) {
                 final hasTrack = PlayerScope.read(context).currentTrack != null;
                 return ListTile(
-                  leading: const Icon(Icons.account_tree_outlined),
+                  leading: const AppIcon(Icons.account_tree_outlined),
                   title: Text(tr.signalPath),
                   subtitle: Text(hasTrack ? tr.signalPathSubtitleExact : tr.statsNothingPlaying, style: muted),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const AppIcon(Icons.chevron_right_rounded),
                   enabled: hasTrack,
                   onTap: hasTrack ? () => showSignalPath(context) : null,
                 );
@@ -765,17 +766,17 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
             ),
             if (AudioAnalysis.supported) ...[
               ListTile(
-                leading: const Icon(Icons.verified_outlined),
+                leading: const AppIcon(Icons.verified_outlined),
                 title: Text(tr.losslessCheck),
                 subtitle: Text(tr.losslessCheckSubtitle, style: muted),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: const AppIcon(Icons.chevron_right_rounded),
                 onTap: () => ShellScope.of(context).open(const LosslessCheckPage()),
               ),
               ListTile(
-                leading: const Icon(Icons.hearing_rounded),
+                leading: const AppIcon(Icons.hearing_rounded),
                 title: const Text('Blind ABX Test'),
                 subtitle: Text(tr.abxSubtitle, style: muted),
-                trailing: const Icon(Icons.chevron_right_rounded),
+                trailing: const AppIcon(Icons.chevron_right_rounded),
                 onTap: () => ShellScope.of(context).open(const AbxTestPage(), location: 'abx-test'),
               ),
             ],
@@ -819,7 +820,7 @@ class SettingsSection extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 14, color: cs.onSurfaceVariant.withValues(alpha: 0.85)),
+              AppIcon(icon, size: 14, color: cs.onSurfaceVariant.withValues(alpha: 0.85)),
               const SizedBox(width: 7),
             ],
             Flexible(child: Text(title, style: settingsHeading(context))),
@@ -979,14 +980,14 @@ class _SettingTileState extends State<SettingTile> {
       // A dropdown is small enough to sit on the right even on a narrow page; wider controls go under the words.
       builder: (context, constraints) => constraints.maxWidth >= 520 || picker != null
           ? ListTile(
-              leading: widget.leading ?? (widget.icon == null ? null : Icon(widget.icon)),
+              leading: widget.leading ?? (widget.icon == null ? null : AppIcon(widget.icon)),
               title: widget.title,
               subtitle: widget.subtitle,
               trailing: control,
               onTap: open,
             )
           : ListTile(
-              leading: widget.leading ?? (widget.icon == null ? null : Icon(widget.icon)),
+              leading: widget.leading ?? (widget.icon == null ? null : AppIcon(widget.icon)),
               title: widget.title,
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1016,7 +1017,7 @@ class _DirectUsbBeta extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SwitchListTile(
-            secondary: const Icon(Icons.science_outlined),
+            secondary: const AppIcon(Icons.science_outlined),
             title: Text(tr.directUsbBeta),
             subtitle: Text(tr.directUsbBetaSubtitle, style: settingsMuted(context)),
             value: on,
@@ -1043,7 +1044,7 @@ Future<bool> confirmDirectUsb(BuildContext context) => confirmDialog(
   title: tr.directUsbWarningTitle,
   body: tr.directUsbWarningBody,
   confirmLabel: tr.directUsbWarningConfirm,
-  icon: const Icon(Icons.warning_amber_rounded),
+  icon: const AppIcon(Icons.warning_amber_rounded),
 );
 
 /// Android: Direct USB, bit-perfect to a USB DAC on any phone (`DirectUsb.kt`, libusbdac). Experimental: it says
@@ -1080,7 +1081,7 @@ class _DirectUsbTile extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SwitchListTile(
-          secondary: const Icon(Icons.usb_rounded),
+          secondary: const AppIcon(Icons.usb_rounded),
           title: Text(tr.directUsb),
           subtitle: Text(status, style: muted),
           value: on,
@@ -1152,7 +1153,7 @@ class _MeasureLoudness extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: AudioAnalysis.scan,
       builder: (context, progress, _) => ListTile(
-        leading: const Icon(Icons.multitrack_audio_rounded),
+        leading: const AppIcon(Icons.multitrack_audio_rounded),
         title: Text(tr.measureLoudness),
         subtitle: Text(
           progress == null

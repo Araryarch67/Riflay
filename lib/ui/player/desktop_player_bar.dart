@@ -33,6 +33,7 @@ import 'full_screen_player.dart';
 import 'mini_window.dart';
 import 'player_common.dart';
 import 'player_parts.dart';
+import '../widgets/app_icon.dart';
 
 /// Desktop controls, full width or presented as a dock over the current page.
 class DesktopPlayerBar extends StatelessWidget {
@@ -335,7 +336,7 @@ class DesktopPlayerBar extends StatelessWidget {
                       tooltip: on ? tr.hideLyrics : tr.lyrics,
                       isSelected: on,
                       onPressed: open,
-                      icon: Icon(Icons.lyrics_outlined, size: 20, color: on ? AppColors.accent : null),
+                      icon: AppIcon(Icons.lyrics_outlined, size: 20, color: on ? AppColors.accent : null),
                     )
                   : part(Icons.lyrics_outlined, on ? tr.hideLyrics : tr.lyrics, open, lit: on);
             },
@@ -346,7 +347,7 @@ class DesktopPlayerBar extends StatelessWidget {
             IconButton(
               tooltip: sidePanelOpen ? tr.hideNowPlayingView : tr.nowPlayingView,
               onPressed: toggle,
-              icon: Icon(
+              icon: AppIcon(
                 sidePanelOpen ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined,
                 size: 20,
                 color: sidePanelOpen ? AppColors.accent : null,
@@ -361,7 +362,7 @@ class DesktopPlayerBar extends StatelessWidget {
                       tooltip: tr.queue,
                       isSelected: on,
                       onPressed: shell.toggleQueue,
-                      icon: Icon(Icons.queue_music_rounded, size: 20, color: on ? AppColors.accent : null),
+                      icon: AppIcon(Icons.queue_music_rounded, size: 20, color: on ? AppColors.accent : null),
                     )
                   : Padding(
                       padding: const EdgeInsets.only(left: 6),
@@ -391,7 +392,7 @@ class DesktopPlayerBar extends StatelessWidget {
                 tooltip: tr.miniPlayer,
                 isSelected: on,
                 onPressed: () => setMiniPlayer(!on),
-                icon: Icon(Icons.picture_in_picture_alt_rounded, size: 20, color: on ? AppColors.accent : null),
+                icon: AppIcon(Icons.picture_in_picture_alt_rounded, size: 20, color: on ? AppColors.accent : null),
               ),
             ),
           if (slider) const VolumeSlider() else const _VolumeMenu(),
@@ -452,7 +453,7 @@ class _VolumeMenuState extends State<_VolumeMenu> with WidgetsBindingObserver {
     builder: (context, menu, _) => IconButton(
       tooltip: tr.volume,
       onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-      icon: const Icon(Icons.volume_up_rounded, size: 20),
+      icon: const AppIcon(Icons.volume_up_rounded, size: 20),
     ),
     menuChildren: const [
       Padding(
@@ -497,7 +498,7 @@ class _MoreMenu extends StatelessWidget {
         final active = expanded || full || sleeping || device != null || together != null || c.karaoke.enabled;
         return IconButton(
           tooltip: tr.moreOptions,
-          icon: Icon(
+          icon: AppIcon(
             Icons.more_horiz_rounded,
             size: 22,
             color: active ? AppColors.accent : null,
@@ -619,7 +620,7 @@ class DesktopMorePopover extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 20, color: fg),
+                  AppIcon(icon, size: 20, color: fg),
                   const SizedBox(height: 5),
                   Text(
                     label,
@@ -667,7 +668,7 @@ class DesktopMorePopover extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             children: [
-              Icon(icon, size: 18, color: ic),
+              AppIcon(icon, size: 18, color: ic),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -697,7 +698,7 @@ class DesktopMorePopover extends StatelessWidget {
                   ],
                 ),
               ),
-              if (on) Icon(Icons.check_rounded, size: 15, color: cs.primary),
+              if (on) AppIcon(Icons.check_rounded, size: 15, color: cs.primary),
             ],
           ),
         ),

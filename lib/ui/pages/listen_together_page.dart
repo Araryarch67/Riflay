@@ -20,6 +20,7 @@ import '../shell_scope.dart';
 import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// Opens the Listen together page. From the phone's full-screen player the player closes first,
 /// so the page is not hidden underneath it.
@@ -49,7 +50,7 @@ class ListenTogetherButton extends StatelessWidget {
             tooltip: tr.listenTogether,
             color: color,
             onPressed: () => openListenTogether(context, closePlayer: closePlayer),
-            icon: Icon(Icons.group_outlined, size: size),
+            icon: AppIcon(Icons.group_outlined, size: size),
           );
         }
         return Tooltip(
@@ -60,7 +61,7 @@ class ListenTogetherButton extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
               side: BorderSide.none,
-              avatar: Icon(Icons.group_rounded, size: 16, color: Theme.of(context).colorScheme.onSecondaryContainer),
+              avatar: AppIcon(Icons.group_rounded, size: 16, color: Theme.of(context).colorScheme.onSecondaryContainer),
               label: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 150),
                 child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -246,7 +247,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(Icons.info_outline_rounded, color: cs.onErrorContainer),
+                                  AppIcon(Icons.info_outline_rounded, color: cs.onErrorContainer),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(problem, style: text.bodyMedium?.copyWith(color: cs.onErrorContainer)),
@@ -317,7 +318,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
         backgroundColor: host ? cs.primaryContainer : cs.secondaryContainer,
         foregroundColor: host ? cs.onPrimaryContainer : cs.onSecondaryContainer,
         child: host
-            ? const Icon(Icons.headphones_rounded, size: 20)
+            ? const AppIcon(Icons.headphones_rounded, size: 20)
             : Text(name.isEmpty ? '?' : name.characters.first.toUpperCase()),
       ),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -361,7 +362,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
               onSubmitted: (_) => _saveName(),
               decoration: InputDecoration(
                 labelText: tr.yourName,
-                prefixIcon: const Icon(Icons.person_outline_rounded),
+                prefixIcon: const AppIcon(Icons.person_outline_rounded),
                 helperText: tr.yourNameHelper,
                 errorText: _nameMissing && _who.isEmpty ? tr.enterNameFirst : null,
                 counterText: '',
@@ -371,10 +372,10 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
               const SizedBox(height: 16),
               SegmentedButton<ListenMode>(
                 segments: [
-                  ButtonSegment(value: ListenMode.wifi, icon: const Icon(Icons.wifi_rounded), label: Text(tr.sameWifi)),
+                  ButtonSegment(value: ListenMode.wifi, icon: const AppIcon(Icons.wifi_rounded), label: Text(tr.sameWifi)),
                   ButtonSegment(
                     value: ListenMode.internet,
-                    icon: const Icon(Icons.public_rounded),
+                    icon: const AppIcon(Icons.public_rounded),
                     label: Text(tr.anywhere),
                   ),
                 ],
@@ -388,7 +389,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), shape: const StadiumBorder()),
               onPressed: _busy ? null : _start,
-              icon: const Icon(Icons.play_arrow_rounded),
+              icon: const AppIcon(Icons.play_arrow_rounded),
               label: Text(tr.startSession),
             ),
           ],
@@ -398,7 +399,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
           title: tr.join,
           trailing: FilledButton.tonalIcon(
             onPressed: _busy ? null : _scan,
-            icon: const Icon(Icons.qr_code_scanner_rounded),
+            icon: const AppIcon(Icons.qr_code_scanner_rounded),
             label: Text(tr.scanQr),
           ),
           children: [
@@ -420,11 +421,11 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                     leading: CircleAvatar(
                       backgroundColor: cs.secondaryContainer,
                       foregroundColor: cs.onSecondaryContainer,
-                      child: const Icon(Icons.group_rounded),
+                      child: const AppIcon(Icons.group_rounded),
                     ),
                     title: Text(s.hostName),
                     subtitle: Text(tr.tapToJoin),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    trailing: const AppIcon(Icons.chevron_right_rounded),
                     enabled: !_busy,
                     onTap: () => _join(s.code),
                   ),
@@ -446,7 +447,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                     onSubmitted: (_) => canCode && !_busy ? _join(_code.text.trim()) : null,
                     decoration: InputDecoration(
                       hintText: tr.sessionCodeHint,
-                      prefixIcon: const Icon(Icons.tag_rounded),
+                      prefixIcon: const AppIcon(Icons.tag_rounded),
                       counterText: '',
                     ),
                   ),
@@ -482,7 +483,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
           children: [
             Row(
               children: [
-                Icon(internet ? Icons.public_rounded : Icons.wifi_rounded, size: 18, color: cs.onSecondaryContainer),
+                AppIcon(internet ? Icons.public_rounded : Icons.wifi_rounded, size: 18, color: cs.onSecondaryContainer),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -518,7 +519,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                           context: context,
                           builder: (_) => ListenQrDialog(code: code),
                         ),
-                  icon: const Icon(Icons.qr_code_rounded),
+                  icon: const AppIcon(Icons.qr_code_rounded),
                   label: Text(tr.showQr),
                 ),
                 FilledButton.tonalIcon(
@@ -529,7 +530,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                           await Clipboard.setData(ClipboardData(text: code));
                           messenger?.showSnackBar(SnackBar(content: Text(tr.copied)));
                         },
-                  icon: const Icon(Icons.content_copy_rounded),
+                  icon: const AppIcon(Icons.content_copy_rounded),
                   label: Text(tr.copy),
                 ),
               ],
@@ -622,7 +623,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
     child: OutlinedButton.icon(
       style: OutlinedButton.styleFrom(minimumSize: const Size(140, 48), shape: const StadiumBorder()),
       onPressed: () => s.leave(),
-      icon: const Icon(Icons.logout_rounded),
+      icon: const AppIcon(Icons.logout_rounded),
       label: Text(label),
     ),
   );
@@ -694,7 +695,7 @@ class _FirewallNoticeState extends State<FirewallNotice> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.shield_outlined, color: scheme.onErrorContainer),
+                  AppIcon(Icons.shield_outlined, color: scheme.onErrorContainer),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -711,7 +712,7 @@ class _FirewallNoticeState extends State<FirewallNotice> {
                   onPressed: _asking ? null : _allow,
                   icon: _asking
                       ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.admin_panel_settings_outlined),
+                      : const AppIcon(Icons.admin_panel_settings_outlined),
                   label: Text(tr.firewallAllow),
                 ),
               ),
@@ -746,7 +747,7 @@ class _RoomChatEntry extends StatelessWidget {
         leading: CircleAvatar(
           backgroundColor: colors.tertiaryContainer,
           foregroundColor: colors.onTertiaryContainer,
-          child: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+          child: const AppIcon(Icons.chat_bubble_outline_rounded, size: 20),
         ),
         title: Text(tr.roomChat, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
         subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -755,7 +756,7 @@ class _RoomChatEntry extends StatelessWidget {
           children: [
             if (messages.isNotEmpty) _count(context, messages.length),
             const SizedBox(width: 4),
-            const Icon(Icons.chevron_right_rounded),
+            const AppIcon(Icons.chevron_right_rounded),
           ],
         ),
         onTap: () {
@@ -825,7 +826,7 @@ class _ListenTogetherChatPageState extends State<ListenTogetherChatPage> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.chat_bubble_outline_rounded, size: 36, color: colors.onSurfaceVariant),
+                              AppIcon(Icons.chat_bubble_outline_rounded, size: 36, color: colors.onSurfaceVariant),
                               const SizedBox(height: 10),
                               Text(tr.roomChatEmpty, textAlign: TextAlign.center),
                             ],
@@ -883,7 +884,7 @@ class _ListenTogetherChatPageState extends State<ListenTogetherChatPage> {
                         builder: (context, value, _) => IconButton.filled(
                           onPressed: !active || value.text.trim().isEmpty ? null : _send,
                           tooltip: tr.roomChatSend,
-                          icon: const Icon(Icons.send_rounded),
+                          icon: const AppIcon(Icons.send_rounded),
                         ),
                       ),
                     ],

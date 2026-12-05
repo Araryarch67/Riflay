@@ -29,6 +29,7 @@ import 'search/search_box.dart';
 import 'search/search_input.dart';
 import 'search/search_parts.dart';
 import 'search/soundcloud_results.dart';
+import '../widgets/app_icon.dart';
 
 // The search page's other parts live in search/: the box (and its suggestions),
 // the saved searches, the library's memoised answer and the YouTube sections.
@@ -67,7 +68,7 @@ class SearchTab extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 18, color: color),
+                AppIcon(icon, size: 18, color: color),
                 const SizedBox(width: 8),
                 Text(
                   label,

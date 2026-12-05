@@ -82,4 +82,46 @@ void main() {
     final twice = first + WheelGlide.step(first, 100, frame120);
     expect(twice, moreOrLessEquals(once, epsilon: 0.05));
   });
+
+  testWidgets('an up/down wheel over a sideways row moves the row, and the page once the row is at its end', (tester) async {
+    final row = SmoothScrollController();
+    final page = ScrollController();
+    addTearDown(row.dispose);
+    addTearDown(page.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListView(
+          controller: page,
+          children: [
+            SizedBox(
+              height: 48,
+              child: SidewaysWheel(
+                controller: row,
+                child: SingleChildScrollView(
+                  key: const Key('row'),
+                  controller: row,
+                  scrollDirection: Axis.horizontal,
+                  child: const SizedBox(width: 1000, height: 48),
+                ),
+              ),
+            ),
+            const SizedBox(height: 2000),
+          ],
+        ),
+      ),
+    );
+    final at = tester.getCenter(find.byKey(const Key('row')));
+    await tester.sendEventToBinding(PointerScrollEvent(position: at, scrollDelta: const Offset(0, 100)));
+    await tester.pumpAndSettle();
+    expect(row.offset, 100);
+    expect(page.offset, 0);
+
+    // 1000 wide in an 800 wide screen: 200 to go, then the row is at its end and the page takes the wheel.
+    for (var i = 0; i < 2; i++) {
+      await tester.sendEventToBinding(PointerScrollEvent(position: at, scrollDelta: const Offset(0, 100)));
+      await tester.pumpAndSettle();
+    }
+    expect(row.offset, 200);
+    expect(page.offset, greaterThan(0));
+  });
 }

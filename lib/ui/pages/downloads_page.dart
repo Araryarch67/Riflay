@@ -24,6 +24,7 @@ import '../widgets/app_dialog.dart';
 import '../widgets/controls.dart';
 import '../widgets/track_row.dart';
 import '../ytmusic_edit.dart';
+import '../widgets/app_icon.dart';
 
 /// A phone (or a browser) has no file manager to hand a folder to.
 bool get _hasFileManager => !(Host.isAndroid || Host.isIOS || Host.isWeb);
@@ -100,7 +101,7 @@ class _DownloadsSectionState extends State<DownloadsSection> {
             side: BorderSide.none,
             backgroundColor: cs.surfaceContainerHigh,
             selectedColor: cs.primaryContainer,
-            avatar: Icon(icon, size: 16, color: fg),
+            avatar: AppIcon(icon, size: 16, color: fg),
             label: Text(
               count > 0 ? '$label ($count)' : label,
               style: text.labelMedium?.copyWith(color: fg, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
@@ -150,7 +151,7 @@ class _DownloadsSectionState extends State<DownloadsSection> {
                     alignment: AlignmentDirectional.centerStart,
                     child: FilledButton.tonalIcon(
                       onPressed: () async => launchUrl(Uri.directory((await YoutubeImporter.downloadsDir()).path)),
-                      icon: const Icon(Icons.folder_open_rounded),
+                      icon: const AppIcon(Icons.folder_open_rounded),
                       label: Text(tr.openFolder),
                     ),
                   ),
@@ -172,7 +173,7 @@ class _DownloadsSectionState extends State<DownloadsSection> {
                             radius: 22,
                             backgroundColor: cs.secondaryContainer,
                             foregroundColor: cs.onSecondaryContainer,
-                            child: const Icon(Icons.download_done_rounded),
+                            child: const AppIcon(Icons.download_done_rounded),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -196,7 +197,7 @@ class _DownloadsSectionState extends State<DownloadsSection> {
                       alignment: AlignmentDirectional.centerEnd,
                       child: TextButton.icon(
                         onPressed: c.youtube.clearFinished,
-                        icon: const Icon(Icons.clear_all_rounded),
+                        icon: const AppIcon(Icons.clear_all_rounded),
                         label: Text(tr.clearFinished),
                       ),
                     ),
@@ -342,7 +343,7 @@ class _DownloadedFilesState extends State<_DownloadedFiles> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.storage_rounded, size: 16, color: cs.onSecondaryContainer),
+                      AppIcon(Icons.storage_rounded, size: 16, color: cs.onSecondaryContainer),
                       const SizedBox(width: 8),
                       Text(
                         tr.downloadsUse(formatFileSize(scan.bytes)),
@@ -372,12 +373,12 @@ class _DownloadedFilesState extends State<_DownloadedFiles> {
                     ),
                     children: [
                       ListTile(
-                        leading: const Icon(Icons.playlist_add_rounded),
+                        leading: const AppIcon(Icons.playlist_add_rounded),
                         title: Text(tr.addAllToPlaylist),
                         onTap: () => addToPlaylist(context, files),
                       ),
                       ListTile(
-                        leading: const Icon(Icons.delete_sweep_outlined),
+                        leading: const AppIcon(Icons.delete_sweep_outlined),
                         title: Text(tr.deleteAllDownloads),
                         onTap: () async {
                           final c = _c!;
@@ -413,19 +414,19 @@ class _DownloadedFilesState extends State<_DownloadedFiles> {
                               IconButton(
                                 tooltip: pins.contains(t.id) ? tr.unpinTrack : tr.pinTrack,
                                 isSelected: pins.contains(t.id),
-                                selectedIcon: const Icon(Icons.push_pin_rounded),
-                                icon: const Icon(Icons.push_pin_outlined),
+                                selectedIcon: const AppIcon(Icons.push_pin_rounded),
+                                icon: const AppIcon(Icons.push_pin_outlined),
                                 onPressed: () => preferences.toggleTrackPin(pinKey, t.id),
                               ),
                               if (_hasFileManager && t.path != null)
                                 IconButton(
                                   tooltip: tr.showInFolder,
-                                  icon: const Icon(Icons.folder_open_outlined),
+                                  icon: const AppIcon(Icons.folder_open_outlined),
                                   onPressed: () => _revealInFolder(t.path!),
                                 ),
                               IconButton(
                                 tooltip: tr.delete,
-                                icon: const Icon(Icons.delete_outline),
+                                icon: const AppIcon(Icons.delete_outline),
                                 onPressed: () => confirmDeleteDownload(context, _c!, t),
                               ),
                             ],
@@ -514,11 +515,11 @@ class _MissingRow extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(tooltip: tr.downloadAgain, onPressed: onDownload, icon: const Icon(Icons.refresh_rounded)),
+          IconButton(tooltip: tr.downloadAgain, onPressed: onDownload, icon: const AppIcon(Icons.refresh_rounded)),
           IconButton(
             tooltip: tr.removeFromLibrary,
             onPressed: onRemove,
-            icon: const Icon(Icons.remove_circle_outline_rounded),
+            icon: const AppIcon(Icons.remove_circle_outline_rounded),
           ),
         ],
       ),
@@ -606,7 +607,7 @@ class _JobRow extends StatelessWidget {
                     Row(
                       children: [
                         if (job.status == DownloadStatus.done) ...[
-                          Icon(Icons.check_circle_outline_rounded, color: statusColor, size: 15),
+                          AppIcon(Icons.check_circle_outline_rounded, color: statusColor, size: 15),
                           const SizedBox(width: 5),
                         ],
                         Flexible(
@@ -636,7 +637,7 @@ class _JobRow extends StatelessWidget {
               if (job.status == DownloadStatus.failed && job.extensionTrack != null)
                 IconButton.filledTonal(
                   tooltip: tr.spotiflacVerify,
-                  icon: const Icon(Icons.open_in_browser_rounded),
+                  icon: const AppIcon(Icons.open_in_browser_rounded),
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
                     try {
@@ -658,17 +659,17 @@ class _JobRow extends StatelessWidget {
                 DownloadStatus.queued || DownloadStatus.downloading => IconButton.filledTonal(
                   tooltip: tr.cancel,
                   onPressed: () => c.youtube.cancel(job),
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const AppIcon(Icons.close_rounded),
                 ),
                 DownloadStatus.failed || DownloadStatus.cancelled => IconButton.filledTonal(
                   tooltip: tr.retry,
                   onPressed: () => c.youtube.retry(job),
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const AppIcon(Icons.refresh_rounded),
                 ),
                 DownloadStatus.done => IconButton.filledTonal(
                   tooltip: tr.play,
                   onPressed: () => c.playList([track!], 0, from: tr.downloaded),
-                  icon: const Icon(Icons.play_arrow_rounded),
+                  icon: const AppIcon(Icons.play_arrow_rounded),
                 ),
               },
             ],
@@ -695,7 +696,7 @@ class DownloadsButton extends StatelessWidget {
           tooltip: progress == null ? tr.navDownloads : tr.downloadingCount(c.youtube.activeCount),
           onPressed: shell.openDownloads,
           icon: progress == null
-              ? const Icon(Icons.download_rounded)
+              ? const AppIcon(Icons.download_rounded)
               : SizedBox.square(
                   dimension: 22,
                   child: Stack(
@@ -707,7 +708,7 @@ class DownloadsButton extends StatelessWidget {
                         color: AppColors.accent,
                         backgroundColor: AppColors.hover,
                       ),
-                      Icon(Icons.arrow_downward_rounded, size: 13, color: AppColors.textPrimary),
+                      AppIcon(Icons.arrow_downward_rounded, size: 13, color: AppColors.textPrimary),
                     ],
                   ),
                 ),

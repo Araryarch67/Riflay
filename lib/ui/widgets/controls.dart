@@ -28,6 +28,7 @@ import 'marquee_text.dart';
 import 'parallax.dart';
 import 'playing_motion.dart';
 import 'wavy_seek_track.dart';
+import 'app_icon.dart';
 
 String formatDuration(Duration? d) {
   if (d == null) return '--:--';
@@ -177,7 +178,7 @@ class _ArtPlaceholder extends StatelessWidget {
           child: Center(
             child: icon == null
                 ? AppLogo(size: size, monochromeColor: colors.textMuted)
-                : Icon(icon, size: size, color: colors.textMuted),
+                : AppIcon(icon, size: size, color: colors.textMuted),
           ),
         );
       },
@@ -774,7 +775,7 @@ class PlayButton extends StatelessWidget implements ColorFreeSelf {
                               child: FadeTransition(opacity: anim, child: child),
                             )
                           : FadeTransition(opacity: anim, child: child),
-                      child: Icon(
+                      child: AppIcon(
                         playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                         key: ValueKey(playing),
                         color: iconColor,
@@ -892,7 +893,7 @@ class TransportControls extends StatelessWidget {
           iconSize: skipSize,
           color: AppColors.of(context).textPrimary,
           onPressed: t.hasQueue ? c.previous : null,
-          icon: const Icon(Icons.skip_previous_rounded),
+          icon: const AppIcon(Icons.skip_previous_rounded),
         ),
         if (!large) const SizedBox(width: 8),
         PlayButton(
@@ -907,7 +908,7 @@ class TransportControls extends StatelessWidget {
           iconSize: skipSize,
           color: AppColors.of(context).textPrimary,
           onPressed: t.hasNext ? c.next : null,
-          icon: const Icon(Icons.skip_next_rounded),
+          icon: const AppIcon(Icons.skip_next_rounded),
         ),
         if (!large) const SizedBox(width: 8),
         ModeButton(
@@ -973,7 +974,7 @@ class ModeButton extends StatelessWidget {
           iconSize: size,
           color: active ? AppColors.of(context).accent : AppColors.of(context).textSecondary,
           onPressed: onPressed,
-          icon: Icon(icon),
+          icon: AppIcon(icon),
         ),
         if (active)
           Positioned(
@@ -1018,7 +1019,7 @@ class VolumeSlider extends StatelessWidget {
                 tooltip: volume == 0 ? tr.unmute : tr.mute,
                 iconSize: 20,
                 onPressed: setVolume == null ? null : c.toggleMute,
-                icon: Icon(
+                icon: AppIcon(
                   volume == 0
                       ? Icons.volume_off_rounded
                       : volume < 0.5
@@ -1430,19 +1431,19 @@ class SourceMark extends StatelessWidget {
     final mark = source == TrackSource.device
         ? AppLogo(size: size, monochromeColor: this.color)
         : !online && cached
-        ? Icon(Icons.offline_bolt_rounded, size: size, color: color)
+        ? AppIcon(Icons.offline_bolt_rounded, size: size, color: color)
         : !online
-        ? Icon(Icons.offline_pin_rounded, size: size, color: color)
+        ? AppIcon(Icons.offline_pin_rounded, size: size, color: color)
         : source == TrackSource.soundcloud
-        ? Icon(Icons.cloud_rounded, size: size, color: color)
+        ? AppIcon(Icons.cloud_rounded, size: size, color: color)
         : source == TrackSource.jiosaavn
-        ? Icon(Icons.music_note_rounded, size: size, color: color)
+        ? AppIcon(Icons.music_note_rounded, size: size, color: color)
         : source == TrackSource.monochrome
         ? MonochromeMark(size: size, color: color)
         : source == TrackSource.extension
-        ? Icon(Icons.extension_outlined, size: size, color: color)
+        ? AppIcon(Icons.extension_outlined, size: size, color: color)
         : source == TrackSource.spotify
-        ? Icon(Icons.graphic_eq_rounded, size: size, color: color)
+        ? AppIcon(Icons.graphic_eq_rounded, size: size, color: color)
         : SizedBox.square(
             dimension: size,
             child: CustomPaint(painter: _PlayRingPainter(color)),
@@ -1583,7 +1584,7 @@ class MergedSourceMark extends StatelessWidget {
         dimension: size * 0.62,
         child: CircularProgressIndicator(strokeWidth: size * 0.11, color: join),
       ),
-      MergeMarkState.limited => Icon(
+      MergeMarkState.limited => AppIcon(
         key: const ValueKey('limited'),
         Icons.hourglass_bottom_rounded,
         size: size * 0.72,
@@ -1596,7 +1597,7 @@ class MergedSourceMark extends StatelessWidget {
                 size: Size.square(size * 0.72),
                 painter: _NotEqualPainter(join),
               )
-            : Icon(Icons.close_rounded, size: size * 0.72, color: join),
+            : AppIcon(Icons.close_rounded, size: size * 0.72, color: join),
     };
     return Tooltip(
       message: switch (state) {

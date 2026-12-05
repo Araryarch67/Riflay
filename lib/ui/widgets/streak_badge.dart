@@ -9,6 +9,7 @@ import '../../services/play_history.dart';
 import '../../services/ui_beat.dart';
 import '../theme.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// How long the flame flickers each time it comes on screen, easing in and settling back at the end.
 const _flameMs = 8400;
@@ -123,7 +124,7 @@ class _StreakFlameState extends State<StreakFlame> with WidgetsBindingObserver {
     // The tip is the lightest colour, the base the deepest.
     shaderCallback: (r) =>
         LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors).createShader(r),
-    child: Icon(Icons.local_fire_department_rounded, size: size, color: Colors.white),
+    child: AppIcon(Icons.local_fire_department_rounded, size: size, color: Colors.white),
   );
 
   @override

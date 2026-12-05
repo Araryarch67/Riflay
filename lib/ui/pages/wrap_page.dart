@@ -36,6 +36,7 @@ import '../../services/metadata.dart';
 import '../../services/wrap_theme.dart';
 import '../widgets/frosted.dart';
 import 'wrap/wrap_look.dart';
+import '../widgets/app_icon.dart';
 
 part 'wrap/lyric_card.dart';
 
@@ -430,7 +431,7 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: const Icon(Icons.download_rounded),
+            leading: const AppIcon(Icons.download_rounded),
             title: Text(tr.saveImage),
             onTap: () {
               Navigator.of(sheet).pop();
@@ -438,7 +439,7 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
             },
           ),
           ListTile(
-            leading: const Icon(Icons.palette_outlined),
+            leading: const AppIcon(Icons.palette_outlined),
             title: Text(tr.wrapTheme),
             onTap: () {
               Navigator.of(sheet).pop();
@@ -446,7 +447,7 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
             },
           ),
           ListTile(
-            leading: Icon(_autoAdvance ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            leading: AppIcon(_autoAdvance ? Icons.pause_rounded : Icons.play_arrow_rounded),
             title: Text(_autoAdvance ? 'Pause auto-story' : 'Resume auto-story'),
             onTap: () {
               Navigator.of(sheet).pop();
@@ -546,7 +547,7 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
     Widget action(IconData icon, String label, VoidCallback onTap) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton.filledTonal(iconSize: 26, padding: const EdgeInsets.all(16), onPressed: onTap, icon: Icon(icon)),
+        IconButton.filledTonal(iconSize: 26, padding: const EdgeInsets.all(16), onPressed: onTap, icon: AppIcon(icon)),
         const SizedBox(height: 6),
         Text(label, style: Theme.of(context).textTheme.labelMedium),
       ],
@@ -1145,7 +1146,7 @@ class _RoundButton extends StatelessWidget {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
-        child: SizedBox.square(dimension: 48, child: Icon(icon, color: Colors.white)),
+        child: SizedBox.square(dimension: 48, child: AppIcon(icon, color: Colors.white)),
       ),
     ),
   );
@@ -1510,7 +1511,7 @@ class _QuizState extends State<_Quiz> {
                   ),
                 ),
                 if (answered && (right || k == picked))
-                  Icon(right ? Icons.check_rounded : Icons.close_rounded, color: fg, size: 20),
+                  AppIcon(right ? Icons.check_rounded : Icons.close_rounded, color: fg, size: 20),
               ],
             ),
           ),
@@ -1587,7 +1588,7 @@ class _PlayChip extends StatelessWidget {
         shape: const StadiumBorder(),
       ),
       onPressed: on ? null : () => onPlay(track),
-      icon: on ? _Bars(color: ink, size: 14) : const Icon(Icons.play_arrow_rounded, size: 18),
+      icon: on ? _Bars(color: ink, size: 14) : const AppIcon(Icons.play_arrow_rounded, size: 18),
       label: Text(on ? 'Playing' : 'Play'),
     );
   }
@@ -1908,7 +1909,7 @@ class _Card extends StatelessWidget {
                         const SizedBox(width: 8),
                         playing != null && l.track?.id == playing
                             ? const _Bars(color: Colors.white, size: 16)
-                            : Icon(Icons.play_arrow_rounded, size: 18, color: look.accent),
+                            : AppIcon(Icons.play_arrow_rounded, size: 18, color: look.accent),
                       ],
                     ],
                   ),
@@ -1959,7 +1960,7 @@ class _ThemeTile extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (selected) ...[Icon(Icons.check_circle_rounded, size: 16, color: ring), const SizedBox(width: 4)],
+                if (selected) ...[AppIcon(Icons.check_circle_rounded, size: 16, color: ring), const SizedBox(width: 4)],
                 Flexible(
                   child: Text(
                     label,

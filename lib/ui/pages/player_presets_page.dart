@@ -8,6 +8,7 @@ import '../../services/player_presets.dart';
 import '../theme.dart';
 import '../../services/language.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Look & feel › Now Playing › Presets: separated into Media Player Presets (Now Playing only,
 /// signature Riflay editorial & audiophile styles) and App & Theme Presets (whole app look).
@@ -50,12 +51,12 @@ class _PlayerPresetsPageState extends State<PlayerPresetsPage> {
                 segments: [
                   ButtonSegment(
                     value: 0,
-                    icon: Icon(Icons.play_circle_outline_rounded, size: 18),
+                    icon: AppIcon(Icons.play_circle_outline_rounded, size: 18),
                     label: Text(tr.mediaPlayer),
                   ),
                   ButtonSegment(
                     value: 1,
-                    icon: Icon(Icons.auto_awesome_mosaic_rounded, size: 18),
+                    icon: AppIcon(Icons.auto_awesome_mosaic_rounded, size: 18),
                     label: Text(tr.presetsTabAppTheme),
                   ),
                 ],
@@ -85,7 +86,7 @@ class _PlayerPresetsPageState extends State<PlayerPresetsPage> {
                   alignment: AlignmentDirectional.centerStart,
                   child: FilledButton.tonalIcon(
                     onPressed: () => savePresetFromCurrent(context),
-                    icon: const Icon(Icons.add_rounded),
+                    icon: const AppIcon(Icons.add_rounded),
                     label: Text(tr.saveAsPreset),
                   ),
                 ),
@@ -233,7 +234,7 @@ class _CustomPresetMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: tr.more,
-    icon: const Icon(Icons.more_vert_rounded),
+    icon: const AppIcon(Icons.more_vert_rounded),
     onSelected: (choice) => _pick(context, choice),
     itemBuilder: (_) => [
       PopupMenuItem(value: 'rename', child: Text(tr.renamePreset)),

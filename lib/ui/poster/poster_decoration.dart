@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/app_icon.dart';
 
 /// What a decoration is: a small drawing, or words.
 enum DecorationKind {
@@ -123,6 +124,6 @@ class PosterDecorationView extends StatelessWidget {
         ),
       );
     }
-    return Icon(d.kind.icon, size: 72 * d.scale * unit, color: d.colour, shadows: [shadow]);
+    return AppIcon(d.kind.icon, size: 72 * d.scale * unit, color: d.colour, shadows: [shadow]);
   }
 }

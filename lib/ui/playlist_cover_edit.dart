@@ -14,6 +14,7 @@ import '../services/language.dart';
 import '../services/playlist_covers.dart';
 import 'widgets/controls.dart';
 import 'widgets/menus.dart';
+import 'widgets/app_icon.dart';
 
 /// Picks a picture for [key]'s playlist (or Liked music) and keeps a copy in the app's own folder.
 Future<void> choosePlaylistCover(BuildContext context, String key, String name) async {
@@ -249,7 +250,7 @@ class _CoverEditorState extends State<_CoverEditor> {
                   IconButton(
                     tooltip: tr.coverZoomOut,
                     onPressed: _saving || _crop.zoom == 1 ? null : () => _zoom(_crop.zoom - 0.25),
-                    icon: const Icon(Icons.zoom_out_rounded),
+                    icon: const AppIcon(Icons.zoom_out_rounded),
                   ),
                   Expanded(
                     child: Slider(
@@ -263,7 +264,7 @@ class _CoverEditorState extends State<_CoverEditor> {
                   IconButton(
                     tooltip: tr.coverZoomIn,
                     onPressed: _saving || _crop.zoom == _maxZoom ? null : () => _zoom(_crop.zoom + 0.25),
-                    icon: const Icon(Icons.zoom_in_rounded),
+                    icon: const AppIcon(Icons.zoom_in_rounded),
                   ),
                 ],
               ),
@@ -283,19 +284,19 @@ class _CoverEditorState extends State<_CoverEditor> {
                         IconButton.filledTonal(
                           tooltip: tr.coverRotate,
                           onPressed: _saving ? null : _rotate,
-                          icon: const Icon(Icons.rotate_right_rounded),
+                          icon: const AppIcon(Icons.rotate_right_rounded),
                         ),
                         IconButton.filledTonal(
                           tooltip: tr.coverFlip,
                           onPressed: _saving ? null : _flip,
-                          icon: const Icon(Icons.flip_rounded),
+                          icon: const AppIcon(Icons.flip_rounded),
                         ),
                         IconButton.filledTonal(
                           tooltip: tr.coverReset,
                           onPressed: _saving
                               ? null
                               : () => _setCrop((zoom: 1, center: _middle, turns: 0, flipped: false)),
-                          icon: const Icon(Icons.restart_alt_rounded),
+                          icon: const AppIcon(Icons.restart_alt_rounded),
                         ),
                       ],
                     ),
@@ -451,7 +452,7 @@ class _CollagePickerState extends State<_CollagePicker> {
                                         dimension: 36,
                                         child: ColoredBox(
                                           color: colors.surfaceContainerHighest,
-                                          child: Icon(Icons.image_outlined, size: 16, color: colors.onSurfaceVariant),
+                                          child: AppIcon(Icons.image_outlined, size: 16, color: colors.onSurfaceVariant),
                                         ),
                                       ),
                                 ],
@@ -467,7 +468,7 @@ class _CollagePickerState extends State<_CollagePicker> {
               TextField(
                 decoration: InputDecoration(
                   hintText: tr.navSearch,
-                  prefixIcon: const Icon(Icons.search_rounded),
+                  prefixIcon: const AppIcon(Icons.search_rounded),
                   isDense: true,
                 ),
                 onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
@@ -484,7 +485,7 @@ class _CollagePickerState extends State<_CollagePicker> {
                       title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
                       selected: checked,
-                      trailing: Icon(checked ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded),
+                      trailing: AppIcon(checked ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded),
                       onTap: checked || _selected.length < 4 ? () => _toggle(track) : null,
                     );
                   },
@@ -529,22 +530,22 @@ class PlaylistCoverMenu extends StatelessWidget {
       // Over the whole window, so a click anywhere (sidebar included) closes it.
       useRootNavigator: true,
       tooltip: tr.playlistCover,
-      icon: const Icon(Icons.edit_outlined),
+      icon: const AppIcon(Icons.edit_outlined),
       onSelected: (action) => action(),
       itemBuilder: (_) => [
         PopupMenuItem(
           value: () => choosePlaylistCover(context, coverKey, name),
-          child: MenuRow(leading: const Icon(Icons.add_photo_alternate_outlined), title: Text(tr.changeCover)),
+          child: MenuRow(leading: const AppIcon(Icons.add_photo_alternate_outlined), title: Text(tr.changeCover)),
         ),
         if (tracks.length >= 4)
           PopupMenuItem(
             value: () => collageCover(context, coverKey, tracks),
-            child: MenuRow(leading: const Icon(Icons.grid_view), title: Text(tr.coverCollage)),
+            child: MenuRow(leading: const AppIcon(Icons.grid_view), title: Text(tr.coverCollage)),
           ),
         if (has)
           PopupMenuItem(
             value: () => removePlaylistCover(context, coverKey),
-            child: MenuRow(leading: const Icon(Icons.hide_image_outlined), title: Text(tr.removeCover)),
+            child: MenuRow(leading: const AppIcon(Icons.hide_image_outlined), title: Text(tr.removeCover)),
           ),
       ],
     );

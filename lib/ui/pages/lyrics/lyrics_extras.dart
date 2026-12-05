@@ -66,7 +66,7 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
             tooltip: tr.more,
             iconSize: 20,
             iconColor: AppColors.textSecondary,
-            icon: const Icon(Icons.more_vert_rounded),
+            icon: const AppIcon(Icons.more_vert_rounded),
             onSelected: (v) => switch (v) {
               'chordSheet' => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -152,10 +152,10 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
         value: value,
         child: Row(
           children: [
-            Icon(icon, size: 20),
+            AppIcon(icon, size: 20),
             const SizedBox(width: 12),
             Expanded(child: Text(label)),
-            if (on ?? false) Icon(Icons.check_rounded, size: 18, color: AppColors.accent),
+            if (on ?? false) AppIcon(Icons.check_rounded, size: 18, color: AppColors.accent),
           ],
         ),
       );
@@ -176,7 +176,7 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
         ),
         padding: EdgeInsets.zero,
         iconSize: 24,
-        icon: const Icon(Icons.more_horiz_rounded),
+        icon: const AppIcon(Icons.more_horiz_rounded),
         onSelected: (v) => switch (v) {
           'romanize' => LyricsTranslation.romanize.value = !LyricsTranslation.romanize.value,
           'translate' => LyricsTranslation.translate.value = !LyricsTranslation.translate.value,
@@ -251,10 +251,10 @@ class LyricsToggleButton extends StatelessWidget {
     visualDensity: VisualDensity.compact,
     iconSize: 20,
     color: AppColors.textSecondary,
-    selectedIcon: Icon(icon, color: AppColors.textPrimary),
+    selectedIcon: AppIcon(icon, color: AppColors.textPrimary),
     style: IconButton.styleFrom(backgroundColor: on ? AppColors.textPrimary.withValues(alpha: 0.18) : null),
     onPressed: onPressed,
-    icon: Icon(icon),
+    icon: AppIcon(icon),
   );
 }
 

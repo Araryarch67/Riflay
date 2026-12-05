@@ -12,6 +12,7 @@ import '../player_scope.dart';
 import '../widgets/controls.dart' show AccentBuilder, Artwork, PlayButton, SeekBar;
 import '../widgets/faded_cover.dart';
 import 'lyrics_page.dart' show LyricsInset, LyricsView;
+import '../widgets/app_icon.dart';
 
 /// The lyrics over the lock screen (Android, [LockScreenLyrics]): the song's cover, blurred, and over it only type —
 /// the time, the song, its lyrics following it — and three quiet buttons, in the cover's own colours. Back does
@@ -87,7 +88,7 @@ class _LockScreenLyricsPageState extends State<LockScreenLyricsPage> {
                           const SizedBox(height: 20),
                           TextButton.icon(
                             onPressed: LockScreenLyrics.unlock,
-                            icon: const Icon(Icons.lock_open_rounded, size: 16),
+                            icon: const AppIcon(Icons.lock_open_rounded, size: 16),
                             label: Text(tr.unlockPhone.toUpperCase()),
                             style: TextButton.styleFrom(
                               foregroundColor: scheme.onSurface.withValues(alpha: 0.7),
@@ -243,7 +244,7 @@ class _Buttons extends StatelessWidget {
             color: scheme.onSurface,
             tooltip: tr.previous,
             onPressed: c.previous,
-            icon: const Icon(Icons.skip_previous_rounded),
+            icon: const AppIcon(Icons.skip_previous_rounded),
           ),
           const SizedBox(width: 32),
           // The app's flower play button, turning slowly while the song plays, in the cover's colour.
@@ -261,7 +262,7 @@ class _Buttons extends StatelessWidget {
             color: scheme.onSurface,
             tooltip: tr.next,
             onPressed: c.next,
-            icon: const Icon(Icons.skip_next_rounded),
+            icon: const AppIcon(Icons.skip_next_rounded),
           ),
         ],
       ),

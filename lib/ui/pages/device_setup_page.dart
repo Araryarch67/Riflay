@@ -17,6 +17,7 @@ import 'spotify_login_page.dart';
 import 'youtube_music_page.dart';
 import '../widgets/title_bar.dart';
 import 'player_presets_page.dart' show PresetSchematic;
+import '../widgets/app_icon.dart';
 
 /// Opens the setup page over the app: on the first start of a computer ([DeviceSetup.due]), and from Settings ›
 /// Performance & power. The pick applies on Continue; "Keep my settings" leaves everything as it was.
@@ -88,10 +89,10 @@ class _DeviceSetupPageState extends State<DeviceSetupPage> {
                         child: ListenableBuilder(
                           listenable: player.ytMusic,
                           builder: (context, _) => ListTile(
-                            leading: const Icon(Icons.account_circle_outlined),
+                            leading: const AppIcon(Icons.account_circle_outlined),
                             title: Text(player.ytMusic.isSignedIn ? 'YouTube Music' : tr.signInToYt),
                             subtitle: Text(player.ytMusic.isSignedIn ? tr.connected : tr.ytSignInPrompt),
-                            trailing: Icon(player.ytMusic.isSignedIn ? Icons.check : Icons.chevron_right),
+                            trailing: AppIcon(player.ytMusic.isSignedIn ? Icons.check : Icons.chevron_right),
                             onTap: player.ytMusic.isSignedIn || player.ytMusic.connecting
                                 ? null
                                 : () => signInToYoutubeMusic(context, fullscreen: true),
@@ -102,14 +103,14 @@ class _DeviceSetupPageState extends State<DeviceSetupPage> {
                         child: ListenableBuilder(
                           listenable: SpotifyAccount.instance,
                           builder: (context, _) => ListTile(
-                            leading: const Icon(Icons.graphic_eq_rounded),
+                            leading: const AppIcon(Icons.graphic_eq_rounded),
                             title: Text(SpotifyAccount.instance.isSignedIn ? 'Spotify' : 'Sign in to Spotify'),
                             subtitle: Text(
                               SpotifyAccount.instance.isSignedIn
                                   ? tr.connected
                                   : 'Stream and browse your Spotify playlists & liked songs',
                             ),
-                            trailing: Icon(SpotifyAccount.instance.isSignedIn ? Icons.check : Icons.chevron_right),
+                            trailing: AppIcon(SpotifyAccount.instance.isSignedIn ? Icons.check : Icons.chevron_right),
                             onTap: SpotifyAccount.instance.isSignedIn
                                 ? null
                                 : () async {
@@ -133,24 +134,24 @@ class _DeviceSetupPageState extends State<DeviceSetupPage> {
                                       dimension: 20,
                                       child: CircularProgressIndicator(strokeWidth: 2),
                                     )
-                                  : const Icon(Icons.radar_rounded),
+                                  : const AppIcon(Icons.radar_rounded),
                               title: Text(scanning ? 'Scanning device music...' : 'Scan music on this device'),
                               subtitle: Text(
                                 player.library.isNotEmpty
                                     ? tr.songsCount(player.library.length)
                                     : 'Automatically find local audio folders & files',
                               ),
-                              trailing: const Icon(Icons.chevron_right),
+                              trailing: const AppIcon(Icons.chevron_right),
                               onTap: scanning ? null : () => runLocalAutoScan(context, player),
                             ),
                           ),
                         ),
                       Card.filled(
                         child: ListTile(
-                          leading: const Icon(Icons.playlist_add_rounded),
+                          leading: const AppIcon(Icons.playlist_add_rounded),
                           title: Text(tr.importPlaylist),
                           subtitle: Text(tr.setupImportHint),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const AppIcon(Icons.chevron_right),
                           onTap: () => askToImportPlaylist(context, offerOpen: false),
                         ),
                       ),
@@ -159,7 +160,7 @@ class _DeviceSetupPageState extends State<DeviceSetupPage> {
                         alignment: AlignmentDirectional.centerEnd,
                         child: FilledButton.icon(
                           onPressed: () => setState(() => _showLook = true),
-                          icon: const Icon(Icons.arrow_forward),
+                          icon: const AppIcon(Icons.arrow_forward),
                           label: Text(tr.deviceSetupContinue),
                         ),
                       ),
@@ -273,17 +274,17 @@ extension on _DeviceSetupPageState {
                   segments: [
                     ButtonSegment(
                       value: ThemeBrightness.dark,
-                      icon: Icon(Icons.dark_mode_outlined, size: 18),
+                      icon: AppIcon(Icons.dark_mode_outlined, size: 18),
                       label: Text(tr.modeDark),
                     ),
                     ButtonSegment(
                       value: ThemeBrightness.black,
-                      icon: Icon(Icons.contrast_rounded, size: 18),
+                      icon: AppIcon(Icons.contrast_rounded, size: 18),
                       label: Text('AMOLED'),
                     ),
                     ButtonSegment(
                       value: ThemeBrightness.light,
-                      icon: Icon(Icons.light_mode_outlined, size: 18),
+                      icon: AppIcon(Icons.light_mode_outlined, size: 18),
                       label: Text(tr.modeLight),
                     ),
                   ],
@@ -336,7 +337,7 @@ extension on _DeviceSetupPageState {
                   const Spacer(),
                   FilledButton.icon(
                     onPressed: () => _update(() => _showPerformance = true),
-                    icon: const Icon(Icons.arrow_forward),
+                    icon: const AppIcon(Icons.arrow_forward),
                     label: Text(tr.deviceSetupContinue),
                   ),
                 ],
@@ -501,7 +502,7 @@ class _Specs extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.textSecondary),
+          AppIcon(icon, size: 20, color: AppColors.textSecondary),
           const SizedBox(width: 12),
           Expanded(child: Text(label, style: style)),
         ],
@@ -561,7 +562,7 @@ class _ModeTile extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                Icon(
+                AppIcon(
                   selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
                   color: selected ? AppColors.textPrimary : AppColors.textSecondary,
                 ),

@@ -26,6 +26,7 @@ import 'player_common.dart';
 import 'player_glass.dart';
 import 'player_parts.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// Desktop expanded player: the cover art (and lyrics beside it, if asked)
 /// fills the space above the player bar, inside the window (under the title
@@ -267,7 +268,7 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                                 builder: (context, full, _) => IconButton(
                                   tooltip: full ? tr.exitFullScreen : tr.closeExpandedPlayer,
                                   onPressed: () => showExpandedPlayer(false),
-                                  icon: Icon(full ? Icons.fullscreen_exit_rounded : Icons.close_fullscreen_rounded),
+                                  icon: AppIcon(full ? Icons.fullscreen_exit_rounded : Icons.close_fullscreen_rounded),
                                 ),
                               ),
                             ],
@@ -480,7 +481,7 @@ class _PanelSwitch extends StatelessWidget {
                       child: SizedBox(
                         width: _width,
                         height: _height,
-                        child: Icon(
+                        child: AppIcon(
                           segments[i].icon,
                           size: 20,
                           color: i == on

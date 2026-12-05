@@ -6,6 +6,7 @@ import '../../services/video_mode.dart';
 import '../../services/video_timing.dart';
 import '../theme.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// Opens Earlier / Later controls alongside the Song / Video switch and in
 /// full-screen video, where native surfaces can otherwise cover controls.
@@ -22,7 +23,7 @@ class VideoTimingButton extends StatelessWidget {
     return IconButton(
       tooltip: tr.adjustVideoTiming,
       color: color,
-      icon: const Icon(Icons.timer_outlined),
+      icon: const AppIcon(Icons.timer_outlined),
       onPressed: () => showAppSheet<void>(
         context: context,
         useRootNavigator: true,

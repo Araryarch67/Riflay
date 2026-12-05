@@ -9,6 +9,7 @@ import '../../services/server_offline_cache.dart';
 import '../../services/subsonic.dart';
 import '../theme.dart';
 import '../widgets/page_scaffold.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Accounts & services › Music sources › OpenSubsonic / Navidrome:
 /// connect to a self-hosted media server, browse albums & playlists, search, and stream lossless directly.
@@ -267,7 +268,7 @@ class _SubsonicPageState extends State<SubsonicPage> {
                         onPressed: _busy ? null : _connect,
                         icon: _busy
                             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.dns_rounded, size: 18),
+                            : const AppIcon(Icons.dns_rounded, size: 18),
                         label: Text(tr.subsonicConnect),
                       ),
                       if (_client.connected) ...[
@@ -289,7 +290,7 @@ class _SubsonicPageState extends State<SubsonicPage> {
                     TextField(
                       controller: _searchCtrl,
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search_rounded),
+                        prefixIcon: const AppIcon(Icons.search_rounded),
                         hintText: tr.subsonicSearchHint,
                         filled: true,
                         fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
@@ -311,7 +312,7 @@ class _SubsonicPageState extends State<SubsonicPage> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.music_note_rounded),
+                          leading: const AppIcon(Icons.music_note_rounded),
                           title: Text(_searchSongs[i].title, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
                             [
@@ -333,7 +334,7 @@ class _SubsonicPageState extends State<SubsonicPage> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.album_outlined),
+                          leading: const AppIcon(Icons.album_outlined),
                           title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
                             [
@@ -348,11 +349,11 @@ class _SubsonicPageState extends State<SubsonicPage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.download_for_offline_outlined, size: 20),
+                                icon: const AppIcon(Icons.download_for_offline_outlined, size: 20),
                                 tooltip: tr.serverOfflinePin,
                                 onPressed: () => _pinAlbum(album),
                               ),
-                              const Icon(Icons.play_arrow_rounded),
+                              const AppIcon(Icons.play_arrow_rounded),
                             ],
                           ),
                           onTap: () => _playAlbum(album),
@@ -366,10 +367,10 @@ class _SubsonicPageState extends State<SubsonicPage> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.playlist_play_rounded),
+                          leading: const AppIcon(Icons.playlist_play_rounded),
                           title: Text(pl.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text('${pl.songCount}', style: muted),
-                          trailing: const Icon(Icons.play_arrow_rounded),
+                          trailing: const AppIcon(Icons.play_arrow_rounded),
                           onTap: () => _playPlaylist(pl),
                         ),
                     ],

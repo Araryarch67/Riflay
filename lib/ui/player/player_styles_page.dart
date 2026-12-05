@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/live_preview.dart';
 import 'now_playing_page.dart';
+import '../widgets/app_icon.dart';
 
 /// Opens [PlayerStylesPage] over Now Playing (holding the player).
 /// Styles are the phone player's looks: in a wide window (the desktop's player) it opens nothing.
@@ -87,6 +89,13 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
   late var _pages = PageController(viewportFraction: 0.78, initialPage: _start);
   late int _index = _start;
 
+  /// The card that shows the real Now Playing: the one the row last came to rest on. It moves only once a swipe has
+  /// settled, so putting a look on (which rebuilds the app) never lands in the middle of the motion.
+  late int _liveIndex = _start;
+
+  /// While the row moves, the live card stands still as its picture.
+  bool _scrolling = false;
+
   /// Whether the look on screen is the one picked here, to be kept on leaving.
   bool _keep = false;
 
@@ -109,7 +118,21 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _warm());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Not while the page is still opening: each look put on rebuilds the app, which would break up that motion.
+      final opening = ModalRoute.of(context)?.animation;
+      if (opening != null && !opening.isCompleted) {
+        final done = Completer<void>();
+        void listener(AnimationStatus status) {
+          if (status.isCompleted && !done.isCompleted) done.complete();
+        }
+
+        opening.addStatusListener(listener);
+        await done.future;
+        opening.removeStatusListener(listener);
+      }
+      if (mounted) _warm();
+    });
   }
 
   @override
@@ -139,6 +162,8 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
   }
 
   Future<void> _warm() async {
+    // A swipe came first: what is on now is the person's.
+    if (!_warming) return;
     final run = _warmRun;
     final here = _presets[_start].name;
     _keepShot(here, await _picture());
@@ -172,7 +197,15 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
     Appearance.instance.setNowPlaying(_backgroundBefore);
   }
 
-  Future<void> _tryOn(int index) async {
+  /// A swipe began: the live card stands still as a picture, and the picturing of the others stops so it doesn't
+  /// rebuild the app under the finger.
+  void _scrollStarted() {
+    if (_warming) _warmRun++;
+    if (!_scrolling) setState(() => _scrolling = true);
+  }
+
+  /// The row came to rest on [index]: that card's look is put on.
+  Future<void> _settle(int index) async {
     if (_warming) {
       _warmRun++;
       await _warmStep;
@@ -182,14 +215,31 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
       // The picturing may have left another look on: Back has to put the one from before back.
       _tried = true;
     }
-    setState(() => _index = index);
     final preset = _presets[index];
-    if (preset.matches(_prefs)) return;
-    _tried = true;
-    await preset.apply(_prefs);
+    final applying = index == _start ? _tried : !preset.matches(_prefs);
+    setState(() {
+      _scrolling = false;
+      _liveIndex = index;
+      // Its picture stays over it until the look is on, so the card doesn't flash the look before.
+      if (applying) _freeze = _shots[preset.name];
+    });
+    if (!applying) return;
+    if (index == _start) {
+      _restore();
+    } else {
+      _tried = true;
+      await preset.apply(_prefs);
+    }
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || _liveIndex != index) return;
+    setState(() => _freeze = null);
     final shot = await _picture();
     // Still the one on screen: a newer swipe pictures its own.
-    if (mounted && _index == index) setState(() => _keepShot(preset.name, shot));
+    if (mounted && _liveIndex == index) {
+      setState(() => _keepShot(preset.name, shot));
+    } else {
+      shot?.dispose();
+    }
   }
 
   /// Set or Save before any swipe: the picturing may have another look on, but the card in the middle is the look
@@ -222,6 +272,7 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
     setState(() {
       at < 0 ? _presets.add(preset) : _presets[at] = preset;
       _index = at < 0 ? _presets.length - 1 : at;
+      _liveIndex = _index;
       // What was saved is kept: leaving doesn't put the look from before back.
       _keep = true;
       // The row is built anew (see the PageView's key) on the new card: a row already laid out doesn't lengthen.
@@ -257,7 +308,7 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
                         style: IconButton.styleFrom(backgroundColor: _dark, foregroundColor: Colors.white),
                         tooltip: tr.back,
                         onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.chevron_left_rounded),
+                        icon: const AppIcon(Icons.chevron_left_rounded),
                       ),
                     ),
                     Positioned(
@@ -266,7 +317,7 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
                         style: IconButton.styleFrom(backgroundColor: _dark, foregroundColor: Colors.white),
                         tooltip: tr.saveAsPreset,
                         onPressed: _save,
-                        icon: const Icon(Icons.bookmark_add_outlined),
+                        icon: const AppIcon(Icons.bookmark_add_outlined),
                       ),
                     ),
                     Column(
@@ -283,11 +334,18 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
                 child: Center(
                   child: SizedBox(
                     height: cardHeight,
-                    child: PageView.builder(
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (n) {
+                        if (n.depth != 0) return false;
+                        if (n is ScrollStartNotification) _scrollStarted();
+                        if (n is ScrollEndNotification) _settle((_pages.page ?? _index.toDouble()).round());
+                        return false;
+                      },
+                      child: PageView.builder(
                       key: ValueKey(_presets.length),
                       controller: _pages,
                       itemCount: _presets.length,
-                      onPageChanged: _tryOn,
+                      onPageChanged: (i) => setState(() => _index = i),
                       itemBuilder: (context, i) => AnimatedBuilder(
                         animation: _pages,
                         builder: (context, child) {
@@ -301,9 +359,10 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: _StyleCard(
                             preset: _presets[i],
-                            live: i == _index,
+                            live: i == _liveIndex,
+                            moving: _scrolling,
                             liveKey: _live,
-                            shot: i == _index ? _freeze : _shots[_presets[i].name],
+                            shot: i == _liveIndex ? (_scrolling ? _shots[_presets[i].name] ?? _freeze : _freeze) : _shots[_presets[i].name],
                             onTap: () => _pages.animateToPage(
                               i,
                               duration: LayoutPrefs.dur(const Duration(milliseconds: 280)),
@@ -312,6 +371,7 @@ class _PlayerStylesPageState extends State<PlayerStylesPage> {
                           ),
                         ),
                       ),
+                    ),
                     ),
                   ),
                 ),
@@ -343,6 +403,7 @@ class _StyleCard extends StatelessWidget {
   const _StyleCard({
     required this.preset,
     required this.live,
+    this.moving = false,
     required this.liveKey,
     required this.shot,
     required this.onTap,
@@ -350,6 +411,9 @@ class _StyleCard extends StatelessWidget {
 
   final PlayerPreset preset;
   final bool live;
+
+  /// The row is moving: the live Now Playing holds still (its animations paused) under its picture.
+  final bool moving;
   final GlobalKey liveKey;
 
   /// Over the live card: the look it is frozen on while the others are pictured.
@@ -379,8 +443,11 @@ class _StyleCard extends StatelessWidget {
                     children: [
                       RepaintBoundary(
                         key: liveKey,
-                        child: const IgnorePointer(
-                          child: LivePreview(canvas: Size(390, 844), child: NowPlayingPage()),
+                        child: TickerMode(
+                          enabled: !moving,
+                          child: const IgnorePointer(
+                            child: LivePreview(canvas: Size(390, 844), child: NowPlayingPage()),
+                          ),
                         ),
                       ),
                       if (shot case final image?) RawImage(image: image, fit: BoxFit.cover),

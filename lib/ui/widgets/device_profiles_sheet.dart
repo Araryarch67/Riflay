@@ -5,6 +5,7 @@ import '../../services/language.dart';
 import '../../services/player_controller.dart';
 import '../theme.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// Bottom sheet to manage Per-Device Audio Profiles (auto-switching EQ / Crossfeed / Bit-perfect per output device).
 Future<void> showDeviceProfilesSheet(BuildContext context, {String? currentDeviceName}) {
@@ -85,7 +86,7 @@ class _DeviceProfilesSheetState extends State<_DeviceProfilesSheet> {
                         .showSnackBar(SnackBar(content: Text(tr.deviceProfileSaved(deviceName))));
                   }
                 },
-                icon: const Icon(Icons.save_rounded, size: 18),
+                icon: const AppIcon(Icons.save_rounded, size: 18),
                 label: Text(tr.deviceProfileSaveCurrent(deviceName)),
               ),
               const SizedBox(height: 16),
@@ -106,7 +107,7 @@ class _DeviceProfilesSheetState extends State<_DeviceProfilesSheet> {
                       final isCurrent = p.deviceId == deviceId;
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(
+                        leading: AppIcon(
                           isCurrent ? Icons.headphones_rounded : Icons.speaker_rounded,
                           color: isCurrent ? cs.primary : null,
                         ),
@@ -117,7 +118,7 @@ class _DeviceProfilesSheetState extends State<_DeviceProfilesSheet> {
                           children: [
                             TextButton(onPressed: () => audio.applyDeviceProfile(p), child: Text(tr.apply)),
                             IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                              icon: const AppIcon(Icons.delete_outline_rounded, size: 18),
                               tooltip: tr.delete,
                               onPressed: () => _profiles.removeProfile(p.deviceId),
                             ),

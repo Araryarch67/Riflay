@@ -24,6 +24,7 @@ import 'menus.dart';
 import 'signal_path.dart';
 import 'tempo_pitch.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// The now-playing cover, with a menu on right-click / long-press for Detail
 /// stats, Signal path and Tempo & pitch.
@@ -38,15 +39,15 @@ class NowPlayingCover extends StatelessWidget {
     if (includeTempoPitch)
       PopupMenuItem(
         value: 'tempoPitch',
-        child: MenuRow(leading: const Icon(Icons.speed_rounded), title: Text(tr.tempoPitch)),
+        child: MenuRow(leading: const AppIcon(Icons.speed_rounded), title: Text(tr.tempoPitch)),
       ),
     PopupMenuItem(
       value: 'stats',
-      child: MenuRow(leading: const Icon(Icons.query_stats_rounded), title: Text(tr.detailStats)),
+      child: MenuRow(leading: const AppIcon(Icons.query_stats_rounded), title: Text(tr.detailStats)),
     ),
     PopupMenuItem(
       value: 'path',
-      child: MenuRow(leading: Icon(Icons.graphic_eq_rounded), title: Text(tr.signalPath)),
+      child: MenuRow(leading: AppIcon(Icons.graphic_eq_rounded), title: Text(tr.signalPath)),
     ),
   ];
 
@@ -632,7 +633,7 @@ class _DetailStatsSheetState extends State<_DetailStatsSheet> {
                             shape: const StadiumBorder(),
                             elevation: 2,
                           ),
-                          icon: const Icon(Icons.copy_rounded, size: 20),
+                          icon: const AppIcon(Icons.copy_rounded, size: 20),
                           label: Text(tr.copyStats),
                         ),
                       ),
@@ -821,7 +822,7 @@ class _SpectrogramState extends State<Spectrogram> {
           children: [
             Row(
               children: [
-                Icon(Icons.waves_rounded, size: 18, color: AppColors.accent),
+                AppIcon(Icons.waves_rounded, size: 18, color: AppColors.accent),
                 const SizedBox(width: 8),
                 Text(tr.dsSpectrogram, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
               ],

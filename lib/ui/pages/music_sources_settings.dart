@@ -14,6 +14,7 @@ import '../widgets/brand_logo.dart';
 import '../widgets/monochrome_mark.dart';
 import '../widgets/network_proxy_settings.dart';
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
+import '../widgets/app_icon.dart';
 
 /// Settings › Accounts & services › Music sources: SoundCloud, Monochrome and the SpotiFLAC extensions
 /// ([MusicSources]).
@@ -58,7 +59,7 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
                   onChanged: _sources.setSoundcloud,
                 ),
               SwitchListTile(
-                secondary: const Icon(Icons.music_note_rounded),
+                secondary: const AppIcon(Icons.music_note_rounded),
                 title: Text(tr.sourceInSearch('JioSaavn')),
                 subtitle: Text(tr.jioSaavnHint, style: muted),
                 value: _sources.jiosaavn,
@@ -73,7 +74,7 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
               ),
               if (Features.smartMerge)
                 SwitchListTile(
-                  secondary: const Icon(Icons.merge_rounded),
+                  secondary: const AppIcon(Icons.merge_rounded),
                   title: Text(tr.smartMerge),
                   subtitle: Text(tr.smartMergeSubtitle, style: muted),
                   value: _sources.smartMerge,
@@ -86,7 +87,7 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
                   builder: (context, _) {
                     final s = SmartMergeStats.instance;
                     return ListTile(
-                      leading: const Icon(Icons.insights_outlined),
+                      leading: const AppIcon(Icons.insights_outlined),
                       title: Text(tr.smartMergeToday),
                       subtitle: Text(
                         tr.smartMergeTodayStats('${s.lossless}', '${s.youtube}', '${s.limited}', '${s.kept}'),
@@ -98,31 +99,31 @@ class _MusicSourcesSettingsState extends State<MusicSourcesSettings> {
               ],
               if (Spotiflac.supported)
                 ListTile(
-                  leading: const Icon(Icons.extension_outlined),
+                  leading: const AppIcon(Icons.extension_outlined),
                   title: Text(tr.spotiflacExtensions),
                   subtitle: Text(tr.spotiflacDownloadOnly, style: muted),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const AppIcon(Icons.chevron_right),
                   onTap: () => ShellScope.of(context).open(const SpotiflacPage()),
                 ),
               ListTile(
                 leading: const BrandLogo(Brand.navidrome),
                 title: Text(tr.subsonicTitle),
                 subtitle: Text(tr.subsonicSubtitle, style: muted),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const AppIcon(Icons.chevron_right),
                 onTap: () => ShellScope.of(context).open(const SubsonicPage()),
               ),
               ListTile(
                 leading: const BrandLogo(Brand.jellyfin),
                 title: Text(tr.jellyfinTitle),
                 subtitle: Text(tr.jellyfinSubtitle, style: muted),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const AppIcon(Icons.chevron_right),
                 onTap: () => ShellScope.of(context).open(const JellyfinPage()),
               ),
               ListTile(
-                leading: const Icon(Icons.radio_rounded),
+                leading: const AppIcon(Icons.radio_rounded),
                 title: Text(tr.internetRadioTitle),
                 subtitle: Text(tr.internetRadioSubtitle, style: muted),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const AppIcon(Icons.chevron_right),
                 onTap: () => ShellScope.of(context).open(const InternetRadioPage()),
               ),
             ],

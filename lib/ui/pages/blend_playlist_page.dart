@@ -12,6 +12,7 @@ import '../widgets/page_scaffold.dart';
 import '../widgets/track_row.dart';
 import '../ytmusic_edit.dart' show createPlaylist;
 import 'listen_qr.dart';
+import '../widgets/app_icon.dart';
 
 enum _BlendSetupMode { create, join }
 
@@ -285,7 +286,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                   radius: 24,
                   backgroundColor: cs.onPrimaryContainer.withValues(alpha: 0.12),
                   foregroundColor: cs.onPrimaryContainer,
-                  child: const Icon(Icons.join_inner_rounded, size: 24),
+                  child: const AppIcon(Icons.join_inner_rounded, size: 24),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -320,7 +321,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  Icon(Icons.error_outline_rounded, color: cs.onErrorContainer, size: 20),
+                  AppIcon(Icons.error_outline_rounded, color: cs.onErrorContainer, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -342,10 +343,10 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
             segments: [
               ButtonSegment(
                 value: _BlendSetupMode.create,
-                icon: Icon(Icons.qr_code_2_rounded),
+                icon: AppIcon(Icons.qr_code_2_rounded),
                 label: Text(tr.blendCreateCode),
               ),
-              ButtonSegment(value: _BlendSetupMode.join, icon: Icon(Icons.pin_rounded), label: Text(tr.blendEnterCode)),
+              ButtonSegment(value: _BlendSetupMode.join, icon: AppIcon(Icons.pin_rounded), label: Text(tr.blendEnterCode)),
             ],
             selected: {_setupMode},
             onSelectionChanged: (s) => setState(() => _setupMode = s.first),
@@ -361,7 +362,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(
             hintText: tr.blendNameHint,
-            prefixIcon: const Icon(Icons.person_outline_rounded),
+            prefixIcon: const AppIcon(Icons.person_outline_rounded),
             filled: true,
             fillColor: cs.surfaceContainerHigh,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
@@ -381,7 +382,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
               padding: const EdgeInsets.all(18),
               child: Row(
                 children: [
-                  Icon(Icons.info_outline_rounded, color: cs.onSurfaceVariant),
+                  AppIcon(Icons.info_outline_rounded, color: cs.onSurfaceVariant),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -430,7 +431,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
                     )
-                  : const Icon(Icons.qr_code_rounded),
+                  : const AppIcon(Icons.qr_code_rounded),
               label: Text(_loadingTracks ? tr.blendPreparing : tr.blendCreateBlendCode),
             ),
           )
@@ -450,7 +451,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                   ),
                   decoration: InputDecoration(
                     hintText: 'ABCDE-FGHJK',
-                    prefixIcon: const Icon(Icons.key_rounded),
+                    prefixIcon: const AppIcon(Icons.key_rounded),
                     filled: true,
                     fillColor: cs.surfaceContainerHigh,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
@@ -461,7 +462,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
               IconButton.filledTonal(
                 tooltip: tr.blendScanQr,
                 onPressed: _scanQr,
-                icon: const Icon(Icons.qr_code_scanner_rounded),
+                icon: const AppIcon(Icons.qr_code_scanner_rounded),
                 style: IconButton.styleFrom(
                   minimumSize: const Size(52, 52),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -479,7 +480,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
                     )
-                  : const Icon(Icons.join_inner_rounded),
+                  : const AppIcon(Icons.join_inner_rounded),
               label: Text(_loadingTracks ? tr.blendPreparing : tr.blendConnect),
             ),
           ),
@@ -548,12 +549,12 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                     ScaffoldMessenger.of(context)
                         .showSnackBar(SnackBar(content: Text(tr.blendCodeCopied)));
                   },
-                  icon: const Icon(Icons.copy_rounded),
+                  icon: const AppIcon(Icons.copy_rounded),
                   label: Text(tr.blendCopyCode),
                 ),
                 OutlinedButton.icon(
                   onPressed: _session.reset,
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const AppIcon(Icons.close_rounded),
                   label: Text(tr.cancel),
                 ),
               ],
@@ -591,7 +592,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: _session.reset,
-              icon: const Icon(Icons.close_rounded),
+              icon: const AppIcon(Icons.close_rounded),
               label: Text(tr.cancel),
             ),
           ],
@@ -623,7 +624,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                       radius: 26,
                       backgroundColor: cs.onPrimaryContainer.withValues(alpha: 0.14),
                       foregroundColor: cs.onPrimaryContainer,
-                      child: const Icon(Icons.join_inner_rounded, size: 26),
+                      child: const AppIcon(Icons.join_inner_rounded, size: 26),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -690,7 +691,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                       onPressed: res.blendTracks.isEmpty
                           ? null
                           : () => c.playList(res.blendTracks, 0, from: res.defaultBlendName),
-                      icon: const Icon(Icons.play_arrow_rounded),
+                      icon: const AppIcon(Icons.play_arrow_rounded),
                       label: Text(tr.blendPlay),
                     ),
                     OutlinedButton.icon(
@@ -701,13 +702,13 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                       onPressed: res.blendTracks.isEmpty
                           ? null
                           : () => createPlaylist(context, tracks: res.blendTracks),
-                      icon: const Icon(Icons.playlist_add_rounded),
+                      icon: const AppIcon(Icons.playlist_add_rounded),
                       label: Text(tr.blendSave),
                     ),
                     TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: cs.onPrimaryContainer),
                       onPressed: _session.reset,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      icon: const AppIcon(Icons.refresh_rounded, size: 18),
                       label: Text(tr.blendNew),
                     ),
                   ],
@@ -753,7 +754,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                           (BlendMode.discovery, tr.blendModeDiscovery, Icons.explore_outlined),
                         ]) ...[
                           ChoiceChip(
-                            avatar: Icon(icon, size: 16),
+                            avatar: AppIcon(icon, size: 16),
                             label: Text(label),
                             selected: res.mode == mode,
                             onSelected: (_) => _session.setMode(mode),
@@ -768,7 +769,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                 IconButton.filledTonal(
                   tooltip: tr.blendReshuffle,
                   onPressed: _session.remixFlow,
-                  icon: const Icon(Icons.shuffle_rounded, size: 18),
+                  icon: const AppIcon(Icons.shuffle_rounded, size: 18),
                 ),
               ],
             ),
@@ -806,7 +807,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                     onPressed: res.partnerTracks.isEmpty
                         ? null
                         : () => c.playList(res.partnerTracks, 0, from: res.partnerPlaylistName),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    icon: const AppIcon(Icons.play_arrow_rounded, size: 18),
                     label: Text(tr.play),
                   ),
                   const SizedBox(width: 8),
@@ -815,7 +816,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                     onPressed: res.partnerTracks.isEmpty
                         ? null
                         : () => createPlaylist(context, tracks: res.partnerTracks),
-                    icon: const Icon(Icons.playlist_add_rounded, size: 20),
+                    icon: const AppIcon(Icons.playlist_add_rounded, size: 20),
                   ),
                 ],
               ),
@@ -837,7 +838,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
               children: [
                 for (final artist in res.sharedArtists)
                   Chip(
-                    avatar: const Icon(Icons.person_rounded, size: 16),
+                    avatar: const AppIcon(Icons.person_rounded, size: 16),
                     label: Text(artist),
                     side: BorderSide.none,
                     backgroundColor: cs.secondaryContainer,
@@ -897,7 +898,7 @@ class _SourceTile extends StatelessWidget {
               radius: 18,
               backgroundColor: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
               foregroundColor: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
-              child: Icon(source.icon, size: 18),
+              child: AppIcon(source.icon, size: 18),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -922,7 +923,7 @@ class _SourceTile extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
+            AppIcon(
               selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
               color: selected ? cs.primary : cs.onSurfaceVariant,
               size: 20,

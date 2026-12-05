@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/controls.dart' show formatBytes;
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
 import '../widgets/app_dialog.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › About › Delete executables: inspect and remove tools downloaded by Riflay.
 class DownloadedToolsPage extends StatefulWidget {
@@ -76,7 +77,7 @@ class _DownloadedToolsPageState extends State<DownloadedToolsPage> {
     appBar: RiflayAppBar(
       title: Text(tr.downloadedTools),
       actions: [
-        IconButton(tooltip: tr.refresh, onPressed: _busy ? null : _scan, icon: const Icon(Icons.refresh_rounded)),
+        IconButton(tooltip: tr.refresh, onPressed: _busy ? null : _scan, icon: const AppIcon(Icons.refresh_rounded)),
       ],
     ),
     body: ListView(
@@ -113,7 +114,7 @@ class _DownloadedToolsPageState extends State<DownloadedToolsPage> {
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: _busy || _failed || _files.isEmpty ? null : _delete,
-          icon: const Icon(Icons.delete_outline_rounded),
+          icon: const AppIcon(Icons.delete_outline_rounded),
           label: Text(tr.deleteAllExecutables),
         ),
       ],

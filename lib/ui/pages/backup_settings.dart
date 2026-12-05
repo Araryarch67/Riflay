@@ -12,6 +12,7 @@ import 'sound_settings.dart' show SettingTile, SettingsCard, settingsMuted;
 import '../widgets/menus.dart' show OptionPicker;
 import '../widgets/app_dialog.dart';
 import '../widgets/how_to_steps.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Library & downloads › Backup & restore: settings, playlists and history in one file.
 class BackupSettings extends StatefulWidget {
@@ -302,7 +303,7 @@ class _AutoSyncCardState extends State<_AutoSyncCard> {
               ),
             if (cfg.backend != SyncBackend.off) ...[
               SwitchListTile(
-                secondary: const Icon(Icons.bolt_rounded),
+                secondary: const AppIcon(Icons.bolt_rounded),
                 title: Text(tr.autoSyncOnLaunch),
                 value: cfg.autoOnLaunch,
                 onChanged: (v) => _sync.saveConfig(cfg.copyWith(autoOnLaunch: v)),

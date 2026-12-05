@@ -3119,6 +3119,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get cornersSubtitle => 'ジャケット、カード、メニュー、ダイアログ、ミニプレイヤー';
 
   @override
+  String get iconTheme => 'アイコン';
+
+  @override
+  String get iconThemeSubtitle => 'アプリ内のすべてのアイコンの見た目';
+
+  @override
+  String get iconsOutlined => 'アウトライン';
+
+  @override
+  String get iconsSharp => 'シャープ';
+
+  @override
+  String get iconsFilled => '塗りつぶし';
+
+  @override
+  String get iconsSymbols => 'Material Symbols';
+
+  @override
   String get spacing => '余白';
 
   @override

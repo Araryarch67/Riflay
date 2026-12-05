@@ -20,6 +20,7 @@ import 'shell_scope.dart';
 import 'theme.dart';
 import 'widgets/app_dialog.dart';
 import 'widgets/glass_toast.dart';
+import 'widgets/app_icon.dart';
 
 /// Marks the songs below as rows of a playlist the user can edit (an
 /// Riflay playlist or their own YouTube Music one), so each song's menu
@@ -151,12 +152,12 @@ class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
               segments: const [
                 ButtonSegment(
                   value: PlaylistHome.riflay,
-                  icon: Icon(Icons.offline_pin_outlined),
+                  icon: AppIcon(Icons.offline_pin_outlined),
                   label: Text('Riflay'),
                 ),
                 ButtonSegment(
                   value: PlaylistHome.youtubeMusic,
-                  icon: Icon(Icons.cloud_outlined),
+                  icon: AppIcon(Icons.cloud_outlined),
                   label: Text('YouTube Music'),
                 ),
               ],
@@ -315,7 +316,7 @@ Future<void> addToPlaylist(BuildContext context, List<Track> tracks) async {
                     padding: const EdgeInsets.all(8),
                     child: SearchBar(
                       hintText: tr.searchPlaylists,
-                      leading: const Icon(Icons.search_rounded),
+                      leading: const AppIcon(Icons.search_rounded),
                       onChanged: (value) => update(() => query = value.trim().toLowerCase()),
                     ),
                   ),
@@ -325,7 +326,7 @@ Future<void> addToPlaylist(BuildContext context, List<Track> tracks) async {
                     itemBuilder: (context, index) {
                       if (index == 0) {
                         return ListTile(
-                          leading: const Icon(Icons.add_rounded),
+                          leading: const AppIcon(Icons.add_rounded),
                           title: Text(tr.newPlaylist),
                           onTap: () => Navigator.pop(dialog, #create),
                         );
@@ -334,7 +335,7 @@ Future<void> addToPlaylist(BuildContext context, List<Track> tracks) async {
                       final enabled = !p.remote || !noneThere;
                       return ListTile(
                         enabled: enabled,
-                        leading: Icon(p.remote ? Icons.cloud_outlined : Icons.queue_music_rounded),
+                        leading: AppIcon(p.remote ? Icons.cloud_outlined : Icons.queue_music_rounded),
                         title: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(p.detail, style: text.bodySmall),
                         onTap: enabled ? () => Navigator.pop(dialog, p.entry) : null,
@@ -613,7 +614,7 @@ class LikeButton extends StatelessWidget {
           icon: AnimatedSwitcher(
             duration: const Duration(milliseconds: 180),
             transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
-            child: Icon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, key: ValueKey(liked)),
+            child: AppIcon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded, key: ValueKey(liked)),
           ),
         );
       },
@@ -626,7 +627,7 @@ Widget heroRoundButton({required IconData icon, required String tooltip, require
     IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Icon(icon),
+      icon: AppIcon(icon),
       style: IconButton.styleFrom(
         backgroundColor: AppColors.textPrimary.withValues(alpha: 0.1),
         foregroundColor: AppColors.textPrimary,
@@ -713,7 +714,7 @@ class DownloadButton extends StatelessWidget {
             color: AppColors.accent,
             onPressed: null,
             disabledColor: AppColors.accent,
-            icon: const Icon(Icons.download_done_rounded),
+            icon: const AppIcon(Icons.download_done_rounded),
           );
         }
         if (job != null && job.isActive) {
@@ -734,7 +735,7 @@ class DownloadButton extends StatelessWidget {
                     color: AppColors.accent,
                     backgroundColor: AppColors.textPrimary.withValues(alpha: 0.24),
                   ),
-                  Icon(Icons.stop_rounded, size: size * 0.5, color: color),
+                  AppIcon(Icons.stop_rounded, size: size * 0.5, color: color),
                 ],
               ),
             ),
@@ -802,7 +803,7 @@ class DownloadButton extends StatelessWidget {
                   c.youtube.enqueueTracks([track], choice: choice);
                   messenger.showSnackBar(SnackBar(content: Text(tr.downloadingTitle(track.title))));
                 },
-                icon: Icon(failed ? Icons.error_outline_rounded : Icons.download_rounded),
+                icon: AppIcon(failed ? Icons.error_outline_rounded : Icons.download_rounded),
               ),
             ),
           ),

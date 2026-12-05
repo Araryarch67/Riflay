@@ -9,6 +9,7 @@ import '../../services/ytmusic_web.dart';
 import '../theme.dart';
 import 'frosted.dart';
 import '../../services/language.dart' show tr;
+import 'app_icon.dart';
 
 /// Opens a Material You modal bottom sheet showing [AboutMusicCard] (views, release date,
 /// credits/description, Like/Dislike actions, and live YouTube Music comments) — ideal for mobile.
@@ -320,7 +321,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                                   dimension: 14,
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
-                              : const Icon(Icons.send_rounded, size: 16),
+                              : const AppIcon(Icons.send_rounded, size: 16),
                         ),
                       ],
                     ),
@@ -351,7 +352,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                                   foregroundImage: c.avatarUrl != null && c.avatarUrl!.isNotEmpty
                                       ? NetworkImage(c.avatarUrl!)
                                       : null,
-                                  child: Icon(Icons.person_rounded, size: 14, color: cs.onSecondaryContainer),
+                                  child: AppIcon(Icons.person_rounded, size: 14, color: cs.onSecondaryContainer),
                                 ),
                                 const SizedBox(width: 9),
                                 Expanded(
@@ -392,7 +393,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                                         const SizedBox(height: 3),
                                         Row(
                                           children: [
-                                            Icon(Icons.thumb_up_outlined, size: 11, color: cs.onSurfaceVariant),
+                                            AppIcon(Icons.thumb_up_outlined, size: 11, color: cs.onSurfaceVariant),
                                             const SizedBox(width: 4),
                                             Text(
                                               c.likeCount!,
@@ -451,7 +452,7 @@ class _ActionPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: fg),
+              AppIcon(icon, size: 15, color: fg),
               const SizedBox(width: 5),
               Text(
                 label,

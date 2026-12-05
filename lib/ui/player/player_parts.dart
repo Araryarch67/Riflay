@@ -33,6 +33,7 @@ import 'player_glass.dart';
 import 'player_common.dart' show ArtistLinks;
 import '../widgets/frosted.dart';
 import '../widgets/live_preview.dart' show LivePreview;
+import '../widgets/app_icon.dart';
 
 // The parts the player is assembled from (Settings › Look & feel › Now Playing). The phone builds its Now
 // Playing from them; the desktop's expanded player, side panel and bar take the ones that fit a wide window.
@@ -155,7 +156,7 @@ class PartButton extends StatelessWidget {
             ? CircleBorder(side: glass ? BorderSide.none : side)
             : RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: glass ? BorderSide.none : side),
       ),
-      icon: Icon(icon),
+      icon: AppIcon(icon),
     );
     // A dark icon on the white fill: the picture's text shadow would ring it in black.
     // Fully round (the Corners setting allows it): a circle of glass, not a squircle.
@@ -205,7 +206,7 @@ class JoinedButtons extends StatelessWidget {
           child: SizedBox(
             width: segmentWidth,
             height: height,
-            child: Icon(s.icon, size: iconSize, color: s.onPressed == null ? color.withValues(alpha: 0.38) : color),
+            child: AppIcon(s.icon, size: iconSize, color: s.onPressed == null ? color.withValues(alpha: 0.38) : color),
           ),
         ),
       );
@@ -421,7 +422,7 @@ class PlayerTopBar extends StatelessWidget {
                   ? PlayerGlassSurface.colorsOf(context).textPrimary
                   : color ?? colors.textPrimary,
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+              icon: const AppIcon(Icons.keyboard_arrow_down_rounded, size: 30),
             ),
           )
         else
@@ -613,7 +614,7 @@ class PlayerControlsRow extends StatelessWidget {
                         iconSize: 44,
                         color: transportColors.textPrimary,
                         onPressed: t.hasQueue ? c.previous : null,
-                        icon: const Icon(Icons.fast_rewind_rounded),
+                        icon: const AppIcon(Icons.fast_rewind_rounded),
                       ),
                     ),
                     if (colors.light)
@@ -640,7 +641,7 @@ class PlayerControlsRow extends StatelessWidget {
                                 iconSize: 64,
                                 color: transportColors.textPrimary,
                                 onPressed: t.canPlay ? c.togglePlay : null,
-                                icon: Icon(t.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                                icon: AppIcon(t.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
                               ),
                       ),
                     transport(
@@ -650,7 +651,7 @@ class PlayerControlsRow extends StatelessWidget {
                         iconSize: 44,
                         color: transportColors.textPrimary,
                         onPressed: t.hasNext ? c.next : null,
-                        icon: const Icon(Icons.fast_forward_rounded),
+                        icon: const AppIcon(Icons.fast_forward_rounded),
                       ),
                     ),
                   ],
@@ -694,7 +695,7 @@ class PlayerControlsRow extends StatelessWidget {
                                   dimension: 22,
                                   child: CircularProgressIndicator(strokeWidth: 2.5, color: colors.onInverse),
                                 )
-                              : Icon(
+                              : AppIcon(
                                   t.playing ? Icons.pause_rounded : Icons.play_arrow_outlined,
                                   color: colors.onInverse,
                                   // Dark on the white pill: no picture shadow (a black halo there).
@@ -836,7 +837,7 @@ class DesktopControlsRow extends StatelessWidget {
                 iconSize: 26,
                 color: colors.textPrimary,
                 onPressed: t.hasQueue ? c.previous : null,
-                icon: const Icon(Icons.fast_rewind_rounded),
+                icon: const AppIcon(Icons.fast_rewind_rounded),
               ),
               if (colors.light)
                 PlayButton(
@@ -852,14 +853,14 @@ class DesktopControlsRow extends StatelessWidget {
                   iconSize: 32,
                   color: colors.textPrimary,
                   onPressed: t.canPlay ? c.togglePlay : null,
-                  icon: Icon(t.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                  icon: AppIcon(t.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
                 ),
               IconButton(
                 tooltip: next,
                 iconSize: 26,
                 color: colors.textPrimary,
                 onPressed: t.hasNext ? c.next : null,
-                icon: const Icon(Icons.fast_forward_rounded),
+                icon: const AppIcon(Icons.fast_forward_rounded),
               ),
               const SizedBox(width: 8),
               _repeatButton(c, t, size: 20),
@@ -897,7 +898,7 @@ class DesktopControlsRow extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
+                        AppIcon(
                           t.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                           color: colors.onInverse,
                           size: 20,
@@ -979,7 +980,7 @@ class PlayerBottomButtons extends StatelessWidget {
                 child: SizedBox(
                   width: width,
                   height: height,
-                  child: Icon(icon, size: 22, color: onTap == null ? ink.withValues(alpha: 0.38) : ink),
+                  child: AppIcon(icon, size: 22, color: onTap == null ? ink.withValues(alpha: 0.38) : ink),
                 ),
               ),
             ),
@@ -1350,13 +1351,13 @@ class _ClassicBottom extends StatelessWidget {
           tooltip: tr.lyrics,
           color: color,
           onPressed: shell.openLyrics,
-          icon: const Icon(Icons.lyrics_outlined),
+          icon: const AppIcon(Icons.lyrics_outlined),
         ),
         IconButton(
           tooltip: tr.queue,
           color: color,
           onPressed: shell.openQueue,
-          icon: const Icon(Icons.queue_music_rounded),
+          icon: const AppIcon(Icons.queue_music_rounded),
         ),
       ],
     );

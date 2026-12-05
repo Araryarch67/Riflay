@@ -5,6 +5,7 @@ import '../../services/language.dart';
 import '../../services/player_controller.dart';
 import '../theme.dart';
 import '../widgets/page_scaffold.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Library › Batch offline lyrics: downloads `.lrc` sidecar files for local tracks.
 class BatchLyricsPage extends StatefulWidget {
@@ -65,7 +66,7 @@ class _BatchLyricsPageState extends State<BatchLyricsPage> {
                           onPressed: _downloader.running || localTracks.isEmpty
                               ? null
                               : () => _downloader.run(localTracks, overwriteExisting: _overwrite),
-                          icon: const Icon(Icons.lyrics_outlined, size: 18),
+                          icon: const AppIcon(Icons.lyrics_outlined, size: 18),
                           label: Text(tr.batchLyricsStart(localTracks.length)),
                         ),
                         if (_downloader.running) ...[

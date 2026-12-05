@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../ytmusic_edit.dart' show addToPlaylist;
 import '../widgets/marquee_text.dart';
 import '../widgets/track_row.dart';
+import '../widgets/app_icon.dart';
 
 /// A node in the virtual file-explorer tree built from local library tracks and watched folders.
 class ExplorerFolderNode {
@@ -285,7 +286,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(20)),
-                    child: Icon(Icons.folder_open_rounded, size: 32, color: cs.onPrimaryContainer),
+                    child: AppIcon(Icons.folder_open_rounded, size: 32, color: cs.onPrimaryContainer),
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -314,18 +315,18 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                                   dimension: 16,
                                   child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary),
                                 )
-                              : const Icon(Icons.radar_rounded, size: 18),
+                              : const AppIcon(Icons.radar_rounded, size: 18),
                           label: Text(scanning ? 'Scanning...' : 'Auto scan'),
                         ),
                         if (shell.addFolder != null)
                           FilledButton.tonalIcon(
                             onPressed: shell.addFolder,
-                            icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                            icon: const AppIcon(Icons.create_new_folder_outlined, size: 18),
                             label: Text(tr.addFolder),
                           ),
                         OutlinedButton.icon(
                           onPressed: shell.addFiles,
-                          icon: const Icon(Icons.audio_file_outlined, size: 18),
+                          icon: const AppIcon(Icons.audio_file_outlined, size: 18),
                           label: Text(tr.addSongs),
                         ),
                       ],
@@ -431,7 +432,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                             ),
                             tooltip: tr.folderUp,
                             onPressed: () => setState(() => _currentPath = currentNode?.parentPath),
-                            icon: const Icon(Icons.arrow_upward_rounded, size: 17),
+                            icon: const AppIcon(Icons.arrow_upward_rounded, size: 17),
                           ),
                           const SizedBox(width: 6),
                         ],
@@ -465,7 +466,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                                     for (final (idx, node) in crumbs.indexed) ...[
                                       Padding(
                                         padding: const EdgeInsets.symmetric(horizontal: 2),
-                                        child: Icon(
+                                        child: AppIcon(
                                           Icons.chevron_right_rounded,
                                           size: 16,
                                           color: cs.onSurfaceVariant.withValues(alpha: 0.65),
@@ -515,7 +516,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                                       dimension: 16,
                                       child: CircularProgressIndicator(strokeWidth: 2),
                                     )
-                                  : const Icon(Icons.radar_rounded, size: 18),
+                                  : const AppIcon(Icons.radar_rounded, size: 18),
                             ),
                           ),
                           if (shell.addFolder != null)
@@ -523,13 +524,13 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                               visualDensity: VisualDensity.compact,
                               tooltip: tr.addFolder,
                               onPressed: shell.addFolder,
-                              icon: const Icon(Icons.create_new_folder_outlined, size: 18),
+                              icon: const AppIcon(Icons.create_new_folder_outlined, size: 18),
                             ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             tooltip: tr.addSongs,
                             onPressed: shell.addFiles,
-                            icon: const Icon(Icons.audio_file_outlined, size: 18),
+                            icon: const AppIcon(Icons.audio_file_outlined, size: 18),
                           ),
                         ],
                         if (playableTracks.isNotEmpty) ...[
@@ -542,7 +543,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                             onPressed: () => shell.playAndOpen(
                               () => c.playList(playableTracks, 0, from: currentNode?.name ?? tr.local),
                             ),
-                            icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                            icon: const AppIcon(Icons.play_arrow_rounded, size: 18),
                             label: Text(tr.play),
                           ),
                           const SizedBox(width: 2),
@@ -560,7 +561,7 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                                 ),
                               );
                             },
-                            icon: const Icon(Icons.shuffle_rounded, size: 18),
+                            icon: const AppIcon(Icons.shuffle_rounded, size: 18),
                           ),
                         ],
                         IconButton(
@@ -568,8 +569,8 @@ class _LocalFileExplorerSliverState extends State<LocalFileExplorerSliver> {
                           tooltip: _flatAllFiles ? 'Folder explorer' : tr.allSongs,
                           isSelected: _flatAllFiles,
                           onPressed: () => setState(() => _flatAllFiles = !_flatAllFiles),
-                          icon: const Icon(Icons.folder_outlined, size: 18),
-                          selectedIcon: const Icon(Icons.music_note_rounded, size: 18),
+                          icon: const AppIcon(Icons.folder_outlined, size: 18),
+                          selectedIcon: const AppIcon(Icons.music_note_rounded, size: 18),
                         ),
                       ],
                     ),
@@ -656,7 +657,7 @@ class _BreadcrumbChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[Icon(icon, size: 15, color: fg), const SizedBox(width: 5)],
+              if (icon != null) ...[AppIcon(icon, size: 15, color: fg), const SizedBox(width: 5)],
               Text(
                 label,
                 style: Theme.of(context).textTheme.labelMedium
@@ -714,7 +715,7 @@ class _ExplorerFolderTile extends StatelessWidget {
                     color: cs.primaryContainer.withValues(alpha: 0.75),
                     borderRadius: LayoutPrefs.corner(12),
                   ),
-                  child: Icon(
+                  child: AppIcon(
                     node.subfolders.isNotEmpty ? Icons.folder_copy_rounded : Icons.folder_rounded,
                     color: cs.onPrimaryContainer,
                     size: 24,
@@ -743,7 +744,7 @@ class _ExplorerFolderTile extends StatelessWidget {
                 if (node.totalTrackCount > 0)
                   PopupMenuButton<VoidCallback>(
                     tooltip: tr.moreOptions,
-                    icon: Icon(Icons.more_vert_rounded, size: 18, color: cs.onSurfaceVariant),
+                    icon: AppIcon(Icons.more_vert_rounded, size: 18, color: cs.onSurfaceVariant),
                     onSelected: (fn) => fn(),
                     itemBuilder: (context) {
                       final c = PlayerScope.read(context);
@@ -753,7 +754,7 @@ class _ExplorerFolderTile extends StatelessWidget {
                           child: ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.play_arrow_rounded),
+                            leading: const AppIcon(Icons.play_arrow_rounded),
                             title: Text(tr.play),
                           ),
                         ),
@@ -762,7 +763,7 @@ class _ExplorerFolderTile extends StatelessWidget {
                           child: ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.shuffle_rounded),
+                            leading: const AppIcon(Icons.shuffle_rounded),
                             title: Text(tr.shufflePlay),
                           ),
                         ),
@@ -771,7 +772,7 @@ class _ExplorerFolderTile extends StatelessWidget {
                           child: ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.queue_play_next_rounded),
+                            leading: const AppIcon(Icons.queue_play_next_rounded),
                             title: Text(tr.playNext),
                           ),
                         ),
@@ -780,14 +781,14 @@ class _ExplorerFolderTile extends StatelessWidget {
                           child: ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.playlist_add_rounded),
+                            leading: const AppIcon(Icons.playlist_add_rounded),
                             title: Text(tr.addToPlaylist),
                           ),
                         ),
                       ];
                     },
                   ),
-                Icon(Icons.chevron_right_rounded, size: 20, color: cs.onSurfaceVariant),
+                AppIcon(Icons.chevron_right_rounded, size: 20, color: cs.onSurfaceVariant),
               ],
             ),
           ),

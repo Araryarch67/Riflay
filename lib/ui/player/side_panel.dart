@@ -25,6 +25,7 @@ import '../widgets/track_row.dart';
 import '../widgets/video_mode.dart';
 import 'player_common.dart';
 import 'video_full_view.dart';
+import '../widgets/app_icon.dart';
 
 /// Right-hand panel on large screens: big cover, title, and what's next.
 class NowPlayingSidePanel extends StatelessWidget {
@@ -67,7 +68,7 @@ class NowPlayingSidePanel extends StatelessWidget {
                           radius: 36,
                           backgroundColor: cs.primaryContainer,
                           foregroundColor: cs.onPrimaryContainer,
-                          child: const Icon(Icons.quiz_rounded, size: 36),
+                          child: const AppIcon(Icons.quiz_rounded, size: 36),
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -435,7 +436,7 @@ class _HeroPanel extends StatelessWidget {
                   tooltip: tr.watchVideo,
                   color: AppColors.textPrimary,
                   onPressed: () => openVideoFullView(context),
-                  icon: const Icon(Icons.fullscreen_rounded),
+                  icon: const AppIcon(Icons.fullscreen_rounded),
                 )
               : const SizedBox.shrink(),
         ),

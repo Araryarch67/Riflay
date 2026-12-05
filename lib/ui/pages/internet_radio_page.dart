@@ -7,6 +7,7 @@ import '../../services/language.dart';
 import '../../services/player_controller.dart';
 import '../theme.dart';
 import '../widgets/page_scaffold.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Accounts & services › Music sources › Internet Radio (Lossless FLAC & global stations).
 class InternetRadioPage extends StatefulWidget {
@@ -90,7 +91,7 @@ class _InternetRadioPageState extends State<InternetRadioPage> {
                         child: TextField(
                           controller: _searchCtrl,
                           decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search_rounded),
+                            prefixIcon: const AppIcon(Icons.search_rounded),
                             hintText: tr.internetRadioSearchHint,
                             filled: true,
                             fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
@@ -127,11 +128,11 @@ class _InternetRadioPageState extends State<InternetRadioPage> {
                       ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.radio_rounded),
+                        leading: const AppIcon(Icons.radio_rounded),
                         title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(s.qualityLabel, style: muted),
                         trailing: IconButton(
-                          icon: Icon(Icons.favorite_rounded, color: cs.primary, size: 20),
+                          icon: AppIcon(Icons.favorite_rounded, color: cs.primary, size: 20),
                           onPressed: () => _radio.toggleFavorite(s),
                         ),
                         onTap: () => _play(s),
@@ -144,7 +145,7 @@ class _InternetRadioPageState extends State<InternetRadioPage> {
                       ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(s.isLossless ? Icons.hd_outlined : Icons.radio_outlined),
+                        leading: AppIcon(s.isLossless ? Icons.hd_outlined : Icons.radio_outlined),
                         title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(
                           [if (s.country.isNotEmpty) s.country, s.qualityLabel].join(' · '),
@@ -153,7 +154,7 @@ class _InternetRadioPageState extends State<InternetRadioPage> {
                           style: muted,
                         ),
                         trailing: IconButton(
-                          icon: Icon(
+                          icon: AppIcon(
                             _radio.isFavorite(s.id) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                             color: _radio.isFavorite(s.id) ? cs.primary : null,
                             size: 20,

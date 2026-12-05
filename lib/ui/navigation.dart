@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/track.dart';
 import 'theme.dart';
 import '../services/language.dart';
+import 'widgets/app_icon.dart';
 
 /// Identifies a screen, so the sidebar can highlight where you are.
 abstract final class Locations {
@@ -165,7 +166,7 @@ class _Arrow extends StatelessWidget {
       fixedSize: const Size(36, 36),
       padding: EdgeInsets.zero,
     ),
-    icon: Icon(icon, size: 28),
+    icon: AppIcon(icon, size: 28),
   );
 }
 

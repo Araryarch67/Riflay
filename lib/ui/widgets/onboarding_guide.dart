@@ -12,6 +12,7 @@ import '../pages/settings_page.dart';
 import '../shell_scope.dart';
 import 'app_logo.dart';
 import '../../services/language.dart' show tr;
+import 'app_icon.dart';
 
 /// Interactive first-launch welcome & basic customization guide.
 ///
@@ -240,7 +241,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
                   (ThemeBrightness.system, tr.modeSystem, Icons.brightness_auto_rounded),
                 ])
                   ChoiceChip(
-                    avatar: Icon(mode.$3, size: 16),
+                    avatar: AppIcon(mode.$3, size: 16),
                     label: Text(mode.$2),
                     selected: app.brightness == mode.$1,
                     onSelected: (_) => app.setBrightness(mode.$1),
@@ -271,7 +272,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
               ),
               child: SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                secondary: const Icon(Icons.blur_on_rounded),
+                secondary: const AppIcon(Icons.blur_on_rounded),
                 title: Text(tr.onboardingGlass),
                 subtitle: Text(tr.onboardingGlassHint, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 value: app.glass,
@@ -290,7 +291,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
                     children: [
                       Text(tr.onboardingToGestures),
                       SizedBox(width: 6),
-                      Icon(Icons.arrow_forward_rounded, size: 18),
+                      AppIcon(Icons.arrow_forward_rounded, size: 18),
                     ],
                   ),
                 ),
@@ -340,7 +341,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
                     color: _triedHold ? cs.primary : cs.onSurface.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
+                  child: AppIcon(
                     _triedHold ? Icons.check_rounded : Icons.touch_app_rounded,
                     color: _triedHold ? cs.onPrimary : cs.onSurface,
                     size: 20,
@@ -387,7 +388,7 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
                 children: [
                   Text(tr.onboardingStart),
                   const SizedBox(width: 6),
-                  const Icon(Icons.check_rounded, size: 18),
+                  const AppIcon(Icons.check_rounded, size: 18),
                 ],
               ),
             ),
@@ -476,7 +477,7 @@ class _ChoiceCard extends StatelessWidget {
                   color: primary ? cs.primary : cs.onSurface.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, size: 20, color: primary ? cs.onPrimary : cs.onSurface),
+                child: AppIcon(icon, size: 20, color: primary ? cs.onPrimary : cs.onSurface),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -489,7 +490,7 @@ class _ChoiceCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant, size: 20),
+              AppIcon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant, size: 20),
             ],
           ),
         ),
@@ -526,7 +527,7 @@ class _TipRow extends StatelessWidget {
               color: cs.onSurface.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 18, color: cs.onSurface.withValues(alpha: 0.88)),
+            child: AppIcon(icon, size: 18, color: cs.onSurface.withValues(alpha: 0.88)),
           ),
           const SizedBox(width: 12),
           Expanded(

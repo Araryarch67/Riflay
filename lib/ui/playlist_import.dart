@@ -18,6 +18,7 @@ import 'widgets/skeleton.dart';
 import '../services/language.dart';
 import 'widgets/app_dialog.dart';
 import 'widgets/how_to_steps.dart';
+import 'widgets/app_icon.dart';
 
 Future<({List<Track> tracks, int total})> readLocalM3u(String file) async {
   final data = await _inspectM3u(file, {});
@@ -553,7 +554,7 @@ class _PlaylistImportDialogState extends State<PlaylistImportDialog> {
                   segments: [
                     ButtonSegment<bool>(
                       value: false,
-                      icon: const Icon(Icons.link_rounded, size: 17),
+                      icon: const AppIcon(Icons.link_rounded, size: 17),
                       label: Text(
                         tr.importPlaylistUrlTab,
                         maxLines: 1,
@@ -563,7 +564,7 @@ class _PlaylistImportDialogState extends State<PlaylistImportDialog> {
                     ),
                     ButtonSegment<bool>(
                       value: true,
-                      icon: const Icon(Icons.file_open_outlined, size: 17),
+                      icon: const AppIcon(Icons.file_open_outlined, size: 17),
                       label: Text(
                         tr.importPlaylistFileTab,
                         maxLines: 1,
@@ -588,7 +589,7 @@ class _PlaylistImportDialogState extends State<PlaylistImportDialog> {
                 width: double.infinity,
                 child: FilledButton.tonalIcon(
                   onPressed: importFile,
-                  icon: const Icon(Icons.file_open_outlined),
+                  icon: const AppIcon(Icons.file_open_outlined),
                   label: Text(tr.importPlaylistFile),
                 ),
               ),
@@ -644,7 +645,7 @@ class _PlaylistImportDialogState extends State<PlaylistImportDialog> {
                 subtitle: Text(target?.name ?? tr.newPlaylist),
                 trailing: target == null
                     ? null
-                    : IconButton(onPressed: () => setState(() => target = null), icon: const Icon(Icons.close)),
+                    : IconButton(onPressed: () => setState(() => target = null), icon: const AppIcon(Icons.close)),
                 onTap: () async {
                   final selected = await pickListItem(
                     context,

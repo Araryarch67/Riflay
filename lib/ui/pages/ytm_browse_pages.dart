@@ -11,6 +11,7 @@ import '../widgets/page_scaffold.dart';
 import 'youtube_music_page.dart';
 import '../widgets/skeleton.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// "Moods & genres" and "New releases", at the top of YouTube Music's shelves.
 class YtmBrowseLinks extends StatelessWidget {
@@ -28,12 +29,12 @@ class YtmBrowseLinks extends StatelessWidget {
         children: [
           OutlinedButton.icon(
             onPressed: () => shell.open(const YtmMoodsPage(), location: 'ytm:moods'),
-            icon: const Icon(Icons.mood_rounded),
+            icon: const AppIcon(Icons.mood_rounded),
             label: Text(tr.moodsAndGenres),
           ),
           OutlinedButton.icon(
             onPressed: () => shell.open(const YtmNewReleasesPage(), location: 'ytm:new-releases'),
-            icon: const Icon(Icons.new_releases_outlined),
+            icon: const AppIcon(Icons.new_releases_outlined),
             label: Text(tr.newReleases),
           ),
         ],

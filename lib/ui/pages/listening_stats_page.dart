@@ -12,6 +12,7 @@ import '../widgets/page_scaffold.dart';
 import '../widgets/track_row.dart';
 import 'wrap_page.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// "Your listening": what was played most this month, this year or ever, worked out from the history kept on this
 /// device.
@@ -331,7 +332,7 @@ class _Glyph extends StatelessWidget {
     dimension: 48,
     child: DecoratedBox(
       decoration: BoxDecoration(color: AppColors.hover, borderRadius: BorderRadius.circular(4)),
-      child: Icon(icon, color: AppColors.textPrimary),
+      child: AppIcon(icon, color: AppColors.textPrimary),
     ),
   );
 }
@@ -575,7 +576,7 @@ class _ListeningHeatmapState extends State<_ListeningHeatmap> {
           children: [
             Row(
               children: [
-                Icon(Icons.calendar_month_rounded, size: 20, color: cs.primary),
+                AppIcon(Icons.calendar_month_rounded, size: 20, color: cs.primary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text('Music Calendar', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
@@ -694,7 +695,7 @@ class _ListeningHeatmapState extends State<_ListeningHeatmap> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const AppIcon(Icons.close_rounded, size: 18),
                     onPressed: () => setState(() => _selectedDay = null),
                   ),
                 ],

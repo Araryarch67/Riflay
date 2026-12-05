@@ -10,6 +10,7 @@ import '../../services/language.dart';
 import '../../services/player_controller.dart';
 import '../player/now_playing_page.dart' show BlurredCover;
 import '../widgets/controls.dart';
+import '../widgets/app_icon.dart';
 
 /// Opens the automotive-grade, distraction-free Car Mode cockpit.
 Future<void> openCarMode(BuildContext context) {
@@ -192,7 +193,7 @@ class _CarModePageState extends State<CarModePage> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   if (_gestureIcon != null) ...[
-                                    Icon(_gestureIcon, color: glowAccent, size: 28),
+                                    AppIcon(_gestureIcon, color: glowAccent, size: 28),
                                     const SizedBox(width: 10),
                                   ],
                                   Text(
@@ -233,7 +234,7 @@ class _CarModePageState extends State<CarModePage> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.directions_car_rounded, color: accent, size: 18),
+              AppIcon(Icons.directions_car_rounded, color: accent, size: 18),
               const SizedBox(width: 8),
               Text(
                 _clockText,
@@ -261,7 +262,7 @@ class _CarModePageState extends State<CarModePage> {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             shape: const StadiumBorder(),
           ),
-          icon: const Icon(Icons.close_rounded, size: 20),
+          icon: const AppIcon(Icons.close_rounded, size: 20),
           label: Text(
             tr.carModeExit,
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
@@ -275,7 +276,7 @@ class _CarModePageState extends State<CarModePage> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.music_off_rounded, size: 56, color: Colors.white.withValues(alpha: 0.35)),
+        AppIcon(Icons.music_off_rounded, size: 56, color: Colors.white.withValues(alpha: 0.35)),
         const SizedBox(height: 14),
         Text(
           tr.nothingPlaying,
@@ -536,7 +537,7 @@ class _CarModePageState extends State<CarModePage> {
                 },
                 child: SizedBox(
                   height: height,
-                  child: Icon(
+                  child: AppIcon(
                     item.icon,
                     size: 25,
                     color: item.active ? Colors.white : Colors.white.withValues(alpha: 0.85),
@@ -588,7 +589,7 @@ class _CarModePageState extends State<CarModePage> {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.skip_next_rounded, color: Colors.white70, size: 22),
+              const AppIcon(Icons.skip_next_rounded, color: Colors.white70, size: 22),
             ],
           ),
         ),
@@ -624,7 +625,7 @@ class _CarActionButton extends StatelessWidget {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onPressed,
-        child: Icon(icon, size: iconSize, color: onPressed == null ? Colors.white30 : foreground),
+        child: AppIcon(icon, size: iconSize, color: onPressed == null ? Colors.white30 : foreground),
       ),
     ),
   );

@@ -7,6 +7,7 @@ import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/track_row.dart';
 import '../ytmusic_edit.dart' show createPlaylist;
+import '../widgets/app_icon.dart';
 
 /// Entry card inside Listen Together to open Taste Match & Blend Playlist.
 class TasteMatchEntry extends StatelessWidget {
@@ -36,7 +37,7 @@ class TasteMatchEntry extends StatelessWidget {
                 radius: 22,
                 backgroundColor: cs.secondaryContainer,
                 foregroundColor: cs.onSecondaryContainer,
-                child: const Icon(Icons.join_inner_rounded),
+                child: const AppIcon(Icons.join_inner_rounded),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -54,7 +55,7 @@ class TasteMatchEntry extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+              AppIcon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
             ],
           ),
         ),
@@ -107,7 +108,7 @@ class TasteMatchPage extends StatelessWidget {
                                   radius: 22,
                                   backgroundColor: cs.onPrimaryContainer.withValues(alpha: 0.12),
                                   foregroundColor: cs.onPrimaryContainer,
-                                  child: const Icon(Icons.join_inner_rounded),
+                                  child: const AppIcon(Icons.join_inner_rounded),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -146,7 +147,7 @@ class TasteMatchPage extends StatelessWidget {
                                       foregroundColor: cs.primaryContainer,
                                     ),
                                     onPressed: () => c.playList(summary.blendTracks, 0, from: 'Room Blend'),
-                                    icon: const Icon(Icons.play_arrow_rounded),
+                                    icon: const AppIcon(Icons.play_arrow_rounded),
                                     label: Text('Play Blend (${summary.blendTracks.length})'),
                                   ),
                                   OutlinedButton.icon(
@@ -155,7 +156,7 @@ class TasteMatchPage extends StatelessWidget {
                                       side: BorderSide(color: cs.onPrimaryContainer.withValues(alpha: 0.4)),
                                     ),
                                     onPressed: () => createPlaylist(context, tracks: summary.blendTracks),
-                                    icon: const Icon(Icons.playlist_add_rounded),
+                                    icon: const AppIcon(Icons.playlist_add_rounded),
                                     label: const Text('Save Blend Playlist'),
                                   ),
                                 ],
@@ -178,7 +179,7 @@ class TasteMatchPage extends StatelessWidget {
                         children: [
                           for (final artist in summary.sharedArtists.take(16))
                             Chip(
-                              avatar: const Icon(Icons.person_rounded, size: 16),
+                              avatar: const AppIcon(Icons.person_rounded, size: 16),
                               label: Text(artist),
                               side: BorderSide.none,
                               backgroundColor: cs.secondaryContainer,

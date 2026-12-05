@@ -8,6 +8,7 @@ import '../../services/language.dart';
 import '../../services/manual_audio.dart';
 import '../../services/player_controller.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 Future<void> showAudioSourcePicker(BuildContext context, Track track) {
   final controller = PlayerScope.read(context);
@@ -62,9 +63,9 @@ class _AudioSourcePickerState extends State<_AudioSourcePicker> {
     final choices = local;
     final text = Theme.of(context).textTheme;
     Widget mode(String label, IconData icon, bool checked, VoidCallback action) => ListTile(
-      leading: Icon(icon),
+      leading: AppIcon(icon),
       title: Text(label),
-      trailing: checked ? const Icon(Icons.check_rounded) : null,
+      trailing: checked ? const AppIcon(Icons.check_rounded) : null,
       enabled: !_saving,
       onTap: action,
     );
@@ -92,7 +93,7 @@ class _AudioSourcePickerState extends State<_AudioSourcePicker> {
                 child: TextField(
                   enabled: !_saving,
                   decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    prefixIcon: const AppIcon(Icons.search_rounded),
                     hintText: tr.audioSourceSearch,
                   ),
                   onChanged: (value) => setState(() => _query = value),
@@ -106,7 +107,7 @@ class _AudioSourcePickerState extends State<_AudioSourcePicker> {
                         itemBuilder: (context, index) {
                           final track = choices[index];
                           return ListTile(
-                            leading: const Icon(Icons.library_music_outlined),
+                            leading: const AppIcon(Icons.library_music_outlined),
                             title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                             subtitle: Text(
                               [
@@ -117,7 +118,7 @@ class _AudioSourcePickerState extends State<_AudioSourcePicker> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            trailing: selected?.track?.id == track.id ? const Icon(Icons.check_rounded) : null,
+                            trailing: selected?.track?.id == track.id ? const AppIcon(Icons.check_rounded) : null,
                             enabled: !_saving,
                             onTap: () => _select(ManualAudioChoice.track(track)),
                           );

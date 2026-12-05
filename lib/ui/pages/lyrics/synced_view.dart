@@ -513,7 +513,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                             ),
                             onPressed: _resume,
-                            icon: const Icon(Icons.my_location_rounded, size: 18),
+                            icon: const AppIcon(Icons.my_location_rounded, size: 18),
                             label: Text(tr.backToCurrentLine),
                           ),
                         ),
@@ -1199,7 +1199,7 @@ class _ChordsControlBanner extends StatelessWidget {
                 onTap: shift > -6 ? () => Chords.transpose.value = shift - 1 : null,
                 child: Padding(
                   padding: const EdgeInsets.all(4),
-                  child: Icon(
+                  child: AppIcon(
                     Icons.remove_rounded,
                     size: 15,
                     color: shift > -6 ? AppColors.textPrimary : AppColors.textMuted,
@@ -1219,7 +1219,7 @@ class _ChordsControlBanner extends StatelessWidget {
                 onTap: shift < 6 ? () => Chords.transpose.value = shift + 1 : null,
                 child: Padding(
                   padding: const EdgeInsets.all(4),
-                  child: Icon(
+                  child: AppIcon(
                     Icons.add_rounded,
                     size: 15,
                     color: shift < 6 ? AppColors.textPrimary : AppColors.textMuted,

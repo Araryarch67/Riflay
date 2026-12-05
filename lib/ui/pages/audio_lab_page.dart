@@ -18,6 +18,7 @@ import '../theme.dart';
 import '../widgets/frosted.dart';
 import '../widgets/menus.dart';
 import 'sound_settings.dart' show SettingsCard, SettingsSection, settingsMuted;
+import '../widgets/app_icon.dart';
 
 /// Opens the audio lab over whatever is showing (Settings or the expanded player's side panel).
 Future<void> openAudioLab(BuildContext context) {
@@ -299,7 +300,7 @@ class _AudioLabPageState extends State<AudioLabPage> {
             await Clipboard.setData(ClipboardData(text: AudioLab.parametricText(bands)));
             if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.labCopied)));
           },
-          icon: const Icon(Icons.content_copy_rounded, size: 18),
+          icon: const AppIcon(Icons.content_copy_rounded, size: 18),
           label: Text(tr.copy),
         ),
       ),
@@ -367,13 +368,13 @@ class _AudioLabPageState extends State<AudioLabPage> {
       title: tr.eqBands,
       trailing: TextButton.icon(
         onPressed: locked ? null : () => audio.applyPreset('Flat'),
-        icon: const Icon(Icons.restart_alt_rounded, size: 18),
+        icon: const AppIcon(Icons.restart_alt_rounded, size: 18),
         label: Text(tr.reset),
       ),
       child: SettingsCard(
         children: [
           SwitchListTile(
-            secondary: const Icon(Icons.equalizer_rounded),
+            secondary: const AppIcon(Icons.equalizer_rounded),
             title: Text(tr.equalizer),
             value: audio.eqEnabled,
             onChanged: locked ? null : (v) => audio.setEqEnabled(v),
@@ -428,7 +429,7 @@ class _AudioLabPageState extends State<AudioLabPage> {
                   width: double.infinity,
                   child: FilledButton.icon(
                     onPressed: hp == null || tg == null || _busy || locked ? null : _fitToTarget,
-                    icon: const Icon(Icons.auto_fix_high_rounded),
+                    icon: const AppIcon(Icons.auto_fix_high_rounded),
                     label: Text(tr.labFitTarget),
                   ),
                 ),
@@ -485,7 +486,7 @@ class _AudioLabPageState extends State<AudioLabPage> {
                       hintText: 'name.squig.link',
                       filled: true,
                       isDense: true,
-                      prefixIcon: const Icon(Icons.public_rounded),
+                      prefixIcon: const AppIcon(Icons.public_rounded),
                     ),
                     keyboardType: TextInputType.url,
                     onChanged: (_) => setState(() {}),
@@ -496,12 +497,12 @@ class _AudioLabPageState extends State<AudioLabPage> {
             ),
           ),
           ListTile(
-            leading: Icon(_source == _Source.file ? Icons.upload_file_rounded : Icons.search_rounded),
+            leading: AppIcon(_source == _Source.file ? Icons.upload_file_rounded : Icons.search_rounded),
             title: Text(_name ?? (_source == _Source.file ? tr.labChooseFile : tr.labPick)),
             subtitle: _from == null ? null : Text(_from!, style: muted),
             trailing: _busy
                 ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.chevron_right_rounded),
+                : const AppIcon(Icons.chevron_right_rounded),
             onTap: _busy ? null : () => unawaited(_source == _Source.file ? _pickFile() : _pickHeadphone()),
           ),
         ],
@@ -517,7 +518,7 @@ class _AudioLabPageState extends State<AudioLabPage> {
                 _bass = 0;
                 _tilt = 0;
               }),
-        icon: const Icon(Icons.restart_alt_rounded, size: 18),
+        icon: const AppIcon(Icons.restart_alt_rounded, size: 18),
         label: Text(tr.reset),
       ),
       child: SettingsCard(
@@ -538,9 +539,9 @@ class _AudioLabPageState extends State<AudioLabPage> {
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.compare_arrows_rounded),
+            leading: const AppIcon(Icons.compare_arrows_rounded),
             title: Text(tr.labTargetHeadphone),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: const AppIcon(Icons.chevron_right_rounded),
             enabled: !_busy && _source != _Source.file,
             onTap: () => unawaited(_pickTargetHeadphone()),
           ),
@@ -1077,7 +1078,7 @@ class _PickSheetState extends State<_PickSheet> {
                 controller: _query,
                 autofocus: true,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search_rounded),
+                  prefixIcon: const AppIcon(Icons.search_rounded),
                   hintText: tr.autoEqSearch,
                   helperText: tr.autoEqModels(widget.items.length),
                   isDense: true,

@@ -11,6 +11,7 @@ import '../widgets/auto_eq_picker.dart';
 import '../widgets/menus.dart';
 import 'sound_settings.dart' show SettingTile, SettingsCard, SettingsSection, settingsMuted;
 import 'audio_lab_page.dart';
+import '../widgets/app_icon.dart';
 
 /// Ten-band equalizer with presets. Each band's frequency and width can be
 /// changed too (tap its label), which makes it a parametric EQ.
@@ -61,7 +62,7 @@ class EqualizerPanel extends StatelessWidget {
             child: SettingsCard(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.equalizer_rounded),
+                  secondary: const AppIcon(Icons.equalizer_rounded),
                   title: Text(tr.equalizer),
                   subtitle: Text(audio.bitPerfect ? tr.eqBitPerfectNote : tr.eqHint, style: muted),
                   value: audio.eqEnabled,
@@ -86,7 +87,7 @@ class EqualizerPanel extends StatelessWidget {
                 // A/B: the EQ against the song as it is, at matched loudness.
                 if (on)
                   ListTile(
-                    leading: const Icon(Icons.compare_arrows_rounded),
+                    leading: const AppIcon(Icons.compare_arrows_rounded),
                     title: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: SegmentedButton<bool>(
@@ -113,7 +114,7 @@ class EqualizerPanel extends StatelessWidget {
             title: tr.eqBands,
             trailing: TextButton.icon(
               onPressed: audio.bitPerfect ? null : () => audio.applyPreset('Flat'),
-              icon: const Icon(Icons.restart_alt_rounded, size: 18),
+              icon: const AppIcon(Icons.restart_alt_rounded, size: 18),
               label: Text(tr.reset),
             ),
             child: SettingsCard(
@@ -227,18 +228,18 @@ class EqualizerPanel extends StatelessWidget {
             child: SettingsCard(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.headphones_rounded),
+                  leading: const AppIcon(Icons.headphones_rounded),
                   title: Text(tr.autoEq),
                   subtitle: Text(audio.eqProfile ?? tr.autoEqPick, style: muted),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const AppIcon(Icons.chevron_right_rounded),
                   enabled: !audio.bitPerfect,
                   onTap: () => showAutoEqPicker(context),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.science_outlined),
+                  leading: const AppIcon(Icons.science_outlined),
                   title: Text(tr.audioLab),
                   subtitle: Text(tr.audioLabTile, style: muted),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const AppIcon(Icons.chevron_right_rounded),
                   enabled: !audio.bitPerfect,
                   onTap: () => openAudioLab(context),
                 ),

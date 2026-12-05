@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/language.dart';
+import 'app_icon.dart';
 
 /// "How it works", folded: a task's steps, numbered, for a task people would otherwise guess their way through
 /// (importing a playlist, adding a folder, a backup). Closed until asked, so it costs one line.
@@ -22,7 +23,7 @@ class HowToSteps extends StatelessWidget {
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          leading: Icon(Icons.help_outline_rounded, color: cs.onSurfaceVariant),
+          leading: AppIcon(Icons.help_outline_rounded, color: cs.onSurfaceVariant),
           title: Text(tr.howItWorks, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
           tilePadding: EdgeInsets.symmetric(horizontal: inset ? 16 : 12, vertical: 2),
           childrenPadding: EdgeInsets.fromLTRB(inset ? 16 : 12, 0, inset ? 16 : 12, 12),

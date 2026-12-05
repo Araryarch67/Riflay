@@ -11,6 +11,7 @@ import '../../platform/host.dart';
 import '../../services/listen_together/qr_code.dart';
 import '../../services/language.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_icon.dart';
 
 /// Displays a room code that another Riflay can scan to join.
 class ListenQrDialog extends StatelessWidget {
@@ -132,7 +133,7 @@ class _ListenQrScannerState extends State<ListenQrScanner> {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _readingImage ? null : _image,
-                  icon: const Icon(Icons.image_outlined),
+                  icon: const AppIcon(Icons.image_outlined),
                   label: Text(_readingImage ? tr.readingImage : tr.openQrImage),
                 ),
               ],

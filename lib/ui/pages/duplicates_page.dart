@@ -14,6 +14,7 @@ import '../widgets/page_scaffold.dart';
 import '../widgets/skeleton.dart';
 import '../../services/language.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_icon.dart';
 
 /// Songs that are in the library more than once, in different files, formats or sources: shows each copy,
 /// picks the best to keep, and removes the others when asked.
@@ -268,7 +269,7 @@ class _GroupCard extends StatelessWidget {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(top: 2, right: 12),
-                        child: Icon(
+                        child: AppIcon(
                           keepAll
                               ? Icons.check_circle_rounded
                               : item.track.id == keepId

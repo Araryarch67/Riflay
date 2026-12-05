@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show GestureBinding, PointerScrollEvent;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -139,6 +140,27 @@ class _SmoothScrollState extends State<SmoothScroll> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, _controller);
+}
+
+/// A row that scrolls sideways ([controller]'s) also follows a plain up/down mouse wheel, gliding like the lists.
+/// Once the row can go no further that way, the wheel scrolls the page around it again.
+class SidewaysWheel extends StatelessWidget {
+  const SidewaysWheel({super.key, required this.controller, required this.child});
+
+  final ScrollController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerSignal: (e) {
+      if (e is! PointerScrollEvent || e.scrollDelta.dx != 0 || e.scrollDelta.dy == 0 || !controller.hasClients) return;
+      final p = controller.position;
+      final dy = e.scrollDelta.dy;
+      if (dy > 0 ? p.pixels >= p.maxScrollExtent : p.pixels <= p.minScrollExtent) return;
+      GestureBinding.instance.pointerSignalResolver.register(e, (_) => p.pointerScroll(dy));
+    },
+    child: child,
+  );
 }
 
 /// Fades (and lifts slightly) its child in the first time it is built: for

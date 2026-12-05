@@ -331,7 +331,7 @@ void main() {
       ),
     );
     expect(find.text('Corners'), findsOneWidget);
-    expect(find.text('Rounded'), findsOneWidget);
+    expect(find.text('Rounded'), findsNWidgets(2), reason: 'corners and icons');
     await tester.runAsync(() => p.setCorners(CornerStyle.square));
     await tester.pump();
     expect(find.text('Square'), findsOneWidget);

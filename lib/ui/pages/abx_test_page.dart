@@ -15,6 +15,7 @@ import '../shell_scope.dart';
 import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../../services/language.dart' show tr;
+import '../widgets/app_icon.dart';
 
 enum _LossyTarget {
   mp3128('MP3 128 kbps', ['-c:a', 'libmp3lame', '-b:a', '128k'], 'mp3'),
@@ -345,7 +346,7 @@ class _AbxTestPageState extends State<AbxTestPage> {
                                     leading: Artwork(track: t, size: 38),
                                     title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                                     subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    trailing: picked ? const Icon(Icons.check_rounded) : null,
+                                    trailing: picked ? const AppIcon(Icons.check_rounded) : null,
                                     onTap: () => setState(() => _selected = t),
                                   );
                                 },
@@ -362,7 +363,7 @@ class _AbxTestPageState extends State<AbxTestPage> {
                                       height: 18,
                                       child: CircularProgressIndicator(strokeWidth: 2),
                                     )
-                                  : const Icon(Icons.hearing_rounded),
+                                  : const AppIcon(Icons.hearing_rounded),
                               label: Text(_preparing ? 'Preparing matched clips...' : 'Start Blind ABX Test'),
                             ),
                           ),
@@ -429,7 +430,7 @@ class _AbxTestPageState extends State<AbxTestPage> {
                           Center(
                             child: TextButton.icon(
                               onPressed: _activeChoice != null ? _stopPlayback : null,
-                              icon: const Icon(Icons.stop_rounded, size: 18),
+                              icon: const AppIcon(Icons.stop_rounded, size: 18),
                               label: Text(tr.pause),
                             ),
                           ),
@@ -507,7 +508,7 @@ class _AbxTestPageState extends State<AbxTestPage> {
                                   _clipB = null;
                                   _trial = 0;
                                 }),
-                                icon: const Icon(Icons.refresh_rounded),
+                                icon: const AppIcon(Icons.refresh_rounded),
                                 label: Text(tr.abxRunAnother),
                               ),
                             ],

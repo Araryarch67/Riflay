@@ -14,6 +14,7 @@ import '../../widgets/page_scaffold.dart';
 import '../../widgets/shelf.dart';
 import '../../widgets/track_row.dart';
 import 'search_parts.dart';
+import '../../widgets/app_icon.dart';
 
 /// Where Search looks online: YouTube Music (the default), SoundCloud or Monochrome. The library is always
 /// searched too.
@@ -165,7 +166,7 @@ class _SearchSourceButtonState extends State<SearchSourceButton> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               children: [
-                Icon(icon, size: 20, color: selected ? foreground : colors.onSurfaceVariant),
+                AppIcon(icon, size: 20, color: selected ? foreground : colors.onSurfaceVariant),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -176,7 +177,7 @@ class _SearchSourceButtonState extends State<SearchSourceButton> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                SizedBox(width: 18, child: selected ? Icon(Icons.check_rounded, size: 18, color: foreground) : null),
+                SizedBox(width: 18, child: selected ? AppIcon(Icons.check_rounded, size: 18, color: foreground) : null),
               ],
             ),
           ),
@@ -219,7 +220,7 @@ class _SearchSourceButtonState extends State<SearchSourceButton> {
             position: above ? PopupMenuPosition.over : PopupMenuPosition.under,
             // The menu's own height (48 a row, 6 above and below) and a gap: its foot just over the button.
             offset: above ? Offset(0, -(items * 48.0 + 12 + 8)) : Offset.zero,
-            icon: Icon(Icons.inventory_2_outlined, color: ink),
+            icon: AppIcon(Icons.inventory_2_outlined, color: ink),
             onSelected: (choice) async {
               final (service, pluginId) = choice;
               if (pluginId != null) {

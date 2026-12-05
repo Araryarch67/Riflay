@@ -14,6 +14,7 @@ import '../widgets/menus.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/track_row.dart';
 import '../ytmusic_edit.dart' show createPlaylist;
+import '../widgets/app_icon.dart';
 
 class QueuePage extends StatefulWidget {
   const QueuePage({super.key});
@@ -93,7 +94,7 @@ class _QueuePageState extends State<QueuePage> {
             onTap: action,
             child: Semantics(
               checked: checked,
-              child: MenuRow(leading: Icon(checked == true ? Icons.check_rounded : icon), title: Text(label)),
+              child: MenuRow(leading: AppIcon(checked == true ? Icons.check_rounded : icon), title: Text(label)),
             ),
           ),
       ];
@@ -112,7 +113,7 @@ class _QueuePageState extends State<QueuePage> {
           ? null
           : Tooltip(
               message: c.skipping(source) ? tr.skipOnce : tr.stopAfter,
-              child: Icon(icon, size: 18, color: AppColors.accent),
+              child: AppIcon(icon, size: 18, color: AppColors.accent),
             );
     }
 
@@ -146,7 +147,7 @@ class _QueuePageState extends State<QueuePage> {
         if (ExtraFeature.jumpToPlaying.enabled && current != null)
           IconButton(
             tooltip: tr.jumpToPlaying,
-            icon: const Icon(Icons.my_location_rounded),
+            icon: const AppIcon(Icons.my_location_rounded),
             onPressed: () {
               if (_playingRow.currentContext case final row?) {
                 Scrollable.ensureVisible(row, duration: LayoutPrefs.dur(const Duration(milliseconds: 260)));
@@ -168,7 +169,7 @@ class _QueuePageState extends State<QueuePage> {
                   if (!guest && current != null) ...[
                     IconButton.filledTonal(
                       tooltip: tr.regenerateQueue,
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const AppIcon(Icons.refresh_rounded),
                       onPressed: c.regenerating
                           ? null
                           : () async {
@@ -188,37 +189,37 @@ class _QueuePageState extends State<QueuePage> {
                       itemBuilder: (_) => [
                         PopupMenuItem(
                           value: _QueueSortMode.energyUp,
-                          child: MenuRow(leading: Icon(Icons.trending_up_rounded), title: Text(tr.sortEnergyUp)),
+                          child: MenuRow(leading: AppIcon(Icons.trending_up_rounded), title: Text(tr.sortEnergyUp)),
                         ),
                         PopupMenuItem(
                           value: _QueueSortMode.energyDown,
-                          child: MenuRow(leading: Icon(Icons.trending_down_rounded), title: Text(tr.sortWindDown)),
+                          child: MenuRow(leading: AppIcon(Icons.trending_down_rounded), title: Text(tr.sortWindDown)),
                         ),
                         PopupMenuDivider(),
                         PopupMenuItem(
                           value: _QueueSortMode.durationAsc,
-                          child: MenuRow(leading: Icon(Icons.timer_outlined), title: Text(tr.sortShortestFirst)),
+                          child: MenuRow(leading: AppIcon(Icons.timer_outlined), title: Text(tr.sortShortestFirst)),
                         ),
                         PopupMenuItem(
                           value: _QueueSortMode.durationDesc,
                           child: MenuRow(
-                            leading: Icon(Icons.hourglass_bottom_rounded),
+                            leading: AppIcon(Icons.hourglass_bottom_rounded),
                             title: Text(tr.sortLongestFirst),
                           ),
                         ),
                         PopupMenuItem(
                           value: _QueueSortMode.artist,
-                          child: MenuRow(leading: Icon(Icons.person_outline_rounded), title: Text(tr.sortArtistAZ)),
+                          child: MenuRow(leading: AppIcon(Icons.person_outline_rounded), title: Text(tr.sortArtistAZ)),
                         ),
                         PopupMenuItem(
                           value: _QueueSortMode.title,
-                          child: MenuRow(leading: Icon(Icons.sort_by_alpha_rounded), title: Text(tr.sortTitleAZ)),
+                          child: MenuRow(leading: AppIcon(Icons.sort_by_alpha_rounded), title: Text(tr.sortTitleAZ)),
                         ),
                       ],
                       child: IgnorePointer(
                         child: IconButton.filledTonal(
                           tooltip: tr.smartSortQueue,
-                          icon: const Icon(Icons.sort_rounded),
+                          icon: const AppIcon(Icons.sort_rounded),
                           onPressed: () {},
                         ),
                       ),
@@ -228,7 +229,7 @@ class _QueuePageState extends State<QueuePage> {
                   if (!guest && upNext.isNotEmpty) ...[
                     IconButton.filledTonal(
                       tooltip: tr.clearUpcomingQueue,
-                      icon: const Icon(Icons.playlist_remove_rounded),
+                      icon: const AppIcon(Icons.playlist_remove_rounded),
                       onPressed: () async {
                         final clear = await confirmDialog(
                           context,
@@ -256,12 +257,12 @@ class _QueuePageState extends State<QueuePage> {
                       IconButton.filledTonal(
                         tooltip: tr.saveAsPlaylist,
                         onPressed: () => createPlaylist(context, tracks: [?current, ...upNext]),
-                        icon: const Icon(Icons.playlist_add_rounded),
+                        icon: const AppIcon(Icons.playlist_add_rounded),
                       )
                     else
                       FilledButton.tonalIcon(
                         onPressed: () => createPlaylist(context, tracks: [?current, ...upNext]),
-                        icon: const Icon(Icons.playlist_add_rounded),
+                        icon: const AppIcon(Icons.playlist_add_rounded),
                         label: Text(tr.saveAsPlaylist),
                       ),
                 ],
@@ -285,7 +286,7 @@ class _QueuePageState extends State<QueuePage> {
                         radius: 22,
                         backgroundColor: cs.secondaryContainer,
                         foregroundColor: cs.onSecondaryContainer,
-                        child: const Icon(Icons.queue_music_rounded),
+                        child: const AppIcon(Icons.queue_music_rounded),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -480,7 +481,7 @@ class _QueueRow extends StatelessWidget {
                 message: tr.dragToMove,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                  child: Icon(Icons.drag_handle_rounded, color: muted),
+                  child: AppIcon(Icons.drag_handle_rounded, color: muted),
                 ),
               ),
             ),
@@ -497,7 +498,7 @@ class _QueueRow extends StatelessWidget {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 24),
         color: Theme.of(context).colorScheme.error.withValues(alpha: 0.25),
-        child: const Icon(Icons.delete_outline_rounded),
+        child: const AppIcon(Icons.delete_outline_rounded),
       ),
       child: Material(type: MaterialType.transparency, child: row),
     );

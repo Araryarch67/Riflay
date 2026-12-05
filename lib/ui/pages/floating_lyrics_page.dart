@@ -8,6 +8,7 @@ import '../../services/language.dart';
 import '../../services/lyrics.dart';
 import '../../services/player_controller.dart';
 import '../../services/ui_beat.dart';
+import '../widgets/app_icon.dart';
 
 /// Opens a compact, translucent, always-on-top Floating Mini-Lyrics bar on desktop (Windows, Linux, macOS).
 Future<void> openFloatingLyrics(BuildContext context) {
@@ -137,20 +138,20 @@ class _FloatingLyricsPageState extends State<FloatingLyricsPage> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(c.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white),
+                    icon: AppIcon(c.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white),
                     iconSize: 20,
                     visualDensity: VisualDensity.compact,
                     onPressed: () => unawaited(c.togglePlay()),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
+                    icon: const AppIcon(Icons.skip_next_rounded, color: Colors.white),
                     iconSize: 20,
                     visualDensity: VisualDensity.compact,
                     onPressed: c.hasNext ? () => unawaited(c.next()) : null,
                   ),
                   if (_isDesktop)
                     IconButton(
-                      icon: Icon(
+                      icon: AppIcon(
                         _alwaysOnTop ? Icons.push_pin_rounded : Icons.push_pin_outlined,
                         color: _alwaysOnTop ? Colors.amberAccent : Colors.white54,
                       ),
@@ -163,7 +164,7 @@ class _FloatingLyricsPageState extends State<FloatingLyricsPage> {
                       },
                     ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                    icon: const AppIcon(Icons.close_rounded, color: Colors.white70),
                     tooltip: tr.close,
                     iconSize: 20,
                     visualDensity: VisualDensity.compact,

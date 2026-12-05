@@ -8,6 +8,7 @@ import '../../services/sources/music_sources.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/controls.dart' show formatBytes;
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
+import '../widgets/app_icon.dart';
 
 class StorageSettings extends StatefulWidget {
   const StorageSettings({super.key});
@@ -130,7 +131,7 @@ class _ClearCacheTileState extends State<_ClearCacheTile> {
       builder: (context, snap) {
         final bytes = snap.data;
         return ListTile(
-          leading: const Icon(Icons.cleaning_services_outlined),
+          leading: const AppIcon(Icons.cleaning_services_outlined),
           title: Text(tr.clearCache),
           subtitle: Text(
             bytes == null || _clearing ? tr.clearCacheCounting : tr.clearCacheSubtitle(formatBytes(bytes)),

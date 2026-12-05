@@ -9,6 +9,7 @@ import '../../services/opra_eq.dart';
 import '../../services/player_controller.dart';
 import '../theme.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// Picks a headphone or IEM from AutoEQ and sets the equalizer for it. A sheet, so the equalizer can open it from
 /// Settings and from the expanded player's side panel alike.
@@ -95,7 +96,7 @@ class _AutoEqSheetState extends State<_AutoEqSheet> {
                 controller: _query,
                 autofocus: true,
                 decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search_rounded),
+                  prefixIcon: const AppIcon(Icons.search_rounded),
                   hintText: tr.autoEqSearch,
                   isDense: true,
                 ),

@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../shell_scope.dart';
 import '../ytmusic_edit.dart' show PlaylistEditScope, addToPlaylist;
 import 'glass_toast.dart';
+import 'app_icon.dart';
 
 /// Songs picked on a page, to add them to a playlist or the queue together. Hold a row (or "Select" in its
 /// menu) to start; while anything is picked, a tap on a row picks or unpicks it instead of playing.
@@ -101,7 +102,7 @@ class TrackSelectMark extends StatelessWidget {
       final on = selection.contains(track);
       return Padding(
         padding: const EdgeInsets.only(right: 12),
-        child: Icon(
+        child: AppIcon(
           on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
           size: 22,
           color: on ? AppColors.accent : AppColors.textSecondary,
@@ -152,7 +153,7 @@ class _TrackSelectionBarState extends State<TrackSelectionBar> {
                     IconButton(
                       tooltip: tr.cancelSelection,
                       onPressed: selection.clear,
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const AppIcon(Icons.close_rounded),
                     ),
                     Expanded(
                       child: Text(
@@ -166,7 +167,7 @@ class _TrackSelectionBarState extends State<TrackSelectionBar> {
                       IconButton(
                         tooltip: tr.selectAll,
                         onPressed: () => selection.selectAll(tracks),
-                        icon: const Icon(Icons.select_all_rounded),
+                        icon: const AppIcon(Icons.select_all_rounded),
                       ),
                     IconButton(
                       tooltip: tr.addToQueue,
@@ -186,7 +187,7 @@ class _TrackSelectionBarState extends State<TrackSelectionBar> {
                                 ),
                         );
                       },
-                      icon: const Icon(Icons.queue_music_rounded),
+                      icon: const AppIcon(Icons.queue_music_rounded),
                     ),
                     IconButton(
                       tooltip: tr.addToPlaylist,
@@ -194,7 +195,7 @@ class _TrackSelectionBarState extends State<TrackSelectionBar> {
                         await addToPlaylist(context, picked);
                         selection.clear();
                       },
-                      icon: const Icon(Icons.playlist_add_rounded),
+                      icon: const AppIcon(Icons.playlist_add_rounded),
                     ),
                     if (removable.isNotEmpty)
                       IconButton(
@@ -212,7 +213,7 @@ class _TrackSelectionBarState extends State<TrackSelectionBar> {
                               },
                         icon: _removing
                             ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.playlist_remove_rounded),
+                            : const AppIcon(Icons.playlist_remove_rounded),
                       ),
                   ],
                 ),

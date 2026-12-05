@@ -24,6 +24,7 @@ import '../widgets/menus.dart';
 import '../widgets/skeleton.dart';
 import '../../services/language.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_icon.dart';
 
 /// The one sign-in: Google's own page, in a window on Linux (WebKitGTK helper)
 /// and inside the app everywhere else.
@@ -222,7 +223,7 @@ class SignInBanner extends StatelessWidget {
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: AppColors.inverse, foregroundColor: AppColors.onInverse),
               onPressed: account.connecting ? null : () => signInToYoutubeMusic(context),
-              icon: const Icon(Icons.login_rounded),
+              icon: const AppIcon(Icons.login_rounded),
               label: Text(account.connecting ? tr.signingIn : tr.signInWithGoogle),
             ),
           ],
@@ -416,7 +417,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                           ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
                           : OutlinedButton.icon(
                               onPressed: () => _more(shown),
-                              icon: const Icon(Icons.expand_more_rounded),
+                              icon: const AppIcon(Icons.expand_more_rounded),
                               label: Text(tr.olderEpisodes),
                             ),
                     ),
@@ -439,7 +440,7 @@ class _RemoteCollectionPageState extends State<RemoteCollectionPage> {
                             const SizedBox(height: 16),
                             OutlinedButton.icon(
                               onPressed: () => setState(() => _future = widget.load()),
-                              icon: const Icon(Icons.refresh_rounded),
+                              icon: const AppIcon(Icons.refresh_rounded),
                               label: Text(tr.tryAgain),
                             ),
                           ],
@@ -654,28 +655,28 @@ class _LibraryPlaylistPageState extends State<LibraryPlaylistPage> {
               // Over the whole window, so a click anywhere (sidebar included) closes it.
               useRootNavigator: true,
               tooltip: tr.editPlaylist,
-              icon: const Icon(Icons.more_horiz_rounded, size: 30),
+              icon: const AppIcon(Icons.more_horiz_rounded, size: 30),
               onSelected: (action) => action(),
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: () => _invite(d),
-                  child: MenuRow(leading: Icon(Icons.group_add_outlined), title: Text(tr.inviteFriends)),
+                  child: MenuRow(leading: AppIcon(Icons.group_add_outlined), title: Text(tr.inviteFriends)),
                 ),
                 if (d.collaborative)
                   PopupMenuItem(
                     value: _stopSharing,
-                    child: MenuRow(leading: Icon(Icons.group_off_outlined), title: Text(tr.stopSharing)),
+                    child: MenuRow(leading: AppIcon(Icons.group_off_outlined), title: Text(tr.stopSharing)),
                   ),
                 PopupMenuItem(
                   value: _rename,
-                  child: MenuRow(leading: Icon(Icons.edit_outlined), title: Text(tr.rename)),
+                  child: MenuRow(leading: AppIcon(Icons.edit_outlined), title: Text(tr.rename)),
                 ),
                 for (final p in PlaylistPrivacy.values)
                   if (p != d.privacy)
                     PopupMenuItem(
                       value: () => _setPrivacy(p),
                       child: MenuRow(
-                        leading: Icon(switch (p) {
+                        leading: AppIcon(switch (p) {
                           PlaylistPrivacy.public => Icons.public_rounded,
                           PlaylistPrivacy.unlisted => Icons.link_rounded,
                           PlaylistPrivacy.private => Icons.lock_outline_rounded,
@@ -685,7 +686,7 @@ class _LibraryPlaylistPageState extends State<LibraryPlaylistPage> {
                     ),
                 PopupMenuItem(
                   value: _delete,
-                  child: MenuRow(leading: Icon(Icons.delete_outline_rounded), title: Text(tr.deletePlaylist)),
+                  child: MenuRow(leading: AppIcon(Icons.delete_outline_rounded), title: Text(tr.deletePlaylist)),
                 ),
               ],
             ),

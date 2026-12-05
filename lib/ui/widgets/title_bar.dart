@@ -6,6 +6,7 @@ import '../../services/layout_prefs.dart';
 import '../theme.dart';
 import 'app_logo.dart';
 import '../../services/language.dart';
+import 'app_icon.dart';
 
 /// Desktop platforms draw their own title bar; mobile has none. The web build draws the same bar (Back / Forward,
 /// Home and search along the top) in the browser tab, without what belongs to a window (dragging, its buttons).
@@ -231,7 +232,7 @@ class _WindowButtonState extends State<_WindowButton> {
             width: 46,
             height: AppTitleBar.plainHeight,
             color: _hover ? (widget.danger ? const Color(0xFFC42B1C) : AppColors.hover) : Colors.transparent,
-            child: Icon(
+            child: AppIcon(
               widget.icon,
               size: widget.iconSize,
               color: _hover ? AppColors.textPrimary : AppColors.textSecondary,

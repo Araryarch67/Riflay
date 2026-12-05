@@ -5,6 +5,7 @@ import '../../services/language.dart';
 import '../../services/player_controller.dart';
 import '../theme.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// Karaoke, from the player: on or off, how loud the vocals stay, and how far the playing song's split is.
 Future<void> showKaraoke(BuildContext context) {
@@ -96,7 +97,7 @@ class KaraokePanel extends StatelessWidget {
           children: [
             SwitchListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              secondary: const Icon(Icons.mic_rounded),
+              secondary: const AppIcon(Icons.mic_rounded),
               title: Text(tr.karaoke, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
               subtitle: Text(
                 !Karaoke.supported

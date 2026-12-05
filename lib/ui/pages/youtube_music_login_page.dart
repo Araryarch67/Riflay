@@ -7,6 +7,7 @@ import '../../services/player_controller.dart';
 import '../theme.dart';
 import '../widgets/skeleton.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// One-time Google sign-in in the app's own WebView. When the login lands back
 /// on music.youtube.com, the session (cookies plus visitor data) is read out of
@@ -56,7 +57,7 @@ JSON.stringify((() => {
                   IconButton(
                     tooltip: tr.back,
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.chevron_left_rounded),
+                    icon: const AppIcon(Icons.chevron_left_rounded),
                   ),
                   const SizedBox(width: 4),
                   Expanded(

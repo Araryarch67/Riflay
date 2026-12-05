@@ -6,6 +6,7 @@ import '../../services/spoken_word.dart';
 import '../theme.dart';
 import 'controls.dart' show formatDuration;
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// Audiobook / podcast, from the player's menu: remember this song's place and speed, jump 15 s back or 30 s on,
 /// and keep bookmarks with a note.
@@ -77,13 +78,13 @@ class AudiobookPanel extends StatelessWidget {
                 children: [
                   TextButton.icon(
                     onPressed: () => player.seekBy(-SpokenWord.jumpBack),
-                    icon: const Icon(Icons.replay_rounded),
+                    icon: const AppIcon(Icons.replay_rounded),
                     label: Text(tr.audiobookBack),
                   ),
                   const SizedBox(width: 12),
                   TextButton.icon(
                     onPressed: () => player.seekBy(SpokenWord.jumpForward),
-                    icon: const Icon(Icons.forward_rounded),
+                    icon: const AppIcon(Icons.forward_rounded),
                     label: Text(tr.audiobookForward),
                   ),
                 ],
@@ -111,7 +112,7 @@ class AudiobookPanel extends StatelessWidget {
                   title: Text(tr.bookmarks, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                   trailing: TextButton.icon(
                     onPressed: () => _addBookmark(context, id),
-                    icon: const Icon(Icons.bookmark_add_outlined),
+                    icon: const AppIcon(Icons.bookmark_add_outlined),
                     label: Text(tr.add),
                   ),
                 ),
@@ -122,13 +123,13 @@ class AudiobookPanel extends StatelessWidget {
                   ),
                 for (final m in marks)
                   ListTile(
-                    leading: const Icon(Icons.bookmark_rounded),
+                    leading: const AppIcon(Icons.bookmark_rounded),
                     title: Text(formatDuration(m.at)),
                     subtitle: m.note.isEmpty ? null : Text(m.note),
                     onTap: () => player.seek(m.at),
                     trailing: IconButton(
                       tooltip: tr.remove,
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const AppIcon(Icons.close_rounded),
                       onPressed: () => spoken.removeBookmark(id, m),
                     ),
                   ),

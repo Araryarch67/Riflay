@@ -24,6 +24,7 @@ import '../widgets/signal_path.dart';
 import '../widgets/stats_for_nerds.dart';
 import 'desktop_card_deck.dart';
 import 'kinetic_lyrics_mode.dart';
+import '../widgets/app_icon.dart';
 
 /// What the desktop's expanded player shows: the cover (with lyrics or the equalizer beside it), or one of the
 /// other modes filling the whole space.
@@ -109,7 +110,7 @@ class ExpandedModeButton extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 foregroundColor: m == mode ? AppColors.accent : AppColors.textPrimary,
               ),
-              leadingIcon: Icon(m.icon, size: 20, color: m == mode ? AppColors.accent : AppColors.textSecondary),
+              leadingIcon: AppIcon(m.icon, size: 20, color: m == mode ? AppColors.accent : AppColors.textSecondary),
               trailingIcon: Text('${i + 1}', style: text.labelMedium?.copyWith(color: AppColors.textMuted)),
               child: Text(
                 m.label,
@@ -120,7 +121,7 @@ class ExpandedModeButton extends StatelessWidget {
         builder: (context, controller, _) => IconButton(
           tooltip: '${tr.expandedMode}: ${mode.label}',
           onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-          icon: Icon(mode.icon),
+          icon: AppIcon(mode.icon),
         ),
       ),
     );
@@ -1406,7 +1407,7 @@ class _HifiModeState extends State<_HifiMode> {
               children: [
                 Row(
                   children: [
-                    Icon(icon, size: 18, color: hiColor),
+                    AppIcon(icon, size: 18, color: hiColor),
                     const SizedBox(width: 8),
                     Text(
                       title,
@@ -1731,17 +1732,17 @@ class _HifiModeState extends State<_HifiMode> {
                 children: [
                   FilledButton.tonalIcon(
                     onPressed: () => showSignalPath(context),
-                    icon: const Icon(Icons.route_rounded, size: 18),
+                    icon: const AppIcon(Icons.route_rounded, size: 18),
                     label: Text(tr.signalPath),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () => showDetailStats(context),
-                    icon: const Icon(Icons.analytics_outlined, size: 18),
+                    icon: const AppIcon(Icons.analytics_outlined, size: 18),
                     label: Text(tr.detailStats),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () => openAudioLab(context),
-                    icon: const Icon(Icons.science_outlined, size: 18),
+                    icon: const AppIcon(Icons.science_outlined, size: 18),
                     label: Text(tr.audioLab),
                   ),
                 ],

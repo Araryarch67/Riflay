@@ -8,6 +8,7 @@ import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/track_row.dart';
 import '../../services/language.dart' show tr;
+import '../widgets/app_icon.dart';
 
 /// Opens a Material 3 bottom sheet to add/remove custom `#tags` on [track].
 Future<void> showSongTagsSheet(BuildContext context, Track track) async {
@@ -193,7 +194,7 @@ class _SongTagsPageState extends State<SongTagsPage> {
                         if (matches.isNotEmpty) ...[
                           FilledButton.icon(
                             onPressed: () => c.playList(matches, 0, from: label),
-                            icon: const Icon(Icons.play_arrow_rounded),
+                            icon: const AppIcon(Icons.play_arrow_rounded),
                             label: Text(tr.play),
                           ),
                           const SizedBox(width: 8),
@@ -203,7 +204,7 @@ class _SongTagsPageState extends State<SongTagsPage> {
                               final shuffled = [...matches]..shuffle();
                               c.playList(shuffled, 0, from: label);
                             },
-                            icon: const Icon(Icons.shuffle_rounded),
+                            icon: const AppIcon(Icons.shuffle_rounded),
                           ),
                         ],
                       ],
@@ -221,7 +222,7 @@ class _SongTagsPageState extends State<SongTagsPage> {
                               CircleAvatar(
                                 backgroundColor: cs.secondaryContainer,
                                 foregroundColor: cs.onSecondaryContainer,
-                                child: const Icon(Icons.label_outline_rounded),
+                                child: const AppIcon(Icons.label_outline_rounded),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -253,7 +254,7 @@ class _SongTagsPageState extends State<SongTagsPage> {
                             ),
                           if (_selected.isNotEmpty)
                             ActionChip(
-                              avatar: const Icon(Icons.clear_all_rounded, size: 18),
+                              avatar: const AppIcon(Icons.clear_all_rounded, size: 18),
                               label: Text(tr.clear),
                               onPressed: () => setState(_selected.clear),
                             ),

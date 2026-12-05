@@ -11,6 +11,7 @@ import 'sound_settings.dart' show SettingTile, SettingsCard, settingsMuted;
 import '../widgets/skeleton.dart';
 import '../../services/language.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Accounts & services › Last.fm & ListenBrainz: where what you play is shared.
 class ScrobbleSettings extends StatelessWidget {
@@ -197,7 +198,7 @@ class _ListenBrainzDialogState extends State<_ListenBrainzDialog> {
               Uri.parse(ListenBrainz.tokenPage),
               mode: LaunchMode.externalApplication,
             ).catchError((_) => false),
-            icon: const Icon(Icons.open_in_new_rounded, size: 18),
+            icon: const AppIcon(Icons.open_in_new_rounded, size: 18),
             label: Text(tr.openListenBrainzSettings),
           ),
         ),

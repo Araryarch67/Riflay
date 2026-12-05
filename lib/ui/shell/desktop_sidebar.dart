@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/smooth_scroll.dart';
 import 'first_frame_gate.dart';
+import '../widgets/app_icon.dart';
 
 /// The now-playing side panel, sliding open and shut instead of popping.
 class SlidingPanel extends StatelessWidget {
@@ -151,7 +152,7 @@ class DesktopSidebar extends StatelessWidget {
           child: Row(
             mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
-              Icon(selected ? selectedIcon : icon, color: color, size: 26),
+              AppIcon(selected ? selectedIcon : icon, color: color, size: 26),
               if (!collapsed) ...[
                 const SizedBox(width: 18),
                 Flexible(
@@ -326,7 +327,7 @@ class _RailIcon extends StatelessWidget {
         child: SizedBox(
           width: 44,
           height: 44,
-          child: Icon(icon, size: 24, color: selected ? AppColors.textPrimary : AppColors.textSecondary),
+          child: AppIcon(icon, size: 24, color: selected ? AppColors.textPrimary : AppColors.textSecondary),
         ),
       ),
     ),
@@ -362,7 +363,7 @@ class NavLink extends StatelessWidget {
         child: Row(
           mainAxisAlignment: collapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
           children: [
-            Icon(icon, color: AppColors.textSecondary, size: iconSize),
+            AppIcon(icon, color: AppColors.textSecondary, size: iconSize),
             if (!collapsed) ...[
               const SizedBox(width: 18),
               Expanded(
@@ -407,7 +408,7 @@ class TitleBarMenu extends StatelessWidget {
               textStyle: text.bodyMedium?.copyWith(fontSize: 13, color: AppColors.textPrimary),
               child: Row(
                 children: [
-                  Icon(icon, size: 17, color: AppColors.textSecondary),
+                  AppIcon(icon, size: 17, color: AppColors.textSecondary),
                   const SizedBox(width: 10),
                   Expanded(child: Text(label)),
                   ?trailing,
@@ -441,7 +442,7 @@ class TitleBarMenu extends StatelessWidget {
                     backgroundColor: AppColors.hover,
                   ),
                 ),
-              const Icon(Icons.more_horiz_rounded, size: 24),
+              const AppIcon(Icons.more_horiz_rounded, size: 24),
             ],
           ),
           itemBuilder: (context) => [
@@ -482,7 +483,7 @@ class DownloadsLink extends StatelessWidget {
                 SizedBox.square(
                   dimension: 26,
                   child: progress == null
-                      ? Icon(
+                      ? AppIcon(
                           Icons.download_rounded,
                           color: selected ? AppColors.textPrimary : AppColors.textSecondary,
                           size: 26,

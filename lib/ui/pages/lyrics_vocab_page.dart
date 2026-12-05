@@ -7,6 +7,7 @@ import '../../services/vocab_store.dart';
 import '../shell_scope.dart';
 import '../widgets/page_scaffold.dart';
 import '../../services/language.dart' show tr;
+import '../widgets/app_icon.dart';
 
 /// Material 3 sheet to pick any word from a song's lyrics, translate it on tap, and save it to Vocab Flashcards.
 Future<void> showLyricsVocabPicker(BuildContext context, Track track, Lyrics lyrics) async {
@@ -128,7 +129,7 @@ class _LyricsVocabPickerSheetState extends State<_LyricsVocabPickerSheet> {
                     Navigator.pop(context);
                     ShellScope.of(context).open(const LyricsVocabPage(), location: 'vocab');
                   },
-                  icon: const Icon(Icons.style_outlined, size: 18),
+                  icon: const AppIcon(Icons.style_outlined, size: 18),
                   label: Text(tr.flashcards),
                 ),
               ],
@@ -198,7 +199,7 @@ class _LyricsVocabPickerSheetState extends State<_LyricsVocabPickerSheet> {
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: _save,
-                icon: const Icon(Icons.bookmark_add_rounded),
+                icon: const AppIcon(Icons.bookmark_add_rounded),
                 label: Text(tr.saveToFlashcards),
               ),
             ),
@@ -268,7 +269,7 @@ class _LyricsVocabPageState extends State<LyricsVocabPage> {
                               CircleAvatar(
                                 backgroundColor: cs.secondaryContainer,
                                 foregroundColor: cs.onSecondaryContainer,
-                                child: const Icon(Icons.translate_rounded),
+                                child: const AppIcon(Icons.translate_rounded),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -351,7 +352,7 @@ class _LyricsVocabPageState extends State<LyricsVocabPage> {
                                     _revealed = false;
                                   })
                                 : null,
-                            icon: const Icon(Icons.chevron_left_rounded),
+                            icon: const AppIcon(Icons.chevron_left_rounded),
                           ),
                           const SizedBox(width: 12),
                           FilledButton.tonal(
@@ -366,7 +367,7 @@ class _LyricsVocabPageState extends State<LyricsVocabPage> {
                                     _revealed = false;
                                   })
                                 : null,
-                            icon: const Icon(Icons.chevron_right_rounded),
+                            icon: const AppIcon(Icons.chevron_right_rounded),
                           ),
                         ],
                       ),
@@ -389,7 +390,7 @@ class _LyricsVocabPageState extends State<LyricsVocabPage> {
                             subtitle: Text('${card.meaning} • ${card.songTitle}'),
                             trailing: IconButton(
                               tooltip: tr.delete,
-                              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                              icon: const AppIcon(Icons.delete_outline_rounded, size: 20),
                               onPressed: () => VocabStore.instance.remove(card.id),
                             ),
                             onTap: () => setState(() {

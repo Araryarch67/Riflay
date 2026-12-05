@@ -13,6 +13,7 @@ import '../ytmusic_edit.dart';
 import 'more_sheet.dart';
 import 'player_common.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// Floating bar above the bottom tabs on phones, tinted with the cover colour.
 /// Cover, title, like, play / pause and next; swipe sideways to change song,
@@ -699,7 +700,7 @@ class _MiniPlay extends StatelessWidget {
               iconSize: capsule || fill != null ? diameter * 0.55 : iconSize,
               padding: EdgeInsets.zero,
               onPressed: c.togglePlay,
-              icon: Icon(s.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              icon: AppIcon(s.playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
             ),
     ),
   );
@@ -733,7 +734,7 @@ class _MiniPrev extends StatelessWidget {
       iconSize: diameter * 0.6,
       padding: EdgeInsets.zero,
       onPressed: hasQueue ? c.previous : null,
-      icon: Icon(icon),
+      icon: AppIcon(icon),
     ),
   );
 }
@@ -776,7 +777,7 @@ class _MiniNext extends StatelessWidget {
       iconSize: capsule ? diameter * 0.6 : iconSize,
       padding: capsule ? EdgeInsets.zero : null,
       onPressed: hasNext ? c.next : null,
-      icon: Icon(icon),
+      icon: AppIcon(icon),
     ),
   );
 }

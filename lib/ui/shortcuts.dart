@@ -7,6 +7,7 @@ import '../services/language.dart';
 import '../services/shortcuts_service.dart';
 import 'theme.dart';
 import 'widgets/app_dialog.dart';
+import 'widgets/app_icon.dart';
 
 export '../services/shortcuts_service.dart' show AppAction, KeyCombo, ShortcutsService;
 
@@ -370,14 +371,14 @@ class _ShortcutRow extends StatelessWidget {
           ),
           if (canReset && onReset != null)
             IconButton(
-              icon: const Icon(Icons.undo_rounded, size: 16),
+              icon: const AppIcon(Icons.undo_rounded, size: 16),
               tooltip: tr.scResetDefaults,
               visualDensity: VisualDensity.compact,
               onPressed: onReset,
             ),
           if (canClear && onClear != null)
             IconButton(
-              icon: const Icon(Icons.close_rounded, size: 16),
+              icon: const AppIcon(Icons.close_rounded, size: 16),
               tooltip: tr.scClearShortcut,
               visualDensity: VisualDensity.compact,
               onPressed: onClear,

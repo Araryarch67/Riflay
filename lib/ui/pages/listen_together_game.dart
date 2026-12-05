@@ -9,6 +9,7 @@ import '../../services/listen_together/guess_game.dart';
 import '../../services/listen_together/listen_together.dart';
 import '../../services/listen_together/protocol.dart';
 import '../../services/language.dart' show tr;
+import '../widgets/app_icon.dart';
 
 /// Entry card on [ListenTogetherPage] that opens the dedicated Music Quiz ("Tebak Lagu") page.
 class GuessGameEntry extends StatelessWidget {
@@ -36,7 +37,7 @@ class GuessGameEntry extends StatelessWidget {
         leading: CircleAvatar(
           backgroundColor: game.active ? cs.primary : cs.secondaryContainer,
           foregroundColor: game.active ? cs.onPrimary : cs.onSecondaryContainer,
-          child: const Icon(Icons.quiz_rounded, size: 20),
+          child: const AppIcon(Icons.quiz_rounded, size: 20),
         ),
         title: Row(
           children: [
@@ -59,7 +60,7 @@ class GuessGameEntry extends StatelessWidget {
           ],
         ),
         subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: const Icon(Icons.chevron_right_rounded),
+        trailing: const AppIcon(Icons.chevron_right_rounded),
         onTap: () {
           unawaited(
             Navigator.of(context)
@@ -320,7 +321,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
           appBar: AppBar(
             title: Row(
               children: [
-                const Icon(Icons.quiz_rounded, size: 22),
+                const AppIcon(Icons.quiz_rounded, size: 22),
                 const SizedBox(width: 10),
                 const Text('Tebak Lagu'),
                 if (game.active && game.phase != GuessGamePhase.finished) ...[
@@ -340,7 +341,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
               if (isHost && game.active)
                 TextButton.icon(
                   onPressed: () => session.stopGuessGame(),
-                  icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                  icon: const AppIcon(Icons.stop_circle_outlined, size: 18),
                   label: Text(tr.gameEnd),
                 ),
             ],
@@ -408,7 +409,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                       width: 56,
                       height: 56,
                       decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: LayoutPrefs.corner(18)),
-                      child: Icon(Icons.music_note_rounded, size: 28, color: cs.onPrimaryContainer),
+                      child: AppIcon(Icons.music_note_rounded, size: 28, color: cs.onPrimaryContainer),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -486,7 +487,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                         (GuessSongSource.roomCombined, 'Campur Room', Icons.shuffle_rounded),
                       ])
                         ChoiceChip(
-                          avatar: Icon(opt.$3, size: 16),
+                          avatar: AppIcon(opt.$3, size: 16),
                           label: Text(opt.$2),
                           selected: _selectedSource == opt.$1,
                           showCheckmark: false,
@@ -567,12 +568,12 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                     segments: const [
                       ButtonSegment(
                         value: GuessAnswerMode.typing,
-                        icon: Icon(Icons.keyboard_rounded, size: 17),
+                        icon: AppIcon(Icons.keyboard_rounded, size: 17),
                         label: Text('Ketik Bebas'),
                       ),
                       ButtonSegment(
                         value: GuessAnswerMode.multipleChoice,
-                        icon: Icon(Icons.grid_view_rounded, size: 17),
+                        icon: AppIcon(Icons.grid_view_rounded, size: 17),
                         label: Text('Pilihan Ganda'),
                       ),
                     ],
@@ -638,7 +639,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                     onPressed: _starting ? null : _startGame,
                     icon: _starting
                         ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.play_arrow_rounded),
+                        : const AppIcon(Icons.play_arrow_rounded),
                     label: Text(_starting ? 'Menyiapkan lagu...' : 'Mulai Tebak Lagu'),
                   ),
                 ],
@@ -663,7 +664,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                           color: cs.primaryContainer,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Icon(Icons.queue_music_rounded, size: 22, color: cs.onPrimaryContainer),
+                        child: AppIcon(Icons.queue_music_rounded, size: 22, color: cs.onPrimaryContainer),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -737,7 +738,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                       if (_loadingBattlePlaylist)
                         const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
                       else
-                        Icon(Icons.hourglass_top_rounded, size: 16, color: cs.primary),
+                        AppIcon(Icons.hourglass_top_rounded, size: 16, color: cs.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -806,7 +807,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (i < game.stage) ...[
-                          Icon(Icons.check_rounded, size: 14, color: cs.onPrimaryContainer),
+                          AppIcon(Icons.check_rounded, size: 14, color: cs.onPrimaryContainer),
                           const SizedBox(width: 4),
                         ],
                         Text(
@@ -860,7 +861,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                           children: [
                             FilledButton.tonalIcon(
                               onPressed: () => widget.session.replayGameClip(),
-                              icon: const Icon(Icons.replay_rounded, size: 18),
+                              icon: const AppIcon(Icons.replay_rounded, size: 18),
                               label: const Text('Ulang Klip'),
                               style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -870,7 +871,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                             const SizedBox(width: 10),
                             FilledButton.icon(
                               onPressed: () => widget.session.nextGameClue(),
-                              icon: const Icon(Icons.skip_next_rounded, size: 18),
+                              icon: const AppIcon(Icons.skip_next_rounded, size: 18),
                               label: Text(
                                 game.stage + 1 < GuessGameState.stageDurationsSec.length
                                     ? 'Clue ${GuessGameState.stageDurationsSec[game.stage + 1] == 0 ? 'Full' : '${GuessGameState.stageDurationsSec[game.stage + 1]}s'}'
@@ -906,7 +907,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      AppIcon(
                         g.correct ? Icons.emoji_events_rounded : Icons.close_rounded,
                         size: 14,
                         color: g.correct ? cs.onPrimaryContainer : cs.onSurfaceVariant,
@@ -954,7 +955,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(color: cs.primary, borderRadius: LayoutPrefs.corner(18)),
-                  child: Icon(Icons.emoji_events_rounded, size: 30, color: cs.onPrimary),
+                  child: AppIcon(Icons.emoji_events_rounded, size: 30, color: cs.onPrimary),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -998,7 +999,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _starting ? null : _startGame,
-                  icon: const Icon(Icons.replay_rounded),
+                  icon: const AppIcon(Icons.replay_rounded),
                   label: const Text('Main Lagi'),
                 ),
               ),
@@ -1197,7 +1198,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                                           color: selected ? cs.primary : cs.surfaceContainerHighest,
                                           borderRadius: LayoutPrefs.corner(10),
                                         ),
-                                        child: Icon(
+                                        child: AppIcon(
                                           Icons.music_note_rounded,
                                           size: 16,
                                           color: selected ? cs.onPrimary : cs.primary,
@@ -1250,7 +1251,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                                         ),
                                       ),
                                       const SizedBox(width: 6),
-                                      Icon(
+                                      AppIcon(
                                         selected ? Icons.keyboard_return_rounded : Icons.north_west_rounded,
                                         size: 16,
                                         color: selected ? cs.onPrimaryContainer : cs.onSurfaceVariant,
@@ -1279,7 +1280,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                           child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
                         )
                       else
-                        Icon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
+                        AppIcon(Icons.search_rounded, size: 20, color: cs.onSurfaceVariant),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Focus(
@@ -1338,7 +1339,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                           minimumSize: const Size(42, 42),
                         ),
                         onPressed: () => _sendGuess(activeIdx >= 0 ? recs[activeIdx].title : null),
-                        child: const Icon(Icons.send_rounded, size: 18),
+                        child: const AppIcon(Icons.send_rounded, size: 18),
                       ),
                     ],
                   ),
@@ -1367,7 +1368,7 @@ class _InfoPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: cs.onSecondaryContainer),
+          AppIcon(icon, size: 15, color: cs.onSecondaryContainer),
           const SizedBox(width: 6),
           Text(
             label,
@@ -1485,7 +1486,7 @@ class _MysteryVinylCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.bolt_rounded, size: 15, color: cs.onSecondaryContainer),
+                      AppIcon(Icons.bolt_rounded, size: 15, color: cs.onSecondaryContainer),
                       const SizedBox(width: 3),
                       Text(
                         '+$maxPoints pts',
@@ -1592,7 +1593,7 @@ class _MysteryVinylCard extends StatelessWidget {
                             animation: pulse,
                             builder: (_, _) => _MiniEqBars(phase: pulse.value, color: cs.onPrimary),
                           )
-                        : Icon(Icons.question_mark_rounded, size: 30, color: cs.onPrimary),
+                        : AppIcon(Icons.question_mark_rounded, size: 30, color: cs.onPrimary),
                   ),
                 ],
               ),
@@ -1742,12 +1743,12 @@ class _RevealCard extends StatelessWidget {
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => ColoredBox(
                               color: cs.surfaceContainerHighest,
-                              child: Icon(Icons.music_note_rounded, size: 42, color: cs.onSurfaceVariant),
+                              child: AppIcon(Icons.music_note_rounded, size: 42, color: cs.onSurfaceVariant),
                             ),
                           )
                         : ColoredBox(
                             color: cs.surfaceContainerHighest,
-                            child: Icon(Icons.music_note_rounded, size: 42, color: cs.onSurfaceVariant),
+                            child: AppIcon(Icons.music_note_rounded, size: 42, color: cs.onSurfaceVariant),
                           ),
                   ),
                 ),
@@ -1812,7 +1813,7 @@ class _LeaderboardCard extends StatelessWidget {
                   color: cs.primaryContainer,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.emoji_events_rounded, size: 16, color: cs.onPrimaryContainer),
+                child: AppIcon(Icons.emoji_events_rounded, size: 16, color: cs.onPrimaryContainer),
               ),
               const SizedBox(width: 10),
               Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),

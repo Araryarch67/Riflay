@@ -12,6 +12,7 @@ import 'download_options.dart';
 import 'widgets/app_dialog.dart';
 import 'widgets/controls.dart' show Artwork, formatDuration;
 import 'widgets/menus.dart';
+import 'widgets/app_icon.dart';
 
 /// Metadata-only catalogues need an explicit audio provider, kept with the job
 /// so retries and browser verification continue using that same provider.
@@ -257,7 +258,7 @@ class _MatchDialogState extends State<_MatchDialog> {
             suffixIcon: IconButton(
               tooltip: tr.navSearch,
               onPressed: loading ? null : search,
-              icon: const Icon(Icons.search),
+              icon: const AppIcon(Icons.search),
             ),
           ),
         ),
@@ -291,7 +292,7 @@ class _MatchDialogState extends State<_MatchDialog> {
                 if (match.monochromeId != null) 'FLAC',
               ].join(' · '),
             ),
-            trailing: Icon(selected?.id == match.id ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+            trailing: AppIcon(selected?.id == match.id ? Icons.radio_button_checked : Icons.radio_button_unchecked),
             selected: selected?.id == match.id,
             onTap: () => setState(() => selected = match),
           ),

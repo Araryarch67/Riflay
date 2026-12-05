@@ -32,6 +32,7 @@ import '../widgets/video_mode.dart';
 import '../ytmusic_edit.dart';
 import 'player_parts.dart' show shareTrack;
 import '../widgets/frosted.dart';
+import '../widgets/app_icon.dart';
 
 /// The player's "More" sheet: everything the phone's player keeps off its
 /// face, in labelled groups. Used by the full-screen player's ⋯ and by a
@@ -123,7 +124,7 @@ class PlayerMoreSheet extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 22, color: fg),
+                AppIcon(icon, size: 22, color: fg),
                 const SizedBox(height: 6),
                 Text(
                   label,
@@ -253,7 +254,7 @@ class PlayerMoreSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Icon(icon, size: 21, color: iconColor),
+              AppIcon(icon, size: 21, color: iconColor),
             ],
           ),
         ),
@@ -302,7 +303,7 @@ class PlayerMoreSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Icon(icon, size: 21, color: on ? cs.onPrimaryContainer : cs.onSurfaceVariant),
+                AppIcon(icon, size: 21, color: on ? cs.onPrimaryContainer : cs.onSurfaceVariant),
               ],
             ),
           ),

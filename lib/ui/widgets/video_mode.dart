@@ -17,6 +17,7 @@ import 'skeleton.dart';
 import 'video_quality.dart';
 import 'video_timing_sheet.dart';
 import '../../services/language.dart';
+import 'app_icon.dart';
 
 /// YouTube Music's Song / Video switch, above the cover of the Now Playing
 /// views. Only there when the song has a music video this device can show.
@@ -86,7 +87,7 @@ class VideoModeSwitch extends StatelessWidget {
                       color: picked ? on : (onDark ? Colors.white.withValues(alpha: 0.14) : AppColors.tile),
                       borderRadius: radius,
                     ),
-                    child: Icon(icon, size: 22, color: picked ? onInk : fg),
+                    child: AppIcon(icon, size: 22, color: picked ? onInk : fg),
                   ),
                 ),
               ),
@@ -112,7 +113,7 @@ class VideoModeSwitch extends StatelessWidget {
                   tooltip: tr.watchVideo,
                   color: fg,
                   onPressed: () => openVideoFullView(context),
-                  icon: const Icon(Icons.fullscreen_rounded),
+                  icon: const AppIcon(Icons.fullscreen_rounded),
                 ),
             ],
           ),
@@ -312,7 +313,7 @@ class VideoExpandButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: tr.watchVideo,
     onPressed: () => openVideoFullView(context),
-    icon: const Icon(Icons.fullscreen_rounded),
+    icon: const AppIcon(Icons.fullscreen_rounded),
     iconSize: 22,
     style: IconButton.styleFrom(
       backgroundColor: Colors.black.withValues(alpha: 0.45),
@@ -501,17 +502,19 @@ class _VideoBackgroundState extends State<VideoBackground> {
       child: RepaintBoundary(
         // A little larger than the page and clipped: on Android the video's picture falls a few pixels short
         // of its box (a dark strip down the right, a band along the top), which a background must not show.
-        child: ClipRect(
-          child: Transform.scale(
-            scale: _overscan,
-            child: Video(
-              controller: video,
-              controls: NoVideoControls,
-              fit: BoxFit.cover,
-              fill: Colors.black,
-              // VideoMode stops it itself when the app goes to the background.
-              pauseUponEnteringBackgroundMode: false,
-              resumeUponEnteringForegroundMode: false,
+        child: GrainFree(
+          child: ClipRect(
+            child: Transform.scale(
+              scale: _overscan,
+              child: Video(
+                controller: video,
+                controls: NoVideoControls,
+                fit: BoxFit.cover,
+                fill: Colors.black,
+                // VideoMode stops it itself when the app goes to the background.
+                pauseUponEnteringBackgroundMode: false,
+                resumeUponEnteringForegroundMode: false,
+              ),
             ),
           ),
         ),

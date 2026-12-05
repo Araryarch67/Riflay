@@ -23,6 +23,7 @@ import '../player_scope.dart';
 import '../widgets/audio_reactive_view.dart';
 import '../../services/language.dart';
 import '../../services/glass_image.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Look & feel › Now Playing: presets, the cover, the top, the title's buttons, the progress bar, the
 /// controls, Liquid Glass and the visualizer.
@@ -45,7 +46,7 @@ class NowPlayingSettings extends StatelessWidget {
             SettingsCard(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.play_circle_outline_rounded),
+                  leading: const AppIcon(Icons.play_circle_outline_rounded),
                   title: Text(tr.mediaPlayerPresets),
                   subtitle: Text(
                     mobilePlayerPresetName() == null
@@ -54,19 +55,19 @@ class NowPlayingSettings extends StatelessWidget {
                         : tr.matchesPreset('${mobilePlayerPresetName()}'),
                     style: muted,
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const AppIcon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(
                     context,
                   ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 0))),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.auto_awesome_mosaic_rounded),
+                  leading: const AppIcon(Icons.auto_awesome_mosaic_rounded),
                   title: Text(tr.presets),
                   subtitle: Text(
                     playerPresetName() == null ? tr.custom : tr.matchesPreset('${playerPresetName()}'),
                     style: muted,
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const AppIcon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(
                     context,
                   ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 1))),
@@ -119,14 +120,14 @@ class NowPlayingSettings extends StatelessWidget {
                 ),
               ),
               SwitchListTile(
-                secondary: const Icon(Icons.keyboard_arrow_down_rounded),
+                secondary: const AppIcon(Icons.keyboard_arrow_down_rounded),
                 title: Text(tr.showPlayerClose),
                 subtitle: Text(tr.showPlayerCloseSubtitle, style: muted),
                 value: p.showPlayerClose,
                 onChanged: p.setShowPlayerClose,
               ),
               SwitchListTile(
-                secondary: const Icon(Icons.high_quality_outlined),
+                secondary: const AppIcon(Icons.high_quality_outlined),
                 title: Text(tr.showSoundQuality),
                 subtitle: Text(tr.showSoundQualitySubtitle, style: muted),
                 value: p.showQualityBadge,
@@ -217,7 +218,7 @@ class NowPlayingSettings extends StatelessWidget {
           SettingsCard(
             children: [
               SwitchListTile(
-                secondary: const Icon(Icons.blur_on_rounded),
+                secondary: const AppIcon(Icons.blur_on_rounded),
                 title: Text(tr.liquidGlassControls),
                 subtitle: Text(tr.liquidGlassControlsSubtitle, style: muted),
                 value: p.playerGlassControls,
@@ -226,20 +227,20 @@ class NowPlayingSettings extends StatelessWidget {
               // Which solid parts glass reaches too; only while the controls are glass at all.
               if (p.playerGlassControls) ...[
                 SwitchListTile(
-                  secondary: const Icon(Icons.linear_scale_rounded),
+                  secondary: const AppIcon(Icons.linear_scale_rounded),
                   title: Text(tr.glassSeekBar),
                   value: p.glassSeekBar,
                   onChanged: p.setGlassSeekBar,
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.play_circle_outline_rounded),
+                  secondary: const AppIcon(Icons.play_circle_outline_rounded),
                   title: Text(tr.glassTransport),
                   subtitle: Text(tr.glassTransportSubtitle, style: muted),
                   value: p.glassTransport,
                   onChanged: p.setGlassTransport,
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.volume_up_rounded),
+                  secondary: const AppIcon(Icons.volume_up_rounded),
                   title: Text(tr.glassVolume),
                   value: p.glassVolume,
                   onChanged: p.setGlassVolume,
@@ -269,7 +270,7 @@ class NowPlayingSettings extends StatelessWidget {
                 ),
               ),
               SwitchListTile(
-                secondary: const Icon(Icons.timelapse_rounded),
+                secondary: const AppIcon(Icons.timelapse_rounded),
                 title: Text(tr.showTimeLeft),
                 subtitle: Text(tr.showTimeLeftSubtitle, style: muted),
                 value: p.showTimeLeft,
@@ -297,7 +298,7 @@ class NowPlayingSettings extends StatelessWidget {
               ),
               if (Features.phoneLayout)
                 SwitchListTile(
-                  secondary: const Icon(Icons.volume_up_rounded),
+                  secondary: const AppIcon(Icons.volume_up_rounded),
                   title: Text(tr.volumeSlider),
                   subtitle: Text(tr.volumeSliderSubtitle, style: muted),
                   value: p.showVolumeRow,
@@ -454,7 +455,7 @@ class LyricsSettings extends StatelessWidget {
               ),
               if (p.lyricsSync == LyricsSync.word)
                 SwitchListTile(
-                  secondary: const Icon(Icons.auto_awesome_rounded),
+                  secondary: const AppIcon(Icons.auto_awesome_rounded),
                   title: Text(tr.estimateWordSync),
                   subtitle: Text(tr.estimateWordSyncSubtitle, style: muted),
                   value: p.estimateWordSync,
@@ -481,14 +482,14 @@ class LyricsSettings extends StatelessWidget {
                 ),
               ),
               SwitchListTile(
-                secondary: const Icon(Icons.contrast_rounded),
+                secondary: const AppIcon(Icons.contrast_rounded),
                 title: Text(tr.dimUnsung),
                 subtitle: Text(tr.dimUnsungSubtitle, style: muted),
                 value: p.dimUnsungLyrics,
                 onChanged: p.setDimUnsungLyrics,
               ),
               SwitchListTile(
-                secondary: const Icon(Icons.highlight_rounded),
+                secondary: const AppIcon(Icons.highlight_rounded),
                 title: Text(tr.highlightLyricLine),
                 subtitle: Text(tr.highlightLyricLineSubtitle, style: muted),
                 value: p.highlightLyricLine,
@@ -498,7 +499,7 @@ class LyricsSettings extends StatelessWidget {
                 ValueListenableBuilder(
                   valueListenable: MediaSession.showLyrics,
                   builder: (context, on, _) => SwitchListTile(
-                    secondary: const Icon(Icons.lock_clock_rounded),
+                    secondary: const AppIcon(Icons.lock_clock_rounded),
                     title: Text(tr.lockScreenLyrics),
                     subtitle: Text(tr.lockScreenLyricsSubtitle, style: muted),
                     value: on,
@@ -509,7 +510,7 @@ class LyricsSettings extends StatelessWidget {
                 ValueListenableBuilder(
                   valueListenable: LockScreenLyrics.enabled,
                   builder: (context, on, _) => SwitchListTile(
-                    secondary: const Icon(Icons.screen_lock_portrait_rounded),
+                    secondary: const AppIcon(Icons.screen_lock_portrait_rounded),
                     title: Text(tr.lyricsOverLockScreen),
                     subtitle: Text(tr.lyricsOverLockScreenSubtitle, style: muted),
                     value: on,
@@ -623,14 +624,14 @@ class LayoutSettings extends StatelessWidget {
                 ),
               if (Features.phoneLayout)
                 SwitchListTile(
-                  secondary: const Icon(Icons.label_off_outlined),
+                  secondary: const AppIcon(Icons.label_off_outlined),
                   title: Text(tr.hidePhoneNavLabels),
                   value: p.hidePhoneNavLabels,
                   onChanged: p.setHidePhoneNavLabels,
                 ),
               if (Features.phoneLayout && p.tabBar == TabBarStyle.glass)
                 SwitchListTile(
-                  secondary: const Icon(Icons.visibility_outlined),
+                  secondary: const AppIcon(Icons.visibility_outlined),
                   title: Text(tr.keepPhoneNavOpen),
                   value: p.keepPhoneNavOpen,
                   onChanged: p.setKeepPhoneNavOpen,
@@ -649,7 +650,7 @@ class LayoutSettings extends StatelessWidget {
                 ),
               if (Features.desktopLayout)
                 SwitchListTile(
-                  secondary: const Icon(Icons.vertical_split_outlined),
+                  secondary: const AppIcon(Icons.vertical_split_outlined),
                   title: Text(tr.fullHeightRail),
                   subtitle: Text(tr.fullHeightRailHint, style: muted),
                   value: p.fullHeightRail,
@@ -657,14 +658,14 @@ class LayoutSettings extends StatelessWidget {
                 ),
               if (Features.desktopLayout)
                 SwitchListTile(
-                  secondary: const Icon(Icons.manage_search_rounded),
+                  secondary: const AppIcon(Icons.manage_search_rounded),
                   title: Text(tr.centeredSearch),
                   subtitle: Text(tr.centeredSearchHint, style: muted),
                   value: p.centeredSearch,
                   onChanged: p.setCenteredSearch,
                 ),
               SwitchListTile(
-                secondary: const Icon(Icons.blur_on_rounded),
+                secondary: const AppIcon(Icons.blur_on_rounded),
                 title: Text(tr.coverGlass),
                 subtitle: Text(tr.coverGlassHint, style: muted),
                 value: p.coverGlass,
@@ -698,7 +699,7 @@ class LayoutSettings extends StatelessWidget {
                   ),
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.blur_linear_rounded),
+                  secondary: const AppIcon(Icons.blur_linear_rounded),
                   title: Text(tr.glassBlur),
                   subtitle: Text(tr.glassBlurHint, style: muted),
                   value: p.glassBlur,
@@ -706,21 +707,21 @@ class LayoutSettings extends StatelessWidget {
                 ),
               ],
               SwitchListTile(
-                secondary: const Icon(Icons.wb_sunny_outlined),
+                secondary: const AppIcon(Icons.wb_sunny_outlined),
                 title: Text(tr.greetingChip),
                 subtitle: Text(tr.greetingChipHint, style: muted),
                 value: p.greetingChip,
                 onChanged: p.setGreetingChip,
               ),
               SwitchListTile(
-                secondary: const Icon(Icons.local_fire_department_outlined),
+                secondary: const AppIcon(Icons.local_fire_department_outlined),
                 title: Text(tr.sectionIcons),
                 subtitle: Text(tr.sectionIconsHint, style: muted),
                 value: p.sectionIcons,
                 onChanged: p.setSectionIcons,
               ),
               SwitchListTile(
-                secondary: const Icon(Icons.grid_view_rounded),
+                secondary: const AppIcon(Icons.grid_view_rounded),
                 title: Text(tr.detailedQuickAccess),
                 subtitle: Text(tr.detailedQuickAccessHint, style: muted),
                 value: p.detailedQuickAccess,
@@ -814,28 +815,28 @@ class LayoutSettings extends StatelessWidget {
                   ),
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.push_pin_outlined),
+                  secondary: const AppIcon(Icons.push_pin_outlined),
                   title: Text(tr.miniOnTop),
                   subtitle: Text(tr.miniOnTopSubtitle, style: muted),
                   value: p.miniOnTop,
                   onChanged: (v) => p.setMiniOnTop(v).then((_) => refreshMiniPlayer()),
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.volume_up_outlined),
+                  secondary: const AppIcon(Icons.volume_up_outlined),
                   title: Text(tr.miniShowVolume),
                   subtitle: Text(tr.miniShows, style: muted),
                   value: p.miniVolume,
                   onChanged: p.setMiniVolume,
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.shuffle_rounded),
+                  secondary: const AppIcon(Icons.shuffle_rounded),
                   title: Text(tr.miniShowShuffleRepeat),
                   subtitle: Text(tr.miniShows, style: muted),
                   value: p.miniShuffleRepeat,
                   onChanged: p.setMiniShuffleRepeat,
                 ),
                 SwitchListTile(
-                  secondary: const Icon(Icons.high_quality_outlined),
+                  secondary: const AppIcon(Icons.high_quality_outlined),
                   title: Text(tr.miniShowQuality),
                   subtitle: Text(tr.miniShows, style: muted),
                   value: p.miniQuality,
@@ -860,6 +861,16 @@ class LayoutSettings extends StatelessWidget {
                   value: p.corners,
                   onChanged: p.setCorners,
                   options: [for (final v in CornerStyle.values) (v, v.label)],
+                ),
+              ),
+              SettingTile(
+                icon: Icons.interests_rounded,
+                title: Text(tr.iconTheme),
+                subtitle: Text(tr.iconThemeSubtitle, style: muted),
+                control: OptionPicker<IconStyle>(
+                  value: p.icons,
+                  onChanged: p.setIcons,
+                  options: [for (final v in IconStyle.values) (v, v.label)],
                 ),
               ),
               SettingTile(
@@ -919,7 +930,7 @@ class LayoutSettings extends StatelessWidget {
             SettingsCard(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.web_asset_rounded),
+                  secondary: const AppIcon(Icons.web_asset_rounded),
                   title: Text(tr.windowButtons),
                   subtitle: Text(tr.windowButtonsSubtitle, style: muted),
                   value: p.windowButtons,
@@ -933,7 +944,7 @@ class LayoutSettings extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               onPressed: p.isCustomised ? p.reset : null,
-              icon: const Icon(Icons.restart_alt_rounded),
+              icon: const AppIcon(Icons.restart_alt_rounded),
               label: Text(tr.resetLayout),
             ),
           ),
@@ -995,7 +1006,7 @@ class HomeCustomization extends StatelessWidget {
                 ),
               ),
               SwitchListTile(
-                secondary: const Icon(Icons.web_asset_outlined),
+                secondary: const AppIcon(Icons.web_asset_outlined),
                 title: Text(tr.showHomeToolbar),
                 value: p.showHomeToolbar,
                 onChanged: p.setShowHomeToolbar,
@@ -1039,7 +1050,7 @@ class _HomeSections extends StatelessWidget {
                     message: tr.dragToMove,
                     child: Padding(
                       padding: const EdgeInsets.all(12),
-                      child: Icon(Icons.drag_handle_rounded, color: AppColors.textMuted),
+                      child: AppIcon(Icons.drag_handle_rounded, color: AppColors.textMuted),
                     ),
                   ),
                 ),
@@ -1094,7 +1105,7 @@ class _VisualizerSettings extends StatelessWidget {
         return SettingsCard(
           children: [
             SwitchListTile(
-              secondary: const Icon(Icons.graphic_eq_rounded),
+              secondary: const AppIcon(Icons.graphic_eq_rounded),
               title: Text(tr.audioVisualizer),
               subtitle: Text(blocked ?? hidden ?? tr.betaAudioVisualizerBody, style: muted),
               value: on,

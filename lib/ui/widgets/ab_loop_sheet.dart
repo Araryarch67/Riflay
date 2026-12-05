@@ -5,6 +5,7 @@ import '../../services/language.dart';
 import '../../services/player_controller.dart';
 import '../theme.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 String _fmt(Duration d) {
   final totalSec = d.inSeconds.clamp(0, 359999);
@@ -132,7 +133,7 @@ class _AbLoopSheet extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonalIcon(
                     onPressed: () => c.seek(loop.pointA!),
-                    icon: const Icon(Icons.replay_rounded, size: 18),
+                    icon: const AppIcon(Icons.replay_rounded, size: 18),
                     label: Text(tr.abLoopJumpToA),
                   ),
                 ),
@@ -218,13 +219,13 @@ class _PointCard extends StatelessWidget {
               if (onMinus != null && onPlus != null) ...[
                 const SizedBox(width: 4),
                 IconButton(
-                  icon: const Icon(Icons.remove_rounded, size: 16),
+                  icon: const AppIcon(Icons.remove_rounded, size: 16),
                   tooltip: '-0.5s',
                   visualDensity: VisualDensity.compact,
                   onPressed: onMinus,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.add_rounded, size: 16),
+                  icon: const AppIcon(Icons.add_rounded, size: 16),
                   tooltip: '+0.5s',
                   visualDensity: VisualDensity.compact,
                   onPressed: onPlus,

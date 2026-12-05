@@ -3185,6 +3185,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cornersSubtitle => 'Covers, cards, menus, dialogs and the mini player';
 
   @override
+  String get iconTheme => 'Icons';
+
+  @override
+  String get iconThemeSubtitle => 'The look of every icon in the app';
+
+  @override
+  String get iconsOutlined => 'Outlined';
+
+  @override
+  String get iconsSharp => 'Sharp';
+
+  @override
+  String get iconsFilled => 'Filled';
+
+  @override
+  String get iconsSymbols => 'Material Symbols';
+
+  @override
   String get spacing => 'Spacing';
 
   @override

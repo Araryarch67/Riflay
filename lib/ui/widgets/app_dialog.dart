@@ -4,6 +4,7 @@ import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../theme.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// Gaps inside a dialog, so every popup breathes the same way: [section] between groups of options, [label]
 /// under a group's heading, [note] above a muted line that explains the pick.
@@ -123,7 +124,7 @@ class AppDialog extends StatelessWidget {
                             child: IconButton(
                               tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                               onPressed: onClose,
-                              icon: Icon(Icons.close_rounded, color: AppColors.textSecondary),
+                              icon: AppIcon(Icons.close_rounded, color: AppColors.textSecondary),
                             ),
                           ),
                       ],
@@ -382,7 +383,7 @@ class ChoiceTile extends StatelessWidget {
                   end: 4,
                   child: Tooltip(
                     message: badge!,
-                    child: Icon(Icons.star_rounded, size: 12, color: AppColors.accent),
+                    child: AppIcon(Icons.star_rounded, size: 12, color: AppColors.accent),
                   ),
                 ),
             ],

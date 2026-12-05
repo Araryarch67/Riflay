@@ -34,6 +34,7 @@ import 'poster_draft.dart';
 import 'poster_card.dart';
 import 'poster_decoration.dart';
 import 'poster_presets.dart';
+import '../widgets/app_icon.dart';
 
 /// Opens the poster editor with [songs] on it; [pool] (a playlist's songs, say) comes first when adding more.
 Future<void> showPosterEditor(BuildContext context, {List<Track> songs = const [], List<Track> pool = const []}) {
@@ -1162,11 +1163,11 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                                       : scheme.surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: Icon(icon, size: 20, color: selected ? scheme.primary : scheme.onSurfaceVariant),
+                                child: AppIcon(icon, size: 20, color: selected ? scheme.primary : scheme.onSurfaceVariant),
                               ),
                               const Spacer(),
                               if (selected)
-                                Icon(Icons.check_circle_rounded, size: 20, color: scheme.primary)
+                                AppIcon(Icons.check_circle_rounded, size: 20, color: scheme.primary)
                               else
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -1229,7 +1230,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           color: scheme.primaryContainer,
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Icon(Icons.ios_share_rounded, size: 20, color: scheme.onPrimaryContainer),
+                        child: AppIcon(Icons.ios_share_rounded, size: 20, color: scheme.onPrimaryContainer),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1280,7 +1281,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           child: Row(
                             children: [
-                              Icon(Icons.music_note_rounded, size: 18, color: scheme.primary),
+                              AppIcon(Icons.music_note_rounded, size: 18, color: scheme.primary),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -1308,7 +1309,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       Expanded(
                         child: FilledButton.tonalIcon(
                           onPressed: () => Navigator.pop(ctx, (video: asVideo, share: false, pickSound: false)),
-                          icon: const Icon(Icons.download_rounded),
+                          icon: const AppIcon(Icons.download_rounded),
                           label: Text(tr.save),
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1320,7 +1321,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       Expanded(
                         child: FilledButton.icon(
                           onPressed: () => Navigator.pop(ctx, (video: asVideo, share: true, pickSound: false)),
-                          icon: const Icon(Icons.ios_share_rounded),
+                          icon: const AppIcon(Icons.ios_share_rounded),
                           label: Text(tr.share),
                           style: FilledButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1381,7 +1382,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 showCheckmark: false,
                 visualDensity: VisualDensity.compact,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                avatar: Icon(
+                avatar: AppIcon(
                   _livePoster ? Icons.motion_photos_on_rounded : Icons.motion_photos_off_rounded,
                   size: 16,
                   color: _livePoster ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
@@ -1397,13 +1398,13 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               tooltip: tr.undo,
               visualDensity: VisualDensity.compact,
               onPressed: _undo.isEmpty ? null : _undoLast,
-              icon: const Icon(Icons.undo_rounded, size: 20),
+              icon: const AppIcon(Icons.undo_rounded, size: 20),
             ),
             IconButton(
               tooltip: tr.redo,
               visualDensity: VisualDensity.compact,
               onPressed: _redo.isEmpty ? null : _redoLast,
-              icon: const Icon(Icons.redo_rounded, size: 20),
+              icon: const AppIcon(Icons.redo_rounded, size: 20),
             ),
             Padding(
               padding: const EdgeInsets.only(right: 10, left: 2),
@@ -1411,7 +1412,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 onPressed: _items.isEmpty || _makingGif ? null : _openExportSheet,
                 icon: _makingGif
                     ? const SizedBox.square(dimension: 15, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.ios_share_rounded, size: 17),
+                    : const AppIcon(Icons.ios_share_rounded, size: 17),
                 label: Text(tr.export),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
@@ -1444,7 +1445,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                     children: [
                       if (_draft != null)
                         MaterialBanner(
-                          leading: const Icon(Icons.restore_rounded),
+                          leading: const AppIcon(Icons.restore_rounded),
                           content: Text(tr.posterResume),
                           actions: [
                             TextButton(onPressed: () => _answerDraft(resume: false), child: Text(tr.posterStartNew)),
@@ -1558,7 +1559,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.motion_photos_on_rounded, color: scheme.primary, size: 28),
+                              AppIcon(Icons.motion_photos_on_rounded, color: scheme.primary, size: 28),
                               const SizedBox(height: 10),
                               Text(
                                 _gifStatus.isEmpty ? 'Merender Live Poster…' : _gifStatus,
@@ -1636,7 +1637,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 bottom: 8,
                 child: FilledButton.tonalIcon(
                   onPressed: _playMotions,
-                  icon: const Icon(Icons.play_arrow_rounded),
+                  icon: const AppIcon(Icons.play_arrow_rounded),
                   label: Text(tr.posterPlay),
                 ),
               ),
@@ -1654,20 +1655,20 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                         IconButton.filledTonal(
                           tooltip: tr.coverZoomOut,
                           onPressed: zoomed ? () => _stepZoom(0.75) : null,
-                          icon: const Icon(Icons.zoom_out_rounded),
+                          icon: const AppIcon(Icons.zoom_out_rounded),
                         ),
                         const SizedBox(width: 6),
                         IconButton.filledTonal(
                           tooltip: tr.coverZoomIn,
                           onPressed: () => _stepZoom(1.35),
-                          icon: const Icon(Icons.add_rounded),
+                          icon: const AppIcon(Icons.add_rounded),
                         ),
                         const SizedBox(width: 6),
                       ],
                       if (zoomed) ...[
                         FilledButton.tonalIcon(
                           onPressed: () => _view.value = Matrix4.identity(),
-                          icon: const Icon(Icons.fit_screen_rounded),
+                          icon: const AppIcon(Icons.fit_screen_rounded),
                           label: Text(tr.posterFit),
                         ),
                         const SizedBox(width: 6),
@@ -1676,7 +1677,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                         IconButton.filled(
                           tooltip: tr.zoomMode,
                           onPressed: () => setState(() => _zoomMode = false),
-                          icon: const Icon(Icons.zoom_in_rounded),
+                          icon: const AppIcon(Icons.zoom_in_rounded),
                         )
                       else
                         IconButton.filledTonal(
@@ -1685,7 +1686,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                             _zoomMode = true;
                             _selected = null;
                           }),
-                          icon: const Icon(Icons.zoom_in_rounded),
+                          icon: const AppIcon(Icons.zoom_in_rounded),
                         ),
                     ],
                   );
@@ -1709,13 +1710,13 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     labelType: NavigationRailLabelType.all,
     groupAlignment: -0.85,
     destinations: [
-      NavigationRailDestination(icon: const Icon(Icons.image_outlined), label: Text(tr.posterPhoto)),
-      NavigationRailDestination(icon: const Icon(Icons.library_music_outlined), label: Text(tr.posterSongs)),
-      NavigationRailDestination(icon: Icon(Icons.music_note_rounded), label: Text(tr.kindAudio)),
-      NavigationRailDestination(icon: const Icon(Icons.auto_awesome_mosaic_outlined), label: Text(tr.posterLayout)),
-      NavigationRailDestination(icon: const Icon(Icons.auto_awesome_outlined), label: Text(tr.posterDecor)),
-      NavigationRailDestination(icon: const Icon(Icons.layers_outlined), label: Text(tr.posterLayers)),
-      NavigationRailDestination(icon: const Icon(Icons.aspect_ratio_rounded), label: Text(tr.posterCanvas)),
+      NavigationRailDestination(icon: const AppIcon(Icons.image_outlined), label: Text(tr.posterPhoto)),
+      NavigationRailDestination(icon: const AppIcon(Icons.library_music_outlined), label: Text(tr.posterSongs)),
+      NavigationRailDestination(icon: AppIcon(Icons.music_note_rounded), label: Text(tr.kindAudio)),
+      NavigationRailDestination(icon: const AppIcon(Icons.auto_awesome_mosaic_outlined), label: Text(tr.posterLayout)),
+      NavigationRailDestination(icon: const AppIcon(Icons.auto_awesome_outlined), label: Text(tr.posterDecor)),
+      NavigationRailDestination(icon: const AppIcon(Icons.layers_outlined), label: Text(tr.posterLayers)),
+      NavigationRailDestination(icon: const AppIcon(Icons.aspect_ratio_rounded), label: Text(tr.posterCanvas)),
     ],
   );
 
@@ -2006,7 +2007,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 border: Border.all(color: accent.withValues(alpha: 0.7), width: 1.5),
                 boxShadow: const [BoxShadow(color: Color(0x52000000), blurRadius: 8, offset: Offset(0, 2))],
               ),
-              child: Icon(icon, size: 17, color: const Color(0xFF1A1B1F)),
+              child: AppIcon(icon, size: 17, color: const Color(0xFF1A1B1F)),
             ),
           ),
         ),
@@ -2449,7 +2450,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(icon, size: 19, color: active ? scheme.onSecondaryContainer : scheme.onSurfaceVariant),
+                      AppIcon(icon, size: 19, color: active ? scheme.onSecondaryContainer : scheme.onSurfaceVariant),
                       const SizedBox(width: 6),
                       Text(
                         label,
@@ -2590,7 +2591,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       color: scheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.music_off_rounded, color: scheme.onSurfaceVariant, size: 20),
+                    child: AppIcon(Icons.music_off_rounded, color: scheme.onSurfaceVariant, size: 20),
                   ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -2641,7 +2642,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       unawaited(_stopClip());
                       setState(() => _backsoundTrack = null);
                     },
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const AppIcon(Icons.close_rounded, size: 18),
                   ),
                 ],
               ],
@@ -2725,7 +2726,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               FilledButton.tonalIcon(
                 key: const ValueKey('posterClipPreview'),
                 onPressed: _clipPlaying ? _stopClip : _playClip,
-                icon: Icon(_clipPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded),
+                icon: AppIcon(_clipPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded),
                 label: Text(_clipPlaying ? tr.stop : tr.settingsPreview),
               ),
               const SizedBox(width: 12),
@@ -2817,7 +2818,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                         onTap: () => pick(i),
                         child: SizedBox(
                           width: 64,
-                          child: Icon(
+                          child: AppIcon(
                             k.icon,
                             color: identical(k, knob) ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
                           ),
@@ -2908,7 +2909,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 Text(tr.posterModelRmbgLicence),
                 TextButton.icon(
                   onPressed: () => launchUrl(Uri.parse(licence), mode: LaunchMode.externalApplication),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                  icon: const AppIcon(Icons.open_in_new_rounded, size: 18),
                   label: Text(tr.posterReadLicence),
                 ),
               ],
@@ -2973,7 +2974,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           children: [
             for (final m in CutoutModel.values)
               ChoiceChip(
-                avatar: m.downloaded ? null : const Icon(Icons.download_rounded, size: 16),
+                avatar: m.downloaded ? null : const AppIcon(Icons.download_rounded, size: 16),
                 label: Text(_modelName(m)),
                 selected: _model == m,
                 onSelected: _cutting || fetching != null ? null : (_) => _chooseModel(m),
@@ -3107,7 +3108,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           children: [
             for (final m in UpscaleModel.values)
               ChoiceChip(
-                avatar: m.downloaded ? null : const Icon(Icons.download_rounded, size: 16),
+                avatar: m.downloaded ? null : const AppIcon(Icons.download_rounded, size: 16),
                 label: Text(tr.posterHdModel(_hdName(m), _megabytes(m))),
                 selected: hd == m,
                 onSelected: busy || _cutting ? null : (_) => _chooseHd(m),
@@ -3146,7 +3147,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
             children: [
               FilledButton.tonalIcon(
                 onPressed: _photo != null && ready && !_cutting ? _makeHd : null,
-                icon: const Icon(Icons.hd_outlined),
+                icon: const AppIcon(Icons.hd_outlined),
                 label: Text(tr.posterMakeHd),
               ),
               if (ready)
@@ -3156,7 +3157,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                     await PhotoUpscale.delete(hd);
                     if (mounted) setState(() {});
                   },
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const AppIcon(Icons.delete_outline_rounded),
                 ),
             ],
           ),
@@ -3208,7 +3209,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
             padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
             child: Row(
               children: [
-                Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded, size: 16, color: quiet),
+                AppIcon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded, size: 16, color: quiet),
                 const SizedBox(width: 8),
                 Text(
                   title.toUpperCase(),
@@ -3325,7 +3326,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           const SizedBox(height: 10),
           FilledButton.tonalIcon(
             onPressed: _cutting ? null : _pickPhoto,
-            icon: Icon(_photo == null ? Icons.add_photo_alternate_outlined : Icons.swap_horiz_rounded),
+            icon: AppIcon(_photo == null ? Icons.add_photo_alternate_outlined : Icons.swap_horiz_rounded),
             label: Text(_photo == null ? tr.choosePhoto : tr.posterReplacePhoto),
           ),
           if (_photo != null) ...[const SizedBox(height: 6), _lrSlider(k[0])],
@@ -3401,22 +3402,22 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               IconButton(
                 tooltip: tr.posterReplaceSong,
                 onPressed: () => _replaceSong(item),
-                icon: const Icon(Icons.swap_horiz_rounded),
+                icon: const AppIcon(Icons.swap_horiz_rounded),
               ),
               IconButton(
                 tooltip: tr.posterDuplicate,
                 onPressed: () => _duplicate(item),
-                icon: const Icon(Icons.copy_rounded),
+                icon: const AppIcon(Icons.copy_rounded),
               ),
               IconButton(
                 tooltip: tr.posterForward,
                 onPressed: () => _move(item, 1),
-                icon: const Icon(Icons.flip_to_front_rounded),
+                icon: const AppIcon(Icons.flip_to_front_rounded),
               ),
               IconButton(
                 tooltip: tr.posterBackward,
                 onPressed: () => _move(item, -1),
-                icon: const Icon(Icons.flip_to_back_rounded),
+                icon: const AppIcon(Icons.flip_to_back_rounded),
               ),
               IconButton(
                 tooltip: locked ? tr.posterUnlock : tr.posterLock,
@@ -3425,12 +3426,12 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                   _remember();
                   item.locked = !item.locked;
                 }),
-                icon: Icon(locked ? Icons.lock_rounded : Icons.lock_open_rounded),
+                icon: AppIcon(locked ? Icons.lock_rounded : Icons.lock_open_rounded),
               ),
               IconButton(
                 tooltip: tr.remove,
                 onPressed: () => _remove(item),
-                icon: const Icon(Icons.delete_outline_rounded),
+                icon: const AppIcon(Icons.delete_outline_rounded),
               ),
             ],
           ),
@@ -3554,7 +3555,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       actions: [
         TextButton.icon(
           onPressed: item.motion == PosterMotion.none ? null : _playMotions,
-          icon: const Icon(Icons.play_arrow_rounded),
+          icon: const AppIcon(Icons.play_arrow_rounded),
           label: Text(tr.posterPlay),
         ),
       ],
@@ -3659,7 +3660,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
             _say(_photo == null ? tr.posterStepPhoto : tr.posterFindingYou),
             FilledButton.icon(
               onPressed: _cutting ? null : _pickPhoto,
-              icon: const Icon(Icons.add_photo_alternate_outlined),
+              icon: const AppIcon(Icons.add_photo_alternate_outlined),
               label: Text(tr.choosePhoto),
               style: FilledButton.styleFrom(minimumSize: const Size(220, 48)),
             ),
@@ -3675,7 +3676,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 ),
                 TextButton.icon(
                   onPressed: _pickPhoto,
-                  icon: const Icon(Icons.swap_horiz_rounded),
+                  icon: const AppIcon(Icons.swap_horiz_rounded),
                   label: Text(tr.posterReplacePhoto),
                 ),
               ],
@@ -3745,7 +3746,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       onPressed: _addSong,
-                      child: const Icon(Icons.add_rounded, size: 30),
+                      child: const AppIcon(Icons.add_rounded, size: 30),
                     ),
                   ),
                   label: tr.posterAddSong,
@@ -3768,7 +3769,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                               message: tr.remove,
                               child: const Padding(
                                 padding: EdgeInsets.all(4),
-                                child: Icon(Icons.close_rounded, size: 16, color: Colors.white),
+                                child: AppIcon(Icons.close_rounded, size: 16, color: Colors.white),
                               ),
                             ),
                           ),
@@ -3871,7 +3872,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           color: on ? scheme.primary : scheme.outlineVariant,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Icon(shape.icon, size: 20, color: on ? scheme.onPrimary : scheme.onSurfaceVariant),
+                        child: AppIcon(shape.icon, size: 20, color: on ? scheme.onPrimary : scheme.onSurfaceVariant),
                       ),
                     ),
                   ),
@@ -3898,7 +3899,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           _row(height: 182, children: [for (final s in PosterShape.values) tile(s)]),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.branding_watermark_outlined),
+            secondary: const AppIcon(Icons.branding_watermark_outlined),
             title: Text(tr.posterWatermark),
             subtitle: Text(tr.posterWatermarkHint),
             value: _watermark,
@@ -3910,7 +3911,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           SwitchListTile(
             key: const ValueKey('posterGrain'),
             contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.grain_rounded),
+            secondary: const AppIcon(Icons.grain_rounded),
             title: Text(tr.grainTexture),
             subtitle: Text(tr.posterGrainHint),
             value: _grain,
@@ -3948,20 +3949,20 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           visible,
         ),
         final PosterDecoration d => (
-          Icon(d.kind.icon, color: d.colour, shadows: const [Shadow(blurRadius: 4)]),
+          AppIcon(d.kind.icon, color: d.colour, shadows: const [Shadow(blurRadius: 4)]),
           d.kind == DecorationKind.text && d.text.isNotEmpty ? d.text : tr.posterDecoration,
           tr.posterDecoration,
           d.visible,
         ),
         PosterPerson() => (
-          _cutout == null ? const Icon(Icons.person_outline_rounded) : Image.memory(_cutout!, width: 36, height: 36),
+          _cutout == null ? const AppIcon(Icons.person_outline_rounded) : Image.memory(_cutout!, width: 36, height: 36),
           tr.posterYou,
           tr.posterCutOut,
           _personShown,
         ),
         _ => (
           _photo == null
-              ? const Icon(Icons.image_outlined)
+              ? const AppIcon(Icons.image_outlined)
               : ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: Image.memory(_photo!, width: 36, height: 36, fit: BoxFit.cover),
@@ -3997,7 +3998,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                         _photoShown = !_photoShown;
                     }
                   }),
-                  icon: Icon(visible ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                  icon: AppIcon(visible ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
                 ),
                 SizedBox.square(dimension: 36, child: Center(child: thumb)),
                 const SizedBox(width: 10),
@@ -4031,12 +4032,12 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                           _photoLocked = !_photoLocked;
                       }
                     }),
-                    icon: Icon(locked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 20),
+                    icon: AppIcon(locked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 20),
                   ),
                 if (index != null)
                   ReorderableDragStartListener(
                     index: index,
-                    child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.drag_handle_rounded)),
+                    child: const Padding(padding: EdgeInsets.all(8), child: AppIcon(Icons.drag_handle_rounded)),
                   )
                 else
                   // The photo stays at the bottom, as a picture editor's background does.
@@ -4098,23 +4099,23 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                   tooltip: tr.posterDuplicate,
                   onPressed: () =>
                       picked is PosterItem ? _duplicate(picked) : _duplicateDecoration(picked as PosterDecoration),
-                  icon: const Icon(Icons.copy_rounded),
+                  icon: const AppIcon(Icons.copy_rounded),
                 ),
               IconButton(
                 tooltip: tr.posterForward,
                 onPressed: () => _move(picked, 1),
-                icon: const Icon(Icons.arrow_upward_rounded),
+                icon: const AppIcon(Icons.arrow_upward_rounded),
               ),
               IconButton(
                 tooltip: tr.posterBackward,
                 onPressed: () => _move(picked, -1),
-                icon: const Icon(Icons.arrow_downward_rounded),
+                icon: const AppIcon(Icons.arrow_downward_rounded),
               ),
               if (picked is PosterItem || picked is PosterDecoration)
                 IconButton(
                   tooltip: tr.remove,
                   onPressed: () => _remove(picked),
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const AppIcon(Icons.delete_outline_rounded),
                 ),
             ],
           ),
@@ -4221,7 +4222,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       iconSize: 26,
       style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
       onPressed: () => _addDecoration(kind),
-      icon: Icon(kind.icon),
+      icon: AppIcon(kind.icon),
     );
     return SingleChildScrollView(
       child: Column(
@@ -4257,7 +4258,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       children: [
         Row(
           children: [
-            Icon(d.kind.icon, color: d.colour, shadows: const [Shadow(blurRadius: 4)]),
+            AppIcon(d.kind.icon, color: d.colour, shadows: const [Shadow(blurRadius: 4)]),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -4285,19 +4286,19 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                     d.text = typed.trim();
                   });
                 },
-                icon: const Icon(Icons.edit_rounded),
+                icon: const AppIcon(Icons.edit_rounded),
               ),
             if (_cutout != null)
               IconButton(
                 tooltip: front ? tr.posterBehind : tr.posterInFront,
                 isSelected: front,
                 onPressed: () => _toggleFront(d),
-                icon: Icon(front ? Icons.person_rounded : Icons.person_outline_rounded),
+                icon: AppIcon(front ? Icons.person_rounded : Icons.person_outline_rounded),
               ),
             IconButton(
               tooltip: tr.posterDuplicate,
               onPressed: () => _duplicateDecoration(d),
-              icon: const Icon(Icons.copy_rounded),
+              icon: const AppIcon(Icons.copy_rounded),
             ),
             IconButton(
               tooltip: locked ? tr.posterUnlock : tr.posterLock,
@@ -4306,9 +4307,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 _remember();
                 d.locked = !d.locked;
               }),
-              icon: Icon(locked ? Icons.lock_rounded : Icons.lock_open_rounded),
+              icon: AppIcon(locked ? Icons.lock_rounded : Icons.lock_open_rounded),
             ),
-            IconButton(tooltip: tr.remove, onPressed: () => _remove(d), icon: const Icon(Icons.delete_outline_rounded)),
+            IconButton(tooltip: tr.remove, onPressed: () => _remove(d), icon: const AppIcon(Icons.delete_outline_rounded)),
           ],
         ),
         const SizedBox(height: 4),
@@ -4421,22 +4422,22 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                 IconButton(
                   tooltip: tr.posterReplaceSong,
                   onPressed: () => _replaceSong(item),
-                  icon: const Icon(Icons.swap_horiz_rounded),
+                  icon: const AppIcon(Icons.swap_horiz_rounded),
                 ),
                 IconButton(
                   tooltip: tr.posterDuplicate,
                   onPressed: () => _duplicate(item),
-                  icon: const Icon(Icons.copy_rounded),
+                  icon: const AppIcon(Icons.copy_rounded),
                 ),
                 IconButton(
                   tooltip: tr.posterForward,
                   onPressed: () => _move(item, 1),
-                  icon: const Icon(Icons.flip_to_front_rounded),
+                  icon: const AppIcon(Icons.flip_to_front_rounded),
                 ),
                 IconButton(
                   tooltip: tr.remove,
                   onPressed: () => _remove(item),
-                  icon: const Icon(Icons.delete_outline_rounded),
+                  icon: const AppIcon(Icons.delete_outline_rounded),
                 ),
                 const SizedBox(width: 4),
                 FilledButton(onPressed: () => setState(() => _selected = null), child: Text(tr.done)),

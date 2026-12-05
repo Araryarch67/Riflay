@@ -14,11 +14,13 @@ import '../../services/video_mode.dart';
 import '../shell_scope.dart';
 import '../widgets/controls.dart';
 import '../widgets/marquee_text.dart';
+import '../widgets/signal_path.dart';
 import '../widgets/video_mode.dart';
 import 'kinetic_lyrics_mode.dart';
 import 'more_sheet.dart';
 import 'player_parts.dart';
 import 'video_full_view.dart';
+import '../widgets/app_icon.dart';
 
 /// Editorial Material You Now Playing screen inspired by curved-arc players:
 /// full-bleed top artwork sliced by a sweeping diagonal Bezier arc, an interactive
@@ -322,6 +324,9 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
                                   color: Colors.white,
                                 ),
                               ),
+                              // Under the title, its inset pulled back so the codec lines up with the words above.
+                              if (LayoutPrefs.instance.showQualityBadge)
+                                Transform.translate(offset: const Offset(-6, 0), child: const QualityBadge(onDark: true)),
                             ],
                           ),
                         ),
@@ -338,46 +343,31 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
                 child: _VerticalTransportPills(track: track),
               ),
 
-              // 5. Top drag handle + More menu + dismiss chevron (placed last in Stack so always clickable!).
+              // 5. Top drag handle: it bends into a down arrow as the player is pulled down, and a tap closes it.
               Positioned(
-                left: 16,
-                right: 12,
+                left: 0,
+                right: 0,
                 top: pad.top + 8,
-                child: SizedBox(
-                  height: 44,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      IgnorePointer(
-                        child: Container(
-                          width: 44,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.72),
-                            borderRadius: BorderRadius.circular(2),
+                child: Center(
+                  child: Tooltip(
+                    message: tr.close,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => Navigator.of(context).maybePop(),
+                      child: SizedBox(
+                        width: 72,
+                        height: 44,
+                        child: AnimatedBuilder(
+                          animation: ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation,
+                          builder: (context, _) => CustomPaint(
+                            painter: _HandlePainter(
+                              // Fully an arrow halfway to where letting go closes the player.
+                              ((1 - (ModalRoute.of(context)?.animation?.value ?? 1)) / 0.12).clamp(0.0, 1.0),
+                            ),
                           ),
                         ),
                       ),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const PlayerMoreAction(
-                              look: PartLook.plain,
-                              size: 40,
-                              iconSize: 22,
-                              glass: false,
-                            ),
-                            IconButton(
-                              tooltip: tr.close,
-                              onPressed: () => Navigator.of(context).maybePop(),
-                              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 26),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -387,6 +377,36 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
       },
     );
   }
+}
+
+/// A flat bar that bends into a down-pointing chevron as [bend] goes from 0 to 1.
+class _HandlePainter extends CustomPainter {
+  const _HandlePainter(this.bend);
+
+  final double bend;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.72)
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    final dip = 7 * bend;
+    final half = 22 - 6 * bend;
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx - half, c.dy - dip / 2)
+        ..lineTo(c.dx, c.dy + dip / 2)
+        ..lineTo(c.dx + half, c.dy - dip / 2),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HandlePainter old) => old.bend != bend;
 }
 
 class _DiagonalArcClipper extends CustomClipper<Path> {
@@ -1035,6 +1055,18 @@ class _VerticalTransportPills extends StatelessWidget {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _ArcPillButton(
+              icon: Icons.more_vert_rounded,
+              tooltip: tr.more,
+              onTap: () => showPlayerMore(context, closePlayer: true),
+            ),
+            const SizedBox(height: 10),
+            _ArcPillButton(
+              icon: Icons.volume_up_rounded,
+              tooltip: tr.volume,
+              onTap: () => showVolumePopup(context),
+            ),
+            const SizedBox(height: 10),
             topButton,
             const SizedBox(height: 10),
             _ArcPillButton(
@@ -1116,7 +1148,7 @@ class _ArcPillButtonState extends State<_ArcPillButton> {
                         dimension: 18,
                         child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
                       )
-                    : Icon(
+                    : AppIcon(
                         widget.icon,
                         size: widget.iconSize,
                         color: Colors.white.withValues(alpha: enabled ? 0.96 : 0.38),

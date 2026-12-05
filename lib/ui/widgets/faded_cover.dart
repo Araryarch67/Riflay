@@ -8,6 +8,7 @@ import '../../services/layout_prefs.dart';
 import '../../services/metadata.dart';
 import '../../services/rendering_memory.dart';
 import '../theme.dart';
+import 'grain_overlay.dart';
 
 /// A cover with no frame (Cover: Background): the artwork fills its box, sharp at the top and softer and softer
 /// towards the bottom, keeping its own colours, slightly darkened where text sits on it.
@@ -327,7 +328,7 @@ class _FadedCoverState extends State<FadedCover> {
         }
         final fade = widget.fade;
         final clear = fade?.withValues(alpha: 0);
-        return Stack(
+        final picture = Stack(
           fit: StackFit.expand,
           children: [
             // Its own layer: the page above changes often, this picture never does.
@@ -363,6 +364,8 @@ class _FadedCoverState extends State<FadedCover> {
               ),
           ],
         );
+        // A cover is a picture like any artwork: no film grain over it. Behind text it is only colour and keeps it.
+        return widget.sharp ? GrainFree(child: picture) : picture;
       },
     );
   }

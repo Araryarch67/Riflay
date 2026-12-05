@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/menus.dart';
 import '../widgets/page_scaffold.dart';
 import 'sound_settings.dart' show SettingsCard;
+import '../widgets/app_icon.dart';
 
 /// Riflay Connect › Shared music: pick which albums, artists and playlists to share, look at what a paired device
 /// shares, and keep copies. [share], [ownership] and [tracksOf] are only for tests.
@@ -168,13 +169,13 @@ class _ConnectSharePageState extends State<ConnectSharePage> {
                           children: [
                             for (final c in share.copies)
                               ListTile(
-                                leading: Icon(_icon(c.entry.kind)),
+                                leading: AppIcon(_icon(c.entry.kind)),
                                 title: Text(c.entry.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                                 subtitle: Text(_meta(c.entry), maxLines: 1, overflow: TextOverflow.ellipsis),
                                 onTap: () => _show(context, share, null, c.id),
                                 trailing: IconButton(
                                   tooltip: tr.remove,
-                                  icon: const Icon(Icons.delete_outline_rounded),
+                                  icon: const AppIcon(Icons.delete_outline_rounded),
                                   onPressed: () => unawaited(share.removeCopy(c.id)),
                                 ),
                               ),
@@ -250,7 +251,7 @@ class _PeerShares extends StatelessWidget {
             IconButton(
               tooltip: tr.refresh,
               onPressed: peer.connected ? () => share.requestList(peer.id) : null,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const AppIcon(Icons.refresh_rounded),
             ),
           ],
         ),
@@ -260,7 +261,7 @@ class _PeerShares extends StatelessWidget {
             children: [
               for (final e in entries)
                 ListTile(
-                  leading: Icon(_icon(e.kind)),
+                  leading: AppIcon(_icon(e.kind)),
                   title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(_meta(e), maxLines: 1, overflow: TextOverflow.ellipsis),
                   onTap: () {
@@ -339,7 +340,7 @@ class _CollectionPage extends StatelessWidget {
                 subtitle: Text(c.tracks[i].artist, maxLines: 1, overflow: TextOverflow.ellipsis),
                 // Only songs their owner marked as their own can be played from here.
                 onTap: peerId != null && c.tracks[i].ref != null ? () => unawaited(_play(context, c.tracks, i)) : null,
-                trailing: peerId != null && c.tracks[i].ref != null ? const Icon(Icons.play_arrow_rounded) : null,
+                trailing: peerId != null && c.tracks[i].ref != null ? const AppIcon(Icons.play_arrow_rounded) : null,
               ),
             ),
         ],

@@ -7,6 +7,7 @@ import '../../services/discord_presence.dart';
 import '../../services/player_controller.dart';
 import 'app_logo.dart';
 import '../../services/language.dart';
+import 'app_icon.dart';
 
 /// Settings › Discord: what the presence looks like on a Discord profile, and what it shows. The card draws
 /// [DiscordPresence.activity] itself, the map sent to Discord, for the song playing (or a sample).
@@ -121,7 +122,7 @@ class _DiscordPreviewState extends State<DiscordPreview> {
         // How the member list reads it.
         Row(
           children: [
-            const CircleAvatar(radius: 12, backgroundColor: _button, child: Icon(Icons.person, size: 14)),
+            const CircleAvatar(radius: 12, backgroundColor: _button, child: AppIcon(Icons.person, size: 14)),
             const SizedBox(width: 8),
             Flexible(
               child: Text.rich(

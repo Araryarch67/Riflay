@@ -7,6 +7,7 @@ import '../../../services/hum_search.dart';
 import '../../../services/ui_beat.dart';
 import '../../theme.dart';
 import '../../../services/language.dart' show tr;
+import '../../widgets/app_icon.dart';
 
 /// Opens the Humming & Sing-to-Search modal and returns the chosen search query (if any).
 Future<String?> showHumSearchSheet(BuildContext context) {
@@ -232,7 +233,7 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
             ),
             Row(
               children: [
-                Icon(Icons.graphic_eq_rounded, color: cs.primary),
+                AppIcon(Icons.graphic_eq_rounded, color: cs.primary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -243,7 +244,7 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
                 IconButton(
                   tooltip: 'AudD API Key',
                   onPressed: () => _configureAuddKey(id),
-                  icon: const Icon(Icons.key_rounded, size: 20),
+                  icon: const AppIcon(Icons.key_rounded, size: 20),
                 ),
               ],
             ),
@@ -253,12 +254,12 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
               segments: [
                 ButtonSegment(
                   value: _HumMode.singLyrics,
-                  icon: const Icon(Icons.record_voice_over_rounded, size: 18),
+                  icon: const AppIcon(Icons.record_voice_over_rounded, size: 18),
                   label: Text(id ? 'Nyanyikan Lirik' : 'Sing Lyrics'),
                 ),
                 ButtonSegment(
                   value: _HumMode.humAudio,
-                  icon: const Icon(Icons.music_note_rounded, size: 18),
+                  icon: const AppIcon(Icons.music_note_rounded, size: 18),
                   label: Text(id ? 'Senandung / Lagu' : 'Hum / Identify'),
                 ),
               ],
@@ -303,7 +304,7 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
                                   child: CircularProgressIndicator(strokeWidth: 3, color: cs.onPrimaryContainer),
                                 ),
                               )
-                            : Icon(
+                            : AppIcon(
                                 _listening ? Icons.stop_rounded : Icons.mic_rounded,
                                 size: 36,
                                 color: _listening ? cs.onPrimary : cs.onPrimaryContainer,
@@ -329,9 +330,9 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
                 onSubmitted: (v) => _searchSnippet(v, id),
                 decoration: InputDecoration(
                   hintText: id ? 'Atau ketik sepenggal lirik yang diingat...' : 'Or type a lyric snippet you remember...',
-                  prefixIcon: const Icon(Icons.lyrics_outlined, size: 20),
+                  prefixIcon: const AppIcon(Icons.lyrics_outlined, size: 20),
                   suffixIcon: IconButton(
-                    icon: const Icon(Icons.search_rounded),
+                    icon: const AppIcon(Icons.search_rounded),
                     onPressed: () => _searchSnippet(_lyricCtrl.text, id),
                   ),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
@@ -353,7 +354,7 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
                       tileColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
                       leading: CircleAvatar(
                         backgroundColor: cs.primaryContainer,
-                        child: Icon(Icons.music_note_rounded, color: cs.onPrimaryContainer, size: 20),
+                        child: AppIcon(Icons.music_note_rounded, color: cs.onPrimaryContainer, size: 20),
                       ),
                       title: Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(
@@ -361,7 +362,7 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
+                      trailing: const AppIcon(Icons.arrow_forward_rounded, size: 18),
                       onTap: () => Navigator.of(context).pop(m.query),
                     );
                   },

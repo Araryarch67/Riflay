@@ -10,6 +10,7 @@ import '../../platform/host.dart';
 import '../../services/desktop_visibility.dart';
 import '../pages/about_settings.dart' show donateUrl;
 import '../theme.dart';
+import 'app_icon.dart';
 
 const _repoUrl = 'https://github.com/Araryarch67/Riflay';
 
@@ -206,7 +207,7 @@ class _SupportDialog extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               children: [
-                Icon(icon, size: 22, color: cs.onSurface),
+                AppIcon(icon, size: 22, color: cs.onSurface),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -252,7 +253,7 @@ class _SupportDialog extends StatelessWidget {
                       color: cs.primaryContainer.withValues(alpha: 0.65),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.star_outline_rounded, color: cs.onPrimaryContainer, size: 22),
+                    child: AppIcon(Icons.star_outline_rounded, color: cs.onPrimaryContainer, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -295,7 +296,7 @@ class _SupportDialog extends StatelessWidget {
                   shape: const StadiumBorder(),
                 ),
                 onPressed: () => Navigator.of(context).pop(_SupportAction.donate),
-                icon: const Icon(Icons.coffee_rounded, size: 18),
+                icon: const AppIcon(Icons.coffee_rounded, size: 18),
                 label: Text(donateCta, textAlign: TextAlign.center),
               ),
               const SizedBox(height: 10),
@@ -312,7 +313,7 @@ class _SupportDialog extends StatelessWidget {
                       shape: const StadiumBorder(),
                     ),
                     onPressed: () => Navigator.of(context).pop(_SupportAction.github),
-                    icon: const Icon(Icons.star_rounded, size: 18),
+                    icon: const AppIcon(Icons.star_rounded, size: 18),
                     label: Text(starCta),
                   ),
                 ],

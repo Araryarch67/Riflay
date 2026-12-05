@@ -17,6 +17,7 @@ import '../download_source_dialog.dart' show downloadSourceOptions;
 import '../widgets/menus.dart';
 import 'sound_settings.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Library & downloads › Downloads: what a download is saved as, and where.
 class DownloadSettings extends StatefulWidget {
@@ -217,7 +218,7 @@ class _DownloadSettingsState extends State<DownloadSettings> {
                   ),
               ],
               SwitchListTile(
-                secondary: const Icon(Icons.help_outline_rounded),
+                secondary: const AppIcon(Icons.help_outline_rounded),
                 title: Text(tr.askEveryTime),
                 subtitle: Text(tr.askEveryTimeSubtitle, style: muted),
                 value: _prefs.askEveryTime,
@@ -230,7 +231,7 @@ class _DownloadSettingsState extends State<DownloadSettings> {
             children: [
               if (_phone)
                 SwitchListTile(
-                  secondary: const Icon(Icons.signal_cellular_alt_rounded),
+                  secondary: const AppIcon(Icons.signal_cellular_alt_rounded),
                   title: Text(tr.downloadOverMobile),
                   subtitle: Text(_prefs.mobileData ? tr.downloadOverMobileOn : tr.downloadOverMobileOff, style: muted),
                   value: _prefs.mobileData,
@@ -239,7 +240,7 @@ class _DownloadSettingsState extends State<DownloadSettings> {
               FutureBuilder<Directory>(
                 future: _folder,
                 builder: (context, snap) => ListTile(
-                  leading: const Icon(Icons.folder_rounded),
+                  leading: const AppIcon(Icons.folder_rounded),
                   title: Text(tr.downloadsFolder),
                   onTap: _fixed || !snap.hasData ? null : _chooseFolder,
                   subtitle: Text(
@@ -260,7 +261,7 @@ class _DownloadSettingsState extends State<DownloadSettings> {
                               IconButton(
                                 tooltip: tr.openFolder,
                                 onPressed: () => launchUrl(Uri.directory(snap.data!.path)),
-                                icon: const Icon(Icons.folder_open_rounded),
+                                icon: const AppIcon(Icons.folder_open_rounded),
                               ),
                             TextButton(onPressed: _chooseFolder, child: Text(tr.change)),
                             if (_prefs.folder != null)
@@ -283,7 +284,7 @@ class _DownloadSettingsState extends State<DownloadSettings> {
                 FutureBuilder<String?>(
                   future: _ytdlp,
                   builder: (context, snap) => ListTile(
-                    leading: const Icon(Icons.download_rounded),
+                    leading: const AppIcon(Icons.download_rounded),
                     title: Text(tr.ytDlp),
                     subtitle: Text(
                       snap.connectionState != ConnectionState.done ? tr.checking : snap.data ?? tr.ytDlpMissing,

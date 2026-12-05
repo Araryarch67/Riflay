@@ -37,6 +37,7 @@ import '../widgets/track_selection.dart';
 import '../ytmusic_edit.dart';
 import '../widgets/menus.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_icon.dart';
 
 /// Album / artist / "All Songs" page with a colour-washed header.
 class CollectionPage extends StatefulWidget {
@@ -248,21 +249,21 @@ class _CollectionPageState extends State<CollectionPage> {
       if (resume != null)
         TextButton.icon(
           onPressed: () => c.resumeLongTrack(resume, from: live.title),
-          icon: const Icon(Icons.play_circle_outline),
+          icon: const AppIcon(Icons.play_circle_outline),
           label: Text(tr.resumeAt(formatDuration(c.resumePosition(resume)))),
         ),
       if (searchable)
         IconButton(
           tooltip: _searching ? tr.close : tr.playlistSearch,
           onPressed: _toggleSearch,
-          icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded),
+          icon: AppIcon(_searching ? Icons.close_rounded : Icons.search_rounded),
         ),
       // A poster of these songs (all songs, liked, a playlist, a mix…): picked from this list.
       if (tracks.isNotEmpty)
         IconButton(
           tooltip: tr.makePoster,
           onPressed: () => showPosterFromList(context, tracks),
-          icon: const Icon(Icons.photo_library_outlined),
+          icon: const AppIcon(Icons.photo_library_outlined),
         ),
       if (playlistId != null) _PlaylistMenu(id: playlistId, name: live.title, tracks: tracks),
 
@@ -370,7 +371,7 @@ class _CollectionPageState extends State<CollectionPage> {
                         IconButton.filledTonal(
                           tooltip: tr.addAllToPlaylist,
                           onPressed: () => addToPlaylist(context, tracks),
-                          icon: const Icon(Icons.library_add_rounded),
+                          icon: const AppIcon(Icons.library_add_rounded),
                         ),
                       ],
                       if (isAll) ...[
@@ -378,7 +379,7 @@ class _CollectionPageState extends State<CollectionPage> {
                         IconButton.filledTonal(
                           tooltip: tr.addFiles,
                           onPressed: shell.addFiles,
-                          icon: const Icon(Icons.add_circle_outline_rounded),
+                          icon: const AppIcon(Icons.add_circle_outline_rounded),
                         ),
                       ],
                       if ((live.kind == CollectionKind.remote ||
@@ -395,7 +396,7 @@ class _CollectionPageState extends State<CollectionPage> {
                           onPressed: () async {
                             await playlistOffline(context, c, tracks);
                           },
-                          icon: const Icon(Icons.download_for_offline_outlined),
+                          icon: const AppIcon(Icons.download_for_offline_outlined),
                         ),
                       ],
                       if (live.kind == CollectionKind.youtube) ...[
@@ -403,7 +404,7 @@ class _CollectionPageState extends State<CollectionPage> {
                         IconButton.filledTonal(
                           tooltip: tr.importFromYouTube,
                           onPressed: shell.importFromYoutube,
-                          icon: const Icon(Icons.add_link_rounded),
+                          icon: const AppIcon(Icons.add_link_rounded),
                         ),
                       ],
                     ],
@@ -428,7 +429,7 @@ class _CollectionPageState extends State<CollectionPage> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                   child: SearchBar(
                     hintText: tr.playlistSearch,
-                    leading: const Icon(Icons.search_rounded),
+                    leading: const AppIcon(Icons.search_rounded),
                     onChanged: (value) => setState(() => _query = value),
                   ),
                 ),
@@ -449,7 +450,7 @@ class _CollectionPageState extends State<CollectionPage> {
                         )
                         .length;
                     return ListTile(
-                      leading: const Icon(Icons.download_for_offline_outlined),
+                      leading: const AppIcon(Icons.download_for_offline_outlined),
                       title: Text(tr.playlistOfflineProgress(offline, unfiltered.length)),
                       subtitle: failed == 0 ? null : Text(tr.playlistDownloadsFailed(failed)),
                     );
@@ -485,7 +486,7 @@ class _CollectionPageState extends State<CollectionPage> {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                       child: Row(
                         children: [
-                          Icon(Icons.album_outlined, size: 18, color: AppColors.textSecondary),
+                          AppIcon(Icons.album_outlined, size: 18, color: AppColors.textSecondary),
                           const SizedBox(width: 12),
                           Text(
                             tr.disc(tracks[-1 - i].discNumber ?? 1),
@@ -520,7 +521,7 @@ class _CollectionPageState extends State<CollectionPage> {
                           child: Padding(
                             // A finger needs a bigger target than a pointer.
                             padding: EdgeInsets.all(shell.compact ? 12 : 8),
-                            child: Icon(Icons.drag_handle_rounded, size: 22, color: AppColors.textSecondary),
+                            child: AppIcon(Icons.drag_handle_rounded, size: 22, color: AppColors.textSecondary),
                           ),
                         ),
                       ),
@@ -879,7 +880,7 @@ class _ColumnHeader extends StatelessWidget {
               ],
               const SizedBox(
                 width: 56,
-                child: Align(alignment: Alignment.centerRight, child: Icon(Icons.schedule_rounded, size: 16)),
+                child: Align(alignment: Alignment.centerRight, child: AppIcon(Icons.schedule_rounded, size: 16)),
               ),
               const SizedBox(width: 40),
             ],
@@ -905,7 +906,7 @@ class _FolderPlaylistMenu extends StatelessWidget {
     return PopupMenuButton<VoidCallback>(
       useRootNavigator: true,
       tooltip: tr.moreOptions,
-      icon: const Icon(Icons.more_horiz_rounded, size: 30),
+      icon: const AppIcon(Icons.more_horiz_rounded, size: 30),
       onSelected: (action) => action(),
       // Built as it opens, so it always offers what is true now.
       itemBuilder: (_) => [
@@ -916,12 +917,12 @@ class _FolderPlaylistMenu extends StatelessWidget {
               unawaited(watch.setPlaylist(path, false));
               messenger.showSnackBar(SnackBar(content: Text(tr.folderPlaylistRemoved)));
             },
-            child: MenuRow(leading: Icon(Icons.playlist_remove_rounded), title: Text(tr.removeFolderPlaylist)),
+            child: MenuRow(leading: AppIcon(Icons.playlist_remove_rounded), title: Text(tr.removeFolderPlaylist)),
           )
         else
           PopupMenuItem(
             value: () => unawaited(watch.setPlaylist(path, true)),
-            child: MenuRow(leading: Icon(Icons.playlist_add_rounded), title: Text(tr.makeFolderPlaylist)),
+            child: MenuRow(leading: AppIcon(Icons.playlist_add_rounded), title: Text(tr.makeFolderPlaylist)),
           ),
       ],
     );
@@ -945,7 +946,7 @@ class _PlaylistMenu extends StatelessWidget {
       // Over the whole window, so a click anywhere (sidebar included) closes it.
       useRootNavigator: true,
       tooltip: tr.editPlaylist,
-      icon: const Icon(Icons.more_horiz_rounded, size: 30),
+      icon: const AppIcon(Icons.more_horiz_rounded, size: 30),
       onSelected: (action) => action(),
       itemBuilder: (_) => [
         PopupMenuItem(
@@ -953,21 +954,21 @@ class _PlaylistMenu extends StatelessWidget {
             final answer = await askPlaylistName(context, initialTitle: name, askPrivacy: false);
             if (answer != null) c.renamePlaylist(id, answer.title);
           },
-          child: MenuRow(leading: Icon(Icons.edit_outlined), title: Text(tr.rename)),
+          child: MenuRow(leading: AppIcon(Icons.edit_outlined), title: Text(tr.rename)),
         ),
         PopupMenuItem(
           value: () => playlistTools(context, c, id, name, tracks),
-          child: MenuRow(leading: const Icon(Icons.playlist_play), title: Text(tr.playlistTools)),
+          child: MenuRow(leading: const AppIcon(Icons.playlist_play), title: Text(tr.playlistTools)),
         ),
         if (c.ytMusic.canEdit && tracks.isNotEmpty)
           PopupMenuItem(
             value: () => saveToYoutubeMusic(context, name, tracks),
-            child: MenuRow(leading: const Icon(Icons.cloud_upload_outlined), title: Text(tr.saveToYoutubeMusic)),
+            child: MenuRow(leading: const AppIcon(Icons.cloud_upload_outlined), title: Text(tr.saveToYoutubeMusic)),
           ),
         if (files.isNotEmpty)
           PopupMenuItem(
             value: () => showFlacConvert(context, c, files),
-            child: MenuRow(leading: Icon(Icons.graphic_eq_rounded), title: Text(tr.convertAllToFlac)),
+            child: MenuRow(leading: AppIcon(Icons.graphic_eq_rounded), title: Text(tr.convertAllToFlac)),
           ),
         PopupMenuItem(
           value: () async {
@@ -984,7 +985,7 @@ class _PlaylistMenu extends StatelessWidget {
             c.deletePlaylist(id);
             history != null ? history.back() : navigator.maybePop();
           },
-          child: MenuRow(leading: Icon(Icons.delete_outline_rounded), title: Text(tr.deletePlaylist)),
+          child: MenuRow(leading: AppIcon(Icons.delete_outline_rounded), title: Text(tr.deletePlaylist)),
         ),
       ],
     );

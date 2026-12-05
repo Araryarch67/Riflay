@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/layout_prefs.dart';
 import '../theme.dart';
+import 'app_icon.dart';
 
 /// Menus and pickers share one look (the menu themes in theme.dart): a tonal Material 3 container with soft
 /// corners. Glass keeps a hairline edge and smaller corners, as the frosted panels around it.
@@ -135,7 +136,7 @@ class _OptionPickerState<T> extends State<OptionPicker<T>> {
               ),
               leadingIcon: SizedBox(
                 width: 20,
-                child: selected ? Icon(Icons.check_rounded, size: 18, color: cs.onPrimary) : null,
+                child: selected ? AppIcon(Icons.check_rounded, size: 18, color: cs.onPrimary) : null,
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 230),
@@ -181,7 +182,7 @@ class _OptionPickerState<T> extends State<OptionPicker<T>> {
                   turns: _open ? 0.5 : 0,
                   duration: const Duration(milliseconds: 160),
                   curve: Curves.easeOutCubic,
-                  child: Icon(
+                  child: AppIcon(
                     Icons.keyboard_arrow_down_rounded,
                     size: 20,
                     color: enabled ? cs.onSurfaceVariant : cs.onSurface.withValues(alpha: 0.35),

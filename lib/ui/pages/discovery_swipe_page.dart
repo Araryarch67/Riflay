@@ -11,6 +11,7 @@ import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../ytmusic_edit.dart' show createPlaylist;
 import '../../services/language.dart' show tr;
+import '../widgets/app_icon.dart';
 
 /// Tinder-style Material 3 Music Discovery Swipe: preview chorus, swipe right to like/save, swipe left to skip.
 class DiscoverySwipePage extends StatefulWidget {
@@ -200,14 +201,14 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton.tonalIcon(
               onPressed: () => createPlaylist(context, tracks: _liked),
-              icon: const Icon(Icons.playlist_add_rounded, size: 18),
+              icon: const AppIcon(Icons.playlist_add_rounded, size: 18),
               label: Text(tr.discoverySaveCount(_liked.length)),
             ),
           ),
         IconButton(
           tooltip: _autoPreview ? 'Auto-preview on' : 'Auto-preview off',
           onPressed: () => setState(() => _autoPreview = !_autoPreview),
-          icon: Icon(_autoPreview ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+          icon: AppIcon(_autoPreview ? Icons.volume_up_rounded : Icons.volume_off_rounded),
         ),
       ],
       slivers: [
@@ -234,7 +235,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                 radius: 28,
                                 backgroundColor: cs.primaryContainer,
                                 foregroundColor: cs.onPrimaryContainer,
-                                child: const Icon(Icons.done_all_rounded, size: 28),
+                                child: const AppIcon(Icons.done_all_rounded, size: 28),
                               ),
                               const SizedBox(height: 16),
                               Text(
@@ -259,7 +260,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                   if (_liked.isNotEmpty)
                                     FilledButton.icon(
                                       onPressed: () => createPlaylist(context, tracks: _liked),
-                                      icon: const Icon(Icons.playlist_add_rounded),
+                                      icon: const AppIcon(Icons.playlist_add_rounded),
                                       label: Text(tr.discoverySaveAsPlaylist(_liked.length)),
                                     ),
                                   FilledButton.tonalIcon(
@@ -267,7 +268,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                       setState(() => _loading = true);
                                       _loadDeck();
                                     },
-                                    icon: const Icon(Icons.refresh_rounded),
+                                    icon: const AppIcon(Icons.refresh_rounded),
                                     label: Text(tr.discoveryNewDeck),
                                   ),
                                 ],
@@ -405,7 +406,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  Icon(
+                                                  AppIcon(
                                                     Icons.auto_awesome_rounded,
                                                     size: 13,
                                                     color: cs.onSecondaryContainer,
@@ -457,13 +458,13 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                 ),
                                 tooltip: tr.discoverySkipHint,
                                 onPressed: () => _advance(liked: false),
-                                icon: const Icon(Icons.close_rounded),
+                                icon: const AppIcon(Icons.close_rounded),
                               ),
                               const SizedBox(width: 14),
                               IconButton.filledTonal(
                                 tooltip: tr.discoveryReplayChorus,
                                 onPressed: _previewCurrent,
-                                icon: const Icon(Icons.replay_rounded),
+                                icon: const AppIcon(Icons.replay_rounded),
                               ),
                               const SizedBox(width: 10),
                               IconButton.filledTonal(
@@ -477,7 +478,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                     ),
                                   );
                                 },
-                                icon: const Icon(Icons.queue_music_rounded),
+                                icon: const AppIcon(Icons.queue_music_rounded),
                               ),
                               const SizedBox(width: 14),
                               IconButton.filled(
@@ -485,7 +486,7 @@ class _DiscoverySwipePageState extends State<DiscoverySwipePage> {
                                 style: IconButton.styleFrom(minimumSize: const Size(56, 56)),
                                 tooltip: tr.discoveryLikeHint,
                                 onPressed: () => _advance(liked: true),
-                                icon: const Icon(Icons.favorite_rounded),
+                                icon: const AppIcon(Icons.favorite_rounded),
                               ),
                             ],
                           ),

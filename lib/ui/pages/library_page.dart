@@ -41,6 +41,7 @@ import 'spotify_page.dart';
 import 'youtube_music_page.dart';
 import '../widgets/smooth_scroll.dart';
 import '../navigation.dart';
+import '../widgets/app_icon.dart';
 
 /// [downloaded]: what was downloaded, grouped (the songs, and the albums and artists they're from), still in the
 /// rest of the library too. [local]: what is on this device by where it is, each music folder the person added
@@ -82,6 +83,7 @@ class _LibraryListState extends State<LibraryList> {
 
   late String _chip = LayoutPrefs.instance.libraryChip;
   final _chipKeys = <LibraryFilter?, GlobalKey>{};
+  final _chipScroll = SmoothScrollController();
 
   void _swipe(DragEndDetails details, List<LibraryFilter?> filters) {
     final speed = details.primaryVelocity ?? 0;
@@ -131,6 +133,7 @@ class _LibraryListState extends State<LibraryList> {
   @override
   void dispose() {
     _search.dispose();
+    _chipScroll.dispose();
     super.dispose();
   }
 
@@ -370,8 +373,8 @@ class _LibraryListState extends State<LibraryList> {
                                 tooltip: pinned ? tr.unpinPlaylist : tr.pinPlaylist,
                                 isSelected: pinned,
                                 onPressed: () => prefs.togglePinnedPlaylist(entry.key),
-                                selectedIcon: const Icon(Icons.push_pin_rounded),
-                                icon: const Icon(Icons.push_pin_outlined),
+                                selectedIcon: const AppIcon(Icons.push_pin_rounded),
+                                icon: const AppIcon(Icons.push_pin_outlined),
                               ),
                               ReorderableDragStartListener(
                                 index: index,
@@ -379,7 +382,7 @@ class _LibraryListState extends State<LibraryList> {
                                   message: tr.dragToMove,
                                   child: const Padding(
                                     padding: EdgeInsets.all(12),
-                                    child: Icon(Icons.drag_handle_rounded),
+                                    child: AppIcon(Icons.drag_handle_rounded),
                                   ),
                                 ),
                               ),
@@ -409,7 +412,7 @@ class _LibraryListState extends State<LibraryList> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ListTile(
-                    leading: Icon(pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded),
+                    leading: AppIcon(pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded),
                     title: Text(pinned ? tr.unpinPlaylist : tr.pinPlaylist),
                     subtitle: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                     onTap: () {
@@ -428,7 +431,7 @@ class _LibraryListState extends State<LibraryList> {
               ? null
               : PopupMenuButton<VoidCallback>(
                   tooltip: tr.playlistOptions,
-                  icon: Icon(pinned ? Icons.push_pin_rounded : Icons.more_horiz_rounded, size: 18),
+                  icon: AppIcon(pinned ? Icons.push_pin_rounded : Icons.more_horiz_rounded, size: 18),
                   onSelected: (action) => action(),
                   itemBuilder: (_) => [
                     PopupMenuItem(
@@ -632,11 +635,11 @@ class _LibraryListState extends State<LibraryList> {
               decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(10)),
               child: SizedBox.square(
                 dimension: 32,
-                child: Icon(Icons.library_music_rounded, size: 18, color: cs.onPrimaryContainer),
+                child: AppIcon(Icons.library_music_rounded, size: 18, color: cs.onPrimaryContainer),
               ),
             )
           else
-            Icon(Icons.library_music_rounded, size: desktop ? 20 : null, color: cs.onSurfaceVariant),
+            AppIcon(Icons.library_music_rounded, size: desktop ? 20 : null, color: cs.onSurfaceVariant),
           if (box.maxWidth >= 64) ...[
             const SizedBox(width: 10),
             Expanded(
@@ -660,7 +663,7 @@ class _LibraryListState extends State<LibraryList> {
     );
 
     MenuItemButton item(IconData icon, String label, VoidCallback onPressed) =>
-        MenuItemButton(leadingIcon: Icon(icon), onPressed: onPressed, child: Text(label));
+        MenuItemButton(leadingIcon: AppIcon(icon), onPressed: onPressed, child: Text(label));
 
     final menu = MenuAnchor(
       useRootOverlay: true,
@@ -669,7 +672,7 @@ class _LibraryListState extends State<LibraryList> {
           item(Icons.edit_outlined, tr.editPlaylists, () => setState(() => _editingPlaylists = true)),
         if (playlistCount > 1)
           SubmenuButton(
-            leadingIcon: const Icon(Icons.sort_rounded),
+            leadingIcon: const AppIcon(Icons.sort_rounded),
             menuChildren: [
               for (final (value, label) in [
                 (PlaylistOrder.library, tr.playlistLibraryOrder),
@@ -680,7 +683,7 @@ class _LibraryListState extends State<LibraryList> {
                 MenuItemButton(
                   leadingIcon: SizedBox(
                     width: 24,
-                    child: prefs.playlistOrder == value ? const Icon(Icons.check) : null,
+                    child: prefs.playlistOrder == value ? const AppIcon(Icons.check) : null,
                   ),
                   onPressed: () => prefs.setPlaylistOrder(value),
                   child: Text(label),
@@ -713,7 +716,7 @@ class _LibraryListState extends State<LibraryList> {
       builder: (context, controller, _) => IconButton(
         tooltip: tr.moreOptions,
         iconSize: desktop ? 20 : null,
-        icon: const Icon(Icons.more_horiz_rounded),
+        icon: const AppIcon(Icons.more_horiz_rounded),
         onPressed: () => controller.isOpen ? controller.close() : controller.open(),
       ),
     );
@@ -727,7 +730,7 @@ class _LibraryListState extends State<LibraryList> {
       hintStyle: WidgetStatePropertyAll(text.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
       controller: _search,
       hintText: tr.searchYourLibrary,
-      leading: Icon(Icons.search_rounded, size: 18, color: cs.onSurfaceVariant),
+      leading: AppIcon(Icons.search_rounded, size: 18, color: cs.onSurfaceVariant),
       trailing: [
         if (_query.isNotEmpty)
           IconButton(
@@ -737,7 +740,7 @@ class _LibraryListState extends State<LibraryList> {
               _search.clear();
               setState(() => _query = '');
             },
-            icon: const Icon(Icons.close_rounded, size: 16),
+            icon: const AppIcon(Icons.close_rounded, size: 16),
           ),
       ],
       onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
@@ -750,7 +753,7 @@ class _LibraryListState extends State<LibraryList> {
                 tooltip: tr.expandLibrary,
                 iconSize: 16,
                 onPressed: openFullLibrary,
-                icon: const Icon(Icons.open_in_full_rounded),
+                icon: const AppIcon(Icons.open_in_full_rounded),
               ),
             )
           : Row(
@@ -765,14 +768,14 @@ class _LibraryListState extends State<LibraryList> {
                     tooltip: tr.expandLibrary,
                     iconSize: 16,
                     onPressed: openFullLibrary,
-                    icon: const Icon(Icons.open_in_full_rounded),
+                    icon: const AppIcon(Icons.open_in_full_rounded),
                   ),
                 if (widget.full && shell.history?.canGoBack == true)
                   IconButton(
                     tooltip: tr.restoreLibrarySidebar,
                     iconSize: 16,
                     onPressed: shell.history!.back,
-                    icon: const Icon(Icons.close_fullscreen_rounded),
+                    icon: const AppIcon(Icons.close_fullscreen_rounded),
                   ),
                 if (isMobile)
                   IconButton(
@@ -785,15 +788,15 @@ class _LibraryListState extends State<LibraryList> {
                         _query = '';
                       }
                     }),
-                    icon: const Icon(Icons.search_rounded),
-                    selectedIcon: const Icon(Icons.close_rounded),
+                    icon: const AppIcon(Icons.search_rounded),
+                    selectedIcon: const AppIcon(Icons.close_rounded),
                   ),
                 if (Features.playlistImport)
                   IconButton(
                     tooltip: tr.importPlaylist,
                     iconSize: desktop ? 20 : null,
                     onPressed: () => askToImportPlaylist(context),
-                    icon: const Icon(Icons.playlist_add_check_rounded),
+                    icon: const AppIcon(Icons.playlist_add_check_rounded),
                   ),
                 menu,
               ],
@@ -828,7 +831,7 @@ class _LibraryListState extends State<LibraryList> {
             ? const EdgeInsets.symmetric(horizontal: 4, vertical: 2)
             : const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         labelStyle: text.labelLarge?.copyWith(color: fg, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
-        avatar: Icon(_filterIcon(f), size: widget.dense ? 16 : 18, color: fg),
+        avatar: AppIcon(_filterIcon(f), size: widget.dense ? 16 : 18, color: fg),
         label: Text(_filterLabel(f)),
         selected: selected,
         onSelected: (_) => _select(f),
@@ -999,18 +1002,22 @@ class _LibraryListState extends State<LibraryList> {
                 SizedBox(
                   height: widget.dense ? 44 : 48,
                   // Built whole (a handful of chips), so a type picked by a swipe can be scrolled into view.
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: widget.dense ? 2 : 4),
-                    child: Row(
-                      children: [
-                        for (final f in filters)
-                          Padding(
-                            key: _chipKeys[f] ??= GlobalKey(),
-                            padding: const EdgeInsetsDirectional.only(end: 8),
-                            child: chip(f, compact: widget.dense),
-                          ),
-                      ],
+                  child: SidewaysWheel(
+                    controller: _chipScroll,
+                    child: SingleChildScrollView(
+                      controller: _chipScroll,
+                      scrollDirection: Axis.horizontal,
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: widget.dense ? 2 : 4),
+                      child: Row(
+                        children: [
+                          for (final f in filters)
+                            Padding(
+                              key: _chipKeys[f] ??= GlobalKey(),
+                              padding: const EdgeInsetsDirectional.only(end: 8),
+                              child: chip(f, compact: widget.dense),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1029,14 +1036,14 @@ class _LibraryListState extends State<LibraryList> {
                                   MenuItemButton(
                                     leadingIcon: SizedBox(
                                       width: 24,
-                                      child: prefs.playlistOrder == value ? const Icon(Icons.check_rounded) : null,
+                                      child: prefs.playlistOrder == value ? const AppIcon(Icons.check_rounded) : null,
                                     ),
                                     onPressed: () => prefs.setPlaylistOrder(value),
                                     child: Text(label),
                                   ),
                               ],
                               builder: (context, controller, _) => ActionChip(
-                                avatar: const Icon(Icons.sort_rounded),
+                                avatar: const AppIcon(Icons.sort_rounded),
                                 label: Text(sortLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
                                 onPressed: () => controller.isOpen ? controller.close() : controller.open(),
                               ),
@@ -1052,10 +1059,10 @@ class _LibraryListState extends State<LibraryList> {
                           segments: [
                             ButtonSegment(
                               value: false,
-                              icon: const Icon(Icons.view_list_rounded),
+                              icon: const AppIcon(Icons.view_list_rounded),
                               tooltip: tr.listView,
                             ),
-                            ButtonSegment(value: true, icon: const Icon(Icons.grid_view_rounded), tooltip: tr.gridView),
+                            ButtonSegment(value: true, icon: const AppIcon(Icons.grid_view_rounded), tooltip: tr.gridView),
                           ],
                           selected: {_mobileGrid},
                           onSelectionChanged: (value) => setState(() => _mobileGrid = value.first),
@@ -1530,7 +1537,7 @@ class _ConnectedButtons extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(b.icon, size: 18),
+              AppIcon(b.icon, size: 18),
               SizedBox(width: fill ? 6 : 8),
               if (fill) Flexible(child: MarqueeText(b.short, whilePaused: true)) else Text(b.label),
             ],
@@ -1587,7 +1594,7 @@ class _ShapeBadge extends StatelessWidget {
       dimension: size,
       child: DecoratedBox(
         decoration: ShapeDecoration(color: cs.primaryContainer, shape: _flower),
-        child: Icon(icon, size: size * .42, color: cs.onPrimaryContainer),
+        child: AppIcon(icon, size: size * .42, color: cs.onPrimaryContainer),
       ),
     );
   }
@@ -1622,7 +1629,7 @@ class _TypeHeader extends StatelessWidget {
       final a? => FilledButton.icon(
         style: _libraryButton,
         onPressed: a.onPressed,
-        icon: Icon(a.icon),
+        icon: AppIcon(a.icon),
         label: Text(a.label),
       ),
       null => null,
@@ -1711,7 +1718,7 @@ class _SectionHeader extends StatelessWidget {
           TextButton.icon(
             onPressed: onShowAll,
             iconAlignment: IconAlignment.end,
-            icon: const Icon(Icons.chevron_right_rounded),
+            icon: const AppIcon(Icons.chevron_right_rounded),
             label: Text(tr.showAll),
           ),
       ],
@@ -1765,7 +1772,7 @@ class _Overview extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.library_music_rounded, size: 40, color: cs.onPrimaryContainer),
+              AppIcon(Icons.library_music_rounded, size: 40, color: cs.onPrimaryContainer),
               const Spacer(),
               Text(
                 '$songs',
@@ -1923,13 +1930,13 @@ class _IconArt extends StatelessWidget {
       final stroke = glass ? cs.onSurface.withValues(alpha: 0.12) : cs.onSecondaryContainer.withValues(alpha: 0.08);
       return CustomPaint(
         painter: _FlowerSquarePainter(fill: fill, stroke: stroke),
-        child: Center(child: Icon(icon, size: 36, color: glass ? cs.onSurface : cs.onSecondaryContainer)),
+        child: Center(child: AppIcon(icon, size: 36, color: glass ? cs.onSurface : cs.onSecondaryContainer)),
       );
     }
     return SizedBox.square(
       dimension: 48,
       child: flat
-          ? Icon(icon, color: cs.onSurfaceVariant)
+          ? AppIcon(icon, color: cs.onSurfaceVariant)
           // The same 4-petal flower as the Settings rows, not a plain square.
           : FourPetalBadge(
               icon: icon,
@@ -2061,7 +2068,7 @@ class _SimpleRow extends StatelessWidget {
               ),
             ),
             if (grid && playingHere)
-              Icon(playing ? Icons.volume_up_rounded : Icons.volume_mute_rounded, color: AppColors.accent, size: 18),
+              AppIcon(playing ? Icons.volume_up_rounded : Icons.volume_mute_rounded, color: AppColors.accent, size: 18),
           ],
         ),
       ],
@@ -2084,7 +2091,7 @@ class _SimpleRow extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(child: labels),
                   if (playingHere)
-                    Icon(playing ? Icons.volume_up_rounded : Icons.volume_mute_rounded, color: cs.primary, size: 18),
+                    AppIcon(playing ? Icons.volume_up_rounded : Icons.volume_mute_rounded, color: cs.primary, size: 18),
                   ?action,
                 ],
               ),

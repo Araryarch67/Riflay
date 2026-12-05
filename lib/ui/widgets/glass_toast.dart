@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/layout_prefs.dart';
+import 'app_icon.dart';
 
 /// A toast that opens the page associated with its message.
 class LinkedToast extends SnackBar {
@@ -223,7 +224,7 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
       ?toast.action,
       if (toast.showCloseIcon ?? theme.snackBarTheme.showCloseIcon ?? false)
         IconButton(
-          icon: const Icon(Icons.close_rounded),
+          icon: const AppIcon(Icons.close_rounded),
           color: Colors.white70,
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
           onPressed: () => messenger.hideCurrentSnackBar(),
@@ -250,7 +251,7 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (linked?.icon case final icon?) ...[Icon(icon, size: 20, color: tint), const SizedBox(width: 10)],
+                  if (linked?.icon case final icon?) ...[AppIcon(icon, size: 20, color: tint), const SizedBox(width: 10)],
                   Flexible(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),

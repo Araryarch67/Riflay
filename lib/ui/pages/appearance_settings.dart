@@ -18,6 +18,7 @@ import '../widgets/color_picker.dart';
 import '../widgets/menus.dart';
 import 'sound_settings.dart';
 import '../widgets/skeleton.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Look & feel › Theme & colours: theme (including Dynamic, which follows the playing
 /// song's cover), light / dark mode, accent, cover-art colours and their
@@ -34,7 +35,7 @@ class AppearanceSettings extends StatelessWidget {
       builder: (context, _) => SettingsCard(
         children: [
           if (Features.appIcon) const _LauncherIconTile(),
-          ListTile(leading: const Icon(Icons.dark_mode_outlined), title: Text(tr.theme)),
+          ListTile(leading: const AppIcon(Icons.dark_mode_outlined), title: Text(tr.theme)),
           // The whole width, not under the tile's icon: two or more cards a row even on a phone.
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -60,7 +61,7 @@ class AppearanceSettings extends StatelessWidget {
             ListenableBuilder(
               listenable: look.matugen,
               builder: (context, _) => ListTile(
-                leading: const Icon(Icons.wallpaper_rounded),
+                leading: const AppIcon(Icons.wallpaper_rounded),
                 title: Text(tr.matugenColors),
                 subtitle: Text(
                   look.matugen.error ?? (look.matugen.path == null ? tr.matugenChoose : tr.matugenFollowing),
@@ -72,7 +73,7 @@ class AppearanceSettings extends StatelessWidget {
                     if (look.matugenPath != null)
                       IconButton(
                         tooltip: tr.matugenFind,
-                        icon: const Icon(Icons.restart_alt_rounded),
+                        icon: const AppIcon(Icons.restart_alt_rounded),
                         onPressed: () => look.setMatugenPath(null),
                       ),
                     TextButton(
@@ -94,7 +95,7 @@ class AppearanceSettings extends StatelessWidget {
             ),
           if (look.theme == ThemeChoice.custom) ...[
             ListTile(
-              leading: const Icon(Icons.format_color_fill_rounded),
+              leading: const AppIcon(Icons.format_color_fill_rounded),
               title: Text(tr.backgroundColour),
               subtitle: Text(tr.backgroundColourSubtitle, style: muted),
               trailing: _ColorButton(
@@ -107,7 +108,7 @@ class AppearanceSettings extends StatelessWidget {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.text_fields_rounded),
+              leading: const AppIcon(Icons.text_fields_rounded),
               title: Text(tr.textColour),
               subtitle: Text(look.customText == null ? tr.textColourAuto : tr.textColourAdjusted, style: muted),
               trailing: Row(
@@ -139,7 +140,7 @@ class AppearanceSettings extends StatelessWidget {
               ),
             ),
           ListTile(
-            leading: const Icon(Icons.palette_outlined),
+            leading: const AppIcon(Icons.palette_outlined),
             title: Text(tr.accentColour),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 4),
@@ -177,7 +178,7 @@ class AppearanceSettings extends StatelessWidget {
               onChanged: look.setCoverStrength,
             ),
           SwitchListTile(
-            secondary: const Icon(Icons.contrast_rounded),
+            secondary: const AppIcon(Icons.contrast_rounded),
             title: Text(tr.highContrast),
             subtitle: Text(tr.highContrastSubtitle, style: muted),
             value: look.highContrast,
@@ -212,14 +213,14 @@ class AppearanceSettings extends StatelessWidget {
               ),
             ),
           SwitchListTile(
-            secondary: const Icon(Icons.blur_on_rounded),
+            secondary: const AppIcon(Icons.blur_on_rounded),
             title: Text(tr.frostedGlass),
             subtitle: Text(tr.frostedGlassSubtitle, style: muted),
             value: look.glass,
             onChanged: look.setGlass,
           ),
           SwitchListTile(
-            secondary: const Icon(Icons.grain_rounded),
+            secondary: const AppIcon(Icons.grain_rounded),
             title: Text(tr.grainTexture),
             subtitle: Text(tr.grainTextureSubtitle, style: muted),
             value: look.grain,
@@ -227,7 +228,7 @@ class AppearanceSettings extends StatelessWidget {
           ),
           if (Features.desktopLayout)
             SwitchListTile(
-              secondary: const Icon(Icons.view_sidebar_outlined),
+              secondary: const AppIcon(Icons.view_sidebar_outlined),
               title: Text(tr.coverGlassRails),
               subtitle: Text(
                 LayoutPrefs.instance.coverGlass ? tr.coverGlassRailsOn : tr.coverGlassRailsOff,
@@ -326,14 +327,14 @@ class TextSettings extends StatelessWidget {
           ),
           if (Appearance.hasComponentOpacity)
             SwitchListTile(
-              secondary: const Icon(Icons.fit_screen_rounded),
+              secondary: const AppIcon(Icons.fit_screen_rounded),
               title: Text(tr.autoScale),
               subtitle: Text(tr.autoScaleSubtitle, style: muted),
               value: look.autoScale,
               onChanged: look.setAutoScale,
             ),
           ListTile(
-            leading: const Icon(Icons.font_download_outlined),
+            leading: const AppIcon(Icons.font_download_outlined),
             title: Text(tr.font),
             subtitle: Text(
               look.fontFamily ?? '${AppFont.ownName} (Riflay\'s own)',
@@ -351,7 +352,7 @@ class TextSettings extends StatelessWidget {
                     await dir.create(recursive: true);
                     await launchUrl(Uri.directory(dir.path));
                   },
-                  icon: const Icon(Icons.folder_open_rounded),
+                  icon: const AppIcon(Icons.folder_open_rounded),
                 ),
                 TextButton(onPressed: () => _pickFont(context), child: Text(tr.change)),
               ],
@@ -405,7 +406,7 @@ class _FontDialogState extends State<_FontDialog> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 24),
       title: Text(title),
       subtitle: Text(subtitle, style: muted),
-      trailing: selected ? Icon(Icons.check_rounded, color: AppColors.accent) : null,
+      trailing: selected ? AppIcon(Icons.check_rounded, color: AppColors.accent) : null,
       onTap: onTap,
     );
     return AppDialog(
@@ -423,7 +424,7 @@ class _FontDialogState extends State<_FontDialog> {
                 controller: _query,
                 autofocus: true,
                 decoration: InputDecoration(
-                  prefixIcon: Icon(Icons.search_rounded),
+                  prefixIcon: AppIcon(Icons.search_rounded),
                   hintText: tr.searchFonts,
                   isDense: true,
                   border: OutlineInputBorder(),
@@ -546,7 +547,7 @@ class _LauncherIconTileState extends State<_LauncherIconTile> {
         children: [
           Row(
             children: [
-              Icon(Icons.apps_rounded, size: 22, color: cs.onSurfaceVariant),
+              AppIcon(Icons.apps_rounded, size: 22, color: cs.onSurfaceVariant),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -688,7 +689,7 @@ class _AppIconPreviewCard extends StatelessWidget {
                           shape: BoxShape.circle,
                           border: Border.all(color: cs.surface, width: 2),
                         ),
-                        child: Icon(Icons.check_rounded, size: 12, color: cs.onPrimary),
+                        child: AppIcon(Icons.check_rounded, size: 12, color: cs.onPrimary),
                       ),
                     ),
                 ],
@@ -797,7 +798,7 @@ class _ThemeCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (selected) Icon(Icons.check_circle_rounded, size: 16, color: AppColors.accent),
+                    if (selected) AppIcon(Icons.check_circle_rounded, size: 16, color: AppColors.accent),
                   ],
                 ),
               ),
@@ -856,11 +857,11 @@ class _Swatch extends StatelessWidget {
             border: Border.all(color: selected ? AppColors.textPrimary : Colors.transparent, width: 2),
           ),
           child: selected
-              ? Icon(Icons.check_rounded, size: 18, color: onColor)
+              ? AppIcon(Icons.check_rounded, size: 18, color: onColor)
               : choice == AccentChoice.theme
-              ? Icon(Icons.auto_awesome_rounded, size: 14, color: onColor)
+              ? AppIcon(Icons.auto_awesome_rounded, size: 14, color: onColor)
               : choice == AccentChoice.custom
-              ? Icon(Icons.colorize_rounded, size: 16, color: onColor)
+              ? AppIcon(Icons.colorize_rounded, size: 16, color: onColor)
               : null,
         ),
       ),
@@ -926,7 +927,7 @@ class _Stepper extends StatelessWidget {
           tooltip: tr.smaller,
           style: style,
           onPressed: value > min ? () => onChanged(value - 1) : null,
-          icon: const Icon(Icons.remove_rounded, size: 18),
+          icon: const AppIcon(Icons.remove_rounded, size: 18),
         ),
         SizedBox(
           width: 56,
@@ -940,7 +941,7 @@ class _Stepper extends StatelessWidget {
           tooltip: tr.larger,
           style: style,
           onPressed: value < max ? () => onChanged(value + 1) : null,
-          icon: const Icon(Icons.add_rounded, size: 18),
+          icon: const AppIcon(Icons.add_rounded, size: 18),
         ),
       ],
     );
@@ -982,7 +983,7 @@ class _SliderTileState extends State<_SliderTile> {
     final v = _dragging ?? widget.value;
     final muted = settingsMuted(context);
     return ListTile(
-      leading: Icon(widget.icon),
+      leading: AppIcon(widget.icon),
       title: Row(
         children: [
           Expanded(child: Text(widget.title)),

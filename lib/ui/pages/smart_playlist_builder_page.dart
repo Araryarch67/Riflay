@@ -8,6 +8,7 @@ import '../../services/player_controller.dart';
 import '../theme.dart';
 import '../widgets/menus.dart' show OptionPicker;
 import '../widgets/page_scaffold.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Library › Custom smart playlists: create rule-based playlists visually and play matches directly.
 class SmartPlaylistBuilderPage extends StatefulWidget {
@@ -157,20 +158,20 @@ class _SmartPlaylistBuilderPageState extends State<SmartPlaylistBuilderPage> {
                         final matched = pl.evaluate(c.library);
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.auto_awesome_rounded),
+                          leading: const AppIcon(Icons.auto_awesome_rounded),
                           title: Text(pl.name),
                           subtitle: Text('${matched.length} · ${pl.rules.length} rules', style: muted),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.play_arrow_rounded),
+                                icon: const AppIcon(Icons.play_arrow_rounded),
                                 onPressed: matched.isEmpty
                                     ? null
                                     : () => unawaited(c.playList(matched, 0, from: pl.name)),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                                icon: const AppIcon(Icons.delete_outline_rounded, size: 18),
                                 onPressed: () => _store.remove(pl.id),
                               ),
                             ],

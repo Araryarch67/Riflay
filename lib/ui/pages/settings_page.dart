@@ -48,6 +48,7 @@ import '../widgets/visual_setting_card.dart';
 import 'spotify_page.dart';
 import 'youtube_music_page.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/app_icon.dart';
 
 /// The few groups on the first Settings page; each opens a page that lists its [SettingsTopic]s.
 enum SettingsGroup {
@@ -319,7 +320,7 @@ class _SettingsRow extends StatelessWidget {
         padding: const EdgeInsets.only(top: 2),
         child: Text(summary, style: settingsMuted(context), maxLines: 2, overflow: TextOverflow.ellipsis),
       ),
-      trailing: Icon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      trailing: AppIcon(Icons.chevron_right_rounded, color: Theme.of(context).colorScheme.onSurfaceVariant),
       onTap: onTap,
     );
   }
@@ -411,13 +412,13 @@ class _SearchField extends StatelessWidget {
         hintStyle: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: 8, right: 4),
-          child: Icon(Icons.search_rounded, color: scheme.onSurfaceVariant),
+          child: AppIcon(Icons.search_rounded, color: scheme.onSurfaceVariant),
         ),
         suffixIcon: ListenableBuilder(
           listenable: controller,
           builder: (context, _) => controller.text.isEmpty
               ? const SizedBox.shrink()
-              : IconButton(tooltip: tr.clear, onPressed: controller.clear, icon: const Icon(Icons.close_rounded)),
+              : IconButton(tooltip: tr.clear, onPressed: controller.clear, icon: const AppIcon(Icons.close_rounded)),
         ),
         filled: true,
         fillColor: glass
@@ -1226,7 +1227,7 @@ class SettingsTopicPage extends StatelessWidget {
       SettingsTopic.privacy => SettingsCard(
         children: [
           ListTile(
-            leading: const Icon(Icons.history),
+            leading: const AppIcon(Icons.history),
             title: Text(tr.clearSearches),
             onTap: () async {
               if (!await confirmDialog(
@@ -1305,7 +1306,7 @@ class _AccountSettings extends StatelessWidget {
               foregroundImage: account.avatarUrl == null
                   ? null
                   : ResizeImage(NetworkImage(account.avatarUrl!), width: 80, allowUpscaling: false),
-              child: Icon(Icons.person_rounded, color: AppColors.textSecondary),
+              child: AppIcon(Icons.person_rounded, color: AppColors.textSecondary),
             ),
             title: Text(account.isSignedIn ? account.accountName ?? 'YouTube Music' : 'YouTube Music'),
             subtitle: Text(account.isSignedIn ? tr.ytSignedInBody : tr.ytSignedOutBody, style: muted),
@@ -1343,7 +1344,7 @@ class _IntegrationsSettings extends StatelessWidget {
     return SettingsCard(
       children: [
         SwitchListTile(
-          secondary: const Icon(Icons.discord),
+          secondary: const AppIcon(Icons.discord),
           title: Text(tr.discordRichPresence),
           subtitle: Text(tr.discordRichPresenceSubtitle, style: settingsMuted(context)),
           value: c.discordEnabled,
@@ -1386,7 +1387,7 @@ class _LyricsServicesState extends State<_LyricsServices> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.key_rounded),
+              leading: const AppIcon(Icons.key_rounded),
               title: Text(tr.betterLyricsKey),
               subtitle: Text(
                 LyricsService.betterLyricsKey == null ? tr.betterLyricsKeyOptional : tr.betterLyricsKeyAdded,
@@ -1604,7 +1605,7 @@ class _Breadcrumb extends StatelessWidget {
     final style = Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700);
     final chevron = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textMuted),
+      child: AppIcon(Icons.chevron_right_rounded, size: 18, color: AppColors.textMuted),
     );
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -1868,7 +1869,7 @@ class _BrandMark extends StatelessWidget {
         _ServiceBrand.discord => Container(
           decoration: BoxDecoration(color: const Color(0xFF5865F2), borderRadius: BorderRadius.circular(11)),
           alignment: Alignment.center,
-          child: const Icon(Icons.discord, color: Colors.white, size: 22),
+          child: const AppIcon(Icons.discord, color: Colors.white, size: 22),
         ),
         _ServiceBrand.lastfm => Container(
           decoration: BoxDecoration(color: const Color(0xFFD51007), borderRadius: BorderRadius.circular(11)),

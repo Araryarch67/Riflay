@@ -24,6 +24,7 @@ import 'spotify_login_page.dart';
 import 'youtube_music_page.dart' show RemoteCollectionPage;
 import '../widgets/skeleton.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// Builds the importer for a run. The default one writes to YouTube Music / Riflay.
 typedef SpotifyImporterBuilder = SpotifyImporter Function(BuildContext context, SpotifyLibraryClient client);
@@ -327,7 +328,7 @@ class _SpotifyPageState extends State<SpotifyPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.info_outline_rounded, size: 18, color: AppColors.textSecondary),
+                      AppIcon(Icons.info_outline_rounded, size: 18, color: AppColors.textSecondary),
                       const SizedBox(width: 8),
                       Expanded(child: Text(account.error!, style: muted)),
                     ],
@@ -380,7 +381,7 @@ class _SpotifyPageState extends State<SpotifyPage> {
           child: ListenableBuilder(
             listenable: SpotifyCanvas.instance,
             builder: (context, _) => SwitchListTile(
-              secondary: const Icon(Icons.motion_photos_on_outlined),
+              secondary: const AppIcon(Icons.motion_photos_on_outlined),
               title: Text(tr.spotifyCanvas),
               subtitle: Text(tr.spotifyCanvasSubtitle, style: muted),
               value: SpotifyCanvas.instance.enabled,
@@ -416,7 +417,7 @@ class _SpotifyPageState extends State<SpotifyPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SwitchListTile(
-                    secondary: const Icon(Icons.history),
+                    secondary: const AppIcon(Icons.history),
                     title: Text(tr.spotifyHistory),
                     subtitle: Text(
                       SpotifyBridge.supported ? tr.spotifyHistorySubtitle : tr.spotifyHistoryDesktopOnly,
@@ -430,7 +431,7 @@ class _SpotifyPageState extends State<SpotifyPage> {
                       padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
                       child: Row(
                         children: [
-                          Icon(icon, size: 16, color: AppColors.textSecondary),
+                          AppIcon(icon, size: 16, color: AppColors.textSecondary),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
@@ -628,7 +629,7 @@ class _SoloistSettingsState extends State<_SoloistSettings> {
           tilePadding: EdgeInsets.zero,
           childrenPadding: EdgeInsets.zero,
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          leading: const Icon(Icons.speaker_outlined),
+          leading: const AppIcon(Icons.speaker_outlined),
           title: Text(tr.soloist),
           subtitle: status == null ? null : Text(status, style: muted, maxLines: 2, overflow: TextOverflow.ellipsis),
           children: [
@@ -639,17 +640,17 @@ class _SoloistSettingsState extends State<_SoloistSettings> {
               runSpacing: 8,
               children: [
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.open_in_new, size: 16),
+                  icon: const AppIcon(Icons.open_in_new, size: 16),
                   label: Text(tr.soloistDownloadPage),
                   onPressed: () => _open(Soloist.downloadsPage),
                 ),
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.folder_open_outlined, size: 16),
+                  icon: const AppIcon(Icons.folder_open_outlined, size: 16),
                   label: Text(tr.soloistChooseProgram),
                   onPressed: _chooseProgram,
                 ),
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.key_outlined, size: 16),
+                  icon: const AppIcon(Icons.key_outlined, size: 16),
                   label: Text(tr.soloistGetKey),
                   onPressed: () => _open(Soloist.keyPage),
                 ),
@@ -706,7 +707,7 @@ class _Cover extends StatelessWidget {
     };
     Widget fallback() => ColoredBox(
       color: AppColors.tile,
-      child: Center(child: Icon(icon, color: AppColors.textSecondary)),
+      child: Center(child: AppIcon(icon, color: AppColors.textSecondary)),
     );
     final url = item.imageUrl;
     return ClipRRect(
@@ -807,7 +808,7 @@ class _ImportPanel extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
+                AppIcon(
                   r.ok ? Icons.check_rounded : Icons.remove_rounded,
                   size: 18,
                   color: r.ok ? AppColors.accent : AppColors.textMuted,

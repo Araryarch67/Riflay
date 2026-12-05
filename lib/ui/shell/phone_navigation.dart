@@ -18,6 +18,7 @@ import '../player/mini_player.dart';
 import '../player/player_glass.dart';
 import '../theme.dart';
 import '../widgets/controls.dart' show GlassPanel, capsuleGlass;
+import '../widgets/app_icon.dart';
 
 /// The phone's tabs. Settings is one of them, so no page needs a gear of its own. Downloads live in
 /// Library › Downloaded, so Library wears the ring while songs are being saved.
@@ -62,7 +63,7 @@ class _TabIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = this.color ?? (selected ? AppColors.textPrimary : AppColors.textSecondary);
-    final icon = Icon(selected ? info.selected : info.icon, color: color, size: size, key: ValueKey(selected));
+    final icon = AppIcon(selected ? info.selected : info.icon, color: color, size: size, key: ValueKey(selected));
     final swapped = AnimatedSwitcher(
       duration: LayoutPrefs.dur(const Duration(milliseconds: 180)),
       transitionBuilder: (child, anim) =>
@@ -561,7 +562,7 @@ class _GlassBarState extends State<_GlassBar> with TickerProviderStateMixin {
               });
             },
             child: Center(
-              child: Icon(
+              child: AppIcon(
                 Icons.search_rounded,
                 size: 24,
                 color: open ? Theme.of(context).colorScheme.primary : _glassInk(colors),

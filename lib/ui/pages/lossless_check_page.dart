@@ -10,6 +10,7 @@ import '../player_scope.dart';
 import '../widgets/controls.dart' show Artwork;
 import 'settings_page.dart' show SettingsSubpage, SettingsTopic;
 import 'sound_settings.dart' show SettingsCard, SettingsIcon, SettingsSection, settingsMuted;
+import '../widgets/app_icon.dart';
 
 /// Settings › Sound › Check lossless files: measures every FLAC / WAV / AIFF… on this device and lists the ones
 /// that aren't what they claim: made from an MP3 or AAC (a wall in the spectrum), "hi-res" upsampled from 44.1 /
@@ -124,7 +125,7 @@ class LosslessCheckPage extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                             isThreeLine: true,
-                            trailing: const Icon(Icons.play_arrow_rounded),
+                            trailing: const AppIcon(Icons.play_arrow_rounded),
                             onTap: () =>
                                 c.playList([for (final (t, _) in found) t], found.indexWhere((e) => e.$1 == t)),
                           ),

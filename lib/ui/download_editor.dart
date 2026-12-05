@@ -12,6 +12,7 @@ import 'theme.dart';
 import 'widgets/controls.dart';
 import '../services/language.dart';
 import 'widgets/frosted.dart';
+import 'widgets/app_icon.dart';
 
 /// "Edit" for a downloaded song: title, album, cover and the person's own
 /// lyrics. The artist is shown but can't be changed. A bottom sheet on phones,
@@ -227,7 +228,7 @@ class _DownloadEditFormState extends State<DownloadEditForm> {
               helperStyle: muted,
               border: const OutlineInputBorder(),
               isDense: true,
-              suffixIcon: Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.textSecondary),
+              suffixIcon: AppIcon(Icons.lock_outline_rounded, size: 18, color: AppColors.textSecondary),
             ),
           ),
           const SizedBox(height: 12),

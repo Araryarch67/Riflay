@@ -203,7 +203,7 @@ class _LyricCardPageState extends State<LyricCardPage> {
           leading: IconButton(
             tooltip: tr.close,
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.close_rounded),
+            icon: const AppIcon(Icons.close_rounded),
           ),
         ),
         body: SafeArea(
@@ -242,12 +242,12 @@ class _LyricCardPageState extends State<LyricCardPage> {
                             caption: _caption,
                             subject: 'Riflay Lyrics',
                           ),
-                    icon: const Icon(Icons.ios_share_rounded, size: 18),
+                    icon: const AppIcon(Icons.ios_share_rounded, size: 18),
                     label: Text(tr.share),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: none ? null : () => saveCard(context, _render, _fileName('png')),
-                    icon: const Icon(Icons.download_rounded, size: 18),
+                    icon: const AppIcon(Icons.download_rounded, size: 18),
                     label: Text(tr.saveImage),
                   ),
                   OutlinedButton.icon(
@@ -262,7 +262,7 @@ class _LyricCardPageState extends State<LyricCardPage> {
                           ),
                     icon: _busy
                         ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.gif_box_outlined, size: 18),
+                        : const AppIcon(Icons.gif_box_outlined, size: 18),
                     label: Text(_busy ? tr.lyricVideoMaking : 'Share GIF'),
                   ),
                   if (_canVideo)
@@ -270,7 +270,7 @@ class _LyricCardPageState extends State<LyricCardPage> {
                       onPressed: none ? null : _saveVideo,
                       icon: _busy
                           ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.movie_creation_outlined, size: 18),
+                          : const AppIcon(Icons.movie_creation_outlined, size: 18),
                       label: Text(_busy ? tr.lyricVideoMaking : tr.saveVideo),
                     ),
                 ],
@@ -381,7 +381,7 @@ class _LyricCardPageState extends State<LyricCardPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Row(
                     children: [
-                      Icon(
+                      AppIcon(
                         _picked.contains(i) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
                         size: 20,
                         color: _picked.contains(i) ? AppColors.accent : AppColors.textMuted,
@@ -509,17 +509,17 @@ class _LookPicker extends StatelessWidget {
                 segments: [
                   ButtonSegment(
                     value: LyricCardAlign.start,
-                    icon: const Icon(Icons.format_align_left_rounded),
+                    icon: const AppIcon(Icons.format_align_left_rounded),
                     tooltip: tr.alignStart,
                   ),
                   ButtonSegment(
                     value: LyricCardAlign.center,
-                    icon: const Icon(Icons.format_align_center_rounded),
+                    icon: const AppIcon(Icons.format_align_center_rounded),
                     tooltip: tr.alignCenter,
                   ),
                   ButtonSegment(
                     value: LyricCardAlign.end,
-                    icon: const Icon(Icons.format_align_right_rounded),
+                    icon: const AppIcon(Icons.format_align_right_rounded),
                     tooltip: tr.alignEnd,
                   ),
                 ],
@@ -813,7 +813,7 @@ class LyricCard extends StatelessWidget {
               children: [
                 _Brand(month: '', kind: tr.lyrics),
                 const Spacer(),
-                Icon(Icons.format_quote_rounded, size: 44, color: tint.withValues(alpha: 0.8)),
+                AppIcon(Icons.format_quote_rounded, size: 44, color: tint.withValues(alpha: 0.8)),
                 const SizedBox(height: 6),
                 // A still card gets the gradient; a video's frames need the plain colours to show what is lit.
                 _fit(

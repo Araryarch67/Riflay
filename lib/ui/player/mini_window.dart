@@ -28,6 +28,7 @@ import '../widgets/signal_path.dart' show QualityChip;
 import 'full_screen_player.dart';
 import 'player_common.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// Desktop mini player: the window shrinks and stays on top of other windows. It takes one of two shapes
 /// ([DesktopMiniStyle], Settings › Pages & navigation): a small window with the cover, like Spotify's, or an island,
@@ -601,7 +602,7 @@ class _MiniVolume extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                   color: ink.muted,
                   onPressed: setVolume == null ? null : c.toggleMute,
-                  icon: Icon(
+                  icon: AppIcon(
                     volume == 0
                         ? Icons.volume_off_rounded
                         : volume < 0.5
@@ -674,10 +675,10 @@ class _Toggle extends StatelessWidget {
     iconSize: small ? 18 : 20,
     visualDensity: small ? VisualDensity.compact : null,
     color: _Ink.of(context).muted,
-    selectedIcon: Icon(icon, color: AppColors.accent),
+    selectedIcon: AppIcon(icon, color: AppColors.accent),
     style: IconButton.styleFrom(backgroundColor: on ? AppColors.accent.withValues(alpha: 0.16) : null),
     onPressed: onPressed,
-    icon: Icon(icon),
+    icon: AppIcon(icon),
   );
 }
 
@@ -1117,7 +1118,7 @@ class _IslandClosed extends StatelessWidget {
           else if (now.playing)
             const _IslandBars(playing: true)
           else
-            Icon(Icons.pause_rounded, size: 18, color: _Ink.of(context).muted),
+            AppIcon(Icons.pause_rounded, size: 18, color: _Ink.of(context).muted),
         ],
       ),
     );
@@ -1311,7 +1312,7 @@ class _Transport extends StatelessWidget {
           color: _Ink.of(context).text,
           iconSize: 28,
           onPressed: q.hasQueue ? c.previous : null,
-          icon: const Icon(Icons.skip_previous_rounded),
+          icon: const AppIcon(Icons.skip_previous_rounded),
         ),
         const SizedBox(width: 12),
         PlayButton(
@@ -1326,7 +1327,7 @@ class _Transport extends StatelessWidget {
           color: _Ink.of(context).text,
           iconSize: 28,
           onPressed: q.hasNext ? c.next : null,
-          icon: const Icon(Icons.skip_next_rounded),
+          icon: const AppIcon(Icons.skip_next_rounded),
         ),
       ],
     ),
@@ -1421,7 +1422,7 @@ class _SmallIcon extends StatelessWidget {
     iconSize: 18,
     visualDensity: VisualDensity.compact,
     onPressed: onPressed,
-    icon: Icon(icon),
+    icon: AppIcon(icon),
   );
 }
 

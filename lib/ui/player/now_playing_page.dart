@@ -32,6 +32,7 @@ import 'expanded_modes.dart' show CassetteDeck, CdDiscDeck, DeskClock, PolaroidF
 import 'arc_wave_player.dart';
 import 'player_styles_page.dart';
 import 'video_full_view.dart';
+import '../widgets/app_icon.dart';
 
 /// The name of Now Playing's route, so a page above it can tell whether it is underneath.
 const nowPlayingRouteName = 'now-playing';
@@ -269,7 +270,7 @@ class NowPlayingPage extends StatelessWidget {
                                       tooltip: tr.close,
                                       color: AppColors.of(context).textPrimary,
                                       onPressed: () => Navigator.of(context).pop(),
-                                      icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+                                      icon: const AppIcon(Icons.keyboard_arrow_down_rounded, size: 30),
                                     )
                                   else
                                     const SizedBox(width: 48),
@@ -618,7 +619,7 @@ class _MoreButton extends StatelessWidget {
             ? AppColors.of(context).accent
             : AppColors.of(context).textPrimary,
         onPressed: () => showPlayerMore(context, closePlayer: true),
-        icon: const Icon(Icons.more_horiz_rounded, size: 28),
+        icon: const AppIcon(Icons.more_horiz_rounded, size: 28),
       ),
     );
   }
@@ -664,7 +665,7 @@ class PlayerVolumeRow extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             color: colors.textSecondary,
             onPressed: setVolume == null ? null : () => c.nudgeVolume(by),
-            icon: Icon(icon),
+            icon: AppIcon(icon),
           );
           return PlayerGlassSurface(
             enabled: LayoutPrefs.instance.glassVolume,
@@ -680,7 +681,7 @@ class PlayerVolumeRow extends StatelessWidget {
                       color: colors.textSecondary,
                       onPressed: setVolume == null ? null : c.toggleMute,
                       // The thin look keeps the crossed speaker at rest, like the mute button it is.
-                      icon: Icon(thin || volume == 0 ? Icons.volume_off_rounded : Icons.volume_mute_rounded),
+                      icon: AppIcon(thin || volume == 0 ? Icons.volume_off_rounded : Icons.volume_mute_rounded),
                     )
                   else
                     nudge(tr.quieter, Icons.volume_down_rounded, -0.05),
@@ -725,20 +726,20 @@ class _SecondaryRow extends StatelessWidget {
           tooltip: tr.lyrics,
           color: AppColors.of(context).textPrimary,
           onPressed: shell.openLyrics,
-          icon: const Icon(Icons.lyrics_outlined),
+          icon: const AppIcon(Icons.lyrics_outlined),
         ),
         if (hasAbout)
           IconButton(
             tooltip: tr.aboutThisMusic,
             color: AppColors.of(context).textPrimary,
             onPressed: () => showAboutMusicSheet(context, track),
-            icon: const Icon(Icons.info_outline_rounded),
+            icon: const AppIcon(Icons.info_outline_rounded),
           ),
         IconButton(
           tooltip: tr.queue,
           color: AppColors.of(context).textPrimary,
           onPressed: shell.openQueue,
-          icon: const Icon(Icons.queue_music_rounded),
+          icon: const AppIcon(Icons.queue_music_rounded),
         ),
       ],
     );

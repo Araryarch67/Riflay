@@ -9,6 +9,7 @@ import '../../services/library_tools.dart';
 import '../../services/player_controller.dart';
 import '../theme.dart';
 import '../widgets/page_scaffold.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Library › Library tools: M3U8/XSPF playlist export, Auto-Organize files, and MusicBrainz lookup.
 class LibraryToolsPage extends StatefulWidget {
@@ -163,7 +164,7 @@ class _LibraryToolsPageState extends State<LibraryToolsPage> {
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonalIcon(
                     onPressed: _busy ? null : _organize,
-                    icon: const Icon(Icons.drive_file_move_outlined, size: 18),
+                    icon: const AppIcon(Icons.drive_file_move_outlined, size: 18),
                     label: Text(tr.autoOrganizeRun),
                   ),
                 ),
@@ -195,7 +196,7 @@ class _LibraryToolsPageState extends State<LibraryToolsPage> {
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonalIcon(
                     onPressed: _busy ? null : _lookupMb,
-                    icon: const Icon(Icons.search_rounded, size: 18),
+                    icon: const AppIcon(Icons.search_rounded, size: 18),
                     label: Text(tr.musicBrainzLookup),
                   ),
                 ),
@@ -203,7 +204,7 @@ class _LibraryToolsPageState extends State<LibraryToolsPage> {
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.album_outlined),
+                    leading: const AppIcon(Icons.album_outlined),
                     title: Text('${hit.title} — ${hit.artist}', maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text(
                       [if (hit.album != null) hit.album!, if (hit.year != null) '${hit.year}'].join(' · '),

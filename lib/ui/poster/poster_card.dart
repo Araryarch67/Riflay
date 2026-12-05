@@ -11,6 +11,7 @@ import '../widgets/card_3d.dart';
 import '../widgets/controls.dart' show AccentBuilder, Artwork;
 import '../widgets/flower_cover.dart' show FlowerBorder;
 import '../widgets/wavy_seek_track.dart';
+import '../widgets/app_icon.dart';
 
 /// How a poster's song cards look: a light or dark widget, frosted glass (the photo blurred through it), liquid glass
 /// (clear, the photo bent by its thick edge, light caught on its rim), or the cover's own colour.
@@ -305,7 +306,7 @@ class _PosterCardState extends State<PosterCard> {
               if (widget.live)
                 _LiveEqBars(phase: t, color: ink.withValues(alpha: 0.85))
               else
-                Icon(Icons.favorite_rounded, size: 19, color: ink.withValues(alpha: 0.78)),
+                AppIcon(Icons.favorite_rounded, size: 19, color: ink.withValues(alpha: 0.78)),
             ],
           ),
           const SizedBox(height: 12),
@@ -336,7 +337,7 @@ class _PosterCardState extends State<PosterCard> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.skip_previous_rounded, size: 28, color: ink.withValues(alpha: 0.88)),
+              AppIcon(Icons.skip_previous_rounded, size: 28, color: ink.withValues(alpha: 0.88)),
               const SizedBox(width: 22),
               Container(
                 width: 44,
@@ -349,20 +350,20 @@ class _PosterCardState extends State<PosterCard> {
                     PosterPlayShape.square => RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   },
                 ),
-                child: Icon(Icons.pause_rounded, size: 26, color: ink),
+                child: AppIcon(Icons.pause_rounded, size: 26, color: ink),
               ),
               const SizedBox(width: 22),
-              Icon(Icons.skip_next_rounded, size: 28, color: ink.withValues(alpha: 0.88)),
+              AppIcon(Icons.skip_next_rounded, size: 28, color: ink.withValues(alpha: 0.88)),
             ],
           ),
           const SizedBox(height: 10),
           Row(
             children: [
-              Icon(Icons.volume_down_rounded, size: 14, color: soft),
+              AppIcon(Icons.volume_down_rounded, size: 14, color: soft),
               const SizedBox(width: 6),
               Expanded(child: progressBar(0.65)),
               const SizedBox(width: 6),
-              Icon(Icons.volume_up_rounded, size: 14, color: soft),
+              AppIcon(Icons.volume_up_rounded, size: 14, color: soft),
             ],
           ),
         ],

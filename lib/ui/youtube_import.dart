@@ -16,6 +16,7 @@ import 'widgets/controls.dart';
 import 'widgets/skeleton.dart';
 import '../services/language.dart';
 import 'widgets/frosted.dart';
+import 'widgets/app_icon.dart';
 
 /// Opens the "paste a YouTube (or SoundCloud) link" flow: bottom sheet on phones, dialog elsewhere.
 /// Resolves to true when something was queued.
@@ -304,7 +305,7 @@ class _ImportFormState extends State<_ImportForm> {
               hintText: 'https://youtube.com/watch?v=…',
               filled: true,
               fillColor: AppColors.hover,
-              prefixIcon: const Icon(Icons.link_rounded),
+              prefixIcon: const AppIcon(Icons.link_rounded),
               suffixIcon: TextButton(onPressed: _paste, child: Text(tr.paste)),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
             ),
@@ -322,7 +323,7 @@ class _ImportFormState extends State<_ImportForm> {
                   )
                 : _monochrome != null
                 ? ListTile(
-                    leading: const Icon(Icons.album_outlined),
+                    leading: const AppIcon(Icons.album_outlined),
                     title: Text(_monochrome!.title),
                     subtitle: const Text('Monochrome'),
                   )

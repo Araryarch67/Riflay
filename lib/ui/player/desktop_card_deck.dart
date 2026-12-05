@@ -16,6 +16,7 @@ import '../widgets/controls.dart';
 import 'full_screen_player.dart' show ExpandedPanel, expandedPlayerPanel, toggleExpandedPanel;
 import 'kinetic_lyrics_mode.dart';
 import 'player_parts.dart' show PlayerLike;
+import '../widgets/app_icon.dart';
 
 enum _DeckSearchSource { all, local, ytMusic, soundCloud, monochrome }
 
@@ -601,7 +602,7 @@ class _DeckQuickSearchPanel extends StatelessWidget {
                           decoration: InputDecoration(
                             hintText: tr.searchSongsOrArtists,
                             hintStyle: TextStyle(color: cs.onSurfaceVariant),
-                            prefixIcon: Icon(Icons.search_rounded, color: cs.primary, size: 20),
+                            prefixIcon: AppIcon(Icons.search_rounded, color: cs.primary, size: 20),
                             filled: true,
                             fillColor: Colors.black.withValues(alpha: 0.24),
                             contentPadding: const EdgeInsets.symmetric(vertical: 11),
@@ -615,7 +616,7 @@ class _DeckQuickSearchPanel extends StatelessWidget {
                       IconButton.filledTonal(
                         tooltip: tr.close,
                         onPressed: onClose,
-                        icon: const Icon(Icons.close_rounded, size: 19),
+                        icon: const AppIcon(Icons.close_rounded, size: 19),
                       ),
                     ],
                   ),
@@ -984,7 +985,7 @@ class _FloatingGlassPillDock extends StatelessWidget {
                             tooltip: tr.previous,
                             visualDensity: VisualDensity.compact,
                             onPressed: t.hasQueue ? c.previous : null,
-                            icon: Icon(Icons.skip_previous_rounded, color: cs.onSurface, size: 22),
+                            icon: AppIcon(Icons.skip_previous_rounded, color: cs.onSurface, size: 22),
                           ),
                           PlayButton(
                             playing: t.playing,
@@ -998,14 +999,14 @@ class _FloatingGlassPillDock extends StatelessWidget {
                             tooltip: tr.next,
                             visualDensity: VisualDensity.compact,
                             onPressed: t.hasNext ? c.next : null,
-                            icon: Icon(Icons.skip_next_rounded, color: cs.onSurface, size: 22),
+                            icon: AppIcon(Icons.skip_next_rounded, color: cs.onSurface, size: 22),
                           ),
                           if (!compactDock) ...[
                             IconButton(
                               tooltip: tr.trayShuffle,
                               visualDensity: VisualDensity.compact,
                               onPressed: c.toggleShuffle,
-                              icon: Icon(
+                              icon: AppIcon(
                                 Icons.shuffle_rounded,
                                 color: t.shuffle ? cs.primary : cs.onSurfaceVariant.withValues(alpha: 0.75),
                                 size: 18,
@@ -1019,7 +1020,7 @@ class _FloatingGlassPillDock extends StatelessWidget {
                               },
                               visualDensity: VisualDensity.compact,
                               onPressed: c.cycleLoopMode,
-                              icon: Icon(
+                              icon: AppIcon(
                                 t.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
                                 color: t.loop != LoopMode.off
                                     ? cs.primary
@@ -1088,7 +1089,7 @@ class _FloatingGlassPillDock extends StatelessWidget {
                                 tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
                                 visualDensity: VisualDensity.compact,
                                 onPressed: toggle,
-                                icon: Icon(
+                                icon: AppIcon(
                                   liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                                   color: liked ? cs.primary : cs.onSurfaceVariant,
                                   size: 19,
@@ -1100,7 +1101,7 @@ class _FloatingGlassPillDock extends StatelessWidget {
                             visualDensity: VisualDensity.compact,
                             onPressed: onToggleSearch,
                             style: searchOpen ? IconButton.styleFrom(backgroundColor: cs.primaryContainer) : null,
-                            icon: Icon(
+                            icon: AppIcon(
                               Icons.search_rounded,
                               color: searchOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
                               size: 19,
@@ -1112,7 +1113,7 @@ class _FloatingGlassPillDock extends StatelessWidget {
                               visualDensity: VisualDensity.compact,
                               onPressed: onToggleLyrics,
                               style: lyricsOpen ? IconButton.styleFrom(backgroundColor: cs.primaryContainer) : null,
-                              icon: Icon(
+                              icon: AppIcon(
                                 Icons.lyrics_outlined,
                                 color: lyricsOpen ? cs.onPrimaryContainer : cs.onSurfaceVariant,
                                 size: 19,
@@ -1122,7 +1123,7 @@ class _FloatingGlassPillDock extends StatelessWidget {
                               tooltip: tr.equalizer,
                               visualDensity: VisualDensity.compact,
                               onPressed: () => toggleExpandedPanel(ExpandedPanel.equalizer),
-                              icon: Icon(Icons.tune_rounded, color: cs.onSurfaceVariant, size: 19),
+                              icon: AppIcon(Icons.tune_rounded, color: cs.onSurfaceVariant, size: 19),
                             ),
                           ],
                           if (showVolume)
@@ -1263,7 +1264,7 @@ class _ContinuePlayingRail extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: Colors.white.withValues(alpha: 0.65)),
+                        AppIcon(Icons.keyboard_arrow_down_rounded, size: 15, color: Colors.white.withValues(alpha: 0.65)),
                       ],
                     ),
                     Text(tr.upNext, style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.58))),

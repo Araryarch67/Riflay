@@ -11,6 +11,7 @@ import '../widgets/controls.dart';
 import '../widgets/glass_toast.dart' show LinkedToast;
 import 'lyrics_page.dart' show editChords;
 import '../../services/language.dart' show tr;
+import '../widgets/app_icon.dart';
 
 /// Full-screen music-stand Chord Sheet with live Transpose/Capo, Auto-Scroll, and a BPM Metronome with Tap Tempo.
 class ChordSheetPage extends StatefulWidget {
@@ -185,16 +186,16 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
           ],
         ),
         actions: [
-          IconButton(tooltip: tr.chordsEdit, onPressed: _edit, icon: const Icon(Icons.edit_note_rounded)),
+          IconButton(tooltip: tr.chordsEdit, onPressed: _edit, icon: const AppIcon(Icons.edit_note_rounded)),
           IconButton(
             tooltip: tr.decreaseFontSize,
             onPressed: _fontScale > 0.8 ? () => setState(() => _fontScale = (_fontScale - 0.1).clamp(0.8, 1.5)) : null,
-            icon: const Icon(Icons.text_decrease_rounded),
+            icon: const AppIcon(Icons.text_decrease_rounded),
           ),
           IconButton(
             tooltip: tr.increaseFontSize,
             onPressed: _fontScale < 1.5 ? () => setState(() => _fontScale = (_fontScale + 0.1).clamp(0.8, 1.5)) : null,
-            icon: const Icon(Icons.text_increase_rounded),
+            icon: const AppIcon(Icons.text_increase_rounded),
           ),
           const SizedBox(width: 4),
         ],
@@ -241,7 +242,7 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     onPressed: semis > -6 ? () => Chords.transpose.value = semis - 1 : null,
-                                    icon: const Icon(Icons.remove_rounded, size: 18),
+                                    icon: const AppIcon(Icons.remove_rounded, size: 18),
                                   ),
                                   Text(
                                     semis == 0
@@ -252,7 +253,7 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                                   IconButton(
                                     visualDensity: VisualDensity.compact,
                                     onPressed: semis < 6 ? () => Chords.transpose.value = semis + 1 : null,
-                                    icon: const Icon(Icons.add_rounded, size: 18),
+                                    icon: const AppIcon(Icons.add_rounded, size: 18),
                                   ),
                                 ],
                               ),
@@ -272,7 +273,7 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                               ),
                             FilledButton.tonalIcon(
                               onPressed: _toggleAutoScroll,
-                              icon: Icon(_autoScroll ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18),
+                              icon: AppIcon(_autoScroll ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18),
                               label: Text(_autoScroll ? 'Scrolling' : 'Auto-scroll'),
                             ),
                             if (_autoScroll)
@@ -300,7 +301,7 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                       children: [
                         FilledButton.icon(
                           onPressed: _toggleMetronome,
-                          icon: Icon(_metronomeOn ? Icons.stop_rounded : Icons.av_timer_rounded, size: 18),
+                          icon: AppIcon(_metronomeOn ? Icons.stop_rounded : Icons.av_timer_rounded, size: 18),
                           label: Text('$_bpm BPM'),
                         ),
                         OutlinedButton(onPressed: _tapTempo, child: Text(tr.tapTempo)),

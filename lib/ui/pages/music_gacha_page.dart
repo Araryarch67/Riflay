@@ -15,6 +15,7 @@ import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/flower_cover.dart';
 import '../widgets/page_scaffold.dart';
+import '../widgets/app_icon.dart';
 
 /// Music Gacha: roll two dice, hop round the board and play what the space lands on.
 class MusicGachaPage extends StatefulWidget {
@@ -309,7 +310,7 @@ class _MusicGachaPageState extends State<MusicGachaPage> with TickerProviderStat
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: empty || _busy ? null : () => _roll(c),
-                icon: const Icon(Icons.casino_rounded),
+                icon: const AppIcon(Icons.casino_rounded),
                 label: Text(tr.gachaRoll),
               ),
             ],
@@ -417,7 +418,7 @@ class _Space extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(_iconOf(space.kind), color: corner ? AppColors.accent : AppColors.textPrimary),
+                        AppIcon(_iconOf(space.kind), color: corner ? AppColors.accent : AppColors.textPrimary),
                         if (showLabel)
                           SizedBox(
                             width: 64,
@@ -468,7 +469,7 @@ class _Pawn extends StatelessWidget {
               child: FittedBox(
                 child: Padding(
                   padding: const EdgeInsets.all(5),
-                  child: Icon(Icons.headphones_rounded, color: AppColors.accent),
+                  child: AppIcon(Icons.headphones_rounded, color: AppColors.accent),
                 ),
               ),
             ),
@@ -559,7 +560,7 @@ class _ResultCard extends StatelessWidget {
                 CircleAvatar(
                   backgroundColor: group == null ? AppColors.accent : _groupColor(group),
                   foregroundColor: AppColors.onAccent,
-                  child: Icon(_iconOf(outcome.space)),
+                  child: AppIcon(_iconOf(outcome.space)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -584,7 +585,7 @@ class _ResultCard extends StatelessWidget {
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: onRollAgain,
-                icon: const Icon(Icons.casino_rounded),
+                icon: const AppIcon(Icons.casino_rounded),
                 label: Text(tr.gachaRoll),
               ),
             ],
@@ -607,7 +608,7 @@ class _ResultCard extends StatelessWidget {
                 children: [
                   FilledButton.icon(
                     onPressed: () => c.playList(tracks, 0, from: tr.musicGacha),
-                    icon: const Icon(Icons.play_arrow_rounded),
+                    icon: const AppIcon(Icons.play_arrow_rounded),
                     label: Text(tr.play),
                   ),
                   OutlinedButton.icon(
@@ -615,7 +616,7 @@ class _ResultCard extends StatelessWidget {
                       c.addToQueue(tracks);
                       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr.gachaAddedToQueue)));
                     },
-                    icon: const Icon(Icons.queue_music_rounded),
+                    icon: const AppIcon(Icons.queue_music_rounded),
                     label: Text(tr.addToQueue),
                   ),
                 ],

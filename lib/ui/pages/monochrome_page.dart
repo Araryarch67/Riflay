@@ -7,6 +7,7 @@ import '../../services/player_controller.dart';
 import '../../platform/features.dart';
 import '../widgets/page_scaffold.dart';
 import 'collection_page.dart';
+import '../widgets/app_icon.dart';
 
 /// Public Monochrome collections can be played, or copied into a Riflay playlist.
 class MonochromePage extends StatefulWidget {
@@ -60,7 +61,7 @@ class _MonochromePageState extends State<MonochromePage> {
         actions: [
           if (Features.downloads)
             OutlinedButton.icon(
-              icon: const Icon(Icons.download_for_offline_outlined),
+              icon: const AppIcon(Icons.download_for_offline_outlined),
               label: Text(tr.downloadAllOffline),
               onPressed: () {
                 final n = PlayerScope.read(context).youtube.enqueueTracks(page.tracks);
@@ -69,7 +70,7 @@ class _MonochromePageState extends State<MonochromePage> {
               },
             ),
           OutlinedButton.icon(
-            icon: const Icon(Icons.playlist_add_rounded),
+            icon: const AppIcon(Icons.playlist_add_rounded),
             label: Text(tr.saveAsPlaylist),
             onPressed: _saved
                 ? null

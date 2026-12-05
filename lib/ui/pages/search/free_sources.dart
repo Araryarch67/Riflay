@@ -8,6 +8,7 @@ import '../../shell_scope.dart';
 import '../../widgets/page_scaffold.dart';
 import '../../widgets/track_row.dart';
 import 'search_parts.dart';
+import '../../widgets/app_icon.dart';
 
 /// The selected Monochrome source: full song rows with playback and download controls.
 class MonochromeSection extends StatelessWidget {
@@ -47,13 +48,13 @@ class MonochromeSection extends StatelessWidget {
                         if (needsVerification)
                           FilledButton.tonalIcon(
                             onPressed: onVerify,
-                            icon: const Icon(Icons.verified_user_outlined),
+                            icon: const AppIcon(Icons.verified_user_outlined),
                             label: Text(tr.spotiflacVerify),
                           ),
                         if (onRetry != null)
                           TextButton.icon(
                             onPressed: onRetry,
-                            icon: const Icon(Icons.refresh_rounded),
+                            icon: const AppIcon(Icons.refresh_rounded),
                             label: Text(tr.retry),
                           ),
                       ],

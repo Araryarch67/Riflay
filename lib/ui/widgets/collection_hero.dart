@@ -20,6 +20,7 @@ import 'faded_cover.dart';
 import 'menus.dart';
 import '../ytmusic_edit.dart' show FollowButton, addToPlaylist;
 import 'editable_title.dart';
+import 'app_icon.dart';
 
 /// The top of an album or playlist page with Settings › Pages & navigation › Album and playlist top set to Hero: the
 /// cover across the whole width, fading into the page, with the title over its foot, then round buttons around a wide
@@ -254,7 +255,7 @@ class CollectionHero extends StatelessWidget {
                                       child: Row(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
-                                          Icon(
+                                          AppIcon(
                                             playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                                             color: colors.onInverse,
                                           ),
@@ -291,7 +292,7 @@ class CollectionHero extends StatelessWidget {
                                 for (final e in hidden)
                                   PopupMenuItem(
                                     value: e.onTap,
-                                    child: MenuRow(leading: Icon(e.icon), title: Text(e.label)),
+                                    child: MenuRow(leading: AppIcon(e.icon), title: Text(e.label)),
                                   ),
                               ],
                               child: IgnorePointer(child: round(Icons.more_horiz_rounded, tr.more, () {})),

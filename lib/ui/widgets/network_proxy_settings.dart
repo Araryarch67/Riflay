@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/language.dart';
 import '../../services/network_settings.dart';
 import '../pages/sound_settings.dart' show SettingsCard, settingsMuted;
+import 'app_icon.dart';
 
 /// Settings for a user-supplied HTTP proxy and domain bypass rules.
 class NetworkProxySettings extends StatefulWidget {
@@ -84,7 +85,7 @@ class _NetworkProxySettingsState extends State<NetworkProxySettings> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SwitchListTile(
-              secondary: const Icon(Icons.public_rounded),
+              secondary: const AppIcon(Icons.public_rounded),
               title: Text(tr.networkProxy),
               subtitle: Text(tr.networkProxyAbout, style: muted),
               value: _enabled,

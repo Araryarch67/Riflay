@@ -5,6 +5,7 @@ import '../../services/layout_prefs.dart';
 import '../../services/video_mode.dart';
 import '../theme.dart';
 import 'menus.dart';
+import 'app_icon.dart';
 
 /// "1080p", "720p", "2160p 4K": a height as YouTube's quality menu names it.
 String videoQualityLabel(int height) => switch (height) {
@@ -49,7 +50,7 @@ class VideoQualityButton extends StatelessWidget {
           ),
           leadingIcon: SizedBox(
             width: 20,
-            child: on ? Icon(Icons.check_rounded, size: 18, color: AppColors.accent) : null,
+            child: on ? AppIcon(Icons.check_rounded, size: 18, color: AppColors.accent) : null,
           ),
           child: Text(
             label,
@@ -88,7 +89,7 @@ class VideoQualityButton extends StatelessWidget {
           tooltip: tr.videoQuality,
           color: color,
           onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-          icon: const Icon(Icons.settings_outlined),
+          icon: const AppIcon(Icons.settings_outlined),
         ),
       );
     },

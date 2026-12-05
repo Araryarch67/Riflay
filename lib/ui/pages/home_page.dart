@@ -31,6 +31,7 @@ import '../navigation.dart' show Locations;
 import 'youtube_music_page.dart';
 import '../widgets/menus.dart';
 import '../widgets/skeleton.dart';
+import '../widgets/app_icon.dart';
 
 /// One Home for everything: your files, your Riflay playlists and your
 /// YouTube Music library side by side, then YouTube Music's own shelves.
@@ -363,12 +364,12 @@ class HomePage extends StatelessWidget {
               // Discovery Swipe & Music Gacha beside the greeting: the toolbar can be hidden, this row can't.
               IconButton(
                 tooltip: 'Discovery Swipe',
-                icon: const Icon(Icons.swipe_rounded),
+                icon: const AppIcon(Icons.swipe_rounded),
                 onPressed: () => shell.open(const DiscoverySwipePage(), location: 'discover-swipe'),
               ),
               IconButton(
                 tooltip: tr.musicGacha,
-                icon: const Icon(Icons.casino_rounded),
+                icon: const AppIcon(Icons.casino_rounded),
                 onPressed: () => shell.open(const MusicGachaPage(), location: Locations.gacha),
               ),
               const StreakBadge(),
@@ -392,7 +393,7 @@ class HomePage extends StatelessWidget {
     final actions = <Widget>[
       IconButton(
         tooltip: tr.customizeHome,
-        icon: const Icon(Icons.tune_rounded),
+        icon: const AppIcon(Icons.tune_rounded),
         onPressed: () => showDialog<void>(
           context: context,
           builder: (context) => AppDialog(
@@ -414,7 +415,7 @@ class HomePage extends StatelessWidget {
           account.discover(refresh: true);
           if (account.isSignedIn) account.library(refresh: true);
         },
-        icon: const Icon(Icons.refresh_rounded),
+        icon: const AppIcon(Icons.refresh_rounded),
       ),
       if (shell.compact && Features.downloads) const DownloadsButton(),
       if (Features.localLibrary) _AddMenu(shell: shell),
@@ -950,13 +951,13 @@ class _AddYourMusic extends StatelessWidget {
             Text(tr.addMusicOffline, style: text.bodyMedium?.copyWith(color: AppColors.textSecondary)),
             OutlinedButton.icon(
               onPressed: shell.addFiles,
-              icon: const Icon(Icons.audio_file_outlined),
+              icon: const AppIcon(Icons.audio_file_outlined),
               label: Text(tr.addSongs),
             ),
             if (shell.addFolder != null)
               OutlinedButton.icon(
                 onPressed: shell.addFolder,
-                icon: const Icon(Icons.folder_open_rounded),
+                icon: const AppIcon(Icons.folder_open_rounded),
                 label: Text(tr.addFolder),
               ),
           ],
@@ -1088,7 +1089,7 @@ extension on _QuickTileState {
                 ),
                 PopupMenuButton<VoidCallback>(
                   tooltip: tr.moreOptions,
-                  icon: const Icon(Icons.more_vert_rounded, size: 20),
+                  icon: const AppIcon(Icons.more_vert_rounded, size: 20),
                   onSelected: (action) => action(),
                   itemBuilder: (_) => [
                     if (widget.onPlay case final play?) PopupMenuItem(value: play, child: Text(tr.play)),
@@ -1119,7 +1120,7 @@ class GreetingChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 20, color: AppColors.textPrimary),
+          AppIcon(icon, size: 20, color: AppColors.textPrimary),
           const SizedBox(width: 10),
           Flexible(
             child: Text(
@@ -1145,21 +1146,21 @@ class _AddMenu extends StatelessWidget {
       // Over the whole window, so a click anywhere (sidebar included) closes it.
       useRootNavigator: true,
       tooltip: tr.addMusic,
-      icon: const Icon(Icons.add_rounded),
+      icon: const AppIcon(Icons.add_rounded),
       onSelected: (action) => action(),
       itemBuilder: (_) => [
         PopupMenuItem(
           value: shell.addFiles,
-          child: MenuRow(leading: Icon(Icons.audio_file_outlined), title: Text(tr.addSongs)),
+          child: MenuRow(leading: AppIcon(Icons.audio_file_outlined), title: Text(tr.addSongs)),
         ),
         if (shell.addFolder != null)
           PopupMenuItem(
             value: shell.addFolder,
-            child: MenuRow(leading: Icon(Icons.folder_open_rounded), title: Text(tr.addFolder)),
+            child: MenuRow(leading: AppIcon(Icons.folder_open_rounded), title: Text(tr.addFolder)),
           ),
         PopupMenuItem(
           value: shell.importFromYoutube,
-          child: MenuRow(leading: Icon(Icons.add_link_rounded), title: Text(tr.importFromYouTube)),
+          child: MenuRow(leading: AppIcon(Icons.add_link_rounded), title: Text(tr.importFromYouTube)),
         ),
       ],
     );
@@ -1183,7 +1184,7 @@ class EmptyLibrary extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.library_music_outlined, size: 56, color: AppColors.textSecondary),
+              AppIcon(Icons.library_music_outlined, size: 56, color: AppColors.textSecondary),
               const SizedBox(height: 24),
               if (greeting != null) Text(greeting!, style: text.titleMedium?.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 4),
@@ -1212,7 +1213,7 @@ class EmptyLibrary extends StatelessWidget {
                       textStyle: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     onPressed: shell.addFiles,
-                    icon: const Icon(Icons.audio_file_rounded),
+                    icon: const AppIcon(Icons.audio_file_rounded),
                     label: Text(tr.addSongs),
                   ),
                   OutlinedButton.icon(
@@ -1223,7 +1224,7 @@ class EmptyLibrary extends StatelessWidget {
                       textStyle: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     onPressed: shell.importFromYoutube,
-                    icon: const Icon(Icons.add_link_rounded),
+                    icon: const AppIcon(Icons.add_link_rounded),
                     label: Text(tr.fromYouTube),
                   ),
                   if (shell.addFolder != null)
@@ -1235,7 +1236,7 @@ class EmptyLibrary extends StatelessWidget {
                         textStyle: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       onPressed: shell.addFolder,
-                      icon: const Icon(Icons.folder_open_rounded),
+                      icon: const AppIcon(Icons.folder_open_rounded),
                       label: Text(tr.addFolder),
                     ),
                 ],

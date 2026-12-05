@@ -5997,6 +5997,42 @@ abstract class AppLocalizations {
   /// **'Covers, cards, menus, dialogs and the mini player'**
   String get cornersSubtitle;
 
+  /// No description provided for @iconTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Icons'**
+  String get iconTheme;
+
+  /// No description provided for @iconThemeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The look of every icon in the app'**
+  String get iconThemeSubtitle;
+
+  /// No description provided for @iconsOutlined.
+  ///
+  /// In en, this message translates to:
+  /// **'Outlined'**
+  String get iconsOutlined;
+
+  /// No description provided for @iconsSharp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharp'**
+  String get iconsSharp;
+
+  /// No description provided for @iconsFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled'**
+  String get iconsFilled;
+
+  /// No description provided for @iconsSymbols.
+  ///
+  /// In en, this message translates to:
+  /// **'Material Symbols'**
+  String get iconsSymbols;
+
   /// No description provided for @spacing.
   ///
   /// In en, this message translates to:

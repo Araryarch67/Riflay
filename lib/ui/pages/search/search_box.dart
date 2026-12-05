@@ -15,6 +15,7 @@ import 'remote_results.dart' show openSearchHit;
 import 'search_input.dart';
 import 'search_parts.dart' show searchSurfaceCorners;
 import 'soundcloud_results.dart' show SearchSource, SearchSourceButton;
+import '../../widgets/app_icon.dart';
 
 /// The search field, with a dropdown of suggestions under it while typing
 /// (completed searches, then artists / songs / albums to open directly) and
@@ -290,7 +291,7 @@ class _SearchBoxState extends State<SearchBox> {
                   hintStyle: text.bodyLarge?.copyWith(color: soft),
                   prefixIcon: Padding(
                     padding: EdgeInsets.only(left: onBar ? 0 : 4),
-                    child: Icon(Icons.search_rounded, color: onBar ? soft : scheme.onSurface),
+                    child: AppIcon(Icons.search_rounded, color: onBar ? soft : scheme.onSurface),
                   ),
                   suffixIcon: Padding(
                     padding: EdgeInsets.only(right: onBar ? 0 : 4),
@@ -306,7 +307,7 @@ class _SearchBoxState extends State<SearchBox> {
                               _changed('');
                               _focus.requestFocus();
                             },
-                            icon: const Icon(Icons.close_rounded),
+                            icon: const AppIcon(Icons.close_rounded),
                           ),
                         IconButton(
                           tooltip: Localizations.maybeLocaleOf(context)?.languageCode == 'id'
@@ -320,7 +321,7 @@ class _SearchBoxState extends State<SearchBox> {
                               _pickQuery(picked);
                             }
                           },
-                          icon: const Icon(Icons.mic_none_rounded, size: 20),
+                          icon: const AppIcon(Icons.mic_none_rounded, size: 20),
                         ),
                         SearchSourceButton(
                           color: soft,
@@ -510,14 +511,14 @@ List<Widget> suggestionRows(
     for (final q in recent) {
       rows.add(
         row(
-          leading: Icon(Icons.history_rounded, color: soft, size: iconSize),
+          leading: AppIcon(Icons.history_rounded, color: soft, size: iconSize),
           title: Text(q, maxLines: 1, overflow: TextOverflow.ellipsis, style: line),
           trailing: IconButton(
             tooltip: tr.remove,
             iconSize: compact ? 18 : 20,
             color: soft,
             onPressed: () => onRemoveRecent(q),
-            icon: const Icon(Icons.close_rounded),
+            icon: const AppIcon(Icons.close_rounded),
           ),
           onTap: () => onQuery(q),
         ),
@@ -529,7 +530,7 @@ List<Widget> suggestionRows(
       final match = q.toLowerCase().startsWith(typed.toLowerCase());
       rows.add(
         row(
-          leading: Icon(Icons.search_rounded, color: soft, size: iconSize),
+          leading: AppIcon(Icons.search_rounded, color: soft, size: iconSize),
           title: Text.rich(
             TextSpan(
               children: [

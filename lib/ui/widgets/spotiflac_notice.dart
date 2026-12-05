@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
+import 'app_icon.dart';
 
 /// Explains why extension search results need to be downloaded before playback.
 class SpotiflacNotice extends StatelessWidget {
@@ -24,7 +25,7 @@ class SpotiflacNotice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(risk ? Icons.warning_amber_rounded : Icons.info_outline_rounded, color: onColor),
+            AppIcon(risk ? Icons.warning_amber_rounded : Icons.info_outline_rounded, color: onColor),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

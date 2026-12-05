@@ -38,6 +38,7 @@ import 'lyrics_vocab_page.dart';
 import 'wrap_page.dart' show showLyricCard;
 import '../widgets/frosted.dart';
 import '../widgets/glass_toast.dart' show LinkedToast;
+import '../widgets/app_icon.dart';
 
 part 'lyrics/lyrics_view.dart';
 part 'lyrics/lyrics_extras.dart';
@@ -114,7 +115,7 @@ class LyricsPage extends StatelessWidget {
                             tooltip: fullScreen ? tr.close : tr.back,
                             color: AppColors.textPrimary,
                             onPressed: () => Navigator.of(context).pop(),
-                            icon: Icon(fullScreen ? Icons.keyboard_arrow_down_rounded : Icons.arrow_back_rounded),
+                            icon: AppIcon(fullScreen ? Icons.keyboard_arrow_down_rounded : Icons.arrow_back_rounded),
                           )
                         else
                           const SizedBox(width: 8),

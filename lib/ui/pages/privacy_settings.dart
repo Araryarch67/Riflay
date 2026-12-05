@@ -11,6 +11,7 @@ import '../../services/language.dart';
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
 import '../widgets/app_dialog.dart';
 import '../widgets/menus.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Library & downloads › Listening history & Wrap: the listening history kept on this device.
 class PrivacySettings extends StatefulWidget {
@@ -139,14 +140,14 @@ class _PrivacySettingsState extends State<PrivacySettings> {
               ),
           ],
           ListTile(
-            leading: const Icon(Icons.insights_rounded),
+            leading: const AppIcon(Icons.insights_rounded),
             title: Text(tr.yourListeningStats),
             subtitle: Text(tr.yourListeningStatsSubtitle, style: muted),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: const AppIcon(Icons.chevron_right_rounded),
             onTap: () => ShellScope.of(context).open(const ListeningStatsPage(), location: Locations.stats),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline_rounded),
+            leading: const AppIcon(Icons.delete_outline_rounded),
             title: Text(tr.clearHistory),
             subtitle: Text(_history.isEmpty ? tr.nothingSavedYet : tr.playsSaved(_history.length), style: muted),
             trailing: TextButton(onPressed: _history.isEmpty ? null : _clear, child: Text(tr.clear)),

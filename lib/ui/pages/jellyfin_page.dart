@@ -9,6 +9,7 @@ import '../../services/player_controller.dart';
 import '../../services/server_offline_cache.dart';
 import '../theme.dart';
 import '../widgets/page_scaffold.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Accounts & services › Music sources › Jellyfin:
 /// connect to a self-hosted Jellyfin server, browse albums & playlists, pin offline, and stream lossless.
@@ -254,7 +255,7 @@ class _JellyfinPageState extends State<JellyfinPage> {
                         onPressed: _busy ? null : _connect,
                         icon: _busy
                             ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.dns_rounded, size: 18),
+                            : const AppIcon(Icons.dns_rounded, size: 18),
                         label: Text(tr.subsonicConnect),
                       ),
                       if (_client.connected) ...[
@@ -276,7 +277,7 @@ class _JellyfinPageState extends State<JellyfinPage> {
                     TextField(
                       controller: _searchCtrl,
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search_rounded),
+                        prefixIcon: const AppIcon(Icons.search_rounded),
                         hintText: tr.subsonicSearchHint,
                         filled: true,
                         fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
@@ -297,7 +298,7 @@ class _JellyfinPageState extends State<JellyfinPage> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: Icon(
+                          leading: AppIcon(
                             _cache.isPinned(_searchSongs[i].id)
                                 ? Icons.download_done_rounded
                                 : Icons.music_note_rounded,
@@ -310,7 +311,7 @@ class _JellyfinPageState extends State<JellyfinPage> {
                             style: muted,
                           ),
                           trailing: IconButton(
-                            icon: const Icon(Icons.download_for_offline_outlined, size: 20),
+                            icon: const AppIcon(Icons.download_for_offline_outlined, size: 20),
                             tooltip: tr.serverOfflinePin,
                             onPressed: () => unawaited(_cache.pinTracks([_searchSongs[i]])),
                           ),
@@ -327,18 +328,18 @@ class _JellyfinPageState extends State<JellyfinPage> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.album_outlined),
+                          leading: const AppIcon(Icons.album_outlined),
                           title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: album.subtitle.isEmpty ? null : Text(album.subtitle, style: muted),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.download_for_offline_outlined, size: 20),
+                                icon: const AppIcon(Icons.download_for_offline_outlined, size: 20),
                                 tooltip: tr.serverOfflinePin,
                                 onPressed: () => _pinCollection(album),
                               ),
-                              const Icon(Icons.play_arrow_rounded),
+                              const AppIcon(Icons.play_arrow_rounded),
                             ],
                           ),
                           onTap: () => _playCollection(album),
@@ -351,17 +352,17 @@ class _JellyfinPageState extends State<JellyfinPage> {
                         ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.playlist_play_rounded),
+                          leading: const AppIcon(Icons.playlist_play_rounded),
                           title: Text(pl.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.download_for_offline_outlined, size: 20),
+                                icon: const AppIcon(Icons.download_for_offline_outlined, size: 20),
                                 tooltip: tr.serverOfflinePin,
                                 onPressed: () => _pinCollection(pl),
                               ),
-                              const Icon(Icons.play_arrow_rounded),
+                              const AppIcon(Icons.play_arrow_rounded),
                             ],
                           ),
                           onTap: () => _playCollection(pl),

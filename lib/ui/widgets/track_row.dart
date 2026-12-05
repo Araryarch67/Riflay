@@ -46,6 +46,7 @@ import 'menus.dart';
 import 'stats_for_nerds.dart';
 import 'track_selection.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// How a row of [width] px shows its download button.
 enum RowDownload { full, compact, none }
@@ -167,7 +168,7 @@ class _TrackRowState extends State<TrackRow> {
             builder: (context, hover, _) => isCurrent && !hover
                 ? EqualizerIcon(playing: playing, size: 14)
                 : hover
-                ? Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: AppColors.textPrimary, size: 20)
+                ? AppIcon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: AppColors.textPrimary, size: 20)
                 : Text(
                     '${widget.index}',
                     style: text.bodyMedium?.copyWith(
@@ -347,7 +348,7 @@ class _TrackRowState extends State<TrackRow> {
             if (widget.pinned)
               Padding(
                 padding: const EdgeInsets.only(left: 6),
-                child: Icon(Icons.push_pin_rounded, size: 16, color: AppColors.accent),
+                child: AppIcon(Icons.push_pin_rounded, size: 16, color: AppColors.accent),
               ),
             // Shown on hover on a wide row; the button itself is made once.
             if (wide)
@@ -453,12 +454,12 @@ class _TrackRowState extends State<TrackRow> {
               children: [
                 ListTile(
                   enabled: c.canQueue(t),
-                  leading: const Icon(Icons.queue_music_rounded),
+                  leading: const AppIcon(Icons.queue_music_rounded),
                   title: Text(tr.addToQueue),
                   onTap: () => Navigator.pop(sheet, false),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.playlist_remove_rounded),
+                  leading: const AppIcon(Icons.playlist_remove_rounded),
                   title: Text(tr.removeFromThisPlaylist),
                   onTap: () => Navigator.pop(sheet, true),
                 ),
@@ -659,7 +660,7 @@ class TrackMenuButton extends StatelessWidget {
         // Over the whole window, so a click anywhere (sidebar included) closes it.
         useRootNavigator: true,
         tooltip: tr.moreOptionsFor(track.title),
-        icon: Icon(Icons.more_horiz_rounded, color: color),
+        icon: AppIcon(Icons.more_horiz_rounded, color: color),
         // The row can be rebuilt away while the menu is open (a list refreshing),
         // so actions run against the navigator's context, which outlives it.
         // Worked out when the menu opens, not for every row on every rebuild.
@@ -689,23 +690,23 @@ class TrackMenuButton extends StatelessWidget {
                   final list = await pickListItem(host, tr.inPlaylists, lists, (p) => p.name);
                   if (list != null) shell.openCollection(c.playlistCollection(list));
                 },
-                child: MenuRow(leading: const Icon(Icons.playlist_play), title: Text(tr.inPlaylists)),
+                child: MenuRow(leading: const AppIcon(Icons.playlist_play), title: Text(tr.inPlaylists)),
               ),
             if (nowPlaying && c.currentTrack?.id == track.id) ...[
               PopupMenuItem(
                 onTap: () => songBookmarks(host, c, track),
-                child: MenuRow(leading: const Icon(Icons.bookmark_outline), title: Text(tr.songBookmarks)),
+                child: MenuRow(leading: const AppIcon(Icons.bookmark_outline), title: Text(tr.songBookmarks)),
               ),
               if ((track.videoId ?? track.onYoutube?.videoId) != null)
                 PopupMenuItem(
                   onTap: () => copyTrackTime(c, track),
-                  child: MenuRow(leading: const Icon(Icons.link), title: Text(tr.copyAtTime)),
+                  child: MenuRow(leading: const AppIcon(Icons.link), title: Text(tr.copyAtTime)),
                 ),
             ],
             if (track.isRemote && Features.smartMerge && !c.casting && !hide.contains(TrackMenuEntry.audioSource))
               PopupMenuItem(
                 onTap: () => showAudioSourcePicker(host, track),
-                child: MenuRow(leading: const Icon(Icons.swap_horiz_rounded), title: Text(tr.audioSource)),
+                child: MenuRow(leading: const AppIcon(Icons.swap_horiz_rounded), title: Text(tr.audioSource)),
               ),
             // A song by several artists: one entry each, so any of them can be opened.
             if (track.artists.length > 1) ...[
@@ -714,39 +715,39 @@ class TrackMenuButton extends StatelessWidget {
                   PopupMenuItem(
                     onTap: open,
                     child: MenuRow(
-                      leading: const Icon(Icons.person_outline_rounded),
+                      leading: const AppIcon(Icons.person_outline_rounded),
                       title: Text(tr.goToNamedArtist(name)),
                     ),
                   ),
             ] else if (artist != null)
               PopupMenuItem(
                 onTap: artist,
-                child: MenuRow(leading: const Icon(Icons.person_outline_rounded), title: Text(tr.goToArtist)),
+                child: MenuRow(leading: const AppIcon(Icons.person_outline_rounded), title: Text(tr.goToArtist)),
               ),
             if (album != null)
               PopupMenuItem(
                 onTap: () => shell.openCollection(album),
-                child: MenuRow(leading: const Icon(Icons.album_outlined), title: Text(tr.goToAlbum)),
+                child: MenuRow(leading: const AppIcon(Icons.album_outlined), title: Text(tr.goToAlbum)),
               ),
             if (!hide.contains(TrackMenuEntry.copySongTitle))
               PopupMenuItem(
                 onTap: () => copySongTitle(host, track),
-                child: MenuRow(leading: const Icon(Icons.content_copy_rounded), title: Text(tr.copySongTitle)),
+                child: MenuRow(leading: const AppIcon(Icons.content_copy_rounded), title: Text(tr.copySongTitle)),
               ),
             if (c.recentlyPlayed.any((recent) => recent.id == track.id))
               PopupMenuItem(
                 onTap: () => c.removeFromRecentlyPlayed(track),
-                child: MenuRow(leading: const Icon(Icons.history_rounded), title: Text(tr.removeFromRecentlyPlayed)),
+                child: MenuRow(leading: const AppIcon(Icons.history_rounded), title: Text(tr.removeFromRecentlyPlayed)),
               ),
             if (downloaded != null)
               PopupMenuItem(
                 onTap: () => confirmDeleteDownload(host, c, downloaded),
-                child: MenuRow(leading: const Icon(Icons.delete_outline_rounded), title: Text(tr.deleteDownload)),
+                child: MenuRow(leading: const AppIcon(Icons.delete_outline_rounded), title: Text(tr.deleteDownload)),
               ),
             if (FlacConvert.available(convertible))
               PopupMenuItem(
                 onTap: () => showFlacConvert(host, c, [convertible]),
-                child: MenuRow(leading: const Icon(Icons.graphic_eq_rounded), title: Text(tr.convertToFlac)),
+                child: MenuRow(leading: const AppIcon(Icons.graphic_eq_rounded), title: Text(tr.convertToFlac)),
               ),
             if (nowPlaying && AudioEngine.supported) ...[
               // The phone's More sheet already has Tempo & pitch in Sound.
@@ -765,34 +766,34 @@ class TrackMenuButton extends StatelessWidget {
               onTap: () => _canSuggest(c)
                   ? _queued(host, ListenTogether.of(c).suggest(track), tr.toastRequestedNext, shell.openQueue)
                   : _queued(host, c.playNext([track]), tr.toastPlaysNext, shell.openQueue),
-              child: MenuRow(leading: const Icon(Icons.playlist_play_rounded), title: Text(tr.playNext)),
+              child: MenuRow(leading: const AppIcon(Icons.playlist_play_rounded), title: Text(tr.playNext)),
             ),
             PopupMenuItem(
               enabled: c.canQueue(track),
               onTap: () => _queued(host, c.addToQueue([track]), tr.toastAddedToQueue, shell.openQueue),
-              child: MenuRow(leading: const Icon(Icons.queue_music_rounded), title: Text(tr.addToQueue)),
+              child: MenuRow(leading: const AppIcon(Icons.queue_music_rounded), title: Text(tr.addToQueue)),
             ),
             // The song's YouTube Music link, or its name and artist for a file here.
             if (!hide.contains(TrackMenuEntry.share))
               PopupMenuItem(
                 onTap: () => shareTrack(host, track),
-                child: MenuRow(leading: const Icon(Icons.share_outlined), title: Text(tr.share)),
+                child: MenuRow(leading: const AppIcon(Icons.share_outlined), title: Text(tr.share)),
               ),
             if (!hide.contains(TrackMenuEntry.share))
               PopupMenuItem(
                 onTap: () => showPosterEditor(host, songs: [track]),
-                child: MenuRow(leading: const Icon(Icons.photo_library_outlined), title: Text(tr.makePoster)),
+                child: MenuRow(leading: const AppIcon(Icons.photo_library_outlined), title: Text(tr.makePoster)),
               ),
             if (!hide.contains(TrackMenuEntry.addToPlaylist))
               PopupMenuItem(
                 onTap: () => addToPlaylist(host, [track]),
-                child: MenuRow(leading: const Icon(Icons.playlist_add_rounded), title: Text(tr.addToPlaylist)),
+                child: MenuRow(leading: const AppIcon(Icons.playlist_add_rounded), title: Text(tr.addToPlaylist)),
               ),
             if (selection != null)
               PopupMenuItem(
                 onTap: () => selection.toggle(track),
                 child: MenuRow(
-                  leading: const Icon(Icons.check_circle_outline_rounded),
+                  leading: const AppIcon(Icons.check_circle_outline_rounded),
                   title: Text(selection.contains(track) ? tr.unselect : tr.select),
                 ),
               ),
@@ -800,20 +801,20 @@ class TrackMenuButton extends StatelessWidget {
               PopupMenuItem(
                 onTap: () => c.resumeLongTrack(track),
                 child: MenuRow(
-                  leading: const Icon(Icons.play_circle_outline),
+                  leading: const AppIcon(Icons.play_circle_outline),
                   title: Text(tr.resumeAt(formatDuration(position))),
                 ),
               ),
             if (ExtraFeature.hideRecommendations.enabled && c.isAutoplayed(track))
               PopupMenuItem(
                 onTap: () => c.hideRecommendedTrack(track),
-                child: MenuRow(leading: const Icon(Icons.not_interested_rounded), title: Text(tr.dontRecommendAgain)),
+                child: MenuRow(leading: const AppIcon(Icons.not_interested_rounded), title: Text(tr.dontRecommendAgain)),
               ),
             if (onTogglePin != null)
               PopupMenuItem(
                 onTap: onTogglePin,
                 child: MenuRow(
-                  leading: Icon(pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined),
+                  leading: AppIcon(pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined),
                   title: Text(pinned ? tr.unpinTrack : tr.pinTrack),
                 ),
               ),
@@ -821,7 +822,7 @@ class TrackMenuButton extends StatelessWidget {
               PopupMenuItem(
                 onTap: () => editScope!.remove(host, track),
                 child: MenuRow(
-                  leading: const Icon(Icons.playlist_remove_rounded),
+                  leading: const AppIcon(Icons.playlist_remove_rounded),
                   title: Text(tr.removeFromThisPlaylist),
                 ),
               ),
@@ -832,56 +833,56 @@ class TrackMenuButton extends StatelessWidget {
               if ((track.monochromeId != null || track.extensionId != null) && Features.downloads)
                 PopupMenuItem(
                   onTap: () => download(host, c, [track]),
-                  child: MenuRow(leading: const Icon(Icons.download_rounded), title: Text(tr.download)),
+                  child: MenuRow(leading: const AppIcon(Icons.download_rounded), title: Text(tr.download)),
                 ),
               if (track.soundcloudId != null)
                 PopupMenuItem(
                   onTap: () => shell.startRadio(host, c, track),
-                  child: MenuRow(leading: const Icon(Icons.radio_rounded), title: Text(tr.startRadio)),
+                  child: MenuRow(leading: const AppIcon(Icons.radio_rounded), title: Text(tr.startRadio)),
                 ),
               // A SoundCloud track streams; saving it lists it in the library beside the songs on this device.
               if (c.inLibrary(track))
                 PopupMenuItem(
                   onTap: () => _queued(host, c.removeTrack(track), tr.removedFromLibrary),
                   child: MenuRow(
-                    leading: const Icon(Icons.remove_circle_outline_rounded),
+                    leading: const AppIcon(Icons.remove_circle_outline_rounded),
                     title: Text(tr.removeFromLibrary),
                   ),
                 )
               else
                 PopupMenuItem(
                   onTap: () => _queued(host, c.saveToLibrary([track]), tr.savedToLibrary),
-                  child: MenuRow(leading: const Icon(Icons.library_add_outlined), title: Text(tr.saveToLibrary)),
+                  child: MenuRow(leading: const AppIcon(Icons.library_add_outlined), title: Text(tr.saveToLibrary)),
                 ),
             ] else if (track.isRemote) ...[
               if (c.ytMusic.canEdit)
                 PopupMenuItem(
                   onTap: () => toggleLike(host, track),
                   child: MenuRow(
-                    leading: Icon(c.ytMusic.isLiked(track) ? Icons.favorite_rounded : Icons.favorite_border_rounded),
+                    leading: AppIcon(c.ytMusic.isLiked(track) ? Icons.favorite_rounded : Icons.favorite_border_rounded),
                     title: Text(c.ytMusic.isLiked(track) ? tr.removeFromLiked : tr.addToLiked),
                   ),
                 ),
               PopupMenuItem(
                 onTap: () => shell.startRadio(host, c, track),
-                child: MenuRow(leading: const Icon(Icons.radio_rounded), title: Text(tr.startRadio)),
+                child: MenuRow(leading: const AppIcon(Icons.radio_rounded), title: Text(tr.startRadio)),
               ),
               if (_canSuggest(c))
                 PopupMenuItem(
                   onTap: () => ListenTogether.of(c).suggest(track),
                   child: MenuRow(
-                    leading: const Icon(Icons.group_add_outlined),
+                    leading: const AppIcon(Icons.group_add_outlined),
                     title: Text(tr.addToHostQueue(ListenTogether.of(c).hostName ?? tr.theHost)),
                   ),
                 ),
               if (c.downloadedCopy(track) == null && Features.downloads && !hide.contains(TrackMenuEntry.download)) ...[
                 PopupMenuItem(
                   onTap: () => download(host, c, [track]),
-                  child: MenuRow(leading: const Icon(Icons.download_rounded), title: Text(tr.downloadForOffline)),
+                  child: MenuRow(leading: const AppIcon(Icons.download_rounded), title: Text(tr.downloadForOffline)),
                 ),
                 PopupMenuItem(
                   onTap: () => download(host, c, [track], force: true),
-                  child: MenuRow(leading: const Icon(Icons.tune_rounded), title: Text(tr.downloadAs)),
+                  child: MenuRow(leading: const AppIcon(Icons.tune_rounded), title: Text(tr.downloadAs)),
                 ),
                 if (Features.videoMode)
                   _DownloadWithMvEntry(
@@ -893,46 +894,46 @@ class TrackMenuButton extends StatelessWidget {
               if (track.isRemote && Features.saveToDevice && !hide.contains(TrackMenuEntry.download))
                 PopupMenuItem(
                   onTap: () => saveToDevice(host, track),
-                  child: MenuRow(leading: const Icon(Icons.download_rounded), title: Text(tr.saveToDevice)),
+                  child: MenuRow(leading: const AppIcon(Icons.download_rounded), title: Text(tr.saveToDevice)),
                 ),
               if (downloaded != null)
                 PopupMenuItem(
                   onTap: () => showDownloadEditor(host, downloaded, compact: shell.compact),
-                  child: MenuRow(leading: const Icon(Icons.edit_outlined), title: Text(tr.edit)),
+                  child: MenuRow(leading: const AppIcon(Icons.edit_outlined), title: Text(tr.edit)),
                 ),
             ] else ...[
               // A song on this device: its radio mixes the library with YouTube Music's picks for its match.
               PopupMenuItem(
                 onTap: () => shell.startRadio(host, c, track),
-                child: MenuRow(leading: const Icon(Icons.radio_rounded), title: Text(tr.startRadio)),
+                child: MenuRow(leading: const AppIcon(Icons.radio_rounded), title: Text(tr.startRadio)),
               ),
               if (downloaded != null)
                 PopupMenuItem(
                   onTap: () => showDownloadEditor(host, downloaded, compact: shell.compact),
-                  child: MenuRow(leading: const Icon(Icons.edit_outlined), title: Text(tr.edit)),
+                  child: MenuRow(leading: const AppIcon(Icons.edit_outlined), title: Text(tr.edit)),
                 )
               else if (Metadata.canEditTags(track))
                 PopupMenuItem(
                   onTap: () => showTagEditor(host, track),
-                  child: MenuRow(leading: const Icon(Icons.edit_outlined), title: Text(tr.editInfo)),
+                  child: MenuRow(leading: const AppIcon(Icons.edit_outlined), title: Text(tr.editInfo)),
                 ),
               PopupMenuItem(
                 onTap: () => c.removeTrack(track),
                 child: MenuRow(
-                  leading: const Icon(Icons.remove_circle_outline_rounded),
+                  leading: const AppIcon(Icons.remove_circle_outline_rounded),
                   title: Text(tr.removeFromLibrary),
                 ),
               ),
             ],
             PopupMenuItem(
               onTap: () => showSongTagsSheet(host, track),
-              child: MenuRow(leading: Icon(Icons.label_outline_rounded), title: Text(tr.tags)),
+              child: MenuRow(leading: AppIcon(Icons.label_outline_rounded), title: Text(tr.tags)),
             ),
             if (secondary.isNotEmpty)
               PopupMenuItem(
                 onTap: () =>
                     showMenu<void>(context: host, useRootNavigator: true, position: position, items: secondary),
-                child: MenuRow(leading: const Icon(Icons.more_horiz_rounded), title: Text(tr.moreOptions)),
+                child: MenuRow(leading: const AppIcon(Icons.more_horiz_rounded), title: Text(tr.moreOptions)),
               ),
           ];
         },
@@ -975,7 +976,7 @@ class _DownloadWithMvEntryState extends State<_DownloadWithMvEntry> {
     builder: (context, _) => TrackMenuButton.offersMvDownload(widget.controller, widget.track)
         ? PopupMenuItem<void>(
             onTap: widget.onTap,
-            child: MenuRow(leading: const Icon(Icons.video_library_outlined), title: Text(tr.downloadWithMv)),
+            child: MenuRow(leading: const AppIcon(Icons.video_library_outlined), title: Text(tr.downloadWithMv)),
           )
         : const SizedBox.shrink(),
   );

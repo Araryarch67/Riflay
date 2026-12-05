@@ -8,6 +8,7 @@ import 'controls.dart' show formatBytes;
 import 'skeleton.dart';
 import '../../services/language.dart';
 import 'app_dialog.dart';
+import 'app_icon.dart';
 
 /// An explicit check, followed by platform installation when a verified installer is available.
 class AppUpdateTile extends StatefulWidget {
@@ -125,7 +126,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
         : tr.getUpdate;
     if (widget._dialog) return _buildDialog(context, label);
     return ListTile(
-      leading: const Icon(Icons.system_update_rounded),
+      leading: const AppIcon(Icons.system_update_rounded),
       title: Text(label),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,7 +139,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
       ),
       trailing: _busy
           ? const SkeletonBox.circle(size: 18)
-          : Icon(_path != null ? Icons.install_mobile_rounded : Icons.chevron_right_rounded, size: 20),
+          : AppIcon(_path != null ? Icons.install_mobile_rounded : Icons.chevron_right_rounded, size: 20),
       onTap: _busy ? null : _act,
     );
   }
@@ -182,7 +183,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
                     color: _failed ? colors.errorContainer : colors.primaryContainer,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Icon(icon, size: 32, color: _failed ? colors.onErrorContainer : colors.onPrimaryContainer),
+                  child: AppIcon(icon, size: 32, color: _failed ? colors.onErrorContainer : colors.onPrimaryContainer),
                 ),
               ),
               const SizedBox(height: 16),
@@ -194,7 +195,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.file_download_outlined, color: colors.primary),
+                    AppIcon(Icons.file_download_outlined, color: colors.primary),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -266,7 +267,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
             onPressed: _busy ? null : _act,
             icon: _busy
                 ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : Icon(actionIcon, size: 18),
+                : AppIcon(actionIcon, size: 18),
             label: Text(label),
           ),
         ],

@@ -17,6 +17,7 @@ import 'spotify_page.dart';
 import 'youtube_music_page.dart';
 import '../../services/language.dart';
 import '../widgets/how_to_steps.dart';
+import '../widgets/app_icon.dart';
 
 /// Settings › Library & downloads › Library: keeping the music folders up to date, and finding songs you have twice.
 class LibrarySettings extends StatelessWidget {
@@ -41,35 +42,35 @@ class LibrarySettings extends StatelessWidget {
                 children: [
                   if (Features.playlistImport) ...[
                     ListTile(
-                      leading: const Icon(Icons.file_upload_outlined),
+                      leading: const AppIcon(Icons.file_upload_outlined),
                       title: Text(tr.importPlaylist),
                       onTap: () => importPlaylist(context),
                     ),
                     if (Features.playlistFileImport)
                       ListTile(
-                        leading: const Icon(Icons.file_open_outlined),
+                        leading: const AppIcon(Icons.file_open_outlined),
                         title: Text(tr.importPlaylistFile),
                         onTap: () => importPlaylist(context, fromFile: true),
                       ),
                     ListTile(
-                      leading: const Icon(Icons.library_music_outlined),
+                      leading: const AppIcon(Icons.library_music_outlined),
                       title: Text(tr.spotifyLibrary),
                       onTap: () => shell.open(const SpotifyPage(), location: Locations.spotify),
                     ),
                   ],
                   if (account.canEdit)
                     ListTile(
-                      leading: const Icon(Icons.group_add_outlined),
+                      leading: const AppIcon(Icons.group_add_outlined),
                       title: Text(tr.joinSharedPlaylist),
                       onTap: () => joinSharedPlaylist(context),
                     ),
                   ListTile(
-                    leading: const Icon(Icons.audio_file_outlined),
+                    leading: const AppIcon(Icons.audio_file_outlined),
                     title: Text(tr.addSongs),
                     onTap: shell.addFiles,
                   ),
                   ListTile(
-                    leading: const Icon(Icons.add_link_rounded),
+                    leading: const AppIcon(Icons.add_link_rounded),
                     title: Text(tr.importFromYouTube),
                     onTap: shell.importFromYoutube,
                   ),
@@ -117,26 +118,26 @@ class LibrarySettings extends StatelessWidget {
                   if (shell.addFolder != null) HowToSteps(steps: [tr.howFolder1, tr.howFolder2, tr.howFolder3]),
                   if (shell.addFolder != null)
                     ListTile(
-                      leading: const Icon(Icons.create_new_folder_outlined),
+                      leading: const AppIcon(Icons.create_new_folder_outlined),
                       title: Text(tr.addFolder),
                       onTap: shell.addFolder,
                     ),
                   SwitchListTile(
-                    secondary: const Icon(Icons.sync_rounded),
+                    secondary: const AppIcon(Icons.sync_rounded),
                     title: Text(tr.keepLibraryUpToDate),
                     subtitle: Text(FolderWatch.isPhone ? tr.keepLibraryOpen : tr.keepLibraryWatch, style: muted),
                     value: watch.keepUpToDate,
                     onChanged: watch.setKeepUpToDate,
                   ),
                   SwitchListTile(
-                    secondary: const Icon(Icons.radar_rounded),
+                    secondary: const AppIcon(Icons.radar_rounded),
                     title: Text(tr.autoScanChosenOnly),
                     subtitle: Text(tr.autoScanChosenOnlySubtitle, style: muted),
                     value: watch.autoScanOnlyWatched,
                     onChanged: watch.setAutoScanOnlyWatched,
                   ),
                   ListTile(
-                    leading: const Icon(Icons.refresh_rounded),
+                    leading: const AppIcon(Icons.refresh_rounded),
                     title: Text(tr.checkNow),
                     subtitle: Text(
                       folders.isEmpty
@@ -151,14 +152,14 @@ class LibrarySettings extends StatelessWidget {
                   ),
                   for (final dir in folders)
                     ListTile(
-                      leading: const Icon(Icons.folder_rounded),
+                      leading: const AppIcon(Icons.folder_rounded),
                       title: Text(dir, maxLines: 2, overflow: TextOverflow.ellipsis),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
                             tooltip: tr.hideFolderRemove,
-                            icon: const Icon(Icons.visibility_off_outlined),
+                            icon: const AppIcon(Icons.visibility_off_outlined),
                             onPressed: () => watch.hideFolder(dir),
                           ),
                           TextButton(onPressed: () => watch.forget(dir), child: Text(tr.stopWatching)),
@@ -178,7 +179,7 @@ class LibrarySettings extends StatelessWidget {
                     ),
                     for (final hidden in watch.hiddenFolders)
                       ListTile(
-                        leading: const Icon(Icons.folder_off_outlined),
+                        leading: const AppIcon(Icons.folder_off_outlined),
                         title: Text(hidden, maxLines: 2, overflow: TextOverflow.ellipsis),
                         trailing: TextButton(
                           onPressed: () => watch.unhideFolder(hidden),
@@ -194,10 +195,10 @@ class LibrarySettings extends StatelessWidget {
               child: SettingsCard(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.library_music_outlined),
+                    leading: const AppIcon(Icons.library_music_outlined),
                     title: Text(tr.findDuplicates),
                     subtitle: Text(tr.findDuplicatesSubtitle, style: muted),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    trailing: const AppIcon(Icons.chevron_right_rounded),
                     // Its own location: the shell skips opening a page at the location already on screen.
                     onTap: () => shell.open(
                       const DuplicatesPage(),
@@ -206,20 +207,20 @@ class LibrarySettings extends StatelessWidget {
                   ),
                   if (Features.downloadedTools)
                     ListTile(
-                      leading: const Icon(Icons.graphic_eq_rounded),
+                      leading: const AppIcon(Icons.graphic_eq_rounded),
                       title: Text(tr.replayGainScannerTitle),
                       subtitle: Text(tr.replayGainScannerSummary, style: muted),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                      trailing: const AppIcon(Icons.chevron_right_rounded),
                       onTap: () => shell.open(
                         const ReplayGainScannerPage(),
                         location: Locations.settingsTopic('library/library/replaygain'),
                       ),
                     ),
                   ListTile(
-                    leading: const Icon(Icons.auto_awesome_rounded),
+                    leading: const AppIcon(Icons.auto_awesome_rounded),
                     title: Text(tr.customSmartPlaylistsTitle),
                     subtitle: Text(tr.customSmartPlaylistsSubtitle, style: muted),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    trailing: const AppIcon(Icons.chevron_right_rounded),
                     onTap: () => shell.open(
                       const SmartPlaylistBuilderPage(),
                       location: Locations.settingsTopic('library/library/smart-playlists'),
@@ -227,20 +228,20 @@ class LibrarySettings extends StatelessWidget {
                   ),
                   if (Features.localLibrary) ...[
                     ListTile(
-                      leading: const Icon(Icons.lyrics_outlined),
+                      leading: const AppIcon(Icons.lyrics_outlined),
                       title: Text(tr.batchLyricsTitle),
                       subtitle: Text(tr.batchLyricsSubtitle, style: muted),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                      trailing: const AppIcon(Icons.chevron_right_rounded),
                       onTap: () => shell.open(
                         const BatchLyricsPage(),
                         location: Locations.settingsTopic('library/library/batch-lyrics'),
                       ),
                     ),
                     ListTile(
-                      leading: const Icon(Icons.build_outlined),
+                      leading: const AppIcon(Icons.build_outlined),
                       title: Text(tr.libraryToolsTitle),
                       subtitle: Text(tr.exportPlaylistSubtitle, style: muted),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                      trailing: const AppIcon(Icons.chevron_right_rounded),
                       onTap: () => shell.open(
                         const LibraryToolsPage(),
                         location: Locations.settingsTopic('library/library/tools'),

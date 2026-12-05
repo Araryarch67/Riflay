@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import 'frosted.dart';
+import 'app_icon.dart';
 
 /// Polls mpv for the live signal path while it's on screen, once a second while a song plays. Paused, nothing in
 /// it moves: it is read again only when the song, the player or a sound setting changes (a read and a rebuild
@@ -258,7 +259,7 @@ class QualityBadge extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 14, color: color),
+                    AppIcon(icon, size: 14, color: color),
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text.rich(
@@ -384,7 +385,7 @@ class _SignalPathSheet extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Icon(
+                    AppIcon(
                       p.bitPerfect ? Icons.verified_rounded : Icons.graphic_eq_rounded,
                       color: verdictColor,
                       size: 20,
@@ -471,7 +472,7 @@ class _SignalPathSheet extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
                       onPressed: BluetoothCodecs.allow,
-                      icon: const Icon(Icons.bluetooth_rounded, size: 18),
+                      icon: const AppIcon(Icons.bluetooth_rounded, size: 18),
                       label: Text(tr.showBluetoothCodec),
                     ),
                   ),
@@ -593,7 +594,7 @@ class _MeasureOutputState extends State<_MeasureOutput> {
             if (m != null) ...[_results(context, m), const SizedBox(height: 8)],
             FilledButton.tonalIcon(
               onPressed: _measure,
-              icon: const Icon(Icons.science_outlined, size: 18),
+              icon: const AppIcon(Icons.science_outlined, size: 18),
               label: Text(m == null ? tr.spMeasure : tr.spMeasureAgain),
             ),
           ],
@@ -624,7 +625,7 @@ class _MeasureOutputState extends State<_MeasureOutput> {
       children: [
         Row(
           children: [
-            Icon(
+            AppIcon(
               r.bitPerfect ? Icons.verified_rounded : Icons.graphic_eq_rounded,
               color: r.bitPerfect ? AppColors.accent : AppColors.textPrimary,
               size: 20,

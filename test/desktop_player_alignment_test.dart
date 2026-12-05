@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:riflay/ui/widgets/app_icon.dart';
 import 'package:riflay/main.dart';
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/layout_prefs.dart';
@@ -169,7 +170,7 @@ void main() {
       void selected(IconData icon, bool value) {
         final widget = tester.widget<IconButton>(button(icon));
         expect(widget.isSelected, value);
-        expect((widget.icon as Icon).color, value ? AppColors.accent : isNull);
+        expect((widget.icon as AppIcon).color, value ? AppColors.accent : isNull);
       }
 
       Future<void> tap(IconData icon, String location) async {

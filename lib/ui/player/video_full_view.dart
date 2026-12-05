@@ -25,6 +25,7 @@ import '../widgets/audio_visualizer.dart';
 import '../ytmusic_edit.dart' show LikeButton;
 import '../widgets/video_mode.dart';
 import 'full_screen_player.dart' show windowFullScreen;
+import '../widgets/app_icon.dart';
 
 /// The name of the full-screen video's route, so Now Playing can tell it is on top.
 const videoFullViewRouteName = 'video-full-view';
@@ -305,7 +306,7 @@ class _VideoFullViewState extends State<VideoFullView> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    AppIcon(
                       forward ? Icons.fast_forward_rounded : Icons.fast_rewind_rounded,
                       color: Colors.white,
                       size: 32,
@@ -487,7 +488,7 @@ class _VideoFullViewState extends State<VideoFullView> {
             tooltip: _desktop ? tr.close : tr.exitFullScreen,
             color: Colors.white,
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: Icon(_desktop ? Icons.close_rounded : Icons.fullscreen_exit_rounded, size: 28),
+            icon: AppIcon(_desktop ? Icons.close_rounded : Icons.fullscreen_exit_rounded, size: 28),
           ),
           const SizedBox(width: 4),
           Expanded(
@@ -519,7 +520,7 @@ class _VideoFullViewState extends State<VideoFullView> {
             color: _lyricsShown ? AppColors.of(context).accent : Colors.white,
             isSelected: _lyricsShown,
             onPressed: track == null ? null : _toggleLyrics,
-            icon: const Icon(Icons.lyrics_outlined),
+            icon: const AppIcon(Icons.lyrics_outlined),
           ),
           ValueListenableBuilder<bool>(
             valueListenable: LyricsTranslation.romanize,
@@ -534,14 +535,14 @@ class _VideoFullViewState extends State<VideoFullView> {
                       if (!enabled) setState(() => _lyricsShown = true);
                       _showControls();
                     },
-              icon: const Icon(Icons.abc_rounded),
+              icon: const AppIcon(Icons.abc_rounded),
             ),
           ),
           IconButton(
             tooltip: tr.queue,
             color: _queuePanel ? AppColors.of(context).accent : Colors.white,
             onPressed: _desktop || widget.openQueue != null ? _queue : null,
-            icon: const Icon(Icons.queue_music_rounded),
+            icon: const AppIcon(Icons.queue_music_rounded),
           ),
           if (_desktop)
             ValueListenableBuilder(
@@ -550,7 +551,7 @@ class _VideoFullViewState extends State<VideoFullView> {
                 tooltip: full ? tr.exitFullScreen : tr.fullScreen,
                 color: Colors.white,
                 onPressed: () => _setWindowFull(!full),
-                icon: Icon(full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
+                icon: AppIcon(full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
               ),
             ),
         ],

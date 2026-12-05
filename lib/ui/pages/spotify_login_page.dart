@@ -7,6 +7,7 @@ import '../../services/spotify_session.dart';
 import '../theme.dart';
 import '../widgets/skeleton.dart';
 import '../../services/language.dart';
+import '../widgets/app_icon.dart';
 
 /// One-time Spotify sign-in in the app's own WebView. Spotify's login
 /// page lands on the web player, which fetches its own access token; a script
@@ -47,7 +48,7 @@ class _SpotifyLoginPageState extends State<SpotifyLoginPage> {
                   IconButton(
                     tooltip: tr.back,
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.chevron_left_rounded),
+                    icon: const AppIcon(Icons.chevron_left_rounded),
                   ),
                   const SizedBox(width: 4),
                   Expanded(
