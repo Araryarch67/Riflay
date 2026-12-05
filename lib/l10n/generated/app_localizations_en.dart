@@ -1642,6 +1642,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoplayKeepGoing => 'When the queue ends, keep going with similar songs';
 
   @override
+  String autoplaySkipRates(int riflay, int riflaySongs, int youtube, int youtubeSongs) {
+    return 'Skipped: $riflay% in Riflay\'s order ($riflaySongs songs), $youtube% in YouTube Music\'s ($youtubeSongs songs)';
+  }
+
+  @override
   String get gaplessPlayback => 'Gapless playback';
 
   @override

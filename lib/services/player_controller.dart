@@ -435,14 +435,29 @@ class PlayerController extends ChangeNotifier {
       debugPrint('Radio for ${seed.title}, YouTube Music skipped: $e');
       recommended = const [];
     }
-    return RecommendationEngine.instance.rank(
+    final engine = RecommendationEngine.instance;
+    // Some batches keep the order from before the engine, so its skip rate can be compared with Riflay's.
+    if (recommended.isNotEmpty &&
+        (experimentRandom ?? _experimentRandom).nextDouble() < RecommendationEngine.controlShare) {
+      final plain = station ? RadioQueue.interleave(fromLibrary, recommended) : [...recommended, ...fromLibrary];
+      engine.noteServed(plain, control: true);
+      return plain;
+    }
+    final ranked = engine.rank(
       seed: seed,
       onlineCandidates: recommended,
       libraryCandidates: fromLibrary,
       playlists: playlists,
       excludeIds: station ? const {} : {for (final q in queue) q.id},
     );
+    if (recommended.isNotEmpty) engine.noteServed(ranked, control: false);
+    return ranked;
   }
+
+  /// Picks the autoplay batches that keep YouTube Music's order; fixed in tests.
+  @visibleForTesting
+  math.Random? experimentRandom;
+  final _experimentRandom = math.Random();
 
   /// Library songs for [seed]'s radio, never one of the recent plays nor (for autoplay) one already queued.
   List<Track> _libraryRadioFor(Track seed, {required bool station}) {

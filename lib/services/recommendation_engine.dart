@@ -154,6 +154,11 @@ class RecommendationEngine {
   static const _skipPrefsKey = 'rec.persistentSkips.v1';
   static const _tastePrefsKey = 'rec.tasteFeedback.v1';
   static const _modePrefsKey = 'rec.discoveryMode.v1';
+  static const _experimentPrefsKey = 'rec.experiment.v1';
+
+  /// Share of autoplay batches left in YouTube Music's own order, so skip rates show whether ranking helps.
+  static const controlShare = 0.2;
+  static const _servedTtlMs = 3 * 60 * 60 * 1000;
   static const _cooldownWindow = Duration(hours: 2);
   static const _forgottenThreshold = Duration(days: 14);
   static const _sessionGapSec = 20 * 60; // 20 minutes between consecutive plays = same session
@@ -179,7 +184,34 @@ class RecommendationEngine {
   DiscoveryMode _discoveryMode = DiscoveryMode.balanced;
   DiscoveryMode get discoveryMode => _discoveryMode;
 
-  bool _prefsLoaded = false;
+  Future<void>? _loading;
+
+  /// Songs handed to autoplay: id -> (YouTube Music's order?, when). An entry counts once, on its first outcome.
+  final Map<String, (bool, int)> _served = {};
+
+  /// Per arm: [songs played, fast skips, full listens].
+  final Map<bool, List<int>> _armCounts = {
+    true: [0, 0, 0],
+    false: [0, 0, 0],
+  };
+
+  /// Songs played, fast skips and full listens from autoplay batches in YouTube Music's order ([control]) or Riflay's.
+  ({int plays, int skips, int engaged}) armStats({required bool control}) {
+    final c = _armCounts[control]!;
+    return (plays: c[0], skips: c[1], engaged: c[2]);
+  }
+
+  /// Notes the songs of one autoplay batch and which order they came in.
+  void noteServed(Iterable<Track> tracks, {required bool control, DateTime? now}) {
+    final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    for (final t in tracks) {
+      _served.remove(t.id);
+      _served[t.id] = (control, at);
+    }
+    while (_served.length > 300) {
+      _served.remove(_served.keys.first);
+    }
+  }
 
   /// Recent played timestamps (ms) and engaged context tracks for this session.
   final Map<String, int> _sessionPlayedAtMs = {};
@@ -196,15 +228,32 @@ class RecommendationEngine {
   _HistoryProfile? _cachedProfile;
 
   /// Loads persistent skip, taste feedback, and discovery mode once (safe to call repeatedly).
-  Future<void> ensureLoaded() async {
-    if (_prefsLoaded) return;
-    _prefsLoaded = true;
+  Future<void> ensureLoaded() => _loading ??= _load();
+
+  Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
 
       final modeIdx = prefs.getInt(_modePrefsKey);
       if (modeIdx != null && modeIdx >= 0 && modeIdx < DiscoveryMode.values.length) {
         _discoveryMode = DiscoveryMode.values[modeIdx];
+      }
+
+      final rawExperiment = prefs.getString(_experimentPrefsKey);
+      if (rawExperiment != null) {
+        final decoded = jsonDecode(rawExperiment);
+        if (decoded is Map<String, dynamic>) {
+          for (final (control, key) in [(true, 'youtube'), (false, 'engine')]) {
+            final counts = decoded[key];
+            if (counts is List && counts.length == 3 && counts.every((v) => v is int)) {
+              // Outcomes recorded before the load finished add to the saved ones.
+              final live = _armCounts[control]!;
+              for (var i = 0; i < 3; i++) {
+                live[i] += counts[i] as int;
+              }
+            }
+          }
+        }
       }
 
       final rawSkips = prefs.getString(_skipPrefsKey);
@@ -276,6 +325,17 @@ class RecommendationEngine {
     }());
   }
 
+  void _saveExperiment() {
+    unawaited(() async {
+      try {
+        // After the load, or the saved counts would be overwritten and then added back twice.
+        await ensureLoaded();
+        final payload = jsonEncode({'youtube': _armCounts[true], 'engine': _armCounts[false]});
+        await (await SharedPreferences.getInstance()).setString(_experimentPrefsKey, payload);
+      } catch (_) {}
+    }());
+  }
+
   void _saveTasteFeedback() {
     unawaited(() async {
       try {
@@ -317,6 +377,10 @@ class RecommendationEngine {
     _lastReasons.clear();
     _discoveryMode = DiscoveryMode.balanced;
     _cachedProfile = null;
+    _served.clear();
+    for (final c in _armCounts.values) {
+      c.fillRange(0, 3, 0);
+    }
   }
 
   /// Records an explicit user Like (or unlike) from YouTube Music, About Music, or Discovery Swipe.
@@ -381,6 +445,15 @@ class RecommendationEngine {
 
     final isFastSkip = totalMs > 15000 ? (heardMs < totalMs * 0.20 && heardMs < 25000) : heardMs < 12000;
     final isEngaged = totalMs > 15000 ? (heardMs >= totalMs * 0.70 || heardMs >= 90000) : heardMs >= 60000;
+
+    final served = _served.remove(track.id);
+    if (served != null && nowMs - served.$2 < _servedTtlMs) {
+      final c = _armCounts[served.$1]!;
+      c[0]++;
+      if (isFastSkip) c[1]++;
+      if (isEngaged) c[2]++;
+      _saveExperiment();
+    }
 
     if (isFastSkip) {
       // Dropped within seconds is a clear "no"; after most of the allowed window it is a milder one.
@@ -473,25 +546,36 @@ class RecommendationEngine {
     final cooldownSec = _cooldownWindow.inSeconds;
     final forgottenSec = _forgottenThreshold.inSeconds;
 
-    // 1. Deduplicate candidate pool while recording YTM neural rank prior.
+    // 1. Deduplicate the pool. YouTube Music's order is the base: each place down costs [_placeStep].
     final candidates = <Track>[];
     final seen = <String>{seed.id, ...excludeIds};
     // The same song from a file and from YouTube (or listed twice) has different ids but one title + artist.
     final seenSongs = <String>{_songKey(seed)};
     final ytmPrior = <String, double>{};
+    final libraryPrior = <String, double>{};
+    final libraryIdBySong = <String, String>{};
     // Library copies first: when both exist, the local file wins over the stream.
     for (final t in libraryCandidates) {
-      if (!seen.contains(t.id) && seenSongs.add(_songKey(t))) {
+      final song = _songKey(t);
+      if (!seen.contains(t.id) && seenSongs.add(song)) {
         seen.add(t.id);
         candidates.add(t);
+        libraryIdBySong[song] = t.id;
+        // About one library song every third place.
+        libraryPrior[t.id] = -_placeStep * (3 * libraryPrior.length + 1);
       }
     }
     for (var i = 0; i < onlineCandidates.length; i++) {
       final t = onlineCandidates[i];
-      if (!seen.contains(t.id) && seenSongs.add(_songKey(t))) {
+      final song = _songKey(t);
+      // The library copy of this song takes YouTube Music's place for it.
+      if (libraryIdBySong[song] case final local?) {
+        libraryPrior[local] = math.max(libraryPrior[local]!, -_placeStep * i);
+      }
+      if (!seen.contains(t.id) && seenSongs.add(song)) {
         seen.add(t.id);
         candidates.add(t);
-        ytmPrior[t.id] = 0.40 * (1.0 - (i / math.max(1, onlineCandidates.length)));
+        ytmPrior[t.id] = -_placeStep * i;
       }
     }
     if (candidates.isEmpty) return const [];
@@ -531,12 +615,15 @@ class RecommendationEngine {
     final seedDurSec = seed.duration?.inSeconds ?? 210;
 
     // 4. Multi-signal data scoring for every candidate.
-    final baseScores = <String, double>{};
+    final personalScores = <String, double>{};
+    final hardScores = <String, double>{};
     final topReasons = <String, String>{};
 
     for (final t in candidates) {
       final isOnline = ytmPrior.containsKey(t.id);
-      var score = ytmPrior[t.id] ?? 0.12;
+      // Personal taste only nudges (see [_nudge]); [hard] is for songs that should not come up now at all.
+      var score = 0.0;
+      var hard = 0.0;
       var bestFactor = isOnline ? 0.30 : 0.10;
       var reason = isOnline ? 'Related radio' : 'From your library';
       void noteFactor(double delta, String label) {
@@ -550,18 +637,18 @@ class RecommendationEngine {
 
       // (a) Explicit Like / Dislike & Skip / Cooldown penalties
       if (_dislikedTrackIds.contains(t.id)) {
-        score -= 4.5;
+        hard -= 4.5;
       }
       if (_likedTrackIds.contains(t.id)) {
         score += 0.85;
         noteFactor(0.85, 'Liked by you');
       }
       if (_sessionSkippedIds.contains(t.id)) {
-        score -= 2.6;
+        hard -= 2.6;
       }
       final pTrackSkips = _persistentTrackSkips[t.id] ?? 0;
       if (pTrackSkips > 0) {
-        score -= math.min(1.6, pTrackSkips * 0.45);
+        hard -= math.min(1.6, pTrackSkips * 0.45);
       }
 
       // Multi-artist explicit feedback & persistent skip penalties (strongest artist signal).
@@ -584,7 +671,7 @@ class RecommendationEngine {
         noteFactor(likeArtistBoost, 'Artist you like');
       }
       if (maxDislikedArtist > 0) {
-        score -= math.min(1.8, maxDislikedArtist * 0.65);
+        hard -= math.min(1.8, maxDislikedArtist * 0.65);
       }
       if (maxPersistentArtistSkips >= 2) {
         score -= math.min(0.95, (maxPersistentArtistSkips - 1) * 0.25);
@@ -592,11 +679,11 @@ class RecommendationEngine {
 
       final sessPlayed = _sessionPlayedAtMs[t.id];
       if (sessPlayed != null && (nowMs - sessPlayed) < _cooldownWindow.inMilliseconds) {
-        score -= 2.2;
+        hard -= 2.2;
       }
       final lastSec = hist.lastPlayedSec(t.id);
       if (lastSec != null && (nowSec - lastSec) < cooldownSec) {
-        score -= 1.8;
+        hard -= 1.8;
       }
 
       // (b) 1-Hop & 2-Hop Markov sequential transition probability from PlayHistory
@@ -732,15 +819,26 @@ class RecommendationEngine {
       if (durSec != null && durSec > 0) {
         final diff = (durSec - seedDurSec).toDouble();
         score += 0.22 * math.exp(-(diff * diff) / (2 * 90 * 90));
-        if (durSec > 600 && seedDurSec < 420) score -= 1.4;
+        if (durSec > 600 && seedDurSec < 420) hard -= 1.4;
       }
       if (seedScript != _Script.other && _scriptOf(t.title) == seedScript) {
         score += 0.20;
       }
 
-      baseScores[t.id] = score;
+      personalScores[t.id] = score;
+      hardScores[t.id] = hard;
       topReasons[t.id] = reason;
     }
+
+    // Against the batch's average, so signals every song shares (duration, script) don't use up the nudge.
+    final meanPersonal = personalScores.values.fold(0.0, (a, b) => a + b) / personalScores.length;
+    final baseScores = <String, double>{
+      for (final t in candidates)
+        t.id:
+            (ytmPrior[t.id] ?? libraryPrior[t.id] ?? 0) +
+            _nudge(personalScores[t.id]! - meanPersonal) +
+            hardScores[t.id]!,
+    };
 
     // 5. MMR-style greedy re-ranking with multi-artist spacing cooldown.
     final remaining = List<Track>.of(candidates);
@@ -762,7 +860,7 @@ class RecommendationEngine {
           if (lastPos >= 0) {
             final dist = recentArtists.length - lastPos;
             if (dist <= 3) {
-              maxPenalty = math.max(maxPenalty, 0.95 / dist);
+              maxPenalty = math.max(maxPenalty, 3 * _placeStep / dist);
             }
           }
         }
@@ -771,7 +869,7 @@ class RecommendationEngine {
         final album = _albumKey(t);
         if (album != null) {
           final inRecent = recentAlbums.where((a) => a == album).length;
-          if (inRecent > 0) val -= 0.18 * math.min(3, inRecent);
+          if (inRecent > 0) val -= _placeStep * math.min(3, inRecent);
         }
         if (val > bestVal) {
           bestVal = val;
@@ -894,6 +992,15 @@ class RecommendationEngine {
     );
     _cachedProfile = built;
     return built;
+  }
+
+  /// What one place in YouTube Music's order is worth.
+  static const _placeStep = 0.12;
+
+  /// Squeezes the personal score into at most ±4 places, keeping its order: taste moves a song, it doesn't replace the list.
+  static double _nudge(double personal) {
+    final e = math.exp(2 * personal);
+    return 4 * _placeStep * (e - 1) / (e + 1);
   }
 
   static int _circadianBucket(int hour) {

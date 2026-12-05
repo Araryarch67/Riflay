@@ -14,6 +14,45 @@ void main() {
     RecommendationEngine.instance.resetSessionForTest();
   });
 
+  test("YouTube Music's order stays the base: taste moves a song a few places, a dislike drops it", () {
+    final seed = _track('seed', 'Seed', 'Seed Artist');
+    final online = [for (var i = 0; i < 10; i++) _track('o$i', 'Song $i', 'Artist $i')];
+    RecommendationEngine.instance.recordLike(online[9]);
+    RecommendationEngine.instance.recordDislike(online[0]);
+    final ranked = RecommendationEngine.instance.rank(
+      seed: seed,
+      onlineCandidates: online,
+      libraryCandidates: const [],
+      playlists: const [],
+      history: PlayHistory(),
+    );
+    final at = {for (final (i, t) in ranked.indexed) t.id: i};
+    expect(at['o9'], inInclusiveRange(4, 8)); // up, by no more than about four places
+    expect(at['o0'], ranked.length - 1);
+    expect([for (final t in ranked) t.id].where((id) => id != 'o9' && id != 'o0'), [
+      for (var i = 1; i < 9; i++) 'o$i',
+    ]);
+  });
+
+  test('autoplay outcomes count once per arm, only for recently served songs', () {
+    final engine = RecommendationEngine.instance;
+    final at = DateTime(2026, 12, 5, 20);
+    final ranked = _track('r', 'Ranked', 'A');
+    final plain = _track('p', 'Plain', 'B');
+    final stale = _track('s', 'Stale', 'C');
+    engine.noteServed([stale], control: false, now: at.subtract(const Duration(hours: 4)));
+    engine.noteServed([ranked], control: false, now: at);
+    engine.noteServed([plain], control: true, now: at);
+
+    engine.recordOutcome(ranked, const Duration(minutes: 3), const Duration(minutes: 3), now: at);
+    engine.recordOutcome(ranked, const Duration(seconds: 3), const Duration(minutes: 3), now: at);
+    engine.recordOutcome(plain, const Duration(seconds: 3), const Duration(minutes: 3), now: at);
+    engine.recordOutcome(stale, const Duration(seconds: 3), const Duration(minutes: 3), now: at);
+
+    expect(engine.armStats(control: false), (plays: 1, skips: 0, engaged: 1));
+    expect(engine.armStats(control: true), (plays: 1, skips: 1, engaged: 0));
+  });
+
   test('Markov transition graph boosts artists frequently played after the seed', () {
     final hist = PlayHistory();
     final seed = _track('seed', 'Tarot', '.Feast');

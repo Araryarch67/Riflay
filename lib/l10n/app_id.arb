@@ -510,6 +510,7 @@
   "deletePresetBody": "Pemutarmu tetap seperti sekarang; hanya presetnya yang dihapus.",
   "presetSaved": "{preset} disimpan",
   "autoplayKeepGoing": "Saat antrean habis, lanjut dengan lagu yang mirip",
+  "autoplaySkipRates": "Di-skip: {riflay}% dengan urutan Riflay ({riflaySongs} lagu), {youtube}% dengan urutan YouTube Music ({youtubeSongs} lagu)",
   "gaplessPlayback": "Pemutaran tanpa jeda",
   "gaplessPlaybackSubtitle": "Lagu diputar berurutan tanpa jeda tambahan. Pengaturan transisi halus ada di bawah.",
   "skipSilence": "Lewati hening",

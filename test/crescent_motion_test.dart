@@ -176,6 +176,35 @@ void main() {
     await _close(tester, c);
   });
 
+  testWidgets('typing dots hold the stage until the first line, and come back for a line with no words', (tester) async {
+    LyricsService.remember(
+      _track,
+      const Lyrics(
+        source: 'test',
+        lines: [
+          LyricLine(Duration(seconds: 3), 'first line'),
+          LyricLine(Duration(seconds: 5), ''),
+          LyricLine(Duration(seconds: 8), 'after the solo'),
+        ],
+      ),
+    );
+    final c = await _show(tester, _stage);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('crescent-dots--1')), findsOneWidget);
+    expect(_opacityOf(tester, find.byKey(const ValueKey('crescent-dots--1'))), 1);
+    expect(_line(0), findsNothing, reason: 'too early for its preview');
+
+    await _at(tester, c, 3100);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('crescent-dots--1')), findsNothing);
+    expect(_line(0), findsOneWidget);
+
+    await _at(tester, c, 5100);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('crescent-dots-1')), findsOneWidget);
+    await _close(tester, c);
+  });
+
   testWidgets('reduced motion crossfades lines without blur or rise', (tester) async {
     await p.setMotion(Motion.reduced);
     final c = await _show(tester, _stage);

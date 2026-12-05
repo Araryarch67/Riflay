@@ -61,7 +61,8 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
   int _gen = 0;
   int _index = -1;
 
-  /// The line that was showing before [_index], leaving while [_lineAnim] runs (Crescent's compact stage).
+  /// The line that was showing before [_index], leaving while [_lineAnim] runs (Crescent's compact stage); -1 is the
+  /// dots before the first line.
   int? _prevIndex;
   StreamSubscription<Duration>? _ticks;
   String? _for;
@@ -130,6 +131,9 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     _extras = null;
     _lines = LyricsService.loaded(track)?.lines ?? const [];
     _index = -1;
+    _prevIndex = null;
+    // Settled, so the dots before the first line show at once.
+    _lineAnim.value = 1;
     _at(PlayerScope.read(context).position);
     _loadExtras();
     LyricsService.forPlayback(track, null).then((l) {
@@ -152,7 +156,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     }
     if (i != _index) {
       setState(() {
-        _prevIndex = _index >= 0 ? _index : null;
+        _prevIndex = _index;
         _index = i;
       });
       _lineAnim.forward(from: 0);
@@ -295,6 +299,11 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     );
   }
 
+  /// Line [i] on Crescent's stage, or the typing dots before the first line (-1) and on a line with no words.
+  Widget _compactSlot(int i, {required bool moving}) => i < 0 || _lines[i].text.trim().isEmpty
+      ? _TypingDots(key: ValueKey('crescent-dots-$i'), moving: moving)
+      : _compactLine(i);
+
   /// [child] at [opacity], blurred by [blur] and shifted down by [dy]; the blur only when it shows.
   static Widget _veiled(Widget child, {required double opacity, double blur = 0, double dy = 0}) =>
       kineticVeil(child, opacity: opacity, blur: blur, dy: dy);
@@ -306,7 +315,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     final motion = LayoutPrefs.effectiveMotion;
     final moving = motion == Motion.full;
     final blurs = moving && !LayoutPrefs.lightweight;
-    final next = idx + 1 < _lines.length ? idx + 1 : null;
+    final next = idx + 1 < _lines.length && _lines[idx + 1].text.trim().isNotEmpty ? idx + 1 : null;
     return Align(
       alignment: Alignment.topLeft,
       child: Padding(
@@ -329,13 +338,13 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
                     children: [
                       if (prev != null && prev != idx && t < 1)
                         _veiled(
-                          _compactLine(prev),
+                          _compactSlot(prev, moving: motion != Motion.off),
                           opacity: 1 - t,
                           blur: blurs ? 6 * t : 0,
                           dy: moving ? -22 * t : 0,
                         ),
                       _veiled(
-                        _compactLine(idx),
+                        _compactSlot(idx, moving: motion != Motion.off),
                         opacity: t,
                         blur: blurs ? 6 * (1 - t) : 0,
                         dy: moving ? 22 * (1 - t) : 0,
@@ -414,8 +423,8 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
       );
     }
 
+    if (compact) return _compactStage(_index);
     final idx = _index < 0 ? 0 : _index;
-    if (compact) return _compactStage(idx);
     final currentLine = _lines[idx];
     final nextText = idx + 1 < _lines.length ? _lines[idx + 1].text.trim().replaceAll('\n', ' ') : '';
     final rom = (idx >= 0 && idx < (_extras?.length ?? 0)) ? _extras![idx].romanized?.trim() : null;
@@ -700,4 +709,76 @@ class _TimedKineticWord extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Three dots pulsing one after another, like someone typing: Crescent's stage while the singing hasn't started.
+class _TypingDots extends StatefulWidget {
+  const _TypingDots({super.key, required this.moving});
+
+  /// False under Motion off: the dots hold still.
+  final bool moving;
+
+  @override
+  State<_TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.moving) _pulse.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_TypingDots old) {
+    super.didUpdateWidget(old);
+    if (widget.moving && !_pulse.isAnimating) _pulse.repeat();
+    if (!widget.moving) _pulse.stop();
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    // As tall as one line of lyrics, so the stage doesn't jump when the first line arrives.
+    height: 27,
+    child: AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) const SizedBox(width: 7),
+            Builder(
+              builder: (context) {
+                // Each dot swells in turn, a fifth of the cycle after the one before it.
+                final phase = widget.moving ? ((_pulse.value - i * 0.2) % 1.0) : 0.5;
+                final lift = math.max(0.0, math.sin(phase * 2 * math.pi));
+                return Transform.translate(
+                  offset: Offset(0, -3 * lift),
+                  child: Transform.scale(
+                    scale: 0.8 + 0.25 * lift,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.45 + 0.5 * lift),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 }

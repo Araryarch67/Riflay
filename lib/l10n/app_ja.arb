@@ -503,6 +503,7 @@
   "deletePresetBody": "プレイヤーはそのままで、プリセットだけが消えます。",
   "presetSaved": "「{preset}」を保存しました",
   "autoplayKeepGoing": "キューが終わったら、似た曲で続ける",
+  "autoplaySkipRates": "スキップ率: Riflayの順 {riflay}%（{riflaySongs}曲）、YouTube Musicの順 {youtube}%（{youtubeSongs}曲）",
   "gaplessPlayback": "ギャップレス再生",
   "gaplessPlaybackSubtitle": "曲と曲の間に余分な無音を入れません。曲を重ねる設定はこの下にあります。",
   "skipSilence": "無音をスキップ",

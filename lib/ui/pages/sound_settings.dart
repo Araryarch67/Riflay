@@ -17,6 +17,7 @@ import '../../services/crossfade.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/player_controller.dart';
+import '../../services/recommendation_engine.dart';
 import '../../services/sources/music_sources.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
@@ -33,6 +34,17 @@ import '../widgets/app_icon.dart';
 /// Settings > Sound > Playback: queue behavior and track changes (gapless, crossfade).
 class PlaybackSettings extends StatelessWidget {
   const PlaybackSettings({super.key});
+
+  /// Once autoplay has data from both orders, how often each got skipped.
+  static String _autoplaySubtitle() {
+    final engine = RecommendationEngine.instance;
+    final riflay = engine.armStats(control: false);
+    final youtube = engine.armStats(control: true);
+    if (riflay.plays == 0 || youtube.plays == 0) return tr.autoplayKeepGoing;
+    int pct(({int plays, int skips, int engaged}) s) => (100 * s.skips / s.plays).round();
+    return '${tr.autoplayKeepGoing}\n${tr.autoplaySkipRates(pct(riflay), riflay.plays, pct(youtube), youtube.plays)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.of(context);
@@ -76,7 +88,7 @@ class PlaybackSettings extends StatelessWidget {
                 SwitchListTile(
                   secondary: const AppIcon(Icons.radio_rounded),
                   title: Text(tr.autoplay),
-                  subtitle: Text(tr.autoplayKeepGoing),
+                  subtitle: Text(_autoplaySubtitle()),
                   value: c.autoplay,
                   onChanged: c.setAutoplay,
                 ),

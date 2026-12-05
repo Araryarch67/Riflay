@@ -736,6 +736,7 @@
   "presetSaved": "Saved {preset}",
   "@presetSaved": {"placeholders": {"preset": {"type": "String"}}},
   "autoplayKeepGoing": "When the queue ends, keep going with similar songs",
+  "autoplaySkipRates": "Skipped: {riflay}% in Riflay's order ({riflaySongs} songs), {youtube}% in YouTube Music's ({youtubeSongs} songs)", "@autoplaySkipRates": {"placeholders": {"riflay": {"type": "int"}, "riflaySongs": {"type": "int"}, "youtube": {"type": "int"}, "youtubeSongs": {"type": "int"}}},
   "gaplessPlayback": "Gapless playback",
   "gaplessPlaybackSubtitle": "Songs play back to back without an added gap. Find the fade between songs below.",
   "skipSilence": "Skip silence",

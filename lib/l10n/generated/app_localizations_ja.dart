@@ -1614,6 +1614,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get autoplayKeepGoing => 'キューが終わったら、似た曲で続ける';
 
   @override
+  String autoplaySkipRates(int riflay, int riflaySongs, int youtube, int youtubeSongs) {
+    return 'スキップ率: Riflayの順 $riflay%（$riflaySongs曲）、YouTube Musicの順 $youtube%（$youtubeSongs曲）';
+  }
+
+  @override
   String get gaplessPlayback => 'ギャップレス再生';
 
   @override

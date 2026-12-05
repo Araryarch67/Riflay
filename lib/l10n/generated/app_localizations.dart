@@ -3105,6 +3105,12 @@ abstract class AppLocalizations {
   /// **'When the queue ends, keep going with similar songs'**
   String get autoplayKeepGoing;
 
+  /// No description provided for @autoplaySkipRates.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped: {riflay}% in Riflay\'s order ({riflaySongs} songs), {youtube}% in YouTube Music\'s ({youtubeSongs} songs)'**
+  String autoplaySkipRates(int riflay, int riflaySongs, int youtube, int youtubeSongs);
+
   /// No description provided for @gaplessPlayback.
   ///
   /// In en, this message translates to:

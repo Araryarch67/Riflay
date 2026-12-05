@@ -1634,6 +1634,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get autoplayKeepGoing => 'Saat antrean habis, lanjut dengan lagu yang mirip';
 
   @override
+  String autoplaySkipRates(int riflay, int riflaySongs, int youtube, int youtubeSongs) {
+    return 'Di-skip: $riflay% dengan urutan Riflay ($riflaySongs lagu), $youtube% dengan urutan YouTube Music ($youtubeSongs lagu)';
+  }
+
+  @override
   String get gaplessPlayback => 'Pemutaran tanpa jeda';
 
   @override
