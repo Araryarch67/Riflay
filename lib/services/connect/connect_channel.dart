@@ -7,6 +7,7 @@ import 'package:pointycastle/export.dart';
 
 import '../../platform/host.dart';
 import '../listen_together/internet.dart';
+import '../web_invites.dart';
 
 /// The encrypted channel Riflay Connect runs on. Later stages (sharing a collection, streaming owned files) open
 /// more channels the same way: same brokers, same AES-GCM, a secret both sides hold.
@@ -260,6 +261,7 @@ Uri connectPairingLink(String code) => Uri(scheme: 'riflay', host: 'connect', qu
 
 /// The code in a scanned or pasted pairing link or typed code, or null when it is neither.
 String? connectCodeFrom(String text) {
+  if (inviteFromLink(text) case (InviteKind.connect, final code)) return code;
   final uri = Uri.tryParse(text.trim());
   final raw = uri != null && uri.scheme == 'riflay' && uri.host == 'connect' ? uri.queryParameters['code'] ?? '' : text;
   final code = normalizeCode(raw);

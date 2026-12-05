@@ -92,6 +92,17 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="youtu.be"/>
             </intent-filter>
+            <!-- Invites: riflay://blend|listen|connect?code=... from the website's "Open in Riflay" (riflay.my.id/blend,
+                 /listen, /connect) and from QR codes (lib/services/web_invites.dart). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="riflay"/>
+                <data android:host="blend"/>
+                <data android:host="listen"/>
+                <data android:host="connect"/>
+            </intent-filter>
             <!-- SoundCloud tracks, playlists, profiles and short links (lib/services/soundcloud.dart). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

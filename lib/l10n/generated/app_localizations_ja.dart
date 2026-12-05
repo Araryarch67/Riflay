@@ -9214,6 +9214,92 @@ class AppLocalizationsJa extends AppLocalizations {
   String get blendYou => 'あなた';
 
   @override
+  String get blendTasteSource => 'あなたの好み';
+
+  @override
+  String blendTasteSourceSubtitle(int count) {
+    return '最近よく聴いた$count曲';
+  }
+
+  @override
+  String get blendStory => 'ストーリー';
+
+  @override
+  String get blendStoryReady => 'Blendができあがりました';
+
+  @override
+  String get blendStoryMatch => 'ふたりの好みの一致度';
+
+  @override
+  String get blendStorySong => 'ふたりをつなぐ曲';
+
+  @override
+  String get blendStoryArtists => 'ふたりとも好きなアーティスト';
+
+  @override
+  String get blendStoryNoArtists => '共通のアーティストはまだいません。お互いの音楽に新しい発見がたくさんあります。';
+
+  @override
+  String get blendUpdate => 'Blendを更新';
+
+  @override
+  String get blendUpdated => 'Blendを更新しました';
+
+  @override
+  String get blendSavedToast => 'Blendをライブラリに保存しました';
+
+  @override
+  String blendDailyNote(String name) {
+    return '毎日新しい曲に入れ替わります。同期すると$nameさんの最新の曲が入ります。';
+  }
+
+  @override
+  String get blendSync => '同期';
+
+  @override
+  String get blendCopyToPlaylist => 'プレイリストにコピー';
+
+  @override
+  String get blendRemove => 'Blendを削除';
+
+  @override
+  String blendRemoveBody(String name) {
+    return 'このBlendにある$nameさんの曲はこのデバイスにしか保存されていません。もう一度入れるには、コードを交換し直す必要があります。';
+  }
+
+  @override
+  String get blendSavedSubtitle => 'Blend • 毎日新しい曲';
+
+  @override
+  String get copyInviteLink => '招待リンクをコピー';
+
+  @override
+  String get codeInviteCopied => '招待をコピーしました。友だちとのチャットに貼り付けてください。';
+
+  @override
+  String listenInviteMessage(String link) {
+    return 'Riflayで一緒に聴こう：$link';
+  }
+
+  @override
+  String get connectLinkCopied => 'リンクをコピーしました。リモコンにするスマートフォンやパソコンで開いてください。';
+
+  @override
+  String blendInviteMessage(String link) {
+    return 'RiflayでふたりのBlendを作ろう：$link';
+  }
+
+  @override
+  String blendAutoNote(String name) {
+    return '毎日新しい曲に入れ替わります。ふたりがRiflayを開くたびに、$nameさんの最新の曲が自動で入ります。';
+  }
+
+  @override
+  String blendGotLatest(String name) {
+    return '$nameさんの最新の曲がBlendに入りました';
+  }
+
+  @override
   String get blendErrNoOnline => 'このプレイリストには共有できるオンライン(YouTube Music)の曲がまだありません。';
 
   @override

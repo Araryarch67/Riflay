@@ -13,6 +13,8 @@ import '../../services/connect/connect_receiver.dart';
 import '../../services/connect/connect_rtc_webrtc.dart';
 import '../../services/connect/connect_share.dart';
 import '../../services/language.dart';
+import '../../services/web_invites.dart';
+import '../widgets/invite_paste.dart';
 import '../player_scope.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
@@ -26,7 +28,10 @@ import '../widgets/app_icon.dart';
 /// Riflay Connect: on a computer, allow other devices to control it and pair them; on any device, control a
 /// paired computer. [host] and [controller] are only for tests.
 class ConnectPage extends StatefulWidget {
-  const ConnectPage({super.key, this.host, this.controller, this.canHost, this.share});
+  const ConnectPage({super.key, this.host, this.controller, this.canHost, this.share, this.initialCode});
+
+  /// A pairing code from an invite link, filled in to pair this device as the remote.
+  final String? initialCode;
 
   final ConnectHost? host;
   final ConnectController? controller;
@@ -99,7 +104,7 @@ class _ConnectPageState extends State<ConnectPage> {
                     ),
                     if (_host != null) ...[const SizedBox(height: 24), _HostSection(host: _host!)],
                     const SizedBox(height: 32),
-                    _ControllerSection(controller: _controller),
+                    _ControllerSection(controller: _controller, initialCode: widget.initialCode),
                   ],
                 ),
               ),
@@ -256,16 +261,32 @@ class _PairingCode extends StatelessWidget {
         const SizedBox(height: 12),
         Text(tr.connectPairingHowTo, style: _muted(context)),
         const SizedBox(height: 12),
-        OutlinedButton(onPressed: host.cancelPairing, child: Text(tr.connectCancelPairing)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            // To send to your own phone (a chat with yourself), where the link opens Riflay with the code.
+            FilledButton.tonalIcon(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: webInviteLink(InviteKind.connect, host.pairingCode!)));
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr.connectLinkCopied)));
+              },
+              icon: const AppIcon(Icons.link_rounded),
+              label: Text(tr.copyInviteLink),
+            ),
+            OutlinedButton(onPressed: host.cancelPairing, child: Text(tr.connectCancelPairing)),
+          ],
+        ),
       ],
     );
   }
 }
 
 class _ControllerSection extends StatefulWidget {
-  const _ControllerSection({required this.controller});
+  const _ControllerSection({required this.controller, this.initialCode});
 
   final ConnectController controller;
+  final String? initialCode;
 
   @override
   State<_ControllerSection> createState() => _ControllerSectionState();
@@ -278,7 +299,7 @@ class _UpperCase extends TextInputFormatter {
 }
 
 class _ControllerSectionState extends State<_ControllerSection> {
-  final _code = TextEditingController();
+  late final _code = TextEditingController(text: widget.initialCode);
   bool _busy = false;
   String? _error;
 
@@ -345,7 +366,11 @@ class _ControllerSectionState extends State<_ControllerSection> {
                   controller: _code,
                   maxLength: 11,
                   textCapitalization: TextCapitalization.characters,
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9-]')), _UpperCase()],
+                  inputFormatters: [
+                    const InvitePasteFormatter(InviteKind.connect),
+                    FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9-]')),
+                    _UpperCase(),
+                  ],
                   style: const TextStyle(letterSpacing: 3, fontWeight: FontWeight.w700),
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => canCode && !_busy ? _pair(_code.text) : null,

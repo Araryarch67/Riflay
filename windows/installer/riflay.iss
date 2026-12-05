@@ -59,6 +59,11 @@ Name: "{autodesktop}\Riflay"; Filename: "{app}\riflay.exe"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}\bin"; Check: NeedsPath('{app}\bin')
+; riflay:// links (invites from riflay.my.id: Blend, Listen together, Connect) open Riflay, the link on its command line.
+Root: HKCU; Subkey: "Software\Classes\riflay"; ValueType: string; ValueName: ""; ValueData: "URL:Riflay"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\riflay"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\riflay\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\riflay.exe,0"
+Root: HKCU; Subkey: "Software\Classes\riflay\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\riflay.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\riflay.exe"; Description: "{cm:LaunchProgram,Riflay}"; Flags: nowait postinstall skipifsilent

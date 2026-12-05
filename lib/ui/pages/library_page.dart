@@ -34,6 +34,8 @@ import '../widgets/visual_setting_card.dart' show FourPetalBadge;
 import '../widgets/marquee_text.dart';
 import '../widgets/track_row.dart' show TrackRow;
 import 'blend_playlist_page.dart';
+import '../widgets/blend_art.dart';
+import '../../services/saved_blends.dart';
 import 'listening_stats_page.dart';
 import 'settings_index.dart';
 import 'settings_page.dart';
@@ -188,6 +190,7 @@ class _LibraryListState extends State<LibraryList> with SingleTickerProviderStat
   void initState() {
     super.initState();
     unawaited(SongTags.instance.load());
+    unawaited(SavedBlends.instance.load().then((_) => SavedBlends.instance.syncDue()));
     unawaited(SpotifyAccount.instance.load().then((_) => SpotifyAccount.instance.refreshLibrary()));
   }
 
@@ -231,6 +234,7 @@ class _LibraryListState extends State<LibraryList> with SingleTickerProviderStat
         LayoutPrefs.instance,
         PlaylistCovers.instance,
         SongTags.instance,
+        SavedBlends.instance,
       ]),
       builder: (context, _) => _build(context, c, c.ytMusic.libraryNow),
     );
@@ -607,6 +611,27 @@ class _LibraryListState extends State<LibraryList> with SingleTickerProviderStat
             onTap: () => shell.open(const BlendPlaylistPage(), location: 'blend'),
             grid: useGrid,
           ),
+        if (!overview)
+          for (final b in SavedBlends.instance.all)
+            if (matches('${b.mine.userName} + ${b.partnerName} Blend', b.partnerName))
+              _SimpleRow(
+                collapsed: widget.collapsed,
+                art: LayoutBuilder(
+                  builder: (context, box) => BlendCover(
+                    myName: b.mine.userName,
+                    partnerName: b.partnerName,
+                    myTrack: b.mine.tracks.firstOrNull?.toTrack(),
+                    partnerTrack: b.partner.tracks.firstOrNull?.toTrack(),
+                    size: useGrid ? box.biggest.shortestSide : 48,
+                    radius: useGrid ? 20 : 10,
+                  ),
+                ),
+                title: '${b.mine.userName} + ${b.partnerName} Blend',
+                subtitle: tr.blendSavedSubtitle,
+                location: 'blend:${b.id}',
+                onTap: () => shell.open(BlendPlaylistPage(savedId: b.id), location: 'blend:${b.id}'),
+                grid: useGrid,
+              ),
       ],
     ];
     final onlineArtistRows = <Widget>[

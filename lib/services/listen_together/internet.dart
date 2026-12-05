@@ -234,13 +234,15 @@ abstract final class InternetCrypto {
   }
 
   /// Null for anything that isn't ours, exceeds [maxInternetCiphertextBytes], was altered, is for another topic,
-  /// is stale, or is a replayed nonce (when [replayGuard] is supplied).
+  /// is stale, or is a replayed nonce (when [replayGuard] is supplied). A null [maxSkew] takes a message of any age
+  /// (one kept on the broker for days), for a caller that checks freshness itself.
   static InternetPayload? decrypt(
     Uint8List key,
     String topic,
     Uint8List data, {
     int? nowMs,
     InternetReplayGuard? replayGuard,
+    Duration? maxSkew = internetMaxSkew,
   }) {
     if (data.length < nonceLength + 16 || data.length > maxInternetCiphertextBytes) return null;
     try {
@@ -253,7 +255,7 @@ abstract final class InternetCrypto {
       final ts = json['ts'], m = json['m'], id = json['id'];
       if (ts is! int || m is! String || (id != null && id is! String)) return null;
       final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
-      if ((now - ts).abs() > internetMaxSkew.inMilliseconds) return null;
+      if (maxSkew != null && (now - ts).abs() > maxSkew.inMilliseconds) return null;
       if (replayGuard != null && !replayGuard.accept(topic, nonce, nowMs: now)) return null;
       return (message: m, id: id as String?);
     } catch (_) {

@@ -20,6 +20,8 @@ import '../shell_scope.dart';
 import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../../services/language.dart';
+import '../../services/web_invites.dart';
+import '../widgets/invite_paste.dart';
 import '../widgets/app_icon.dart';
 
 /// Opens the Listen together page. From the phone's full-screen player the player closes first,
@@ -84,7 +86,10 @@ String? listenStatusLabel(ListenTogether s) => switch (s.role) {
 
 /// Start a session, join one, or see the one you are in.
 class ListenTogetherPage extends StatefulWidget {
-  const ListenTogetherPage({super.key});
+  const ListenTogetherPage({super.key, this.initialCode});
+
+  /// A friend's code from an invite link, filled in to join.
+  final String? initialCode;
 
   @override
   State<ListenTogetherPage> createState() => _ListenTogetherPageState();
@@ -109,11 +114,19 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   void initState() {
     super.initState();
     _name.text = _defaultName();
+    final invited = widget.initialCode;
+    if (invited != null) {
+      _code.text = invited;
+      // A 10-character code is a room on the internet; 6 is one on the same Wi-Fi.
+      if (invited.length == 10 || !Features.listenOnLan) _mode = ListenMode.internet;
+    }
     SharedPreferences.getInstance()
         .then((p) {
           final saved = p.getString('listen.name');
           if (saved != null && saved.trim().isNotEmpty && mounted) _name.text = saved;
-          if (p.getString('listen.mode') == 'internet' && mounted) setState(() => _mode = ListenMode.internet);
+          if (invited == null && p.getString('listen.mode') == 'internet' && mounted) {
+            setState(() => _mode = ListenMode.internet);
+          }
         })
         .catchError((Object _) {});
   }
@@ -441,7 +454,11 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                     controller: _code,
                     maxLength: 11,
                     textCapitalization: TextCapitalization.characters,
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9-]')), _UpperCase()],
+                    inputFormatters: [
+                      const InvitePasteFormatter(InviteKind.listen),
+                      FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9-]')),
+                      _UpperCase(),
+                    ],
                     style: const TextStyle(letterSpacing: 4, fontWeight: FontWeight.w600),
                     onChanged: (_) => setState(() {}),
                     onSubmitted: (_) => canCode && !_busy ? _join(_code.text.trim()) : null,
@@ -521,6 +538,18 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                         ),
                   icon: const AppIcon(Icons.qr_code_rounded),
                   label: Text(tr.showQr),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: code.isEmpty
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.maybeOf(context);
+                          final link = webInviteLink(InviteKind.listen, code);
+                          await Clipboard.setData(ClipboardData(text: tr.listenInviteMessage(link)));
+                          messenger?.showSnackBar(SnackBar(content: Text(tr.codeInviteCopied)));
+                        },
+                  icon: const AppIcon(Icons.link_rounded),
+                  label: Text(tr.copyInviteLink),
                 ),
                 FilledButton.tonalIcon(
                   onPressed: code.isEmpty

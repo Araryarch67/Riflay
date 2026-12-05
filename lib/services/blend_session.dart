@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+
 import 'language.dart';
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../models/track.dart';
 import 'listen_together/internet.dart';
 import 'listen_together/protocol.dart';
+import 'web_invites.dart';
 
 /// Maximum tracks sent per person so encrypted MQTT payloads stay fast and reliable.
 const maxBlendShareTracks = 80;
@@ -18,27 +20,66 @@ String blendQrPayload(String code) {
   return Uri(scheme: 'riflay', host: 'blend', queryParameters: {'code': raw}).toString();
 }
 
+/// An invite link to the website ([webInviteLink]).
+String blendWebLink(String code) => webInviteLink(InviteKind.blend, code);
+
 /// Normalizes a 10-character Blend internet code (uppercase, no spaces/hyphens), or null if invalid.
 String? normalizeBlendCode(String input) {
   final cleaned = input.replaceAll(RegExp(r'[\s\-]'), '').toUpperCase();
   return brokerForCode(cleaned) != null ? cleaned : null;
 }
 
-/// Extracts a Blend code from either a `riflay://blend?code=...` URI or a raw/formatted code.
+/// The Blend code in a link only: `riflay://blend?code=...` (the system opens Riflay with it: the website's "Open in
+/// Riflay", a QR) or a [blendWebLink], alone or inside a whole invite message. Null for anything else.
+String? blendCodeFromLink(String text) => switch (inviteFromLink(text)) {
+  (InviteKind.blend, final code) => code,
+  _ => null,
+};
+
+/// Extracts a Blend code from a link ([blendCodeFromLink]) or a raw/formatted code.
 String? blendCodeFromQr(String text) {
   final trimmed = text.trim();
   if (trimmed.isEmpty) return null;
-  final uri = Uri.tryParse(trimmed);
-  if (uri != null && uri.scheme == 'riflay' && uri.host == 'blend') {
-    final code = uri.queryParameters['code'];
-    if (code != null) return normalizeBlendCode(code);
-  }
-  return normalizeBlendCode(trimmed);
+  return blendCodeFromLink(trimmed) ?? normalizeBlendCode(trimmed);
 }
 
 enum BlendPhase { idle, connecting, waitingForPartner, exchanging, ready, error }
 
 enum BlendRole { none, host, guest }
+
+/// What two friends keep after a swap so their saved Blend can update itself: a random secret the host sent inside
+/// the encrypted reply (stronger than the short code, as it guards messages kept on the broker for days), the
+/// broker, and which side this device is.
+class BlendPair {
+  const BlendPair({required this.secret, required this.broker, required this.host});
+
+  /// 32 random bytes, base64url.
+  final String secret;
+
+  /// Index into [internetBrokers].
+  final int broker;
+  final bool host;
+
+  Map<String, dynamic> toJson() => {'s': secret, 'b': broker, 'h': host};
+
+  static BlendPair? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final s = raw['s'], b = raw['b'], h = raw['h'];
+    if (s is! String || b is! int || h is! bool || b < 0 || b >= internetBrokers.length) return null;
+    return BlendPair(secret: s, broker: b, host: h);
+  }
+
+  @override
+  bool operator ==(Object other) => other is BlendPair && other.secret == secret && other.host == host;
+
+  @override
+  int get hashCode => Object.hash(secret, host);
+}
+
+String _newPairSecret() {
+  final r = Random.secure();
+  return base64Url.encode([for (var i = 0; i < 32; i++) r.nextInt(256)]);
+}
 
 /// Blending strategy that can be switched live after playlists are exchanged.
 enum BlendMode {
@@ -146,6 +187,8 @@ class BlendResult {
     required this.entries,
     required this.myTracks,
     required this.partnerTracks,
+    this.limit,
+    this.jitter = 4.5,
   });
 
   final BlendPlaylistPayload mine;
@@ -161,6 +204,12 @@ class BlendResult {
   final List<Track> myTracks;
   final List<Track> partnerTracks;
 
+  /// Songs kept from the sequence (a saved Blend shows the day's first [limit]); null keeps them all.
+  final int? limit;
+
+  /// How far the seed may move a song in the sequence; a saved Blend uses more, so its daily songs change.
+  final double jitter;
+
   String get myName => mine.userName;
   String get myPlaylistName => mine.playlistName;
   String get partnerName => partner.userName;
@@ -169,8 +218,14 @@ class BlendResult {
   String get defaultBlendName => '$myName + $partnerName Blend';
 
   /// Recomputes the sequence with a different [BlendMode] or [seed] without re-exchanging over the network.
-  BlendResult remix({BlendMode? mode, int? seed}) =>
-      BlendEngine.compute(mine: mine, partner: partner, mode: mode ?? this.mode, seed: seed ?? this.seed);
+  BlendResult remix({BlendMode? mode, int? seed}) => BlendEngine.compute(
+    mine: mine,
+    partner: partner,
+    mode: mode ?? this.mode,
+    seed: seed ?? this.seed,
+    limit: limit,
+    jitter: jitter,
+  );
 }
 
 /// Multi-signal Music Blending & DJ Sequencing Engine:
@@ -227,6 +282,8 @@ abstract final class BlendEngine {
     required BlendPlaylistPayload partner,
     BlendMode mode = BlendMode.smart,
     int seed = 42,
+    int? limit,
+    double jitter = 4.5,
   }) {
     final rng = Random(seed);
     final myList = [for (final t in mine.tracks) t.toTrack()];
@@ -432,7 +489,7 @@ abstract final class BlendEngine {
     };
 
     // --- 4. Greedy Constraint-Satisfaction DJ Sequencer ---
-    final sequenced = _sequenceSmartly(candidates, mode: mode);
+    final sequenced = _sequenceSmartly(candidates, mode: mode, jitter: jitter);
 
     return BlendResult(
       mine: mine,
@@ -444,9 +501,11 @@ abstract final class BlendEngine {
       sharedArtists: sharedArtistNames,
       mutualArtistPickCount: mutualArtistPicks,
       sharedTracks: sharedTracks,
-      entries: sequenced,
+      entries: limit == null || sequenced.length <= limit ? sequenced : sequenced.sublist(0, limit),
       myTracks: myList,
       partnerTracks: partnerList,
+      limit: limit,
+      jitter: jitter,
     );
   }
 
@@ -455,7 +514,11 @@ abstract final class BlendEngine {
   /// - Fair running contribution balance (~50/50 mine vs partner)
   /// - Anchor bridge spacing (spreads shared songs evenly in smart mode instead of dumping all at top)
   /// - Smooth duration wave transitions (avoids jarring pacing jumps)
-  static List<BlendTrackEntry> _sequenceSmartly(List<_BlendCandidate> all, {required BlendMode mode}) {
+  static List<BlendTrackEntry> _sequenceSmartly(
+    List<_BlendCandidate> all, {
+    required BlendMode mode,
+    double jitter = 4.5,
+  }) {
     if (all.isEmpty) return const [];
 
     final remaining = List<_BlendCandidate>.from(all);
@@ -539,7 +602,7 @@ abstract final class BlendEngine {
         score -= (waveDiff / 60.0).clamp(0.0, 4.0);
 
         // 4. Deterministic slight jitter for remix/reshuffle variety
-        score += cand.tieBreaker * 4.5;
+        score += cand.tieBreaker * jitter;
 
         if (score > bestScore) {
           bestScore = score;
@@ -582,6 +645,7 @@ class BlendSession extends ChangeNotifier {
   String? _rawCode;
   String? _error;
   BlendResult? _result;
+  BlendPair? _pair;
 
   InternetLink? _link;
   InternetRoomKeys? _keys;
@@ -598,6 +662,9 @@ class BlendSession extends ChangeNotifier {
   String? get qrPayload => _rawCode == null ? null : blendQrPayload(_rawCode!);
   String? get error => _error;
   BlendResult? get result => _result;
+
+  /// After a swap with a friend on this version: what lets the saved Blend update itself. Null with an older one.
+  BlendPair? get pair => _pair;
 
   static InternetRoomKeys _keysFor(String rawCode) =>
       InternetRoomKeys.fromStretchedSecret(utf8.encode(rawCode), label: 'riflay-blend-v1', base: 'riflay/b1');
@@ -648,7 +715,7 @@ class BlendSession extends ChangeNotifier {
     notifyListeners();
 
     final mine = BlendPlaylistPayload(
-      userName: userName.trim().isEmpty ? tr.blendYou : userName.trim(),
+      userName: userName.trim().isEmpty ? tr.blendFriend : userName.trim(),
       playlistName: playlistName.trim().isEmpty ? 'Playlist' : playlistName.trim(),
       tracks: shareable,
     );
@@ -657,6 +724,7 @@ class BlendSession extends ChangeNotifier {
     final order = List<int>.generate(internetBrokers.length, (i) => i)..shuffle(random);
     InternetLink? opened;
     String? chosenCode;
+    var chosenBroker = 0;
     InternetRoomKeys? chosenKeys;
 
     for (final brokerIndex in order) {
@@ -666,6 +734,7 @@ class BlendSession extends ChangeNotifier {
       try {
         opened = await InternetLink.open(internetBrokers[brokerIndex], will: keys.presenceTopic);
         chosenCode = code;
+        chosenBroker = brokerIndex;
         chosenKeys = keys;
         break;
       } catch (e) {
@@ -724,7 +793,9 @@ class BlendSession extends ChangeNotifier {
 
         // Send our playlist back to the guest
         final replyTopic = chosenKeys.topic('reply/$peerId');
-        final replyJson = jsonEncode({'t': 'reply', 'payload': mine.toJson()});
+        final secret = _newPairSecret();
+        final replyJson = jsonEncode({'t': 'reply', 'payload': mine.toJson(), 'pair': secret});
+        _pair = BlendPair(secret: secret, broker: chosenBroker, host: true);
         opened.publish(replyTopic, InternetCrypto.encrypt(chosenKeys.key, replyTopic, replyJson, id: peerId));
 
         _result = BlendEngine.compute(mine: mine, partner: partner);
@@ -757,7 +828,8 @@ class BlendSession extends ChangeNotifier {
     required String playlistName,
     required List<Track> tracks,
   }) async {
-    final normalized = normalizeBlendCode(codeInput);
+    // A pasted invite link or message works as well as the code itself.
+    final normalized = blendCodeFromQr(codeInput);
     if (normalized == null) {
       _setError(tr.blendErrInvalidCode);
       return;
@@ -782,7 +854,7 @@ class BlendSession extends ChangeNotifier {
     notifyListeners();
 
     final mine = BlendPlaylistPayload(
-      userName: userName.trim().isEmpty ? tr.blendYou : userName.trim(),
+      userName: userName.trim().isEmpty ? tr.blendFriend : userName.trim(),
       playlistName: playlistName.trim().isEmpty ? 'Playlist' : playlistName.trim(),
       tracks: shareable,
     );
@@ -836,6 +908,11 @@ class BlendSession extends ChangeNotifier {
           if (decoded is! Map<String, dynamic> || decoded['t'] != 'reply') return;
           final partner = BlendPlaylistPayload.fromJson(decoded['payload']);
           if (partner == null) return;
+          final secret = decoded['pair'];
+          final brokerIndex = internetBrokers.indexOf(broker);
+          if (secret is String && secret.length >= 40 && brokerIndex >= 0) {
+            _pair = BlendPair(secret: secret, broker: brokerIndex, host: false);
+          }
           _timeoutTimer?.cancel();
           _result = BlendEngine.compute(mine: mine, partner: partner);
           _phase = BlendPhase.ready;
@@ -901,6 +978,7 @@ class BlendSession extends ChangeNotifier {
     _rawCode = null;
     _error = null;
     _result = null;
+    _pair = null;
     notifyListeners();
   }
 

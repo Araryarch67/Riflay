@@ -17013,6 +17013,150 @@ abstract class AppLocalizations {
   /// **'You'**
   String get blendYou;
 
+  /// No description provided for @blendTasteSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Your taste'**
+  String get blendTasteSource;
+
+  /// No description provided for @blendTasteSourceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} songs you played most lately'**
+  String blendTasteSourceSubtitle(int count);
+
+  /// No description provided for @blendStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Story'**
+  String get blendStory;
+
+  /// No description provided for @blendStoryReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Blend is ready'**
+  String get blendStoryReady;
+
+  /// No description provided for @blendStoryMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Your taste match'**
+  String get blendStoryMatch;
+
+  /// No description provided for @blendStorySong.
+  ///
+  /// In en, this message translates to:
+  /// **'The song that brings you together'**
+  String get blendStorySong;
+
+  /// No description provided for @blendStoryArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists you both love'**
+  String get blendStoryArtists;
+
+  /// No description provided for @blendStoryNoArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'No artists in common yet, so there\'s plenty to discover in each other\'s music.'**
+  String get blendStoryNoArtists;
+
+  /// No description provided for @blendUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Blend'**
+  String get blendUpdate;
+
+  /// No description provided for @blendUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend updated'**
+  String get blendUpdated;
+
+  /// No description provided for @blendSavedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend saved in your Library'**
+  String get blendSavedToast;
+
+  /// No description provided for @blendDailyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'New songs every day. Sync to get {name}\'s latest.'**
+  String blendDailyNote(String name);
+
+  /// No description provided for @blendSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get blendSync;
+
+  /// No description provided for @blendCopyToPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to playlist'**
+  String get blendCopyToPlaylist;
+
+  /// No description provided for @blendRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Blend'**
+  String get blendRemove;
+
+  /// No description provided for @blendRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s songs in this Blend are only on this device. To get them back, you\'ll need to swap codes again.'**
+  String blendRemoveBody(String name);
+
+  /// No description provided for @blendSavedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend • New songs every day'**
+  String get blendSavedSubtitle;
+
+  /// No description provided for @copyInviteLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy invite link'**
+  String get copyInviteLink;
+
+  /// No description provided for @codeInviteCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite copied. Paste it in a chat with your friend.'**
+  String get codeInviteCopied;
+
+  /// No description provided for @listenInviteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen with me on Riflay: {link}'**
+  String listenInviteMessage(String link);
+
+  /// No description provided for @connectLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied. Open it on the phone or computer that will be the remote.'**
+  String get connectLinkCopied;
+
+  /// No description provided for @blendInviteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Let\'s make a Blend of our music on Riflay: {link}'**
+  String blendInviteMessage(String link);
+
+  /// No description provided for @blendAutoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'New songs every day. Updates itself with {name}\'s latest whenever you both open Riflay.'**
+  String blendAutoNote(String name);
+
+  /// No description provided for @blendGotLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s latest songs are in your Blend'**
+  String blendGotLatest(String name);
+
   /// No description provided for @blendErrNoOnline.
   ///
   /// In en, this message translates to:

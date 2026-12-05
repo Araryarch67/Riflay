@@ -9,3 +9,4 @@ Terminal=false
 Categories=AudioVideo;Audio;Player;
 Keywords=music;player;youtube;flac;hi-fi;
 StartupWMClass=dev.riflay.riflay
+MimeType=x-scheme-handler/riflay;

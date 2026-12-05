@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/services/blend_session.dart';
+import 'package:riflay/services/incoming_links.dart';
 import 'package:riflay/services/listen_together/internet.dart';
 import 'package:riflay/services/listen_together/protocol.dart';
 
@@ -117,6 +118,22 @@ void main() {
       // In harmony mode, shared track leads; in discovery mode, a unique artist leads
       expect(harmony.entries.first.owner, BlendOwner.both);
       expect(discovery.entries.first.owner, isNot(BlendOwner.both));
+    });
+
+    test('reads a Blend code from a web invite link or a whole invite message', () {
+      final link = blendWebLink('abcde-fghjk');
+      expect(link, 'https://www.riflay.my.id/blend#ABCDE-FGHJK');
+      expect(blendCodeFromQr(link), 'ABCDEFGHJK');
+      expect(blendCodeFromQr("Let's make a Blend of our music on Riflay: $link"), 'ABCDEFGHJK');
+      expect(blendCodeFromQr('https://riflay.my.id/blend#abcdefghjk'), 'ABCDEFGHJK');
+      expect(blendCodeFromQr('https://www.riflay.my.id/blend#ABCDE'), isNull);
+      expect(blendCodeFromQr('https://evil.example/blend#ABCDE-FGHJK'), isNull);
+      // Opened from outside (the website's button, a command line): links only, never a bare word.
+      expect(blendCodeFromLink('riflay://blend?code=ABCDE-FGHJK'), 'ABCDEFGHJK');
+      expect(blendCodeFromLink(link), 'ABCDEFGHJK');
+      expect(blendCodeFromLink('ABCDEFGHJK'), isNull);
+      expect(IncomingLinks.isLink('riflay://blend?code=ABCDEFGHJK'), isTrue);
+      expect(IncomingLinks.isLink('ABCDEFGHJK'), isFalse);
     });
 
     test('parses Blend QR payloads and raw codes cleanly', () {

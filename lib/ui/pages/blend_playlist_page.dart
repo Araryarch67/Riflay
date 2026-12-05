@@ -1,18 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../services/language.dart';
 
 import '../../models/track.dart';
 import '../../services/blend_session.dart';
+import '../../services/play_history.dart';
+import '../../services/saved_blends.dart';
 import '../../services/player_controller.dart';
 import '../../services/youtube_music_account.dart';
 import '../shell_scope.dart';
 import '../widgets/page_scaffold.dart';
 import '../widgets/track_row.dart';
 import '../ytmusic_edit.dart' show createPlaylist;
+import 'blend_story.dart';
 import 'listen_qr.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/blend_art.dart';
 
 enum _BlendSetupMode { create, join }
 
@@ -40,9 +49,12 @@ class _BlendSource {
 /// Standalone Material 3 page to exchange playlists via a 10-character code (or QR)
 /// so two friends can access each other's playlists and create a Blended playlist.
 class BlendPlaylistPage extends StatefulWidget {
-  const BlendPlaylistPage({super.key, this.initialCode});
+  const BlendPlaylistPage({super.key, this.initialCode, this.savedId});
 
   final String? initialCode;
+
+  /// A Blend kept in the Library to open, instead of starting a new one.
+  final String? savedId;
 
   @override
   State<BlendPlaylistPage> createState() => _BlendPlaylistPageState();
@@ -57,7 +69,22 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
   _BlendResultTab _resultTab = _BlendResultTab.blend;
   final _selectedSourceIds = <String>{};
   bool _loadingTracks = false;
-  bool _nameInitialized = false;
+
+  /// The name was typed here, so the account name no longer fills it in.
+  bool _nameTouched = false;
+
+  /// The saved Blend shown, and the one a running swap updates ("Sync").
+  late String? _savedId = widget.savedId;
+  String? _syncId;
+  int _savedShuffle = 0;
+  (SavedBlend, int, int, BlendResult)? _todayCache;
+
+  /// Saved Blends already refreshed while this page is open: once each, not on every rebuild.
+  final _refreshed = <String>{};
+  (int, List<Track>)? _tasteCache;
+  BlendPlaylistPayload? _storyShownFor;
+
+  static const _namePrefsKey = 'blend.name.v1';
 
   @override
   void initState() {
@@ -65,10 +92,143 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
     if (widget.initialCode != null) {
       _codeController.text = widget.initialCode!;
     }
+    _session.addListener(_onSession);
+    unawaited(SavedBlends.instance.load());
+    unawaited(_loadName());
+  }
+
+  Future<void> _loadName() async {
+    final name = (await SharedPreferences.getInstance()).getString(_namePrefsKey);
+    if (mounted && name != null && name.trim().isNotEmpty && !_nameTouched) _nameController.text = name;
+  }
+
+  /// The name your friend sees: the one typed, else the YouTube Music account's; null when there is none.
+  String? _myName(PlayerController c) {
+    final typed = _nameController.text.trim();
+    if (typed.isNotEmpty) return typed;
+    final account = c.ytMusic.accountName?.trim();
+    return account == null || account.isEmpty ? null : account;
+  }
+
+  /// Your name, or null after asking for it: sending "You" would show your friend a Blend with "You".
+  String? _nameOrAsk(PlayerController c) {
+    final name = _myName(c);
+    if (name == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.blendNameHint)));
+      return null;
+    }
+    unawaited(SharedPreferences.getInstance().then((p) => p.setString(_namePrefsKey, name)));
+    return name;
+  }
+
+  void _onSession() {
+    final res = _session.result;
+    if (_session.phase != BlendPhase.ready || res == null) return;
+    final syncId = _syncId;
+    if (syncId != null) {
+      _syncId = null;
+      unawaited(_keep(res, id: syncId, toast: tr.blendUpdated));
+      return;
+    }
+    // A mode change keeps the swapped songs: the story is for a new swap only.
+    if (identical(_storyShownFor, res.mine)) return;
+    _storyShownFor = res.mine;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(showBlendStory(context, res, onPlay: () => _play(res)));
+    });
+  }
+
+  void _play(BlendResult res) => PlayerScope.read(context).playList(res.blendTracks, 0, from: res.defaultBlendName);
+
+  Future<void> _keep(BlendResult res, {String? id, required String toast}) async {
+    final newId = await SavedBlends.instance.keep(
+      res,
+      mySources: _selectedSourceIds.toList(),
+      id: id,
+      pair: _session.pair,
+    );
+    if (!mounted) return;
+    setState(() {
+      _savedId = newId;
+      _savedShuffle = 0;
+    });
+    await _session.reset();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(toast)));
+  }
+
+  void _startSync(SavedBlend saved) {
+    setState(() {
+      _syncId = saved.id;
+      _setupMode = _BlendSetupMode.create;
+      if (saved.mySources.isNotEmpty) {
+        _selectedSourceIds
+          ..clear()
+          ..addAll(saved.mySources);
+      }
+      if (_nameController.text.trim().isEmpty) _nameController.text = saved.mine.userName;
+    });
+  }
+
+  Future<void> _remove(SavedBlend saved) async {
+    final sure = await confirmDialog(
+      context,
+      title: tr.blendRemove,
+      body: tr.blendRemoveBody(saved.partnerName),
+      confirmLabel: tr.remove,
+      destructive: true,
+    );
+    if (!sure || !mounted) return;
+    setState(() => _savedId = null);
+    await SavedBlends.instance.remove(saved.id);
+  }
+
+  BlendResult _today(SavedBlend saved) {
+    final day = blendDay(DateTime.now());
+    final cached = _todayCache;
+    if (cached != null && identical(cached.$1, saved) && cached.$2 == day && cached.$3 == _savedShuffle) {
+      return cached.$4;
+    }
+    final res = saved.today(DateTime.now(), shuffle: _savedShuffle);
+    _todayCache = (saved, day, _savedShuffle, res);
+    return res;
+  }
+
+  /// On opening [saved]: reads your side again from the sources it came from (once a day), so it follows what you
+  /// play now, then swaps the latest songs with your friend through the broker.
+  void _refreshMine(PlayerController c, SavedBlend saved) {
+    if (!_refreshed.add(saved.id)) return;
+    final stale = saved.refreshedDay != blendDay(DateTime.now());
+    final sources = [
+      if (stale)
+        for (final s in _availableSources(c))
+          if (saved.mySources.contains(s.id)) s,
+    ];
+    unawaited(() async {
+      BlendPlaylistPayload? mine;
+      try {
+        if (sources.isNotEmpty) {
+          final shareable = BlendSession.extractShareable(await _resolveAll(c, sources));
+          if (shareable.isNotEmpty) {
+            mine = BlendPlaylistPayload(
+              userName: saved.mine.userName,
+              playlistName: saved.mine.playlistName,
+              tracks: shareable,
+            );
+          }
+        }
+      } catch (e) {
+        debugPrint('Blend daily refresh: $e');
+      }
+      final changed = await SavedBlends.instance.refresh(saved.id, mine: mine ?? (stale ? saved.mine : null));
+      if (changed && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.blendGotLatest(saved.partnerName))));
+      }
+    }());
   }
 
   @override
   void dispose() {
+    _session.removeListener(_onSession);
     _session.dispose();
     _nameController.dispose();
     _codeController.dispose();
@@ -78,6 +238,22 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
   List<_BlendSource> _availableSources(PlayerController c) {
     final sources = <_BlendSource>[];
     final online = c.ytMusic.libraryNow;
+
+    // 0. Your taste: the songs played most lately, as Spotify's Blend uses.
+    final history = PlayHistory.instance;
+    final taste = _tasteCache?.$1 == history.revision ? _tasteCache!.$2 : tasteTracks(history);
+    _tasteCache = (history.revision, taste);
+    if (taste.isNotEmpty) {
+      sources.add(
+        _BlendSource(
+          id: blendTasteSourceId,
+          title: tr.blendTasteSource,
+          subtitle: tr.blendTasteSourceSubtitle(taste.length),
+          icon: Icons.insights_rounded,
+          tracks: taste,
+        ),
+      );
+    }
 
     // 1. Liked Music from YouTube Music
     if (online != null && online.liked.isNotEmpty) {
@@ -166,12 +342,14 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
   static String _playlistName(List<_BlendSource> sources) => sources.map((s) => s.title).join(', ');
 
   Future<void> _startHost(PlayerController c, List<_BlendSource> sources) async {
+    final name = _nameOrAsk(c);
+    if (name == null) return;
     setState(() => _loadingTracks = true);
     try {
       final tracks = await _resolveAll(c, sources);
       if (!mounted) return;
       setState(() => _loadingTracks = false);
-      await _session.hostBlend(userName: _nameController.text, playlistName: _playlistName(sources), tracks: tracks);
+      await _session.hostBlend(userName: name, playlistName: _playlistName(sources), tracks: tracks);
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingTracks = false);
@@ -183,21 +361,17 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
   Future<void> _startJoin(PlayerController c, List<_BlendSource> sources) async {
     final code = _codeController.text.trim();
     if (code.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr.blendEnterCodeFirst)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.blendEnterCodeFirst)));
       return;
     }
+    final name = _nameOrAsk(c);
+    if (name == null) return;
     setState(() => _loadingTracks = true);
     try {
       final tracks = await _resolveAll(c, sources);
       if (!mounted) return;
       setState(() => _loadingTracks = false);
-      await _session.joinBlend(
-        codeInput: code,
-        userName: _nameController.text,
-        playlistName: _playlistName(sources),
-        tracks: tracks,
-      );
+      await _session.joinBlend(codeInput: code, userName: name, playlistName: _playlistName(sources), tracks: tracks);
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingTracks = false);
@@ -209,8 +383,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
   Future<void> _scanQr() async {
     final scanned = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) =>
-            ListenQrScanner(parse: blendCodeFromQr, invalidMessage: () => tr.blendQrInvalid),
+        builder: (_) => ListenQrScanner(parse: blendCodeFromQr, invalidMessage: () => tr.blendQrInvalid),
       ),
     );
     if (scanned != null && mounted) {
@@ -224,19 +397,20 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
-    if (!_nameInitialized) {
-      _nameInitialized = true;
-      final accountName = c.ytMusic.accountName?.trim();
-      if (accountName != null && accountName.isNotEmpty) {
-        _nameController.text = accountName;
-      }
-    }
-
     final pad = ShellScope.of(context).compact ? 16.0 : 24.0;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([_session, c.libraryRevision, c.ytMusic]),
+      listenable: Listenable.merge([_session, c.libraryRevision, c.ytMusic, SavedBlends.instance]),
       builder: (context, _) {
+        // The account name may arrive after the page opens; it fills the name until one is typed.
+        final account = c.ytMusic.accountName?.trim();
+        if (!_nameTouched && _nameController.text.trim().isEmpty && account != null && account.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !_nameTouched && _nameController.text.trim().isEmpty) _nameController.text = account;
+          });
+        }
+        final saved = _savedId == null ? null : SavedBlends.instance.byId(_savedId!);
+        if (saved != null) _refreshMine(c, saved);
         final sources = _availableSources(c);
         // Picks that no longer exist drop out; with nothing picked, the first playlist is.
         _selectedSourceIds.retainAll(sources.map((s) => s.id));
@@ -256,7 +430,10 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                   BlendPhase.ready => _buildResultView(context, c, _session.result!),
                   BlendPhase.waitingForPartner => _buildWaitingHostView(context),
                   BlendPhase.connecting || BlendPhase.exchanging => _buildProgressView(context),
-                  BlendPhase.idle || BlendPhase.error => _buildSetupView(context, c, sources, selected),
+                  BlendPhase.idle || BlendPhase.error =>
+                    saved != null && _syncId == null
+                        ? _buildResultView(context, c, _today(saved), saved: saved)
+                        : _buildSetupView(context, c, sources, selected),
                 },
               ),
             ),
@@ -266,7 +443,12 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
     );
   }
 
-  Widget _buildSetupView(BuildContext context, PlayerController c, List<_BlendSource> sources, List<_BlendSource> selected) {
+  Widget _buildSetupView(
+    BuildContext context,
+    PlayerController c,
+    List<_BlendSource> sources,
+    List<_BlendSource> selected,
+  ) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
@@ -346,7 +528,11 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                 icon: AppIcon(Icons.qr_code_2_rounded),
                 label: Text(tr.blendCreateCode),
               ),
-              ButtonSegment(value: _BlendSetupMode.join, icon: AppIcon(Icons.pin_rounded), label: Text(tr.blendEnterCode)),
+              ButtonSegment(
+                value: _BlendSetupMode.join,
+                icon: AppIcon(Icons.pin_rounded),
+                label: Text(tr.blendEnterCode),
+              ),
             ],
             selected: {_setupMode},
             onSelectionChanged: (s) => setState(() => _setupMode = s.first),
@@ -359,6 +545,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
         const SizedBox(height: 8),
         TextField(
           controller: _nameController,
+          onChanged: (_) => _nameTouched = true,
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(
             hintText: tr.blendNameHint,
@@ -385,10 +572,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                   AppIcon(Icons.info_outline_rounded, color: cs.onSurfaceVariant),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      tr.blendNoOnlineSongs,
-                      style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                    ),
+                    child: Text(tr.blendNoOnlineSongs, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                   ),
                 ],
               ),
@@ -485,6 +669,13 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
             ),
           ),
         ],
+        if (_syncId != null) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(onPressed: () => setState(() => _syncId = null), child: Text(tr.cancel)),
+          ),
+        ],
       ],
     );
   }
@@ -533,21 +724,25 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
             const SizedBox(height: 18),
             ClipRRect(borderRadius: BorderRadius.circular(999), child: const LinearProgressIndicator(minHeight: 5)),
             const SizedBox(height: 10),
-            Text(
-              tr.blendWaiting,
-              style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-            ),
+            Text(tr.blendWaiting, style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: 18),
             Wrap(
               spacing: 10,
               runSpacing: 10,
               alignment: WrapAlignment.center,
               children: [
+                FilledButton.icon(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: tr.blendInviteMessage(blendWebLink(code))));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.codeInviteCopied)));
+                  },
+                  icon: const AppIcon(Icons.link_rounded),
+                  label: Text(tr.copyInviteLink),
+                ),
                 FilledButton.tonalIcon(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: code));
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(tr.blendCodeCopied)));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.blendCodeCopied)));
                   },
                   icon: const AppIcon(Icons.copy_rounded),
                   label: Text(tr.blendCopyCode),
@@ -585,10 +780,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
             const SizedBox(height: 20),
             Text(message, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            Text(
-              tr.blendEncrypted,
-              style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
+            Text(tr.blendEncrypted, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: _session.reset,
@@ -601,9 +793,10 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
     );
   }
 
-  Widget _buildResultView(BuildContext context, PlayerController c, BlendResult res) {
+  Widget _buildResultView(BuildContext context, PlayerController c, BlendResult res, {SavedBlend? saved}) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final kept = saved == null ? SavedBlends.instance.withPartner(res.partnerName) : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -620,11 +813,13 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 26,
-                      backgroundColor: cs.onPrimaryContainer.withValues(alpha: 0.14),
-                      foregroundColor: cs.onPrimaryContainer,
-                      child: const AppIcon(Icons.join_inner_rounded, size: 26),
+                    BlendCover(
+                      myName: res.myName,
+                      partnerName: res.partnerName,
+                      myTrack: res.myTracks.firstOrNull,
+                      partnerTrack: res.partnerTracks.firstOrNull,
+                      size: 64,
+                      radius: 16,
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -651,6 +846,13 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                             '${res.myName} (${res.myPlaylistName}) × ${res.partnerName} (${res.partnerPlaylistName})',
                             style: text.bodySmall?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: 0.85)),
                           ),
+                          if (saved != null)
+                            Text(
+                              saved.pair != null
+                                  ? tr.blendAutoNote(res.partnerName)
+                                  : tr.blendDailyNote(res.partnerName),
+                              style: text.bodySmall?.copyWith(color: cs.onPrimaryContainer.withValues(alpha: 0.85)),
+                            ),
                         ],
                       ),
                     ),
@@ -694,23 +896,57 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                       icon: const AppIcon(Icons.play_arrow_rounded),
                       label: Text(tr.blendPlay),
                     ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: cs.onPrimaryContainer,
-                        side: BorderSide(color: cs.onPrimaryContainer.withValues(alpha: 0.4)),
+                    if (saved == null)
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cs.onPrimaryContainer,
+                          side: BorderSide(color: cs.onPrimaryContainer.withValues(alpha: 0.4)),
+                        ),
+                        onPressed: res.blendTracks.isEmpty
+                            ? null
+                            : () => _keep(res, toast: kept == null ? tr.blendSavedToast : tr.blendUpdated),
+                        icon: AppIcon(kept == null ? Icons.library_add_rounded : Icons.sync_rounded),
+                        label: Text(kept == null ? tr.blendSave : tr.blendUpdate),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: cs.onPrimaryContainer,
+                          side: BorderSide(color: cs.onPrimaryContainer.withValues(alpha: 0.4)),
+                        ),
+                        onPressed: () => _startSync(saved),
+                        icon: const AppIcon(Icons.sync_rounded),
+                        label: Text(tr.blendSync),
                       ),
-                      onPressed: res.blendTracks.isEmpty
-                          ? null
-                          : () => createPlaylist(context, tracks: res.blendTracks),
-                      icon: const AppIcon(Icons.playlist_add_rounded),
-                      label: Text(tr.blendSave),
-                    ),
                     TextButton.icon(
                       style: TextButton.styleFrom(foregroundColor: cs.onPrimaryContainer),
-                      onPressed: _session.reset,
-                      icon: const AppIcon(Icons.refresh_rounded, size: 18),
-                      label: Text(tr.blendNew),
+                      onPressed: () => showBlendStory(context, res, onPlay: () => _play(res)),
+                      icon: const AppIcon(Icons.auto_stories_rounded, size: 18),
+                      label: Text(tr.blendStory),
                     ),
+                    if (saved == null)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: cs.onPrimaryContainer),
+                        onPressed: _session.reset,
+                        icon: const AppIcon(Icons.refresh_rounded, size: 18),
+                        label: Text(tr.blendNew),
+                      )
+                    else ...[
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: cs.onPrimaryContainer),
+                        onPressed: res.blendTracks.isEmpty
+                            ? null
+                            : () => createPlaylist(context, tracks: res.blendTracks),
+                        icon: const AppIcon(Icons.playlist_add_rounded, size: 18),
+                        label: Text(tr.blendCopyToPlaylist),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: cs.onPrimaryContainer),
+                        onPressed: () => _remove(saved),
+                        icon: const AppIcon(Icons.delete_outline_rounded, size: 18),
+                        label: Text(tr.blendRemove),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -757,7 +993,9 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                             avatar: AppIcon(icon, size: 16),
                             label: Text(label),
                             selected: res.mode == mode,
-                            onSelected: (_) => _session.setMode(mode),
+                            onSelected: (_) => saved != null
+                                ? SavedBlends.instance.save(saved.copyWith(mode: mode))
+                                : _session.setMode(mode),
                             showCheckmark: false,
                           ),
                           const SizedBox(width: 8),
@@ -768,7 +1006,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
                 ),
                 IconButton.filledTonal(
                   tooltip: tr.blendReshuffle,
-                  onPressed: _session.remixFlow,
+                  onPressed: saved != null ? () => setState(() => _savedShuffle += 17) : _session.remixFlow,
                   icon: const AppIcon(Icons.shuffle_rounded, size: 18),
                 ),
               ],
@@ -857,10 +1095,7 @@ class _BlendPlaylistPageState extends State<BlendPlaylistPage> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               child: Padding(
                 padding: const EdgeInsets.all(18),
-                child: Text(
-                  tr.blendNoSharedSongs,
-                  style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                child: Text(tr.blendNoSharedSongs, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               ),
             )
           else
@@ -971,38 +1206,21 @@ class _BlendEntryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final (String label, Color bg, Color fg) = switch (entry.owner) {
-      BlendOwner.both => (tr.blendBoth, cs.primaryContainer, cs.onPrimaryContainer),
-      BlendOwner.mine when entry.isMutualArtist => (
-        tr.blendMutualArtist(myName),
-        cs.tertiaryContainer,
-        cs.onTertiaryContainer,
-      ),
-      BlendOwner.partner when entry.isMutualArtist => (
-        tr.blendMutualArtist(partnerName),
-        cs.tertiaryContainer,
-        cs.onTertiaryContainer,
-      ),
-      BlendOwner.mine => (myName, cs.surfaceContainerHigh, cs.onSurfaceVariant),
-      BlendOwner.partner => (partnerName, cs.secondaryContainer, cs.onSecondaryContainer),
-    };
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        TrackRow(track: entry.track, index: index, onTap: onTap),
-        Padding(
-          padding: const EdgeInsets.only(left: 56, bottom: 6),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall
-                  ?.copyWith(color: fg, fontWeight: FontWeight.w600, fontSize: 10.5),
-            ),
-          ),
+        Expanded(
+          child: TrackRow(track: entry.track, index: index, onTap: onTap),
         ),
+        Padding(
+          padding: const EdgeInsets.only(left: 8, right: 4),
+          child: BlendOwnerAvatars(owner: entry.owner, myName: myName, partnerName: partnerName, size: 24),
+        ),
+        // A song by an artist you both play, though only one of you has the song itself.
+        if (entry.isMutualArtist && entry.owner != BlendOwner.both)
+          Tooltip(
+            message: tr.blendMutualArtist(entry.owner == BlendOwner.mine ? myName : partnerName),
+            child: AppIcon(Icons.people_alt_outlined, size: 14, color: cs.onSurfaceVariant),
+          ),
       ],
     );
   }

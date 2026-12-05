@@ -9416,6 +9416,93 @@ class AppLocalizationsId extends AppLocalizations {
   String get blendYou => 'Kamu';
 
   @override
+  String get blendTasteSource => 'Selera kamu';
+
+  @override
+  String blendTasteSourceSubtitle(int count) {
+    return '$count lagu yang paling sering kamu putar akhir-akhir ini';
+  }
+
+  @override
+  String get blendStory => 'Story';
+
+  @override
+  String get blendStoryReady => 'Blend kalian sudah siap';
+
+  @override
+  String get blendStoryMatch => 'Kecocokan selera kalian';
+
+  @override
+  String get blendStorySong => 'Lagu yang menyatukan kalian';
+
+  @override
+  String get blendStoryArtists => 'Artis yang kalian berdua suka';
+
+  @override
+  String get blendStoryNoArtists =>
+      'Belum ada artis yang sama, jadi banyak musik baru yang bisa kalian temukan dari satu sama lain.';
+
+  @override
+  String get blendUpdate => 'Perbarui Blend';
+
+  @override
+  String get blendUpdated => 'Blend diperbarui';
+
+  @override
+  String get blendSavedToast => 'Blend disimpan di Pustaka';
+
+  @override
+  String blendDailyNote(String name) {
+    return 'Lagu baru setiap hari. Sinkronkan untuk mendapatkan lagu terbaru $name.';
+  }
+
+  @override
+  String get blendSync => 'Sinkronkan';
+
+  @override
+  String get blendCopyToPlaylist => 'Salin ke playlist';
+
+  @override
+  String get blendRemove => 'Hapus Blend';
+
+  @override
+  String blendRemoveBody(String name) {
+    return 'Lagu $name di Blend ini hanya tersimpan di perangkat ini. Untuk mendapatkannya lagi, kalian harus bertukar kode lagi.';
+  }
+
+  @override
+  String get blendSavedSubtitle => 'Blend • Lagu baru setiap hari';
+
+  @override
+  String get copyInviteLink => 'Salin link undangan';
+
+  @override
+  String get codeInviteCopied => 'Undangan disalin. Tempel di chat dengan temanmu.';
+
+  @override
+  String listenInviteMessage(String link) {
+    return 'Dengerin bareng aku di Riflay: $link';
+  }
+
+  @override
+  String get connectLinkCopied => 'Link disalin. Buka di HP atau komputer yang akan jadi remote.';
+
+  @override
+  String blendInviteMessage(String link) {
+    return 'Yuk bikin Blend musik kita di Riflay: $link';
+  }
+
+  @override
+  String blendAutoNote(String name) {
+    return 'Lagu baru setiap hari. Lagu terbaru $name masuk sendiri setiap kalian berdua membuka Riflay.';
+  }
+
+  @override
+  String blendGotLatest(String name) {
+    return 'Lagu terbaru $name sudah masuk ke Blend';
+  }
+
+  @override
   String get blendErrNoOnline => 'Playlist ini belum memiliki lagu online (YouTube Music) yang bisa dibagikan.';
 
   @override

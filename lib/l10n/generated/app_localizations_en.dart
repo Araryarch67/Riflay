@@ -9480,6 +9480,92 @@ class AppLocalizationsEn extends AppLocalizations {
   String get blendYou => 'You';
 
   @override
+  String get blendTasteSource => 'Your taste';
+
+  @override
+  String blendTasteSourceSubtitle(int count) {
+    return '$count songs you played most lately';
+  }
+
+  @override
+  String get blendStory => 'Story';
+
+  @override
+  String get blendStoryReady => 'Your Blend is ready';
+
+  @override
+  String get blendStoryMatch => 'Your taste match';
+
+  @override
+  String get blendStorySong => 'The song that brings you together';
+
+  @override
+  String get blendStoryArtists => 'Artists you both love';
+
+  @override
+  String get blendStoryNoArtists => 'No artists in common yet, so there\'s plenty to discover in each other\'s music.';
+
+  @override
+  String get blendUpdate => 'Update Blend';
+
+  @override
+  String get blendUpdated => 'Blend updated';
+
+  @override
+  String get blendSavedToast => 'Blend saved in your Library';
+
+  @override
+  String blendDailyNote(String name) {
+    return 'New songs every day. Sync to get $name\'s latest.';
+  }
+
+  @override
+  String get blendSync => 'Sync';
+
+  @override
+  String get blendCopyToPlaylist => 'Copy to playlist';
+
+  @override
+  String get blendRemove => 'Remove Blend';
+
+  @override
+  String blendRemoveBody(String name) {
+    return '$name\'s songs in this Blend are only on this device. To get them back, you\'ll need to swap codes again.';
+  }
+
+  @override
+  String get blendSavedSubtitle => 'Blend • New songs every day';
+
+  @override
+  String get copyInviteLink => 'Copy invite link';
+
+  @override
+  String get codeInviteCopied => 'Invite copied. Paste it in a chat with your friend.';
+
+  @override
+  String listenInviteMessage(String link) {
+    return 'Listen with me on Riflay: $link';
+  }
+
+  @override
+  String get connectLinkCopied => 'Link copied. Open it on the phone or computer that will be the remote.';
+
+  @override
+  String blendInviteMessage(String link) {
+    return 'Let\'s make a Blend of our music on Riflay: $link';
+  }
+
+  @override
+  String blendAutoNote(String name) {
+    return 'New songs every day. Updates itself with $name\'s latest whenever you both open Riflay.';
+  }
+
+  @override
+  String blendGotLatest(String name) {
+    return '$name\'s latest songs are in your Blend';
+  }
+
+  @override
   String get blendErrNoOnline => 'This playlist has no online (YouTube Music) songs to share yet.';
 
   @override

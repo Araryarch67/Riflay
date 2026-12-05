@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../platform/host.dart';
 import '../platform/link_relay.dart';
 import '../platform/features.dart';
+import 'web_invites.dart';
 import 'soundcloud.dart';
 import 'youtube_links.dart';
 import 'monochrome.dart';
@@ -40,7 +41,8 @@ class IncomingLinks {
   static bool isLink(String arg) =>
       YoutubeLinks.looksLikeLink(arg) ||
       (Features.soundcloud && SoundcloudLink.looksLikeLink(arg)) ||
-      MonochromeLink.parse(arg) != null;
+      MonochromeLink.parse(arg) != null ||
+      inviteFromLink(arg) != null;
 
   final _waiting = <String>[];
   void Function(String text)? _handler;

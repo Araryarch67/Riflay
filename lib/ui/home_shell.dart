@@ -22,6 +22,9 @@ import '../services/player_controller.dart';
 import '../services/wrap.dart';
 import 'pages/device_setup_page.dart';
 import 'pages/collection_page.dart';
+import 'pages/blend_playlist_page.dart';
+import '../services/web_invites.dart';
+import 'pages/connect_page.dart';
 import 'pages/equalizer_page.dart';
 import 'pages/audio_lab_page.dart' show openAudioLab;
 import 'widgets/karaoke_sheet.dart' show showKaraoke;
@@ -796,6 +799,19 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     unawaited(SystemTray.bringToFront());
     final messenger = ScaffoldMessenger.of(context);
     final c = PlayerScope.read(context);
+    // An invite (the website's "Open in Riflay", the invite link itself, a QR's link): its page, the code filled in.
+    if (inviteFromLink(text) case (final kind, final code)) {
+      if (_phoneRoutes.isNotEmpty) _closePhoneRoutes();
+      switch (kind) {
+        case InviteKind.blend:
+          _open(BlendPlaylistPage(key: ValueKey(code), initialCode: code), location: 'blend');
+        case InviteKind.listen:
+          _open(ListenTogetherPage(key: ValueKey(code), initialCode: code), location: Locations.listen);
+        case InviteKind.connect:
+          _open(ConnectPage(key: ValueKey(code), initialCode: code), location: Locations.settingsTopic('connect'));
+      }
+      return;
+    }
     final link = IncomingLinks.read(text);
     // Phones: the full-screen player would cover the page or message the link brings.
     if (link is! VideoLink && _phoneRoutes.isNotEmpty) _closePhoneRoutes();
