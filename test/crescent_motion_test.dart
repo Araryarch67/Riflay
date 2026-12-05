@@ -195,13 +195,22 @@ void main() {
     final page = find.byKey(const ValueKey('crescent-page-crescent-other'));
     expect(page, findsNothing);
 
+    final arc = find.byKey(const ValueKey('crescent-arc'));
+    final arcRest = tester.getTopLeft(arc).dx;
     final g = await tester.startGesture(const Offset(200, 650));
     await g.moveBy(const Offset(-40, 0));
     await g.moveBy(const Offset(-80, 0));
     await tester.pump();
-    expect(page, findsOneWidget, reason: 'the next song beside it');
-    expect(tester.getTopLeft(page).dx, closeTo(412 - 120, 2), reason: 'following the finger from the right edge');
-    expect(find.text('Other song'), findsWidgets, reason: 'its title, big');
+    expect(page, findsOneWidget, reason: 'the next song slides over');
+    final incoming = 412 - tester.getTopLeft(page).dx;
+    final outgoing = arcRest - tester.getTopLeft(arc).dx;
+    expect(incoming, closeTo(120, 2), reason: 'the new page comes in from the right edge at the finger speed');
+    expect(outgoing, greaterThan(0), reason: 'this page drifts the same way');
+    expect(incoming, greaterThan(outgoing * 3), reason: 'parallax: the old page barely moves');
+    final title = find.byKey(const ValueKey('crescent-incoming-title-crescent-other'));
+    expect(tester.widget<Opacity>(title).opacity, inExclusiveRange(0, 1), reason: 'its title fades in');
+    expect(find.descendant(of: title, matching: find.byType(ImageFiltered)), findsOneWidget, reason: 'blurred');
+    expect(tester.getTopLeft(title).dx, lessThan(24 + 50), reason: 'near its own place, not riding the cover');
     expect(tester.getTopLeft(find.byTooltip('Volume')), pill, reason: 'the controls do not slide');
     await g.moveBy(const Offset(-60, 0));
     await g.up();
@@ -284,6 +293,31 @@ void main() {
     await _close(tester, c);
   });
 
+  test('the shadow under the cover is a deep shade of the page colour, not grey', () {
+    for (final accent in const [Color(0xFF2A3A8C), Color(0xFFE0B020), Color(0xFFB0303A)]) {
+      final shade = HSLColor.fromColor(crescentShade(accent));
+      final page = HSLColor.fromColor(accent);
+      expect(shade.hue, closeTo(page.hue, 2), reason: '$accent keeps its hue');
+      expect(shade.saturation, greaterThan(0.2), reason: '$accent does not go grey');
+      expect(shade.lightness, lessThan(page.lightness));
+    }
+  });
+
+  testWidgets('the seek arc paints no background of its own, shown or hidden', (tester) async {
+    await tester.runAsync(() => PlayerPreset.arcWave.apply(p));
+    final c = await _show(tester, const NowPlayingPage());
+    final arc = find.byKey(const ValueKey('crescent-arc'));
+    for (final playing in [false, true]) {
+      c.playing = playing;
+      c.notifyListeners();
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.descendant(of: arc, matching: find.byType(ColoredBox)), findsNothing);
+      expect(find.descendant(of: arc, matching: find.byType(DecoratedBox)), findsNothing);
+      expect(find.descendant(of: arc, matching: find.byType(Material)), findsNothing);
+    }
+    await _close(tester, c);
+  });
+
   testWidgets('hidden, the seek arc and the top handle stay as a faint ghost, never gone', (tester) async {
     await tester.runAsync(() => PlayerPreset.arcWave.apply(p));
     final c = await _show(tester, const NowPlayingPage());
@@ -291,6 +325,7 @@ void main() {
     double handle() => tester.widget<AnimatedOpacity>(find.byKey(const ValueKey('crescent-handle'))).opacity;
     expect(find.byType(ArcWavePlayer), findsOneWidget);
     expect(arc(), 1, reason: 'paused: the full bar');
+    expect(tester.widget<Transform>(find.byKey(const ValueKey('crescent-arc-tuck'))).transform.getTranslation().y, 0);
     expect(handle(), 1);
 
     c.playing = true;
@@ -299,6 +334,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(arc(), closeTo(arcGhost, 0.001), reason: 'faint, not invisible');
     expect(arc(), inInclusiveRange(0.15, 0.25));
+    final tuck = tester.widget<Transform>(find.byKey(const ValueKey('crescent-arc-tuck')));
+    expect(tuck.transform.getTranslation().y, closeTo(-arcTuck, 0.01), reason: 'slid up into the cover');
     expect(handle() * 0.72, closeTo(arcGhost, 0.01));
     expect(find.text('3:00'), findsOneWidget, reason: 'the times are still laid out, only faded');
     await _close(tester, c);

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/track.dart';
 import '../platform/host.dart';
+import 'discord_mobile.dart';
 import 'language.dart';
 import 'monochrome.dart';
 
@@ -149,6 +150,25 @@ class DiscordPresence {
   bool _enabled = true;
   DateTime _appStartTime = DateTime.now();
 
+  /// Phones: Discord's Social SDK instead of IPC (there is no local Discord socket on a phone).
+  late final DiscordMobile? _mobile = Host.isAndroid ? DiscordMobile() : null;
+  bool _mobileStarted = false;
+  bool _mobileShown = false;
+
+  /// The phone's account link (null on desktop), started on first use.
+  DiscordMobile? get mobile {
+    final m = _mobile;
+    if (m != null && !_mobileStarted) {
+      _mobileStarted = true;
+      // A fresh link puts back what's playing.
+      m.addListener(() {
+        if (m.state == DiscordLinkState.connected && _enabled && _wanted != null) _schedule();
+      });
+      unawaited(m.start(clientId));
+    }
+    return m;
+  }
+
   static void _log(String message) => debugPrint('[Discord RPC] $message');
 
   @visibleForTesting
@@ -159,7 +179,7 @@ class DiscordPresence {
   /// What the presence shows; Settings sets it.
   DiscordOptions options = const DiscordOptions();
 
-  static bool get supported => Host.isLinux || Host.isWindows || Host.isMacOS;
+  static bool get supported => Host.isLinux || Host.isWindows || Host.isMacOS || Host.isAndroid;
 
   bool get enabled => _enabled;
   set enabled(bool value) {
@@ -173,7 +193,7 @@ class DiscordPresence {
       _heartbeat?.cancel();
       _heartbeat = null;
       _backoff = _minBackoff;
-      if (_conn != null) unawaited(_send());
+      if (_conn != null || _mobileShown) unawaited(_send());
     }
   }
 
@@ -198,7 +218,7 @@ class DiscordPresence {
       _wanted = null;
     }
     // Nothing shown yet and nothing to show: don't wake Discord up just to clear.
-    if (_wanted == null && _conn == null && _connecting == null) {
+    if (_wanted == null && _conn == null && _connecting == null && !_mobileShown) {
       _pending?.cancel();
       return;
     }
@@ -345,6 +365,8 @@ class DiscordPresence {
   }
 
   Future<void> _send() async {
+    final m = mobile;
+    if (m != null) return _sendMobile(m);
     if (_disposed || _sending || (_conn == null && (_wanted == null || _reconnect != null))) return;
     _sending = true;
     Map<String, dynamic>? sent;
@@ -376,6 +398,23 @@ class DiscordPresence {
     } finally {
       _sending = false;
       if (wrote && !_disposed && !identical(sent, _wanted)) _schedule();
+    }
+  }
+
+  Future<void> _sendMobile(DiscordMobile m) async {
+    if (_disposed || _sending) return;
+    _sending = true;
+    final sent = _enabled ? _wanted : null;
+    try {
+      _pending?.cancel();
+      _lastSent = DateTime.now();
+      await m.setActivity(sent);
+      _mobileShown = sent != null;
+    } catch (e) {
+      _log('Social SDK presence failed: $e');
+    } finally {
+      _sending = false;
+      if (!_disposed && !identical(sent, _wanted)) _schedule();
     }
   }
 
@@ -524,6 +563,7 @@ class DiscordPresence {
     _pending?.cancel();
     _reconnect?.cancel();
     _heartbeat?.cancel();
+    if (_mobileShown) _mobile?.setActivity(null).ignore();
     final conn = _conn;
     if (conn != null) {
       try {

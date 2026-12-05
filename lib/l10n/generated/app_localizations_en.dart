@@ -3315,6 +3315,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discordRichPresenceSubtitle => 'Show what you\'re listening to on your Discord profile';
 
   @override
+  String get discordAccount => 'Discord account';
+
+  @override
+  String get discordConnect => 'Connect Discord';
+
+  @override
+  String get discordDisconnect => 'Disconnect';
+
+  @override
+  String get discordLinkConnected => 'Linked. What you play shows on your Discord profile.';
+
+  @override
+  String get discordLinkDisconnected => 'Link your Discord account once and your presence works like on a computer.';
+
+  @override
+  String get discordLinkConnecting => 'Waiting for Discord…';
+
+  @override
+  String get discordLinkOffline => 'Can\'t reach Discord right now. Trying again.';
+
+  @override
+  String get discordLinkRevoked => 'Discord access was removed. Connect again to bring your presence back.';
+
+  @override
+  String get discordLinkUnavailable => 'This build doesn\'t include Discord\'s SDK.';
+
+  @override
   String get betterLyricsKey => 'Better Lyrics API key';
 
   @override

@@ -91,11 +91,7 @@ abstract class AppLocalizations {
   ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[
-    Locale('en'),
-    Locale('id'),
-    Locale('ja')
-  ];
+  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('id'), Locale('ja')];
 
   /// No description provided for @temporaryRadio.
   ///
@@ -6246,6 +6242,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show what you\'re listening to on your Discord profile'**
   String get discordRichPresenceSubtitle;
+
+  /// No description provided for @discordAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Discord account'**
+  String get discordAccount;
+
+  /// No description provided for @discordConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Discord'**
+  String get discordConnect;
+
+  /// No description provided for @discordDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get discordDisconnect;
+
+  /// No description provided for @discordLinkConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked. What you play shows on your Discord profile.'**
+  String get discordLinkConnected;
+
+  /// No description provided for @discordLinkDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Link your Discord account once and your presence works like on a computer.'**
+  String get discordLinkDisconnected;
+
+  /// No description provided for @discordLinkConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Discord…'**
+  String get discordLinkConnecting;
+
+  /// No description provided for @discordLinkOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach Discord right now. Trying again.'**
+  String get discordLinkOffline;
+
+  /// No description provided for @discordLinkRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Discord access was removed. Connect again to bring your presence back.'**
+  String get discordLinkRevoked;
+
+  /// No description provided for @discordLinkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This build doesn\'t include Discord\'s SDK.'**
+  String get discordLinkUnavailable;
 
   /// No description provided for @betterLyricsKey.
   ///
@@ -17856,19 +17906,20 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
-
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return AppLocalizationsEn();
-    case 'id': return AppLocalizationsId();
-    case 'ja': return AppLocalizationsJa();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'id':
+      return AppLocalizationsId();
+    case 'ja':
+      return AppLocalizationsJa();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
+    'that was used.',
   );
 }

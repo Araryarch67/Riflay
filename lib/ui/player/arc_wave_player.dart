@@ -55,6 +55,9 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
   static const _arrivalLength = Duration(milliseconds: 2200);
   static const _settled = 0.2, _flyFrom = 0.6, _flyTo = 0.88;
 
+  /// How fast this page moves under the finger while the neighbour slides over it at full speed.
+  static const _outgoingDrift = 0.3;
+
   Offset? _swipeDown;
   bool _swiping = false;
   VelocityTracker? _swipeVelocity;
@@ -172,7 +175,7 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
     _swipe
         .animateTo(
           dx.sign * w,
-          duration: LayoutPrefs.dur(Duration(milliseconds: (140 + 260 * left).round())),
+          duration: LayoutPrefs.dur(Duration(milliseconds: (240 + 160 * left).round())),
           curve: Curves.easeOutCubic,
         )
         .whenComplete(() {
@@ -189,7 +192,8 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
   }
 
   void _springBack() =>
-      _swipe.animateTo(0, duration: LayoutPrefs.dur(const Duration(milliseconds: 420)), curve: Curves.easeOutBack);
+      // No overshoot: past 0 the other neighbour would flash in.
+      _swipe.animateTo(0, duration: LayoutPrefs.dur(const Duration(milliseconds: 360)), curve: Curves.easeOutCubic);
 
   void _scheduleArcHide() {
     _arcHideTimer?.cancel();
@@ -270,35 +274,55 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // The pages: this song's, and while dragged, the neighbour's beside it, each with its own colours.
+              // The pages. While dragged, the neighbouring song's page slides over this one at the finger's speed,
+              // with its own cover and colours, while this one drifts a little the same way and darkens underneath.
               ClipRect(
                 child: AnimatedBuilder(
                   animation: _swipe,
                   builder: (context, current) {
                     final dx = _swipe.value;
                     final (prev, next) = dx == 0 ? (null, null) : _neighbours(PlayerScope.read(context));
-                    final beside = dx < 0 ? next : prev;
+                    final over = dx < 0 ? next : prev;
+                    final p = (dx.abs() / w).clamp(0.0, 1.0);
                     return Stack(
                       fit: StackFit.expand,
                       children: [
-                        Transform.translate(offset: Offset(dx, 0), child: current),
-                        if (beside != null)
-                          Transform.translate(
-                            offset: Offset(dx < 0 ? dx + w : dx - w, 0),
-                            child: IgnorePointer(
-                              child: AccentBuilder(
-                                track: beside,
-                                builder: (context, accent) => _NeighbourPage(
-                                  key: ValueKey('crescent-page-${beside.id}'),
+                        Transform.translate(offset: Offset(dx * _outgoingDrift, 0), child: current),
+                        if (over != null) ...[
+                          IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.3 * p))),
+                          AccentBuilder(
+                            track: over,
+                            builder: (context, accent) => Transform.translate(
+                              offset: Offset(dx < 0 ? dx + w : dx - w, 0),
+                              child: IgnorePointer(
+                                key: ValueKey('crescent-page-${over.id}'),
+                                child: _CrescentBackdrop(
                                   geometry: geometry,
-                                  track: beside,
+                                  track: over,
                                   accent: accent,
-                                  // Comes in faint and blurred, sharp once it fills the screen.
-                                  shown: (dx.abs() / w).clamp(0.0, 1.0),
+                                  stage: const SizedBox.shrink(),
                                 ),
                               ),
                             ),
                           ),
+                          // Its title does not ride the cover: it fades in, blurred, where it will stay, drifting the
+                          // last few pixels into place, and is sharp as the page lands.
+                          Positioned(
+                            left: 24,
+                            right: 92,
+                            top: geometry.startY + 46 + 6,
+                            child: IgnorePointer(
+                              child: Transform.translate(
+                                offset: Offset(dx.sign * (1 - p) * 48, 0),
+                                child: Opacity(
+                                  key: ValueKey('crescent-incoming-title-${over.id}'),
+                                  opacity: Curves.easeIn.transform(p),
+                                  child: _blurred(6 * (1 - p), _BigTitle(track: over)),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     );
                   },
@@ -375,7 +399,7 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
       onCoverDoubleTap: _onArtworkDoubleTap,
       // Bottom-left live synced lyrics + track title & artist.
       // Gestures: tap lyrics -> Lyrics, flick up -> Queue, tap title -> More sheet.
-      stage: Listener(
+      stage: _leavesWithSwipe(g, Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: _onBottomPointerDown,
         onPointerUp: _onBottomPointerUp,
@@ -449,9 +473,26 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
             ],
           ),
         ),
-      ),
+      )),
     );
   }
+
+  /// [stage] as a swipe takes its song away: it drifts a little further than its page and fades and blurs out early,
+  /// gone by a third of the way.
+  Widget _leavesWithSwipe(_CrescentGeometry g, Widget stage) => AnimatedBuilder(
+    animation: _swipe,
+    builder: (context, stage) {
+      final dx = _swipe.value;
+      final p = (dx.abs() / g.w).clamp(0.0, 1.0);
+      if (p == 0) return stage!;
+      final out = (p * 3).clamp(0.0, 1.0);
+      return Opacity(
+        opacity: 1 - out,
+        child: Transform.translate(offset: Offset(dx * 0.15, 0), child: _blurred(6 * out, stage!)),
+      );
+    },
+    child: stage,
+  );
 
   /// [child] at the opacity [value] gives, over the arrival; only the opacity changes per frame.
   Widget _fadeIn(double Function() value, Widget child) => AnimatedBuilder(
@@ -532,7 +573,13 @@ class _CrescentBackdrop extends StatelessWidget {
             height: g.h * 0.64,
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _DiagonalArcShadowPainter(startY: g.startY, ctrlX: g.ctrlX, ctrlY: g.ctrlY, endY: g.endY),
+                painter: _DiagonalArcShadowPainter(
+                  startY: g.startY,
+                  ctrlX: g.ctrlX,
+                  ctrlY: g.ctrlY,
+                  endY: g.endY,
+                  shade: crescentShade(accent),
+                ),
               ),
             ),
           ),
@@ -591,34 +638,6 @@ class _CrescentBackdrop extends StatelessWidget {
 
           Positioned(left: 24, right: 92, top: g.startY + 46, bottom: g.pad.bottom + 24, child: stage),
         ],
-      ),
-    );
-  }
-}
-
-/// The page of the song beside this one, as a swipe pulls it in: its cover and colours, and its title big where
-/// the lyrics go, coming in faint and blurred and sharp as [shown] reaches 1.
-class _NeighbourPage extends StatelessWidget {
-  const _NeighbourPage({super.key, required this.geometry, required this.track, required this.accent, required this.shown});
-
-  final _CrescentGeometry geometry;
-  final Track track;
-  final Color accent;
-  final double shown;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Curves.easeOut.transform(shown);
-    return _CrescentBackdrop(
-      geometry: geometry,
-      track: track,
-      accent: accent,
-      stage: Align(
-        alignment: Alignment.topLeft,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Opacity(opacity: 0.25 + 0.75 * t, child: _blurred(6 * (1 - t), _BigTitle(track: track))),
-        ),
       ),
     );
   }
@@ -749,18 +768,28 @@ class _DiagonalArcClipper extends CustomClipper<Path> {
       old.startY != startY || old.ctrlX != ctrlX || old.ctrlY != ctrlY || old.endY != endY;
 }
 
+/// The colour of the shadow under Crescent's cover: a deep shade of the page's own [accent], so it darkens the page
+/// without turning it grey (black over the navy page read as a separate, duller band under the cover).
+@visibleForTesting
+Color crescentShade(Color accent) {
+  final hsl = HSLColor.fromColor(accent);
+  return hsl.withLightness(math.min(hsl.lightness * 0.3, 0.1)).toColor();
+}
+
 class _DiagonalArcShadowPainter extends CustomPainter {
   const _DiagonalArcShadowPainter({
     required this.startY,
     required this.ctrlX,
     required this.ctrlY,
     required this.endY,
+    required this.shade,
   });
 
   final double startY;
   final double ctrlX;
   final double ctrlY;
   final double endY;
+  final Color shade;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -772,7 +801,7 @@ class _DiagonalArcShadowPainter extends CustomPainter {
     canvas.drawPath(
       curve,
       Paint()
-        ..color = Colors.black.withValues(alpha: 0.34)
+        ..color = shade.withValues(alpha: 0.42)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 22
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
@@ -781,7 +810,7 @@ class _DiagonalArcShadowPainter extends CustomPainter {
     canvas.drawPath(
       curve,
       Paint()
-        ..color = Colors.black.withValues(alpha: 0.28)
+        ..color = shade.withValues(alpha: 0.32)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 8
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
@@ -790,12 +819,16 @@ class _DiagonalArcShadowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DiagonalArcShadowPainter old) =>
-      old.startY != startY || old.ctrlX != ctrlX || old.ctrlY != ctrlY || old.endY != endY;
+      old.startY != startY || old.ctrlX != ctrlX || old.ctrlY != ctrlY || old.endY != endY || old.shade != shade;
 }
 
 /// How much of the seek arc and the top handle stays when they are tucked away: a faint ghost, never gone.
 @visibleForTesting
 const arcGhost = 0.2;
+
+/// How far up the hidden seek arc slides, past the cover's curved edge (it lies 22 px below it) and in under it.
+@visibleForTesting
+const arcTuck = 34.0;
 
 class _CurvedArcSeekBar extends StatefulWidget {
   const _CurvedArcSeekBar({
@@ -888,14 +921,17 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
         return PlayerSelect<bool>(
           select: (p) => p.isPlaying,
           builder: (context, playing, _) {
-            // Idle while playing it fades to a thin ghost of itself, never gone; revealed, scrubbing or paused it
-            // is the full bar with its two times.
+            // Idle while playing it slides up into the cover (it lies under it) as a thin faint ghost; revealed,
+            // scrubbing or paused it comes back out as the full bar with its two times.
             final visible = widget.revealed || _scrub != null || !playing;
             return TweenAnimationBuilder<double>(
               tween: Tween<double>(end: visible ? 1.0 : 0.0),
               duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
               curve: Curves.easeInOutCubicEmphasized,
-              builder: (context, t, _) => Opacity(
+              builder: (context, t, _) => Transform.translate(
+                key: const ValueKey('crescent-arc-tuck'),
+                offset: Offset(0, -arcTuck * (1 - t)),
+                child: Opacity(
                 key: const ValueKey('crescent-arc'),
                 opacity: arcGhost + (1 - arcGhost) * t.clamp(0.0, 1.0),
                 child: RepaintBoundary(
@@ -1017,6 +1053,7 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                     );
                   },
                 ),
+              ),
               ),
               ),
             );

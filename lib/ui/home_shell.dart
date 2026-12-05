@@ -1166,6 +1166,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     // changed when shown.
     Widget tabs() => SlideTabs(
       index: _tab.index,
+      order: [for (final t in PhoneTab.values) shownPhoneTabs.indexOf(t)],
       children: [
         for (final t in PhoneTab.values)
           TickerMode(
@@ -1549,12 +1550,16 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 }
 
 /// Shows one of [children] (each keeps its state, like an [IndexedStack]); on a switch the old page slides out
-/// and the new one in from the side of its tab, as phone apps do.
+/// and the new one in from the side of its tab, as phone apps do: a tab further right in the bar comes in from
+/// the right, whatever lies between.
 class SlideTabs extends StatefulWidget {
-  const SlideTabs({super.key, required this.index, required this.children});
+  const SlideTabs({super.key, required this.index, required this.children, this.order});
 
   final int index;
   final List<Widget> children;
+
+  /// Each child's place in the bar, left to right; the children's own order when null.
+  final List<int>? order;
 
   @override
   State<SlideTabs> createState() => SlideTabsState();
@@ -1586,7 +1591,8 @@ class SlideTabsState extends State<SlideTabs> with SingleTickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final side = (widget.index > _from) != rtl ? 1.0 : -1.0;
+    int place(int i) => widget.order?[i] ?? i;
+    final side = (place(widget.index) > place(_from)) != rtl ? 1.0 : -1.0;
     return AnimatedBuilder(
       animation: _move,
       builder: (context, _) {

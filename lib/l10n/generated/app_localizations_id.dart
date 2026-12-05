@@ -3313,6 +3313,33 @@ class AppLocalizationsId extends AppLocalizations {
   String get discordRichPresenceSubtitle => 'Tampilkan lagu yang kamu dengarkan di profil Discord';
 
   @override
+  String get discordAccount => 'Akun Discord';
+
+  @override
+  String get discordConnect => 'Hubungkan Discord';
+
+  @override
+  String get discordDisconnect => 'Putuskan';
+
+  @override
+  String get discordLinkConnected => 'Terhubung. Lagu yang kamu putar tampil di profil Discord-mu.';
+
+  @override
+  String get discordLinkDisconnected => 'Hubungkan akun Discord sekali, lalu status kamu jalan seperti di komputer.';
+
+  @override
+  String get discordLinkConnecting => 'Menunggu Discord…';
+
+  @override
+  String get discordLinkOffline => 'Discord belum bisa dihubungi. Mencoba lagi.';
+
+  @override
+  String get discordLinkRevoked => 'Akses Discord dicabut. Hubungkan lagi untuk memunculkan status kamu.';
+
+  @override
+  String get discordLinkUnavailable => 'Build ini tidak menyertakan SDK Discord.';
+
+  @override
   String get betterLyricsKey => 'Kunci API Better Lyrics';
 
   @override

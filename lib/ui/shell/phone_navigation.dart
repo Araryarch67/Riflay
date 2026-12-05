@@ -616,6 +616,9 @@ _TabInfo _info(PhoneTab t) => _tabItems.firstWhere((i) => i.tab == t);
 /// Every tab this build shows, in order.
 Iterable<_TabInfo> get _shownTabs => _tabItems.where((i) => i.tab.available);
 
+/// The tabs in the order the bars show them, left to right.
+List<PhoneTab> get shownPhoneTabs => [for (final i in _shownTabs) i.tab];
+
 /// One row of tabs with smooth horizontal drag-scrubbing and a sliding indicator matched to [style].
 Widget _tabRow(
   TabBarStyle style,

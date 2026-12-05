@@ -43,6 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+# Discord Social SDK: from the Developer Portal, not redistributable (DiscordSdk.kt).
+/android/app/libs/discord_partner_sdk.aar
 
 # Widget Preview related
 .widget_preview/

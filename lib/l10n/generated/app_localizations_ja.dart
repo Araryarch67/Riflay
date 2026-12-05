@@ -3246,6 +3246,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get discordRichPresenceSubtitle => '聴いてる曲を Discord のプロフィールに表示';
 
   @override
+  String get discordAccount => 'Discord アカウント';
+
+  @override
+  String get discordConnect => 'Discord と連携';
+
+  @override
+  String get discordDisconnect => '連携を解除';
+
+  @override
+  String get discordLinkConnected => '連携済み。再生中の曲が Discord のプロフィールに表示されます。';
+
+  @override
+  String get discordLinkDisconnected => 'Discord アカウントを一度連携すれば、パソコンと同じようにステータスが表示されます。';
+
+  @override
+  String get discordLinkConnecting => 'Discord を待っています…';
+
+  @override
+  String get discordLinkOffline => 'Discord に接続できません。再試行しています。';
+
+  @override
+  String get discordLinkRevoked => 'Discord のアクセスが取り消されました。もう一度連携してください。';
+
+  @override
+  String get discordLinkUnavailable => 'このビルドには Discord の SDK が含まれていません。';
+
+  @override
   String get betterLyricsKey => 'Better Lyrics の API キー';
 
   @override

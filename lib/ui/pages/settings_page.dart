@@ -8,6 +8,7 @@ import '../widgets/discord_preview.dart';
 import '../widgets/power_settings.dart';
 import '../../services/beta_features.dart';
 import '../../services/language.dart';
+import '../../services/discord_mobile.dart';
 import '../../services/discord_presence.dart';
 import '../../services/lyrics.dart';
 import '../../services/player_controller.dart';
@@ -1350,10 +1351,45 @@ class _IntegrationsSettings extends StatelessWidget {
           value: c.discordEnabled,
           onChanged: c.setDiscordEnabled,
         ),
+        if (c.discordEnabled && c.discord.mobile != null) _DiscordLink(c.discord.mobile!),
         if (c.discordEnabled) const DiscordPresenceSettings(),
       ],
     );
   }
+}
+
+/// Phones: the one-time Discord account link (Social SDK) that the presence needs there.
+class _DiscordLink extends StatelessWidget {
+  const _DiscordLink(this.link);
+
+  final DiscordMobile link;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: link,
+    builder: (context, _) {
+      final state = link.state;
+      final linked = state == DiscordLinkState.connected || state == DiscordLinkState.offline;
+      return ListTile(
+        leading: const AppIcon(Icons.link_rounded),
+        title: Text(tr.discordAccount),
+        subtitle: Text(switch (state) {
+          DiscordLinkState.unavailable => tr.discordLinkUnavailable,
+          DiscordLinkState.disconnected => tr.discordLinkDisconnected,
+          DiscordLinkState.connecting => tr.discordLinkConnecting,
+          DiscordLinkState.connected => tr.discordLinkConnected,
+          DiscordLinkState.offline => tr.discordLinkOffline,
+          DiscordLinkState.revoked => tr.discordLinkRevoked,
+        }, style: settingsMuted(context)),
+        trailing: switch (state) {
+          DiscordLinkState.unavailable => null,
+          DiscordLinkState.connecting => const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+          _ when linked => OutlinedButton(onPressed: link.disconnect, child: Text(tr.discordDisconnect)),
+          _ => FilledButton(onPressed: link.connect, child: Text(tr.discordConnect)),
+        },
+      );
+    },
+  );
 }
 
 /// Where lyrics come from: Musixmatch, and a Better Lyrics key for word-by-word lyrics.

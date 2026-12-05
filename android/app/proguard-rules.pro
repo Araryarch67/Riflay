@@ -15,3 +15,9 @@
 # Direct USB (DirectUsb.kt): libusbdac ships no keep rules. Its native layer is found through JNI by class and
 # method name, and its Room database by generated class name, so neither may be renamed.
 -keep class org.ostrichbat2k.usbdac.** { *; }
+
+# Discord Rich Presence (DiscordSdk.kt): discord_bridge.cpp calls onStatus / onTokens by name, and the Social SDK's
+# own classes are found by name (DiscordSocialSdkInit through reflection, AuthenticationActivity from the manifest).
+-keep class dev.riflay.riflay.DiscordSdk { *; }
+-keep class com.discord.socialsdk.** { *; }
+-dontwarn com.discord.socialsdk.**
