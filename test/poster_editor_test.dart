@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/layout_prefs.dart';
 import 'package:riflay/services/player_controller.dart';
+import 'package:riflay/ui/poster/clip_picker.dart';
 import 'package:riflay/ui/poster/poster_card.dart';
 import 'package:riflay/ui/poster/poster_decoration.dart';
 import 'package:riflay/ui/poster/poster_draft.dart';
@@ -1011,7 +1012,9 @@ void _posterClipAndGrainTests() {
     await tester.pump();
   }
 
-  testWidgets('the audio clip is picked by both ends, 3 to 30 seconds long, with a Preview', (tester) async {
+  testWidgets('the audio clip: the waveform dragged under the window picks the start, the pill its length', (
+    tester,
+  ) async {
     final song = Track(
       id: 'a',
       uri: Uri.file('/music/a.flac'),
@@ -1022,25 +1025,24 @@ void _posterClipAndGrainTests() {
     await open(tester, song);
     await _step(tester, 'Audio');
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const ValueKey('posterClipPreview')),
-      80,
-      scrollable: find.ancestor(of: find.text('Durasi MP4'), matching: find.byType(Scrollable)).first,
-    );
-    expect(find.byKey(const ValueKey('posterClipPreview')), findsOneWidget);
-    RangeSlider range() => tester.widget<RangeSlider>(find.byType(RangeSlider));
+    final scroller = find.ancestor(of: find.byType(ClipPicker), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('posterClipPreview')), 80, scrollable: scroller);
+    expect(find.text('0:00 → 0:15'), findsOneWidget);
 
-    range().onChanged!(const RangeValues(10, 22));
-    await tester.pump();
-    expect(find.text('0:10 → 0:22'), findsOneWidget);
+    // Dragging the waveform left brings later music under the window.
+    await tester.drag(find.byKey(const ValueKey('posterClipWave')), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    final picker = tester.widget<ClipPicker>(find.byType(ClipPicker));
+    expect(picker.start, greaterThan(Duration.zero));
+    final from = picker.start.inSeconds;
+    expect(find.text('0:${from.toString().padLeft(2, '0')} → 0:${from + 15}'), findsOneWidget);
 
-    range().onChanged!(const RangeValues(10, 90));
-    await tester.pump();
-    expect(find.text('0:10 → 0:40'), findsOneWidget, reason: 'held to 30 seconds');
-
-    range().onChanged!(const RangeValues(39, 40));
-    await tester.pump();
-    expect(find.text('0:37 → 0:40'), findsOneWidget, reason: 'the start held back to keep 3 seconds');
+    await tester.tap(find.byKey(const ValueKey('posterClipLength')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('posterClipLength5')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ClipPicker>(find.byType(ClipPicker)).lengthSec, 5);
+    expect(find.text('0:${from.toString().padLeft(2, '0')} → 0:${(from + 5).toString().padLeft(2, '0')}'), findsOneWidget);
   });
 
   testWidgets('the poster can have its own film grain, off at first', (tester) async {

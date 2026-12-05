@@ -29,6 +29,8 @@ import '../widgets/controls.dart' show Artwork;
 import '../widgets/faded_cover.dart';
 import '../pages/wrap/wrap_look.dart' show WrapBackdrop;
 import '../widgets/grain_overlay.dart';
+import '../../services/audio_analysis.dart';
+import 'clip_picker.dart';
 import 'photo_grade.dart';
 import 'poster_draft.dart';
 import 'poster_card.dart';
@@ -1041,7 +1043,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       final t = _backsoundTrack;
       String? audioPath;
       YoutubeAudioSource? audioSource;
-      var audioStart = _backsoundStart;
+      var audioStart = t?.duration == null ? _backsoundStart : clipStartIn(_backsoundStart, _videoDurationSec, t!.duration!);
       if (t != null) {
         final local = t.path != null && t.extensionId == null ? t : c.downloadedCopy(t);
         audioPath = local?.path;
@@ -2491,9 +2493,6 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     return '$m:${rem.toString().padLeft(2, '0')}';
   }
 
-  /// The shortest and longest clip (and so MP4) the range can make; the longest is the longest length chip.
-  static const _minClipSec = 3, _maxClipSec = 30;
-
   /// Plays the picked part of the backsound, apart from the app's own player.
   AudioPlayer? _clipPlayer;
   bool _clipPlaying = false;
@@ -2501,18 +2500,21 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   /// Where in the file the clip being previewed starts.
   Duration _clipFrom = Duration.zero;
 
-  /// Moves the clip's ends to [start] and [end] seconds, keeping it [_minClipSec]–[_maxClipSec] long inside a
-  /// [total]-second song: the end that went too far is the one held back.
-  void _setClip(int start, int end, int total) {
-    final oldStart = _backsoundStart.inSeconds;
-    var length = (end - start).clamp(_minClipSec, _maxClipSec);
-    if (start != oldStart) {
-      // The start handle moved: the end stays put unless the clip would get too short or too long.
-      start = (end - length).clamp(0, math.max(0, total - _minClipSec));
-    }
-    length = math.min(length, total - start);
-    _backsoundStart = Duration(seconds: start);
-    _videoDurationSec = length;
+  /// The backsound's waveform for the clip picker; null for a stream, or until it is measured.
+  Uint8List? _clipBars;
+  String? _clipBarsFor;
+
+  void _wantClipBars(Track? t) {
+    if (t?.id == _clipBarsFor) return;
+    _clipBarsFor = t?.id;
+    _clipBars = null;
+    if (t == null || LayoutPrefs.lightweight) return;
+    final local = t.path != null && t.extensionId == null ? t : PlayerScope.read(context).downloadedCopy(t);
+    // A part of a bigger file (a cue sheet) would need the file's own length to slice its waveform.
+    if (local == null || local.start != null) return;
+    AudioAnalysis.of(local, waveform: true).then((r) {
+      if (mounted && _clipBarsFor == t.id && r?.waveform != null) setState(() => _clipBars = r!.waveform);
+    }, onError: (Object e) => debugPrint('Clip waveform of ${t.title}: $e'));
   }
 
   /// Plays the clip once from its start, restarting it if it was playing.
@@ -2561,11 +2563,8 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     final text = Theme.of(context).textTheme;
     final track = _backsoundTrack;
     final trackDur = track?.duration ?? const Duration(minutes: 3);
-    final maxStartSec = math.max(0, trackDur.inSeconds - _videoDurationSec);
-    final clampedStartSec = _backsoundStart.inSeconds.clamp(0, maxStartSec);
-    if (clampedStartSec != _backsoundStart.inSeconds) {
-      _backsoundStart = Duration(seconds: clampedStartSec);
-    }
+    _backsoundStart = clipStartIn(_backsoundStart, _videoDurationSec, trackDur);
+    _wantClipBars(track);
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 12),
@@ -2672,28 +2671,7 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
           ),
         ],
         const SizedBox(height: 12),
-        // Wraps: on a phone the title and four chips didn't fit on one line.
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: Text('Durasi MP4', style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-            ),
-            for (final sec in const [5, 10, 15, 30])
-              ChoiceChip(
-                selected: _videoDurationSec == sec,
-                showCheckmark: false,
-                visualDensity: VisualDensity.compact,
-                label: Text('${sec}d'),
-                onSelected: (_) => setState(() => _videoDurationSec = sec),
-              ),
-          ],
-        ),
-        if (track != null && trackDur.inSeconds > _minClipSec) ...[
-          const SizedBox(height: 8),
+        if (track != null)
           Row(
             children: [
               Text(tr.posterAudioClip, style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
@@ -2704,61 +2682,39 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
               ),
             ],
           ),
-          // Both ends of the clip: the start, and the end that sets the video's length.
-          RangeSlider(
-            values: RangeValues(
-              clampedStartSec.toDouble(),
-              math.min(trackDur.inSeconds, clampedStartSec + _videoDurationSec).toDouble(),
+        const SizedBox(height: 10),
+        StreamBuilder<Duration>(
+          stream: _clipPlayer?.positionStream,
+          builder: (context, snap) {
+            final played = (snap.data ?? Duration.zero) - _clipFrom;
+            return ClipPicker(
+              lengthSec: _videoDurationSec,
+              onLength: (sec) {
+                setState(() => _videoDurationSec = sec);
+                if (_clipPlaying) unawaited(_playClip());
+              },
+              total: track == null ? null : trackDur,
+              start: _backsoundStart,
+              bars: _clipBars,
+              onStart: (at) => setState(() => _backsoundStart = at),
+              onSettled: () {
+                if (_clipPlaying) unawaited(_playClip());
+              },
+              progress: _clipPlaying
+                  ? (played.inMilliseconds / (_videoDurationSec * 1000)).clamp(0.0, 1.0)
+                  : null,
+            );
+          },
+        ),
+        if (track != null) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: FilledButton.tonalIcon(
+              key: const ValueKey('posterClipPreview'),
+              onPressed: _clipPlaying ? _stopClip : _playClip,
+              icon: AppIcon(_clipPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded),
+              label: Text(_clipPlaying ? tr.stop : tr.settingsPreview),
             ),
-            max: trackDur.inSeconds.toDouble(),
-            divisions: trackDur.inSeconds,
-            labels: RangeLabels(
-              _mmss(_backsoundStart),
-              _mmss(_backsoundStart + Duration(seconds: _videoDurationSec)),
-            ),
-            onChanged: (v) => setState(() => _setClip(v.start.round(), v.end.round(), trackDur.inSeconds)),
-            onChangeEnd: (_) {
-              if (_clipPlaying) unawaited(_playClip());
-            },
-          ),
-          Row(
-            children: [
-              FilledButton.tonalIcon(
-                key: const ValueKey('posterClipPreview'),
-                onPressed: _clipPlaying ? _stopClip : _playClip,
-                icon: AppIcon(_clipPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded),
-                label: Text(_clipPlaying ? tr.stop : tr.settingsPreview),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: StreamBuilder<Duration>(
-                  stream: _clipPlayer?.positionStream,
-                  builder: (context, snap) {
-                    final played = (snap.data ?? Duration.zero) - _clipFrom;
-                    final at = _clipPlaying && played > Duration.zero ? played : Duration.zero;
-                    final length = Duration(seconds: _videoDurationSec);
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: LinearProgressIndicator(
-                            value: (at.inMilliseconds / length.inMilliseconds).clamp(0.0, 1.0),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${_mmss(_backsoundStart + at)} / ${_mmss(_backsoundStart + length)}',
-                          style: text.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
           ),
         ],
       ],
