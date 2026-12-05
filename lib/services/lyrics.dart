@@ -491,6 +491,13 @@ abstract final class LyricsService {
   /// [track]'s lyrics when a look for them has already finished, null while one runs or none has: opening the
   /// lyrics page again shows them in its first frame, without the loading bars and their fade (each frame of a page
   /// opening costs the main thread ~10 ms on Linux).
+  /// Makes [lyrics] the ones found for [track], as if a source had answered.
+  @visibleForTesting
+  static void remember(Track track, Lyrics lyrics) {
+    _cache[track.id] = Future.value(lyrics);
+    _found[track.id] = lyrics;
+  }
+
   static Lyrics? loaded(Track track) => _cache.containsKey(track.id) ? _found[track.id] : null;
 
   /// Prefer the selected file's timed lyrics while retaining the queue song's

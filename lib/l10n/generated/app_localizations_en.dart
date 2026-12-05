@@ -8706,6 +8706,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chordsAutoWarning => 'These chords were generated automatically and can be wrong';
 
   @override
+  String get chordsChange => 'Change chord';
+
+  @override
+  String get chordsChanged => 'Chord changed';
+
+  @override
+  String get chordsRoot => 'Root';
+
+  @override
+  String get chordsQuality => 'Type';
+
+  @override
+  String get chordsBass => 'Bass note';
+
+  @override
+  String get chordsBassNone => 'None';
+
+  @override
+  String get chordsInvalid => 'Type a chord like Am7 or G/B';
+
+  @override
+  String chordsBackToOriginal(String chord) {
+    return 'Back to $chord';
+  }
+
+  @override
+  String get chordsEditModeOn => 'Fix chords';
+
+  @override
+  String get chordsEditModeOff => 'Done fixing chords';
+
+  @override
+  String get chordsEditModeHint => 'Edit mode: tap a chord to change it';
+
+  @override
   String get appIcon => 'App icon';
 
   @override
@@ -9663,6 +9698,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posterAudioClip => 'Audio clip';
 
   @override
+  String posterClipSeconds(int n) {
+    return '$n sec';
+  }
+
+  @override
+  String get posterClipLength => 'Clip length';
+
+  @override
+  String get posterClipDrag => 'Drag the waveform to choose where the clip starts';
+
+  @override
   String couldNotPostComment(String error) {
     return 'Couldn\'t post the comment: $error';
   }
@@ -9790,6 +9836,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get estimateWordSyncSubtitle =>
       'Estimates word timing on line-synced LRC so lines glide smoothly into the next.';
+
+  @override
+  String get kineticLyrics => 'Kinetic motion';
+
+  @override
+  String get kineticLyricsSubtitle =>
+      'Word-timed lyrics light up word by word; lines blur out upward as the next one rises in. Untimed lyrics stay still.';
+
+  @override
+  String get kineticLyricsNeedsTiming => 'Needs timed lyrics';
 
   @override
   String get onboardingGuide => 'Guide & first setup';

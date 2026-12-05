@@ -37,9 +37,13 @@ class KaraokeLine extends StatefulWidget {
     required this.trusted,
     this.playing,
     this.textAlign,
+    this.kinetic = false,
   });
 
   final List<LyricWord> words;
+
+  /// Kinetic motion: each word lights up as it is sung, and the word being sung grows a little and glows.
+  final bool kinetic;
   final TextAlign? textAlign;
   final Color sungColor;
   final Duration Function() position;
@@ -202,6 +206,7 @@ class KaraokeLineState extends State<KaraokeLine> with WidgetsBindingObserver {
     }
     final text = flatWords.map((w) => w.text).join();
     final align = widget.textAlign ?? _textAlign;
+    if (widget.kinetic) return _kineticWords(flatWords, align);
     final style = DefaultTextStyle.of(context).style;
     final next = _KaraokePainter(
       words: flatWords,
@@ -226,6 +231,75 @@ class KaraokeLineState extends State<KaraokeLine> with WidgetsBindingObserver {
       child: CustomPaint(
         foregroundPainter: painter,
         child: RepaintBoundary(child: Text(text, textAlign: align)),
+      ),
+    );
+  }
+}
+
+extension on KaraokeLineState {
+  /// Where the glide is, in the song's milliseconds: the smoothed fill mapped back onto the word it is in.
+  int _msAt(({int sung, double fill}) p) {
+    final words = widget.words;
+    if (p.sung >= words.length) return words.last.end.inMilliseconds;
+    final w = words[p.sung];
+    return w.start.inMilliseconds + ((w.end - w.start).inMilliseconds * p.fill).round();
+  }
+
+  /// The line as words in a [Wrap] (a group per word, its syllables lit one by one; a row per `\n`), each lighting
+  /// from the dim colour to [KaraokeLine.sungColor] as it starts, the one being sung a little bigger and glowing.
+  /// Only these words rebuild on each glide frame. Reduced motion lights them without the growth and glow.
+  Widget _kineticWords(List<LyricWord> words, TextAlign align) {
+    final rows = <List<List<int>>>[[]];
+    var group = <int>[];
+    for (var i = 0; i < words.length; i++) {
+      group.add(i);
+      final t = words[i].text;
+      if (RegExp(r'\s$').hasMatch(t) || i == words.length - 1) {
+        rows.last.add(group);
+        group = [];
+        if (t.endsWith('\n') && i < words.length - 1) rows.add([]);
+      }
+    }
+    final dim = DefaultTextStyle.of(context).style.color ?? widget.sungColor;
+    final moving = LayoutPrefs.moves;
+    final (wrap, cross) = switch (align) {
+      TextAlign.center => (WrapAlignment.center, CrossAxisAlignment.center),
+      TextAlign.end || TextAlign.right => (WrapAlignment.end, CrossAxisAlignment.end),
+      _ => (WrapAlignment.start, CrossAxisAlignment.start),
+    };
+    Widget word(LyricWord w) => ValueListenableBuilder(
+      valueListenable: _progress,
+      builder: (context, p, _) {
+        final e = kineticWordEnvelope(_msAt(p), w.start.inMilliseconds, w.end.inMilliseconds);
+        final glow = moving ? e.active : 0.0;
+        final out = Text(
+          w.text.replaceAll('\n', ''),
+          style: TextStyle(
+            color: Color.lerp(dim, widget.sungColor, Curves.easeOutQuart.transform(e.enter)),
+            shadows: glow > 0.05 ? [Shadow(color: widget.sungColor.withValues(alpha: 0.5 * glow), blurRadius: 16)] : const [],
+          ),
+        );
+        return glow > 0 ? Transform.scale(scale: 1 + 0.06 * glow, child: out) : out;
+      },
+    );
+    return RepaintBoundary(
+      child: Column(
+        key: const ValueKey('kinetic-words'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: cross,
+        children: [
+          for (final row in rows)
+            Wrap(
+              alignment: wrap,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: [
+                for (final g in row)
+                  g.length == 1
+                      ? word(words[g.single])
+                      : Row(mainAxisSize: MainAxisSize.min, children: [for (final i in g) word(words[i])]),
+              ],
+            ),
+        ],
       ),
     );
   }

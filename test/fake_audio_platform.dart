@@ -7,6 +7,7 @@ class FakePlayer extends AudioPlayerPlatform {
   FakePlayer(super.id);
 
   static final loads = <LoadRequest>[];
+  static final seeks = <SeekRequest>[];
   final _events = StreamController<PlaybackEventMessage>.broadcast();
 
   @override
@@ -38,7 +39,10 @@ class FakePlayer extends AudioPlayerPlatform {
   @override
   Future<PauseResponse> pause(PauseRequest request) async => PauseResponse();
   @override
-  Future<SeekResponse> seek(SeekRequest request) async => SeekResponse();
+  Future<SeekResponse> seek(SeekRequest request) async {
+    seeks.add(request);
+    return SeekResponse();
+  }
   @override
   Future<SetVolumeResponse> setVolume(SetVolumeRequest request) async => SetVolumeResponse();
   @override

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ImageFilter, lerpDouble;
 import 'dart:ui' as ui show Image, PictureRecorder;
 
 import 'package:flutter/foundation.dart';
@@ -28,6 +28,7 @@ import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/faded_cover.dart';
+import '../widgets/kinetic_motion.dart';
 import '../widgets/live_preview.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/playing_motion.dart';

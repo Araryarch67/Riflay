@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/gestures.dart' show VelocityTracker, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -28,8 +30,11 @@ import '../widgets/app_icon.dart';
 /// the left, and a vertical stack of translucent pill transport buttons on the right.
 ///
 /// Gestures:
-/// - Top artwork: swipe left/right for next/previous track, double-tap for full-screen MV or play/pause.
-/// - Bottom stage: swipe up or swipe left for Queue, swipe right or tap lyrics for Lyrics, tap title/artist for More sheet.
+/// - Anywhere: the songs are pages side by side. Drag left and the next song's page comes in from the right, drag
+///   right and the previous one's from the left; let go far or fast enough and it plays, otherwise it springs back.
+///   The transport pills stay put.
+/// - Top artwork: double-tap for full-screen MV or play/pause.
+/// - Bottom stage: flick up for Queue, tap lyrics for Lyrics, tap title/artist for More sheet.
 class ArcWavePlayer extends StatefulWidget {
   const ArcWavePlayer({super.key, required this.track, required this.accent});
 
@@ -40,7 +45,22 @@ class ArcWavePlayer extends StatefulWidget {
   State<ArcWavePlayer> createState() => _ArcWavePlayerState();
 }
 
-class _ArcWavePlayerState extends State<ArcWavePlayer> {
+class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateMixin {
+  /// How far the page is dragged sideways, in pixels: the neighbouring song's page shows beside it.
+  late final AnimationController _swipe = AnimationController.unbounded(vsync: this);
+
+  /// A new song arriving: its title shows big where the lyrics go, then shrinks down into the label at the bottom
+  /// as the lyrics fade in. 0 to [_settled] brings the big title in, [_flyFrom] to [_flyTo] moves it down.
+  late final AnimationController _arrival = AnimationController(vsync: this, duration: _arrivalLength);
+  static const _arrivalLength = Duration(milliseconds: 2200);
+  static const _settled = 0.2, _flyFrom = 0.6, _flyTo = 0.88;
+
+  Offset? _swipeDown;
+  bool _swiping = false;
+  VelocityTracker? _swipeVelocity;
+
+  /// Set while the page waits, scrolled all the way over, for the player to switch to the song shown beside it.
+  Timer? _landing;
   Offset? _bottomDownPos;
   DateTime? _bottomDownTime;
   bool _arcRevealed = true;
@@ -51,13 +71,125 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
   void initState() {
     super.initState();
     _scheduleArcHide();
+    _arrive();
+  }
+
+  @override
+  void didUpdateWidget(ArcWavePlayer old) {
+    super.didUpdateWidget(old);
+    if (old.track?.id == widget.track?.id) return;
+    // A swipe that scrolled the neighbour fully in lands without a jump: that page is this one now.
+    final swiped = _landing != null;
+    _landing?.cancel();
+    _landing = null;
+    _swipe.stop();
+    _swipe.value = 0;
+    _arrive(swiped: swiped);
+    _revealArc();
   }
 
   @override
   void dispose() {
     _arcHideTimer?.cancel();
+    _landing?.cancel();
+    _swipe.dispose();
+    _arrival.dispose();
     super.dispose();
   }
+
+  void _arrive({bool swiped = false}) {
+    if (widget.track == null || LayoutPrefs.effectiveMotion == Motion.off) {
+      _arrival.value = 1;
+      return;
+    }
+    // Full length under reduced motion too: there it is only fades, and the title still needs time to be read.
+    // Swiped in, the big title already came in with the page.
+    _arrival.forward(from: swiped ? _settled : 0);
+  }
+
+  /// The songs before and after this one in the queue, for the pages beside it.
+  (Track?, Track?) _neighbours(PlayerController c) {
+    final id = widget.track?.id;
+    final q = c.queue;
+    final i = id == null ? -1 : q.indexWhere((t) => t.id == id);
+    if (i < 0) return (null, null);
+    return (i > 0 ? q[i - 1] : null, i + 1 < q.length ? q[i + 1] : null);
+  }
+
+  // A raw Listener rather than a drag recognizer: the seek arc's own drag (which claims first, near the curve) and
+  // the page's vertical close drag keep their gestures; a sideways move that is neither scrolls the pages.
+  void _onSwipeDown(PointerDownEvent e) {
+    if (_landing != null) return;
+    _swipeDown = e.position;
+    _swiping = false;
+    _swipeVelocity = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.position);
+  }
+
+  void _onSwipeMove(PointerMoveEvent e) {
+    final down = _swipeDown;
+    if (down == null) return;
+    _swipeVelocity?.addPosition(e.timeStamp, e.position);
+    if (_scrubbing) return _cancelSwipe();
+    final d = e.position - down;
+    if (!_swiping) {
+      if (d.distance < kTouchSlop) return;
+      if (d.dx.abs() < d.dy.abs() * 1.2) {
+        _swipeDown = null; // vertical: the page's close drag or the queue flick
+        return;
+      }
+      _swiping = true;
+      _swipe.stop();
+    }
+    final (prev, next) = _neighbours(PlayerScope.read(context));
+    // Dragging left pulls the next song in from the right; dragging right, the previous one from the left.
+    final there = d.dx < 0 ? next : prev;
+    // With nothing there it only gives a little, like a list at its edge.
+    _swipe.value = there != null ? d.dx : d.dx * 0.3;
+  }
+
+  void _onSwipeUp(PointerUpEvent e) {
+    if (!_swiping) {
+      _swipeDown = null;
+      return;
+    }
+    final vx = _swipeVelocity?.getVelocity().pixelsPerSecond.dx ?? 0;
+    _swipeDown = null;
+    _swiping = false;
+    final dx = _swipe.value;
+    final w = context.size?.width ?? 400;
+    final c = PlayerScope.read(context);
+    final (prev, next) = _neighbours(c);
+    final toNext = dx < 0;
+    final far = dx.abs() > w * 0.25 || (vx.abs() > 650 && vx.sign == dx.sign);
+    if ((toNext ? next : prev) == null || !far) return _springBack();
+    HapticFeedback.lightImpact();
+    _landing = Timer(const Duration(seconds: 3), () {
+      // The player never switched (the song failed to open): back to this one.
+      _landing = null;
+      if (mounted) _springBack();
+    });
+    final left = (w - dx.abs()) / w;
+    _swipe
+        .animateTo(
+          dx.sign * w,
+          duration: LayoutPrefs.dur(Duration(milliseconds: (140 + 260 * left).round())),
+          curve: Curves.easeOutCubic,
+        )
+        .whenComplete(() {
+          if (!mounted || _landing == null) return;
+          toNext ? c.next() : c.previousTrack();
+        });
+  }
+
+  void _cancelSwipe() {
+    final was = _swiping;
+    _swipeDown = null;
+    _swiping = false;
+    if (was) _springBack();
+  }
+
+  void _springBack() =>
+      _swipe.animateTo(0, duration: LayoutPrefs.dur(const Duration(milliseconds: 420)), curve: Curves.easeOutBack);
 
   void _scheduleArcHide() {
     _arcHideTimer?.cancel();
@@ -84,19 +216,6 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
     }
   }
 
-  void _onArtworkHorizontalEnd(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0;
-    if (v.abs() < 260) return;
-    final c = PlayerScope.read(context);
-    if (v < 0 && c.hasNext) {
-      HapticFeedback.lightImpact();
-      c.next();
-    } else if (v > 0 && c.queue.isNotEmpty) {
-      HapticFeedback.lightImpact();
-      c.previous();
-    }
-  }
-
   void _onArtworkDoubleTap() {
     final track = widget.track;
     if (track == null) return;
@@ -105,18 +224,6 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
       openVideoFullView(context);
     } else {
       PlayerScope.read(context).togglePlay();
-    }
-  }
-
-  void _onBottomHorizontalEnd(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0;
-    if (v.abs() < 260) return;
-    final shell = ShellScope.of(context);
-    HapticFeedback.selectionClick();
-    if (v < 0) {
-      shell.openQueue();
-    } else {
-      shell.openLyrics();
     }
   }
 
@@ -141,209 +248,72 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
     }
   }
 
+  /// How far the big title has moved down into the label, 0 to 1.
+  double get _fly => Curves.easeInOutCubic.transform(((_arrival.value - _flyFrom) / (_flyTo - _flyFrom)).clamp(0.0, 1.0));
+
   @override
   Widget build(BuildContext context) {
     final track = widget.track;
-    final accent = widget.accent;
-    final top = Color.lerp(accent, const Color(0xFF181116), 0.34)!;
-    final mid = Color.lerp(accent, const Color(0xFF120C10), 0.48)!;
-    final bot = Color.lerp(accent, const Color(0xFF0A0709), 0.62)!;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
         final h = constraints.maxHeight;
         final pad = MediaQuery.paddingOf(context);
-        // Curve geometry shared between the artwork clip and the interactive arc seek bar.
-        final startY = h * 0.525;
-        final ctrlX = w * 0.58;
-        final ctrlY = h * 0.545;
-        final endY = h * 0.345;
+        final geometry = _CrescentGeometry(w, h, pad);
+        final current = _page(context, geometry, track, widget.accent);
 
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [top, mid, bot],
-              stops: const [0.0, 0.55, 1.0],
-            ),
-          ),
+        return Listener(
+          onPointerDown: _onSwipeDown,
+          onPointerMove: _onSwipeMove,
+          onPointerUp: _onSwipeUp,
+          onPointerCancel: (_) => _cancelSwipe(),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // 1. Interactive curved arc seek bar placed UNDER the top artwork ClipPath so when idle
-              // during playback it smoothly tucks away behind the curved cover edge.
-              Positioned.fill(
-                child: _CurvedArcSeekBar(
-                  startY: startY + 22,
-                  ctrlX: ctrlX,
-                  ctrlY: ctrlY + 22,
-                  endY: endY + 22,
-                  revealed: _arcRevealed,
-                  onReveal: _revealArc,
-                  onScrubbingChanged: _onScrubbingChanged,
-                ),
-              ),
-
-              // 2. Soft curved drop shadow cast by the diagonal artwork onto the stage below.
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: h * 0.64,
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _DiagonalArcShadowPainter(
-                      startY: startY,
-                      ctrlX: ctrlX,
-                      ctrlY: ctrlY,
-                      endY: endY,
-                    ),
-                  ),
-                ),
-              ),
-
-              // 3. Edge-to-edge top artwork (or music video) clipped by the sweeping diagonal arc.
-              // GestureDetector sits inside ClipPath so taps below the curve still reach the seek bar.
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: h * 0.58,
-                child: ClipPath(
-                  clipper: _DiagonalArcClipper(
-                    startY: startY,
-                    ctrlX: ctrlX,
-                    ctrlY: ctrlY,
-                    endY: endY,
-                  ),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _revealArc,
-                    onHorizontalDragEnd: _onArtworkHorizontalEnd,
-                    onDoubleTap: _onArtworkDoubleTap,
-                    child: Stack(
+              // The pages: this song's, and while dragged, the neighbour's beside it, each with its own colours.
+              ClipRect(
+                child: AnimatedBuilder(
+                  animation: _swipe,
+                  builder: (context, current) {
+                    final dx = _swipe.value;
+                    final (prev, next) = dx == 0 ? (null, null) : _neighbours(PlayerScope.read(context));
+                    final beside = dx < 0 ? next : prev;
+                    return Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (track != null)
-                          Artwork(track: track, size: math.max(w, h * 0.58), radius: 0)
-                        else
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [accent.withValues(alpha: 0.7), mid],
+                        Transform.translate(offset: Offset(dx, 0), child: current),
+                        if (beside != null)
+                          Transform.translate(
+                            offset: Offset(dx < 0 ? dx + w : dx - w, 0),
+                            child: IgnorePointer(
+                              child: AccentBuilder(
+                                track: beside,
+                                builder: (context, accent) => _NeighbourPage(
+                                  key: ValueKey('crescent-page-${beside.id}'),
+                                  geometry: geometry,
+                                  track: beside,
+                                  accent: accent,
+                                  // Comes in faint and blurred, sharp once it fills the screen.
+                                  shown: (dx.abs() / w).clamp(0.0, 1.0),
+                                ),
                               ),
                             ),
                           ),
-                        if (track != null && !LayoutPrefs.lightweight)
-                          ListenableBuilder(
-                            listenable: VideoMode.instance,
-                            builder: (context, _) => VideoMode.instance.videoOf(track) != null && VideoMode.instance.on
-                                ? VideoBackground(track: track)
-                                : const SizedBox.shrink(),
-                          ),
-                        // Soft top vignette so the status bar, handle pill & chevron stay legible.
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0x5A000000), Colors.transparent, Color(0x28000000)],
-                              stops: [0.0, 0.28, 1.0],
-                            ),
-                          ),
-                        ),
                       ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // 3. Bottom-left live synced lyrics + track title & artist.
-              // Gestures: tap lyrics -> Lyrics, swipe right -> Lyrics, swipe left / swipe up -> Queue, tap title -> More sheet.
-              Positioned(
-                left: 24,
-                right: 92,
-                top: startY + 46,
-                bottom: pad.bottom + 24,
-                child: Listener(
-                  behavior: HitTestBehavior.translucent,
-                  onPointerDown: _onBottomPointerDown,
-                  onPointerUp: _onBottomPointerUp,
-                  onPointerCancel: (_) {
-                    _bottomDownPos = null;
-                    _bottomDownTime = null;
+                    );
                   },
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onHorizontalDragEnd: _onBottomHorizontalEnd,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => ShellScope.of(context).openLyrics(),
-                            child: track != null
-                                ? KineticLyricsMode(
-                                    track: track,
-                                    accent: accent,
-                                    embedded: true,
-                                    compact: true,
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: track != null ? () => showPlayerMore(context, closePlayer: true) : null,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                track?.artist ?? '',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.white.withValues(alpha: 0.72),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              MarqueeText(
-                                track?.title ?? tr.nothingPlaying,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              // Under the title, its inset pulled back so the codec lines up with the words above.
-                              if (LayoutPrefs.instance.showQualityBadge)
-                                Transform.translate(offset: const Offset(-6, 0), child: const QualityBadge(onDark: true)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  child: current,
                 ),
               ),
 
-              // 4. Bottom-right vertical stack of translucent Material You transport pills.
+              // Bottom-right vertical stack of translucent Material You transport pills: they stay put.
               Positioned(
                 right: 18,
                 bottom: pad.bottom + 22,
                 child: _VerticalTransportPills(track: track),
               ),
 
-              // 5. Top drag handle: it bends into a down arrow as the player is pulled down, and a tap closes it.
+              // Top drag handle: it bends into a down arrow as the player is pulled down, and a tap closes it.
               Positioned(
                 left: 0,
                 right: 0,
@@ -357,12 +327,17 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
                       child: SizedBox(
                         width: 72,
                         height: 44,
-                        child: AnimatedBuilder(
-                          animation: ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation,
-                          builder: (context, _) => CustomPaint(
-                            painter: _HandlePainter(
-                              // Fully an arrow halfway to where letting go closes the player.
-                              ((1 - (ModalRoute.of(context)?.animation?.value ?? 1)) / 0.12).clamp(0.0, 1.0),
+                        child: AnimatedOpacity(
+                          key: const ValueKey('crescent-handle'),
+                          opacity: _arcRevealed ? 1 : arcGhost / 0.72,
+                          duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
+                          child: AnimatedBuilder(
+                            animation: ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation,
+                            builder: (context, _) => CustomPaint(
+                              painter: _HandlePainter(
+                                // Fully an arrow halfway to where letting go closes the player.
+                                ((1 - (ModalRoute.of(context)?.animation?.value ?? 1)) / 0.12).clamp(0.0, 1.0),
+                              ),
                             ),
                           ),
                         ),
@@ -377,6 +352,345 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> {
       },
     );
   }
+
+  /// This song's page: background, seek arc, cover, and the stage under it with the lyrics and the label.
+  Widget _page(BuildContext context, _CrescentGeometry g, Track? track, Color accent) {
+    final moving = LayoutPrefs.effectiveMotion == Motion.full;
+    return _CrescentBackdrop(
+      geometry: g,
+      track: track,
+      accent: accent,
+      // Interactive curved arc seek bar placed UNDER the top artwork ClipPath so when idle during playback it
+      // fades to a ghost behind the curved cover edge.
+      underCover: _CurvedArcSeekBar(
+        startY: g.startY + 22,
+        ctrlX: g.ctrlX,
+        ctrlY: g.ctrlY + 22,
+        endY: g.endY + 22,
+        revealed: _arcRevealed,
+        onReveal: _revealArc,
+        onScrubbingChanged: _onScrubbingChanged,
+      ),
+      onCoverTap: _revealArc,
+      onCoverDoubleTap: _onArtworkDoubleTap,
+      // Bottom-left live synced lyrics + track title & artist.
+      // Gestures: tap lyrics -> Lyrics, flick up -> Queue, tap title -> More sheet.
+      stage: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: _onBottomPointerDown,
+        onPointerUp: _onBottomPointerUp,
+        onPointerCancel: (_) {
+          _bottomDownPos = null;
+          _bottomDownTime = null;
+        },
+        child: LayoutBuilder(
+          builder: (context, box) => Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => ShellScope.of(context).openLyrics(),
+                      child: track != null
+                          ? _fadeIn(
+                              // The lyrics take the big title's place as it moves down.
+                              () => _fly,
+                              KineticLyricsMode(track: track, accent: accent, embedded: true, compact: true),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: track != null ? () => showPlayerMore(context, closePlayer: true) : null,
+                    // The label, with the codec badge under the title: it shows as the big title lands in it.
+                    child: _fadeIn(() => ((_fly - 0.65) / 0.35).clamp(0.0, 1.0), _CrescentLabel(track: track)),
+                  ),
+                ],
+              ),
+              if (track != null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 6,
+                  child: IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: _arrival,
+                      builder: (context, big) {
+                        final v = _arrival.value;
+                        if (v >= 1) return const SizedBox.shrink();
+                        final into = Curves.easeOutCubic.transform((v / _settled).clamp(0.0, 1.0));
+                        final fly = _fly;
+                        final gone = ((fly - 0.6) / 0.4).clamp(0.0, 1.0);
+                        if (gone >= 1) return const SizedBox.shrink();
+                        // Down to where the label sits, at its size (18 / 30).
+                        final drop = box.maxHeight - _CrescentLabel.height - 6 - _BigTitle.height(box.maxWidth, track);
+                        return Opacity(
+                          key: const ValueKey('crescent-big-title'),
+                          opacity: into * (1 - gone),
+                          child: moving
+                              ? Transform(
+                                  alignment: Alignment.bottomLeft,
+                                  transform: Matrix4.identity()
+                                    ..translateByDouble(0, -12 * (1 - into) + fly * math.max(0.0, drop), 0, 1)
+                                    ..scaleByDouble(1 - 0.4 * fly, 1 - 0.4 * fly, 1, 1),
+                                  child: _blurred(6 * (1 - into), big!),
+                                )
+                              : big,
+                        );
+                      },
+                      child: _BigTitle(track: track),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [child] at the opacity [value] gives, over the arrival; only the opacity changes per frame.
+  Widget _fadeIn(double Function() value, Widget child) => AnimatedBuilder(
+    animation: _arrival,
+    builder: (context, child) {
+      final v = value();
+      return v >= 1 ? child! : Opacity(opacity: v, child: child);
+    },
+    child: child,
+  );
+}
+
+/// [child] blurred by [sigma] when motion is on and the device isn't in Lightweight; as is otherwise.
+Widget _blurred(double sigma, Widget child) {
+  if (sigma < 0.05 || LayoutPrefs.lightweight || LayoutPrefs.effectiveMotion != Motion.full) return child;
+  return ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma), child: child);
+}
+
+/// Where Crescent's curve and stage sit, for a page of [w] by [h].
+class _CrescentGeometry {
+  _CrescentGeometry(this.w, this.h, this.pad);
+
+  final double w, h;
+  final EdgeInsets pad;
+  double get startY => h * 0.525;
+  double get ctrlX => w * 0.58;
+  double get ctrlY => h * 0.545;
+  double get endY => h * 0.345;
+}
+
+/// A Crescent page's look: the gradient of its song's colour, the cover cut by the curve (with its shadow), and the
+/// [stage] under it. [underCover] lies beneath the cover (the seek arc).
+class _CrescentBackdrop extends StatelessWidget {
+  const _CrescentBackdrop({
+    required this.geometry,
+    required this.track,
+    required this.accent,
+    required this.stage,
+    this.underCover,
+    this.onCoverTap,
+    this.onCoverDoubleTap,
+  });
+
+  final _CrescentGeometry geometry;
+  final Track? track;
+  final Color accent;
+  final Widget stage;
+  final Widget? underCover;
+  final VoidCallback? onCoverTap;
+  final VoidCallback? onCoverDoubleTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = geometry;
+    final track = this.track;
+    final top = Color.lerp(accent, const Color(0xFF181116), 0.34)!;
+    final mid = Color.lerp(accent, const Color(0xFF120C10), 0.48)!;
+    final bot = Color.lerp(accent, const Color(0xFF0A0709), 0.62)!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [top, mid, bot],
+          stops: const [0.0, 0.55, 1.0],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (underCover != null) Positioned.fill(child: underCover!),
+
+          // Soft curved drop shadow cast by the diagonal artwork onto the stage below.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: g.h * 0.64,
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _DiagonalArcShadowPainter(startY: g.startY, ctrlX: g.ctrlX, ctrlY: g.ctrlY, endY: g.endY),
+              ),
+            ),
+          ),
+
+          // Edge-to-edge top artwork (or music video) clipped by the sweeping diagonal arc.
+          // GestureDetector sits inside ClipPath so taps below the curve still reach the seek bar.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: g.h * 0.58,
+            child: ClipPath(
+              clipper: _DiagonalArcClipper(startY: g.startY, ctrlX: g.ctrlX, ctrlY: g.ctrlY, endY: g.endY),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onCoverTap,
+                onDoubleTap: onCoverDoubleTap,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (track != null)
+                      Artwork(track: track, size: math.max(g.w, g.h * 0.58), radius: 0)
+                    else
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [accent.withValues(alpha: 0.7), mid],
+                          ),
+                        ),
+                      ),
+                    if (track != null && !LayoutPrefs.lightweight && underCover != null)
+                      ListenableBuilder(
+                        listenable: VideoMode.instance,
+                        builder: (context, _) => VideoMode.instance.videoOf(track) != null && VideoMode.instance.on
+                            ? VideoBackground(track: track)
+                            : const SizedBox.shrink(),
+                      ),
+                    // Soft top vignette so the status bar, handle pill & chevron stay legible.
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x5A000000), Colors.transparent, Color(0x28000000)],
+                          stops: [0.0, 0.28, 1.0],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          Positioned(left: 24, right: 92, top: g.startY + 46, bottom: g.pad.bottom + 24, child: stage),
+        ],
+      ),
+    );
+  }
+}
+
+/// The page of the song beside this one, as a swipe pulls it in: its cover and colours, and its title big where
+/// the lyrics go, coming in faint and blurred and sharp as [shown] reaches 1.
+class _NeighbourPage extends StatelessWidget {
+  const _NeighbourPage({super.key, required this.geometry, required this.track, required this.accent, required this.shown});
+
+  final _CrescentGeometry geometry;
+  final Track track;
+  final Color accent;
+  final double shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Curves.easeOut.transform(shown);
+    return _CrescentBackdrop(
+      geometry: geometry,
+      track: track,
+      accent: accent,
+      stage: Align(
+        alignment: Alignment.topLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Opacity(opacity: 0.25 + 0.75 * t, child: _blurred(6 * (1 - t), _BigTitle(track: track))),
+        ),
+      ),
+    );
+  }
+}
+
+/// A song's title big, with its artist under it: how a new song first shows on Crescent.
+class _BigTitle extends StatelessWidget {
+  const _BigTitle({required this.track});
+
+  final Track track;
+
+  static const _title = TextStyle(fontSize: 30, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: Colors.white);
+  static const _artist = TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w600);
+
+  /// How tall it lays out at [width], to move it down onto the label.
+  static double height(double width, Track track) {
+    final title = TextPainter(
+      text: TextSpan(text: track.title, style: _title),
+      maxLines: 2,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: width);
+    final h = title.height + 4 + _artist.fontSize! * _artist.height!;
+    title.dispose();
+    return h;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: _title),
+      const SizedBox(height: 4),
+      Text(
+        track.artist,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: _artist.copyWith(color: Colors.white.withValues(alpha: 0.72)),
+      ),
+    ],
+  );
+}
+
+/// Crescent's label at the bottom left: artist, title, and the codec badge under it.
+class _CrescentLabel extends StatelessWidget {
+  const _CrescentLabel({required this.track});
+
+  final Track? track;
+
+  /// About how tall it is, to land the big title on it.
+  static const height = 64.0;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        track?.artist ?? '',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.72)),
+      ),
+      const SizedBox(height: 2),
+      MarqueeText(
+        track?.title ?? tr.nothingPlaying,
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: Colors.white),
+      ),
+      // Under the title, its inset pulled back so the codec lines up with the words above.
+      if (LayoutPrefs.instance.showQualityBadge)
+        Transform.translate(offset: const Offset(-6, 0), child: const QualityBadge(onDark: true)),
+    ],
+  );
 }
 
 /// A flat bar that bends into a down-pointing chevron as [bend] goes from 0 to 1.
@@ -479,6 +793,10 @@ class _DiagonalArcShadowPainter extends CustomPainter {
       old.startY != startY || old.ctrlX != ctrlX || old.ctrlY != ctrlY || old.endY != endY;
 }
 
+/// How much of the seek arc and the top handle stays when they are tucked away: a faint ghost, never gone.
+@visibleForTesting
+const arcGhost = 0.2;
+
 class _CurvedArcSeekBar extends StatefulWidget {
   const _CurvedArcSeekBar({
     required this.startY,
@@ -570,18 +888,17 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
         return PlayerSelect<bool>(
           select: (p) => p.isPlaying,
           builder: (context, playing, _) {
-            // Tuck smoothly behind the cover when playing and idle; stay visible when revealed, scrubbing, or paused.
+            // Idle while playing it fades to a thin ghost of itself, never gone; revealed, scrubbing or paused it
+            // is the full bar with its two times.
             final visible = widget.revealed || _scrub != null || !playing;
             return TweenAnimationBuilder<double>(
               tween: Tween<double>(end: visible ? 1.0 : 0.0),
-              duration: const Duration(milliseconds: 420),
+              duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
               curve: Curves.easeInOutCubicEmphasized,
-              builder: (context, t, child) => Transform.translate(
-                // Slides -32px upward right behind the curved cover edge when tucked away.
-                offset: Offset(0, (1.0 - t) * -32.0),
-                child: Opacity(opacity: t.clamp(0.0, 1.0), child: child),
-              ),
-              child: RepaintBoundary(
+              builder: (context, t, _) => Opacity(
+                key: const ValueKey('crescent-arc'),
+                opacity: arcGhost + (1 - arcGhost) * t.clamp(0.0, 1.0),
+                child: RepaintBoundary(
                 child: StreamBuilder<Duration>(
                   stream: c.smoothPosition(),
                   initialData: c.position,
@@ -641,6 +958,7 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                               trimEnd: _trimEnd,
                               progress: progress,
                               scrubbing: _scrub != null,
+                              shown: t.clamp(0.0, 1.0),
                             ),
                           ),
                         ),
@@ -652,7 +970,7 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                           width: 48,
                           height: 20,
                           child: IgnorePointer(
-                            child: Transform.rotate(
+                            child: Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.rotate(
                               angle: leftAngle,
                               child: Center(
                                 child: Text(
@@ -667,7 +985,7 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                                   ),
                                 ),
                               ),
-                            ),
+                            )),
                           ),
                         ),
                         // Right total duration timestamp sitting along the curve continuation & tilted to match the arc tangent.
@@ -677,7 +995,7 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                           width: 48,
                           height: 20,
                           child: IgnorePointer(
-                            child: Transform.rotate(
+                            child: Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.rotate(
                               angle: rightAngle,
                               child: Center(
                                 child: Text(
@@ -692,13 +1010,14 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                                   ),
                                 ),
                               ),
-                            ),
+                            )),
                           ),
                         ),
                       ],
                     );
                   },
                 ),
+              ),
               ),
             );
           },
@@ -715,6 +1034,7 @@ class _ArcTrackPainter extends CustomPainter {
     required this.trimEnd,
     required this.progress,
     required this.scrubbing,
+    this.shown = 1,
   });
 
   final Path fullPath;
@@ -722,6 +1042,9 @@ class _ArcTrackPainter extends CustomPainter {
   final double trimEnd;
   final double progress;
   final bool scrubbing;
+
+  /// 0 for the thin idle ghost, 1 for the full bar.
+  final double shown;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -736,7 +1059,7 @@ class _ArcTrackPainter extends CustomPainter {
     final trackPaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.28)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = scrubbing ? 7.0 : 5.2
+      ..strokeWidth = scrubbing ? 7.0 : 2.4 + 2.8 * shown
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(trackPath, trackPaint);
 
@@ -747,7 +1070,7 @@ class _ArcTrackPainter extends CustomPainter {
     final activePaint = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.stroke
-      ..strokeWidth = scrubbing ? 7.4 : 5.6
+      ..strokeWidth = scrubbing ? 7.4 : 2.6 + 3.0 * shown
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(activePath, activePaint);
 
@@ -761,7 +1084,7 @@ class _ArcTrackPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ArcTrackPainter old) =>
-      old.progress != progress || old.scrubbing != scrubbing || old.fullPath != fullPath;
+      old.progress != progress || old.scrubbing != scrubbing || old.shown != shown || old.fullPath != fullPath;
 }
 
 class _ArcLiveLyrics extends StatefulWidget {

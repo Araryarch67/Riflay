@@ -8450,6 +8450,41 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chordsAutoWarning => 'このコードは自動で生成されたもので、間違っていることがあります';
 
   @override
+  String get chordsChange => 'コードを変更';
+
+  @override
+  String get chordsChanged => 'コードを変更しました';
+
+  @override
+  String get chordsRoot => 'ルート';
+
+  @override
+  String get chordsQuality => '種類';
+
+  @override
+  String get chordsBass => 'ベース音';
+
+  @override
+  String get chordsBassNone => 'なし';
+
+  @override
+  String get chordsInvalid => 'Am7 や G/B のようにコードを入力してください';
+
+  @override
+  String chordsBackToOriginal(String chord) {
+    return '$chord に戻す';
+  }
+
+  @override
+  String get chordsEditModeOn => 'コードを修正';
+
+  @override
+  String get chordsEditModeOff => 'コードの修正を終了';
+
+  @override
+  String get chordsEditModeHint => '編集モード: コードをタップして変更';
+
+  @override
   String get appIcon => 'アプリアイコン';
 
   @override
@@ -9397,6 +9432,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get posterAudioClip => 'オーディオクリップ';
 
   @override
+  String posterClipSeconds(int n) {
+    return '$n秒';
+  }
+
+  @override
+  String get posterClipLength => 'クリップの長さ';
+
+  @override
+  String get posterClipDrag => '波形をドラッグしてクリップの開始位置を選択';
+
+  @override
   String couldNotPostComment(String error) {
     return 'コメントを投稿できませんでした：$error';
   }
@@ -9517,6 +9563,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get estimateWordSyncSubtitle => '行同期のLRCで単語のタイミングを推定し、次の行までなめらかに流します。';
+
+  @override
+  String get kineticLyrics => 'キネティックモーション';
+
+  @override
+  String get kineticLyricsSubtitle => '単語同期の歌詞は単語ごとに光り、行はぼやけて上へ消え、次の行がせり上がります。同期なしの歌詞はそのままです。';
+
+  @override
+  String get kineticLyricsNeedsTiming => '同期歌詞が必要です';
 
   @override
   String get onboardingGuide => 'ガイドと初期設定';

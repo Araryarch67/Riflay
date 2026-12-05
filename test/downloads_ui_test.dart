@@ -47,6 +47,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining('Nothing downloading'), findsOneWidget);
+    // The Library tab slides in.
+    await tester.pump(const Duration(milliseconds: 600));
     // Another type, and back by its chip.
     await tester.tap(find.widgetWithText(FilterChip, 'All').hitTestable().first);
     await tester.pump(const Duration(milliseconds: 600));

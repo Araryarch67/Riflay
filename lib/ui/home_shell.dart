@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -1055,12 +1056,16 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   void _openNowPlaying({bool expanded = false}) {
     final box = _miniPlayerAnchor.currentContext?.findRenderObject() as RenderBox?;
     final overlay = Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
-    final origin = box == null || !box.hasSize || overlay == null
+    final card = box == null || !box.hasSize || overlay == null
         ? null
-        : (box.localToGlobal(Offset.zero, ancestor: overlay) & box.size);
+        : miniPlayerCard(
+            box.localToGlobal(Offset.zero, ancestor: overlay) & box.size,
+            glass: LayoutPrefs.instance.tabBar == TabBarStyle.glass,
+          );
     late final _PhonePlayerRoute route;
     route = _PhonePlayerRoute(
-      origin: origin,
+      origin: card?.rect,
+      originRadius: card?.radius ?? LayoutPrefs.radius(12),
       expanded: expanded,
       buildPage: () => _scoped(
         NowPlayingPage(
@@ -1155,23 +1160,20 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       if (!compact) const SingleActivator(LogicalKeyboardKey.escape): () => setFullScreenPlayer(false),
     };
 
-    // Phone only: one stack per bottom tab, fading between tabs. The hidden
+    // Phone only: one stack per bottom tab, the pages sliding sideways between tabs. The hidden
     // tabs' tickers are off: no animation runs there (a playing song's bars in
     // a list nobody sees kept the screen redrawing), and they catch up on what
     // changed when shown.
-    Widget tabs() => _FadeOnChange(
+    Widget tabs() => SlideTabs(
       index: _tab.index,
-      child: IndexedStack(
-        index: _tab.index,
-        children: [
-          for (final t in PhoneTab.values)
-            TickerMode(
-              enabled: t == _tab,
-              // A tab builds nothing until first visited; then its navigator stays alive, keeping its history and scroll.
-              child: _visitedTabs.contains(t) ? _tabNavigator(t) : const SizedBox.shrink(),
-            ),
-        ],
-      ),
+      children: [
+        for (final t in PhoneTab.values)
+          TickerMode(
+            enabled: t == _tab,
+            // A tab builds nothing until first visited; then its navigator stays alive, keeping its history and scroll.
+            child: _visitedTabs.contains(t) ? _tabNavigator(t) : const SizedBox.shrink(),
+          ),
+      ],
     );
 
     Widget body;
@@ -1546,50 +1548,72 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   }
 }
 
-/// Fades the tab content in when switching tabs (the stack keeps each tab's state).
-class _FadeOnChange extends StatefulWidget {
-  const _FadeOnChange({required this.index, required this.child});
+/// Shows one of [children] (each keeps its state, like an [IndexedStack]); on a switch the old page slides out
+/// and the new one in from the side of its tab, as phone apps do.
+class SlideTabs extends StatefulWidget {
+  const SlideTabs({super.key, required this.index, required this.children});
 
   final int index;
-  final Widget child;
+  final List<Widget> children;
 
   @override
-  State<_FadeOnChange> createState() => _FadeOnChangeState();
+  State<SlideTabs> createState() => SlideTabsState();
 }
 
-class _FadeOnChangeState extends State<_FadeOnChange> with SingleTickerProviderStateMixin {
-  late final _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 220), value: 1);
+class SlideTabsState extends State<SlideTabs> with SingleTickerProviderStateMixin {
+  late final _move = AnimationController(vsync: this, value: 1);
+  late int _from = widget.index;
 
   @override
-  void didUpdateWidget(_FadeOnChange old) {
-    super.didUpdateWidget(old);
-    if (old.index != widget.index) {
-      _fade.duration = LayoutPrefs.pageDuration();
-      if (LayoutPrefs.effectiveMotion == Motion.off) {
-        _fade.value = 1;
-      } else {
-        _fade.forward(from: 0);
-      }
+  void didUpdateWidget(SlideTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    _from = oldWidget.index;
+    _move.duration = LayoutPrefs.pageDuration();
+    if (LayoutPrefs.effectiveMotion == Motion.off) {
+      _move.value = 1;
+    } else {
+      _move.forward(from: 0);
     }
   }
 
   @override
   void dispose() {
-    _fade.dispose();
+    _move.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (LayoutPrefs.effectiveMotion == Motion.off) return widget.child;
-    final cached = RepaintBoundary(child: widget.child);
-    if (LayoutPrefs.instance.pageMotion == PageMotionStyle.classic) {
-      return FadeTransition(
-        opacity: _fade.drive(CurveTween(curve: Curves.easeOut)),
-        child: cached,
-      );
-    }
-    return LayoutPrefs.pageTransition(context, _fade, const AlwaysStoppedAnimation(0), cached);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final side = (widget.index > _from) != rtl ? 1.0 : -1.0;
+    return AnimatedBuilder(
+      animation: _move,
+      builder: (context, _) {
+        final sliding = _move.value < 1;
+        final t = Curves.easeOutCubic.transform(_move.value);
+        // The same children in the same places every frame, so no page is rebuilt or loses its state.
+        return ClipRect(
+          clipBehavior: sliding ? Clip.hardEdge : Clip.none,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              for (var i = 0; i < widget.children.length; i++)
+                Offstage(
+                  offstage: i != widget.index && !(sliding && i == _from),
+                  child: FractionalTranslation(
+                    translation: Offset(
+                      i == widget.index ? side * (1 - t) : (sliding && i == _from ? -side * t : 0),
+                      0,
+                    ),
+                    child: RepaintBoundary(child: widget.children[i]),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -1635,16 +1659,47 @@ class _Insets extends StatelessWidget {
 /// [child], telling [height] how tall it is after each layout.
 /// The open player remains the scroll target while its route shrinks toward the mini-player.
 class _PhonePlayerRoute extends PageRouteBuilder<void> {
-  _PhonePlayerRoute({required this.origin, required bool expanded, required Widget Function() buildPage})
-    : super(
+  _PhonePlayerRoute({
+    required this.origin,
+    required this.originRadius,
+    required bool expanded,
+    required Widget Function() buildPage,
+  })
+    : morph = origin != null && LayoutPrefs.moves,
+      super(
         settings: const RouteSettings(name: nowPlayingRouteName),
-        transitionDuration: expanded ? Duration.zero : LayoutPrefs.pageDuration(player: true),
-        reverseTransitionDuration: LayoutPrefs.pageDuration(reverse: true, player: true),
+        transitionDuration: expanded
+            ? Duration.zero
+            : origin != null && LayoutPrefs.moves
+            ? morphOpen
+            : LayoutPrefs.pageDuration(player: true),
+        reverseTransitionDuration: origin != null && LayoutPrefs.moves
+            ? morphClose
+            : LayoutPrefs.pageDuration(reverse: true, player: true),
         pageBuilder: (_, _, _) => buildPage(),
       );
 
+  static const morphOpen = Duration(milliseconds: 420);
+  static const morphClose = Duration(milliseconds: 400);
+
+  /// Closing decelerates into the mini player and dips just below 0 there: the card settles with a soft overshoot.
+  static const _closeCurve = Cubic(0.6, -0.12, 0.85, 0.35);
+
   final Rect? origin;
+
+  /// The corner radius of the mini player's card at [origin].
+  final double originRadius;
+
+  /// The mini player grows into the page and shrinks back into it (a container transform); full motion only.
+  final bool morph;
   bool _dragging = false;
+  CurvedAnimation? _curved;
+
+  @override
+  void dispose() {
+    _curved?.dispose();
+    super.dispose();
+  }
 
   void drag(double dy) {
     final animation = controller;
@@ -1681,33 +1736,44 @@ class _PhonePlayerRoute extends PageRouteBuilder<void> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (!_dragging) return LayoutPrefs.pageTransition(context, animation, secondaryAnimation, child, player: true);
+    if (!_dragging && !morph) return LayoutPrefs.pageTransition(context, animation, secondaryAnimation, child, player: true);
+    // The finger drives the card as it is; taps and Back run on the curves. A drag that lets go to close stays linear.
+    final Animation<double> progress = _dragging
+        ? animation
+        : (_curved ??= CurvedAnimation(parent: animation, curve: Easing.emphasizedDecelerate, reverseCurve: _closeCurve));
+    final page = RepaintBoundary(child: child);
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
         final anchor = origin ?? Rect.fromLTWH(8, size.height - 86, size.width - 16, 60);
         return AnimatedBuilder(
-          animation: animation,
-          child: child,
+          animation: progress,
+          child: page,
           builder: (context, page) {
-            final t = animation.value;
-            final rect = Rect.lerp(anchor, Offset.zero & size, t)!;
+            final t = progress.value;
+            final p = t.clamp(0.0, 1.0);
+            var rect = Rect.lerp(anchor, Offset.zero & size, p)!;
+            if (t < 0) rect = Rect.fromCenter(center: rect.center, width: rect.width * (1 + 2.5 * t), height: rect.height * (1 + 2.5 * t));
+            // Clear at first, so the real mini player under the card shows through and the page fades in over it.
+            final opacity = const Interval(0.04, 0.38, curve: Curves.easeOut).transform(p);
             return Stack(
               children: [
+                // The page behind and the tab bar dim as the card grows.
+                Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.4 * p)))),
                 Positioned.fromRect(
                   rect: rect,
                   child: ClipRRect(
-                    key: const ValueKey('interactive-player-dismiss-frame'),
-                    borderRadius: BorderRadius.circular(lerpDouble(LayoutPrefs.radius(12), 0, t)!),
+                    key: ValueKey(_dragging ? 'interactive-player-dismiss-frame' : 'player-morph-frame'),
+                    borderRadius: BorderRadius.circular(lerpDouble(math.min(originRadius, rect.shortestSide / 2), 0, p)!),
                     child: Opacity(
-                      opacity: const Interval(0.04, 0.34, curve: Curves.easeOut).transform(t),
+                      opacity: opacity,
                       child: OverflowBox(
-                        alignment: Alignment.topCenter,
                         minWidth: size.width,
                         maxWidth: size.width,
                         minHeight: size.height,
                         maxHeight: size.height,
-                        child: page,
+                        // The whole page, cover and all, scales with the card rather than being cropped by it.
+                        child: Transform.scale(scale: rect.width / size.width, child: page),
                       ),
                     ),
                   ),

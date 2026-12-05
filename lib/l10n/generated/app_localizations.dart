@@ -91,7 +91,11 @@ abstract class AppLocalizations {
   ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('id'), Locale('ja')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('id'),
+    Locale('ja')
+  ];
 
   /// No description provided for @temporaryRadio.
   ///
@@ -15603,6 +15607,72 @@ abstract class AppLocalizations {
   /// **'These chords were generated automatically and can be wrong'**
   String get chordsAutoWarning;
 
+  /// No description provided for @chordsChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change chord'**
+  String get chordsChange;
+
+  /// No description provided for @chordsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Chord changed'**
+  String get chordsChanged;
+
+  /// No description provided for @chordsRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Root'**
+  String get chordsRoot;
+
+  /// No description provided for @chordsQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get chordsQuality;
+
+  /// No description provided for @chordsBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass note'**
+  String get chordsBass;
+
+  /// No description provided for @chordsBassNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get chordsBassNone;
+
+  /// No description provided for @chordsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a chord like Am7 or G/B'**
+  String get chordsInvalid;
+
+  /// No description provided for @chordsBackToOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to {chord}'**
+  String chordsBackToOriginal(String chord);
+
+  /// No description provided for @chordsEditModeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix chords'**
+  String get chordsEditModeOn;
+
+  /// No description provided for @chordsEditModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Done fixing chords'**
+  String get chordsEditModeOff;
+
+  /// No description provided for @chordsEditModeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit mode: tap a chord to change it'**
+  String get chordsEditModeHint;
+
   /// No description provided for @appIcon.
   ///
   /// In en, this message translates to:
@@ -17367,6 +17437,24 @@ abstract class AppLocalizations {
   /// **'Audio clip'**
   String get posterAudioClip;
 
+  /// No description provided for @posterClipSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} sec'**
+  String posterClipSeconds(int n);
+
+  /// No description provided for @posterClipLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Clip length'**
+  String get posterClipLength;
+
+  /// No description provided for @posterClipDrag.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the waveform to choose where the clip starts'**
+  String get posterClipDrag;
+
   /// No description provided for @couldNotPostComment.
   ///
   /// In en, this message translates to:
@@ -17607,6 +17695,24 @@ abstract class AppLocalizations {
   /// **'Estimates word timing on line-synced LRC so lines glide smoothly into the next.'**
   String get estimateWordSyncSubtitle;
 
+  /// No description provided for @kineticLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Kinetic motion'**
+  String get kineticLyrics;
+
+  /// No description provided for @kineticLyricsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Word-timed lyrics light up word by word; lines blur out upward as the next one rises in. Untimed lyrics stay still.'**
+  String get kineticLyricsSubtitle;
+
+  /// No description provided for @kineticLyricsNeedsTiming.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs timed lyrics'**
+  String get kineticLyricsNeedsTiming;
+
   /// No description provided for @onboardingGuide.
   ///
   /// In en, this message translates to:
@@ -17750,20 +17856,19 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en':
-      return AppLocalizationsEn();
-    case 'id':
-      return AppLocalizationsId();
-    case 'ja':
-      return AppLocalizationsJa();
+    case 'en': return AppLocalizationsEn();
+    case 'id': return AppLocalizationsId();
+    case 'ja': return AppLocalizationsJa();
   }
 
   throw FlutterError(
     'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
     'an issue with the localizations generation tool. Please file an issue '
     'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
+    'that was used.'
   );
 }

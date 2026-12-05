@@ -45,10 +45,21 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
 
   double _fontScale = 1.0;
 
+  /// Edit mode: chords become tappable pills. Off again whenever the page is opened.
+  bool _editing = false;
+
+  /// The person's fixes to single chords, see [ChordEdits].
+  Map<String, (String, String)> _edits = const {};
+
+  ChordSheet? get _shown => _sheet == null ? null : ChordEdits.apply(_sheet!, _edits);
+
   @override
   void initState() {
     super.initState();
     _sheet = widget.sheet;
+    ChordEdits.read(widget.track).then((edits) {
+      if (mounted) setState(() => _edits = edits);
+    });
     if (_sheet == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadChords());
     }
@@ -73,6 +84,42 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
   Future<void> _edit() async {
     await editChords(context, widget.track, widget.lyrics);
     if (mounted) await _loadChords();
+  }
+
+  /// Opens the editor for chord [index] of line [line], whose chord on the sheet is [original].
+  Future<void> _change(int line, int index, String original) async {
+    final slot = ChordEdits.slot(line, index);
+    final edited = switch (_edits[slot]) {
+      (final was, final now) when was == original => now,
+      _ => null,
+    };
+    final semis = Chords.transpose.value;
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (_) => _ChordEditor(
+        chord: Chords.display(edited ?? original),
+        original: edited == null ? null : Chords.display(original),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    // The person picks in the key they see; the edit is kept in the song's own key so transpose still applies.
+    final now = transposeChord(picked, -semis);
+    final before = _edits;
+    _setEdits({..._edits}..remove(slot));
+    if (picked.isNotEmpty && now != original) _setEdits({..._edits, slot: (original, now)});
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(tr.chordsChanged),
+          action: SnackBarAction(label: tr.undo, onPressed: () => _setEdits(before)),
+        ),
+      );
+  }
+
+  void _setEdits(Map<String, (String, String)> edits) {
+    if (mounted) setState(() => _edits = edits);
+    unawaited(ChordEdits.write(widget.track, edits));
   }
 
   @override
@@ -186,6 +233,14 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
           ],
         ),
         actions: [
+          IconButton(
+            key: const ValueKey('chord-edit-mode'),
+            tooltip: _editing ? tr.chordsEditModeOff : tr.chordsEditModeOn,
+            isSelected: _editing,
+            onPressed: () => setState(() => _editing = !_editing),
+            icon: const AppIcon(Icons.edit_outlined),
+            selectedIcon: const AppIcon(Icons.edit_rounded),
+          ),
           IconButton(tooltip: tr.chordsEdit, onPressed: _edit, icon: const AppIcon(Icons.edit_note_rounded)),
           IconButton(
             tooltip: tr.decreaseFontSize,
@@ -218,9 +273,9 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                       builder: (context, _) {
                         final semis = Chords.transpose.value;
                         final capo = (-semis) % 12;
-                        final suggested = Chords.easy.value && _sheet != null
+                        final suggested = Chords.easy.value && _shown != null
                             ? suggestCapo([
-                                for (final l in _sheet!.lines)
+                                for (final l in _shown!.lines)
                                   for (final (_, n) in l) n,
                               ])
                             : 0;
@@ -362,6 +417,14 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
               ),
             ),
           ),
+          if (_editing)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(12)),
+              child: Text(tr.chordsEditModeHint, style: text.labelLarge?.copyWith(color: cs.onSecondaryContainer)),
+            ),
           // Chord sheet body
           Expanded(
             child: _loading
@@ -381,14 +444,16 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                   )
                 : ListenableBuilder(
                     listenable: Listenable.merge([Chords.transpose, Chords.easy]),
-                    builder: (context, _) => ListView.builder(
+                    builder: (context, _) {
+                      final sheet = _shown;
+                      return ListView.builder(
                       controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(24, 12, 24, 64),
                       itemCount: lines.length,
                       itemBuilder: (context, i) {
                         final line = lines[i];
                         if (line.text.trim().isEmpty) return const SizedBox(height: 16);
-                        final placed = _sheet != null && i < _sheet!.lines.length
+                        final placed = sheet != null && i < sheet.lines.length
                             ? _sheet!.lines[i]
                             : const <PlacedChord>[];
                         return Padding(
@@ -403,29 +468,44 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                                     spacing: 6,
                                     runSpacing: 4,
                                     children: [
-                                      for (final c in placed)
+                                      for (final (j, c) in placed.indexed)
                                         Builder(
                                           builder: (context) {
-                                            final name = Chords.display(c.$2);
-                                            return ActionChip(
-                                              visualDensity: VisualDensity.compact,
-                                              side: BorderSide.none,
-                                              backgroundColor: cs.primaryContainer,
-                                              labelStyle: text.labelLarge?.copyWith(
-                                                color: cs.onPrimaryContainer,
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 13 * _fontScale,
+                                            final shown = sheet!.lines[i][j].$2;
+                                            final edited = shown != c.$2;
+                                            final style = text.labelLarge?.copyWith(
+                                              color: cs.onPrimaryContainer,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13 * _fontScale,
+                                            );
+                                            final label = Text(Chords.display(shown));
+                                            final edge = edited ? BorderSide(color: cs.primary, width: 2) : null;
+                                            if (_editing) {
+                                              return ActionChip(
+                                                key: ValueKey('chord-$i-$j'),
+                                                tooltip: tr.chordsChange,
+                                                // Compact only sideways: vertical compaction shrinks the tap target below 48.
+                                                visualDensity: const VisualDensity(horizontal: -2),
+                                                materialTapTargetSize: MaterialTapTargetSize.padded,
+                                                shape: const StadiumBorder(),
+                                                side: edge ?? BorderSide(color: cs.outline),
+                                                backgroundColor: cs.primaryContainer,
+                                                labelStyle: style,
+                                                label: label,
+                                                onPressed: () => _change(i, j, c.$2),
+                                              );
+                                            }
+                                            // Outside edit mode taps and holds act as on the lyric line; right-click (desktop) is the shortcut.
+                                            return GestureDetector(
+                                              key: ValueKey('chord-$i-$j'),
+                                              onSecondaryTap: () => _change(i, j, c.$2),
+                                              child: Chip(
+                                                visualDensity: VisualDensity.compact,
+                                                side: edge ?? BorderSide.none,
+                                                backgroundColor: cs.primaryContainer,
+                                                labelStyle: style,
+                                                label: label,
                                               ),
-                                              label: Text(name),
-                                              onPressed: () {
-                                                final notes = chordNoteNames(name).join(' · ');
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(
-                                                    duration: const Duration(seconds: 2),
-                                                    content: Text(notes.isEmpty ? name : '$name  —  Notes: $notes'),
-                                                  ),
-                                                );
-                                              },
                                             );
                                           },
                                         ),
@@ -445,11 +525,112 @@ class _ChordSheetPageState extends State<ChordSheetPage> {
                           ),
                         );
                       },
-                    ),
+                    );
+                    },
                   ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Picks a chord: a root, a quality and an optional bass note, or typed. Pops the chord, or '' to go back to
+/// [original].
+class _ChordEditor extends StatefulWidget {
+  const _ChordEditor({required this.chord, this.original});
+
+  final String chord;
+
+  /// The sheet's own chord as shown, when this one was changed.
+  final String? original;
+
+  @override
+  State<_ChordEditor> createState() => _ChordEditorState();
+}
+
+class _ChordEditorState extends State<_ChordEditor> {
+  static const _roots = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  static const _qualities = ['', 'm', '7', 'm7', 'maj7', 'sus2', 'sus4', 'dim', 'aug', 'add9', '6', '9'];
+
+  late final _text = TextEditingController(text: widget.chord);
+
+  RegExpMatch? get _parts => ChordEdits.pattern.firstMatch(_text.text.trim());
+
+  void _set({String? root, String? quality, String? bass}) {
+    final m = _parts;
+    final b = bass ?? m?[3] ?? '';
+    final chord = '${root ?? m?[1] ?? 'C'}${quality ?? m?[2] ?? ''}${b.isEmpty ? '' : '/$b'}';
+    setState(() => _text.text = chord);
+  }
+
+  void _save() {
+    if (_parts != null) Navigator.pop(context, _text.text.trim());
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final m = _parts;
+    final root = m?[1] ?? 'C';
+    Widget row(String label, List<Widget> chips) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: text.labelLarge),
+          const SizedBox(height: 4),
+          Wrap(spacing: 6, children: chips),
+        ],
+      ),
+    );
+    return AlertDialog(
+      title: Text(tr.chordsChange),
+      scrollable: true,
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _text,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _save(),
+              decoration: InputDecoration(
+                errorText: m == null ? tr.chordsInvalid : null,
+                helperText: m == null ? null : chordNoteNames(_text.text.trim()).join(' · '),
+              ),
+            ),
+            row(tr.chordsRoot, [
+              for (final r in _roots)
+                ChoiceChip(label: Text(r), selected: m?[1] == r, onSelected: (_) => _set(root: r)),
+            ]),
+            row(tr.chordsQuality, [
+              for (final q in _qualities)
+                ChoiceChip(label: Text('$root$q'), selected: m != null && m[2] == q, onSelected: (_) => _set(quality: q)),
+            ]),
+            row(tr.chordsBass, [
+              ChoiceChip(label: Text(tr.chordsBassNone), selected: m != null && m[3] == null, onSelected: (_) => _set(bass: '')),
+              for (final b in _roots)
+                ChoiceChip(label: Text('/$b'), selected: m?[3] == b, onSelected: (_) => _set(bass: b)),
+            ]),
+          ],
+        ),
+      ),
+      actions: [
+        if (widget.original case final original?)
+          TextButton(onPressed: () => Navigator.pop(context, ''), child: Text(tr.chordsBackToOriginal(original))),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
+        FilledButton(onPressed: m == null ? null : _save, child: Text(tr.save)),
+      ],
     );
   }
 }

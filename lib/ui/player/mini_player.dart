@@ -18,6 +18,32 @@ import '../widgets/app_icon.dart';
 /// Floating bar above the bottom tabs on phones, tinted with the cover colour.
 /// Cover, title, like, play / pause and next; swipe sideways to change song,
 /// down to close; long-press for the rest (queue, lyrics, sleep timer…).
+double _radius(MiniPlayerStyle look) => switch (look) {
+  MiniPlayerStyle.classic => 8.0,
+  MiniPlayerStyle.capsule => 32.0,
+  // Tonal: round ends whatever its height.
+  MiniPlayerStyle.tonal => 40.0,
+  // Its top corners; the bottom ones are a quarter of them (see below).
+  MiniPlayerStyle.card => 24.0,
+  MiniPlayerStyle.plain => 16.0,
+};
+
+// The newer looks line up with the tab bar under them: as wide as Floating's and Capsule's bars.
+EdgeInsets _margin(MiniPlayerStyle look) => switch (look) {
+  MiniPlayerStyle.classic || MiniPlayerStyle.capsule => const EdgeInsets.fromLTRB(8, 0, 8, 6),
+  MiniPlayerStyle.tonal => const EdgeInsets.fromLTRB(13, 0, 13, 16),
+  MiniPlayerStyle.card => const EdgeInsets.fromLTRB(12, 0, 12, 3),
+  MiniPlayerStyle.plain => const EdgeInsets.fromLTRB(26, 0, 26, 4),
+};
+
+/// The mini player's visible card within [anchor] (the area its drag listens on, margin included) and its corner
+/// radius: where and in what shape Now Playing grows from. [glass] for Liquid glass's own mini player.
+({Rect rect, double radius}) miniPlayerCard(Rect anchor, {required bool glass}) {
+  if (glass) return (rect: anchor, radius: LayoutPrefs.radius(29));
+  final look = LayoutPrefs.instance.miniPlayer;
+  return (rect: _margin(look).deflateRect(anchor), radius: LayoutPrefs.radius(_radius(look)));
+}
+
 class MiniPlayer extends StatefulWidget {
   const MiniPlayer({super.key, required this.onOpen});
 
@@ -202,22 +228,8 @@ class _MiniPlayerState extends State<MiniPlayer> with _SongSwipe {
     // Tonal: a pale wash of the accent with ink of the same hue, whatever the theme's brightness.
     final wash = tint.withLightness(0.86).toColor();
     final ink = tint.withLightness(0.2).toColor();
-    final radius = switch (look) {
-      MiniPlayerStyle.classic => 8.0,
-      MiniPlayerStyle.capsule => 32.0,
-      // Tonal: round ends whatever its height.
-      MiniPlayerStyle.tonal => 40.0,
-      // Its top corners; the bottom ones are a quarter of them (see below).
-      MiniPlayerStyle.card => 24.0,
-      MiniPlayerStyle.plain => 16.0,
-    };
-    // The newer looks line up with the tab bar under them: as wide as Floating's and Capsule's bars.
-    final margin = switch (look) {
-      MiniPlayerStyle.classic || MiniPlayerStyle.capsule => const EdgeInsets.fromLTRB(8, 0, 8, 6),
-      MiniPlayerStyle.tonal => const EdgeInsets.fromLTRB(13, 0, 13, 16),
-      MiniPlayerStyle.card => const EdgeInsets.fromLTRB(12, 0, 12, 3),
-      MiniPlayerStyle.plain => const EdgeInsets.fromLTRB(26, 0, 26, 4),
-    };
+    final radius = _radius(look);
+    final margin = _margin(look);
     final inner = switch (look) {
       MiniPlayerStyle.classic || MiniPlayerStyle.capsule => const EdgeInsets.fromLTRB(8, 8, 2, 6),
       MiniPlayerStyle.tonal => const EdgeInsets.fromLTRB(10, 10, 9, 10),

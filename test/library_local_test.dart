@@ -436,6 +436,78 @@ void main() {
     expect(selected(tr.all), isTrue, reason: 'nothing before All');
   });
 
+  testWidgets('a Library swipe drags the list with the finger, springs back when short, slides to the next type when long', (
+    tester,
+  ) async {
+    final c = await _controller(tester);
+    await tester.pumpWidget(_app(c, const LibraryList()));
+    await tester.pumpAndSettle();
+    bool selected(String label) => tester.widget<FilterChip>(find.widgetWithText(FilterChip, label)).selected;
+    final list = find.byType(CustomScrollView).first;
+    double shift() => tester
+        .widget<FractionalTranslation>(find.ancestor(of: list, matching: find.byType(FractionalTranslation)).first)
+        .translation
+        .dx;
+    // Moves slowly, then rests before letting go, so it is a drag and not a fling.
+    Future<void> slowDrag(double dx) async {
+      final g = await tester.startGesture(tester.getCenter(list));
+      for (var i = 0; i < 10; i++) {
+        await g.moveBy(Offset(dx / 10, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      await g.up();
+    }
+
+    final width = tester.getSize(list).width;
+    final g = await tester.startGesture(tester.getCenter(list));
+    for (var i = 0; i < 5; i++) {
+      await g.moveBy(const Offset(-20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(shift(), lessThan(0), reason: 'the list follows the finger');
+    await tester.pump(const Duration(milliseconds: 300));
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shift(), inExclusiveRange(-.2, 0), reason: 'settling back, not jumping');
+    await tester.pumpAndSettle();
+    expect(shift(), 0);
+    expect(selected(tr.all), isTrue, reason: 'a short drag keeps the type');
+
+    await slowDrag(-width * .6);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shift(), isNot(0), reason: 'the next type slides in instead of swapping at once');
+    await tester.pumpAndSettle();
+    expect(shift(), 0);
+    expect(selected(tr.playlists), isTrue, reason: 'a long drag moves on');
+
+    await slowDrag(width * .6);
+    await tester.pumpAndSettle();
+    expect(selected(tr.all), isTrue);
+    await slowDrag(width * .6);
+    await tester.pumpAndSettle();
+    expect(selected(tr.all), isTrue, reason: 'nothing before All: it only gives a little');
+  });
+
+  testWidgets('with motion off a Library swipe switches types without sliding', (tester) async {
+    LayoutPrefs.instance.motion = Motion.off;
+    addTearDown(() => LayoutPrefs.instance.motion = Motion.full);
+    final c = await _controller(tester);
+    await tester.pumpWidget(_app(c, const LibraryList()));
+    await tester.pumpAndSettle();
+    final list = find.byType(CustomScrollView).first;
+    final g = await tester.startGesture(tester.getCenter(list));
+    await g.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    final shift = tester
+        .widget<FractionalTranslation>(find.ancestor(of: list, matching: find.byType(FractionalTranslation)).first)
+        .translation
+        .dx;
+    expect(shift, 0);
+    await g.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Library › Local browses the music folders, and a folder page shows its songs', (tester) async {
     final c = await _controller(tester);
     await tester.binding.setSurfaceSize(const Size(800, 1000));

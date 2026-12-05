@@ -1,0 +1,306 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:riflay/models/track.dart';
+import 'package:riflay/services/appearance.dart';
+import 'package:riflay/services/layout_prefs.dart';
+import 'package:riflay/services/lyrics.dart';
+import 'package:riflay/services/player_controller.dart';
+import 'package:riflay/services/player_presets.dart';
+import 'package:riflay/ui/player/arc_wave_player.dart';
+import 'package:riflay/ui/player/kinetic_lyrics_mode.dart';
+import 'package:riflay/ui/player/now_playing_page.dart';
+import 'package:riflay/ui/shell_scope.dart';
+import 'package:riflay/ui/widgets/signal_path.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'flutter_test_config.dart' show resetToClassic;
+
+final _track = Track(id: 'crescent-motion', uri: Uri.parse('file:///crescent.mp3'), title: 'Crescent', artist: 'Artist');
+
+final _other = Track(id: 'crescent-other', uri: Uri.parse('file:///other.mp3'), title: 'Other song', artist: 'Someone');
+
+class _Player extends PlayerController {
+  final ticks = StreamController<Duration>.broadcast(sync: true);
+  bool playing = false;
+  int nexts = 0, previouses = 0;
+  List<Track> q = [_track, _other];
+
+  @override
+  Track get currentTrack => _track;
+  @override
+  bool get hasNext => true;
+  @override
+  List<Track> get queue => q;
+  @override
+  Future<void> next() async => nexts++;
+  @override
+  Future<void> previous() async => previouses++;
+  @override
+  Future<void> previousTrack() async => previouses++;
+  @override
+  bool get canPlay => true;
+  @override
+  bool get isPlaying => playing;
+  @override
+  bool get showsPlaying => playing;
+  @override
+  Duration? get duration => const Duration(minutes: 3);
+  @override
+  Stream<Duration> lyricsPosition() => ticks.stream;
+}
+
+Widget _tree(_Player c, Widget page) => PlayerScope(
+  controller: c,
+  child: MaterialApp(
+    home: ShellScope(
+      compact: true,
+      width: 412,
+      open: (_, {location}) {},
+      openCollection: (_) {},
+      openQueue: () {},
+      openNowPlaying: () {},
+      openLyrics: () {},
+      openDownloads: () {},
+      importFromYoutube: ({url}) {},
+      addFiles: () {},
+      addFolder: null,
+      child: page,
+    ),
+  ),
+);
+
+Future<_Player> _show(WidgetTester tester, Widget page) async {
+  SharedPreferences.setMockInitialValues({'library.v1': jsonEncode(<Object>[]), 'discord.enabled': false});
+  final c = _Player();
+  await tester.runAsync(c.load);
+  tester.view.physicalSize = const Size(412, 915);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(_tree(c, page));
+  await tester.pump(const Duration(milliseconds: 100));
+  return c;
+}
+
+Future<void> _close(WidgetTester tester, _Player c) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.runAsync(() async {
+    await c.ticks.close();
+    c.dispose();
+  });
+}
+
+const _lyrics = Lyrics(
+  source: 'test',
+  lines: [
+    LyricLine(Duration.zero, 'first line'),
+    LyricLine(Duration(seconds: 2), 'second line'),
+    LyricLine(Duration(seconds: 4), 'third line'),
+  ],
+);
+
+final _stage = Scaffold(
+  backgroundColor: Colors.black,
+  body: SizedBox(
+    width: 360,
+    height: 300,
+    child: KineticLyricsMode(track: _track, accent: Colors.pink, embedded: true, compact: true),
+  ),
+);
+
+/// The opacity the nearest [Opacity] above [line] gives it.
+double _opacityOf(WidgetTester tester, Finder line) =>
+    tester.widget<Opacity>(find.ancestor(of: line, matching: find.byType(Opacity)).first).opacity;
+
+bool _blurred(Finder line) => find.ancestor(of: line, matching: find.byType(ImageFiltered)).evaluate().isNotEmpty;
+
+Finder _line(int i) => find.byKey(ValueKey('crescent-line-$i'));
+
+Future<void> _at(WidgetTester tester, _Player c, int ms) async {
+  c.ticks.add(Duration(milliseconds: ms));
+  await tester.pump();
+}
+
+void main() {
+  final p = LayoutPrefs.instance;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await resetToClassic();
+    await Appearance.instance.setNowPlaying(NowPlayingBackground.color);
+    LyricsService.remember(_track, _lyrics);
+  });
+  tearDown(() async {
+    await p.setMotion(Motion.full);
+    await resetToClassic();
+  });
+
+  testWidgets('a line that ends blurs and fades out upward as the next rises in, blurred, then sharp', (tester) async {
+    final c = await _show(tester, _stage);
+    await tester.pump(const Duration(seconds: 1));
+    expect(_line(0), findsOneWidget);
+    expect(_blurred(_line(0)), isFalse);
+
+    await _at(tester, c, 2100);
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(_line(0), findsOneWidget, reason: 'still leaving');
+    expect(_line(1), findsWidgets);
+    expect(_blurred(_line(0)), isTrue);
+    expect(_opacityOf(tester, _line(0)), inExclusiveRange(0, 1));
+    final leaving = tester.getTopLeft(_line(0)).dy;
+    final arriving = tester.getTopLeft(_line(1).first).dy;
+    expect(arriving, greaterThan(leaving), reason: 'the new line comes up from below');
+
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(_line(0), findsNothing);
+    expect(_opacityOf(tester, _line(1).first), 1);
+    expect(_blurred(_line(1).first), isFalse);
+    await _close(tester, c);
+  });
+
+  testWidgets('the next line waits under the current one, faint and blurred, just before the switch', (tester) async {
+    final c = await _show(tester, _stage);
+    await tester.pump(const Duration(seconds: 1));
+    expect(_line(1), findsNothing, reason: 'too early: not shown yet');
+    await _at(tester, c, 1500);
+    expect(_line(1), findsOneWidget);
+    final o = _opacityOf(tester, _line(1));
+    expect(o, greaterThan(0));
+    expect(o, lessThanOrEqualTo(crescentPreviewOpacity));
+    expect(_blurred(_line(1)), isTrue);
+    expect(tester.getTopLeft(_line(1)).dy, greaterThan(tester.getTopLeft(_line(0)).dy));
+    await _close(tester, c);
+  });
+
+  testWidgets('reduced motion crossfades lines without blur or rise', (tester) async {
+    await p.setMotion(Motion.reduced);
+    final c = await _show(tester, _stage);
+    await tester.pump(const Duration(seconds: 1));
+    await _at(tester, c, 2100);
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(_line(0), findsOneWidget);
+    expect(_blurred(_line(0)), isFalse);
+    expect(_blurred(_line(1).first), isFalse);
+    expect(tester.getTopLeft(_line(1).first).dy, tester.getTopLeft(_line(0)).dy);
+    await _close(tester, c);
+  });
+
+  Widget crescent(Track track) => Scaffold(body: ArcWavePlayer(track: track, accent: Colors.pink));
+
+  testWidgets('dragging left pulls the next song in beside this one; the pills stay; letting go lands on it', (tester) async {
+    final c = await _show(tester, crescent(_track));
+    await tester.pump(const Duration(seconds: 3));
+    final pill = tester.getTopLeft(find.byTooltip('Volume'));
+    final page = find.byKey(const ValueKey('crescent-page-crescent-other'));
+    expect(page, findsNothing);
+
+    final g = await tester.startGesture(const Offset(200, 650));
+    await g.moveBy(const Offset(-40, 0));
+    await g.moveBy(const Offset(-80, 0));
+    await tester.pump();
+    expect(page, findsOneWidget, reason: 'the next song beside it');
+    expect(tester.getTopLeft(page).dx, closeTo(412 - 120, 2), reason: 'following the finger from the right edge');
+    expect(find.text('Other song'), findsWidgets, reason: 'its title, big');
+    expect(tester.getTopLeft(find.byTooltip('Volume')), pill, reason: 'the controls do not slide');
+    await g.moveBy(const Offset(-60, 0));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(c.nexts, 1, reason: 'drag left: next');
+    expect(tester.getTopLeft(page).dx, closeTo(0, 0.5), reason: 'scrolled fully in, waiting for the player');
+
+    // The player switches: that page is the song's own now, without a jump.
+    await tester.pumpWidget(_tree(c, crescent(_other)));
+    await tester.pump();
+    expect(page, findsNothing);
+    expect(find.byType(ArcWavePlayer), findsOneWidget);
+    await tester.pumpAndSettle();
+    await _close(tester, c);
+  });
+
+  testWidgets('dragging right brings the previous song; a short slow drag springs back', (tester) async {
+    final c = await _show(tester, crescent(_other));
+    await tester.pump(const Duration(seconds: 3));
+    final label = find.text('Other song').first;
+    final rest = tester.getTopLeft(label).dx;
+    await tester.timedDragFrom(const Offset(100, 650), const Offset(50, 0), const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(c.previouses + c.nexts, 0);
+    expect(tester.getTopLeft(label).dx, closeTo(rest, 0.5), reason: 'sprang back');
+
+    await tester.timedDragFrom(const Offset(100, 650), const Offset(220, 0), const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(c.previouses, 1, reason: 'drag right: previous');
+
+    // Along the seek arc the drag scrubs instead.
+    await tester.pumpWidget(_tree(c, crescent(_track)));
+    await tester.pumpAndSettle();
+    final arcY = tester.getSize(find.byType(ArcWavePlayer)).height * 0.525 + 22;
+    await tester.timedDragFrom(Offset(10, arcY), const Offset(-150, 0), const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(c.nexts, 0, reason: 'the seek arc keeps its drag');
+    await _close(tester, c);
+  });
+
+  testWidgets('a new song shows its title big, then it moves down into the label as the lyrics fade in', (tester) async {
+    final c = await _show(tester, crescent(_track));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_tree(c, crescent(_other)));
+    await tester.pump(const Duration(milliseconds: 100));
+    final big = find.byKey(const ValueKey('crescent-big-title'));
+    expect(big, findsOneWidget);
+    expect(find.descendant(of: big, matching: find.byType(ImageFiltered)), findsWidgets, reason: 'blurred coming in');
+    double labelOpacity() => tester
+        .widget<Opacity>(find.ancestor(of: find.byType(QualityBadge), matching: find.byType(Opacity)).first)
+        .opacity;
+    expect(labelOpacity(), 0, reason: 'the label waits for it');
+    final bigTop = tester.getTopLeft(find.descendant(of: big, matching: find.text('Other song'))).dy;
+
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(big, findsOneWidget, reason: 'on its way down');
+    expect(tester.getTopLeft(find.descendant(of: big, matching: find.text('Other song'))).dy, greaterThan(bigTop));
+
+    await tester.pumpAndSettle();
+    expect(big, findsNothing, reason: 'landed in the label');
+    expect(find.ancestor(of: find.byType(QualityBadge), matching: find.byType(Opacity)), findsNothing, reason: 'fully shown');
+    expect(find.byKey(const ValueKey('crescent-arc')), findsOneWidget);
+    expect(tester.widget<Opacity>(find.byKey(const ValueKey('crescent-arc'))).opacity, 1, reason: 'the arc shows on a new song');
+    await _close(tester, c);
+  });
+
+  testWidgets('reduced motion: the big title only fades, without blur or moving', (tester) async {
+    await p.setMotion(Motion.reduced);
+    final c = await _show(tester, crescent(_track));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_tree(c, crescent(_other)));
+    await tester.pump(const Duration(milliseconds: 100));
+    final big = find.byKey(const ValueKey('crescent-big-title'));
+    expect(find.descendant(of: big, matching: find.byType(ImageFiltered)), findsNothing);
+    final y = tester.getTopLeft(find.descendant(of: big, matching: find.text('Other song'))).dy;
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(tester.getTopLeft(find.descendant(of: big, matching: find.text('Other song'))).dy, y, reason: 'no move');
+    await tester.pumpAndSettle();
+    expect(big, findsNothing);
+    await _close(tester, c);
+  });
+
+  testWidgets('hidden, the seek arc and the top handle stay as a faint ghost, never gone', (tester) async {
+    await tester.runAsync(() => PlayerPreset.arcWave.apply(p));
+    final c = await _show(tester, const NowPlayingPage());
+    double arc() => tester.widget<Opacity>(find.byKey(const ValueKey('crescent-arc'))).opacity;
+    double handle() => tester.widget<AnimatedOpacity>(find.byKey(const ValueKey('crescent-handle'))).opacity;
+    expect(find.byType(ArcWavePlayer), findsOneWidget);
+    expect(arc(), 1, reason: 'paused: the full bar');
+    expect(handle(), 1);
+
+    c.playing = true;
+    c.notifyListeners();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
+    expect(arc(), closeTo(arcGhost, 0.001), reason: 'faint, not invisible');
+    expect(arc(), inInclusiveRange(0.15, 0.25));
+    expect(handle() * 0.72, closeTo(arcGhost, 0.01));
+    expect(find.text('3:00'), findsOneWidget, reason: 'the times are still laid out, only faded');
+    await _close(tester, c);
+  });
+}

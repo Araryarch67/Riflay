@@ -6,10 +6,12 @@ import 'package:flutter/scheduler.dart';
 
 import '../../models/track.dart';
 import '../../services/language.dart';
+import '../../services/layout_prefs.dart';
 import '../../services/lyrics.dart';
 import '../../services/lyrics_translation.dart';
 import '../../services/player_controller.dart';
 import '../widgets/controls.dart';
+import '../widgets/kinetic_motion.dart';
 
 /// Kinetic Motion Graphics Lyrics:
 /// - Uses a 60/120fps [Ticker] synced to playback position for ultra-smooth,
@@ -17,6 +19,10 @@ import '../widgets/controls.dart';
 ///   real per-word timestamps.
 /// - Gracefully falls back to calm, left-anchored standard synced lyrics when
 ///   a track does not have word-by-word timing.
+/// How faint Crescent's next line is as it waits under the current one, in its last moments.
+@visibleForTesting
+const crescentPreviewOpacity = 0.22;
+
 class KineticLyricsMode extends StatefulWidget {
   const KineticLyricsMode({
     super.key,
@@ -54,6 +60,9 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
   bool _asked = false;
   int _gen = 0;
   int _index = -1;
+
+  /// The line that was showing before [_index], leaving while [_lineAnim] runs (Crescent's compact stage).
+  int? _prevIndex;
   StreamSubscription<Duration>? _ticks;
   String? _for;
 
@@ -142,8 +151,14 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
       i = n;
     }
     if (i != _index) {
-      setState(() => _index = i);
+      setState(() {
+        _prevIndex = _index >= 0 ? _index : null;
+        _index = i;
+      });
       _lineAnim.forward(from: 0);
+    } else if (_ticker == null) {
+      // No frame ticker (tests): these position ticks are the only clock for the words and the waiting line.
+      setState(() {});
     }
   }
 
@@ -222,6 +237,124 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     return lines.isEmpty ? [text.trim()] : lines;
   }
 
+  /// One line for Crescent's stage: its words (lit one by one when timed) and its romanization under it.
+  Widget _compactLine(int i) {
+    final line = _lines[i];
+    final rom = i < (_extras?.length ?? 0) ? _extras![i].romanized?.trim() : null;
+    final rows = line.words.isEmpty ? const <List<LyricWord>>[] : _mergeSyllableRows(line.words);
+    return Column(
+      key: ValueKey('crescent-line-$i'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (rows.isEmpty)
+          Text(
+            line.text.trim(),
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 22,
+              height: 1.24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              color: Colors.white,
+            ),
+          )
+        else
+          for (var r = 0; r < rows.length; r++) ...[
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 2,
+              children: [
+                for (final (n, w) in rows[r].indexed)
+                  _TimedKineticWord(
+                    word: w,
+                    wordIndex: n,
+                    posMs: _smoothPosMs,
+                    styleIndex: 0,
+                    embedded: true,
+                    compact: true,
+                    isHero: false,
+                    accent: widget.accent,
+                  ),
+              ],
+            ),
+            if (r < rows.length - 1) const SizedBox(height: 4),
+          ],
+        if (rom != null && rom.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            rom,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.72)),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// [child] at [opacity], blurred by [blur] and shifted down by [dy]; the blur only when it shows.
+  static Widget _veiled(Widget child, {required double opacity, double blur = 0, double dy = 0}) =>
+      kineticVeil(child, opacity: opacity, blur: blur, dy: dy);
+
+  /// Crescent: one line at a time. The line that ends blurs and fades out upward as the next rises in from below,
+  /// sharpening as it settles; just before that, the next line already waits under it, faint and blurred.
+  /// Reduced motion crossfades only; Lightweight skips the blur.
+  Widget _compactStage(int idx) {
+    final motion = LayoutPrefs.effectiveMotion;
+    final moving = motion == Motion.full;
+    final blurs = moving && !LayoutPrefs.lightweight;
+    final next = idx + 1 < _lines.length ? idx + 1 : null;
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _lineAnim,
+            builder: (context, _) {
+              final t = motion == Motion.off ? 1.0 : Curves.easeOutCubic.transform(_lineAnim.value);
+              final prev = _prevIndex;
+              final untilNext = next == null ? null : _lines[next].time.inMilliseconds - _smoothPosMs;
+              // Shows over the last 1.2 s of the line, after the current one has settled.
+              final waiting = untilNext == null ? 0.0 : (1 - untilNext / 1200).clamp(0.0, 1.0) * t;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (prev != null && prev != idx && t < 1)
+                        _veiled(
+                          _compactLine(prev),
+                          opacity: 1 - t,
+                          blur: blurs ? 6 * t : 0,
+                          dy: moving ? -22 * t : 0,
+                        ),
+                      _veiled(
+                        _compactLine(idx),
+                        opacity: t,
+                        blur: blurs ? 6 * (1 - t) : 0,
+                        dy: moving ? 22 * (1 - t) : 0,
+                      ),
+                    ],
+                  ),
+                  if (next != null) ...[
+                    const SizedBox(height: 12),
+                    _veiled(_compactLine(next), opacity: crescentPreviewOpacity * waiting, blur: blurs ? 3 : 0),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final compact = widget.compact;
@@ -282,6 +415,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     }
 
     final idx = _index < 0 ? 0 : _index;
+    if (compact) return _compactStage(idx);
     final currentLine = _lines[idx];
     final nextText = idx + 1 < _lines.length ? _lines[idx + 1].text.trim().replaceAll('\n', ' ') : '';
     final rom = (idx >= 0 && idx < (_extras?.length ?? 0)) ? _extras![idx].romanized?.trim() : null;
@@ -520,25 +654,20 @@ class _TimedKineticWord extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final startMs = word.start.inMilliseconds;
-    final endMs = math.max(startMs + 180, word.end.inMilliseconds);
     // Snappy 150ms entrance ramp with +120ms lookahead from _smoothPosMs so words peak right on the beat.
-    final rawEnter = ((posMs - startMs) / 150.0).clamp(0.0, 1.0);
+    final (enter: rawEnter, active: activeEnv) =
+        kineticWordEnvelope(posMs, word.start.inMilliseconds, word.end.inMilliseconds);
     final easeOut = Curves.easeOutQuart.transform(rawEnter);
     final overshoot = Curves.easeOutBack.transform(rawEnter);
-    // Smooth active glow envelope (fades in at start, gently settles after word end).
-    final activeEnv = posMs < startMs
-        ? 0.0
-        : posMs <= endMs
-        ? easeOut
-        : (1.0 - ((posMs - endMs) / 320.0).clamp(0.0, 1.0));
 
-    final (dx, dy, scale) = switch (styleIndex) {
+    final (dx, dy, scale) = compact
+        ? (0.0, 0.0, 1.0)
+        : switch (styleIndex) {
       0 => (0.0, (1.0 - easeOut) * 14.0, 0.90 + 0.10 * overshoot),
       1 => ((1.0 - easeOut) * (wordIndex.isEven ? -14.0 : 14.0), 0.0, 0.92 + 0.08 * easeOut),
       2 => (0.0, (1.0 - overshoot) * 18.0, 0.88 + 0.12 * overshoot),
       _ => (0.0, (1.0 - easeOut) * 12.0, 0.92 + 0.08 * easeOut),
-    };
+          };
 
     final baseSize = compact
         ? (isHero ? 26.0 : 21.5)
@@ -548,7 +677,7 @@ class _TimedKineticWord extends StatelessWidget {
         ? Color.lerp(Colors.white, accent, 0.34 * easeOut)!.withValues(alpha: alpha)
         : Colors.white.withValues(alpha: alpha);
 
-    final popScale = scale + 0.05 * activeEnv;
+    final popScale = scale + (compact ? 0.08 : 0.05) * activeEnv;
 
     return Transform(
       alignment: embedded ? Alignment.centerLeft : Alignment.center,

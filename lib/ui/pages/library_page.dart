@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'downloads_page.dart' show DownloadsSection;
@@ -73,7 +74,7 @@ class LibraryList extends StatefulWidget {
   State<LibraryList> createState() => _LibraryListState();
 }
 
-class _LibraryListState extends State<LibraryList> {
+class _LibraryListState extends State<LibraryList> with SingleTickerProviderStateMixin {
   bool _editingPlaylists = false;
   bool _mobileGrid = true;
   bool _showMobileSearch = false;
@@ -85,13 +86,87 @@ class _LibraryListState extends State<LibraryList> {
   final _chipKeys = <LibraryFilter?, GlobalKey>{};
   final _chipScroll = SmoothScrollController();
 
-  void _swipe(DragEndDetails details, List<LibraryFilter?> filters) {
+  /// The list's sideways offset while a swipe drags it, as a share of its width (positive: to the right).
+  late final _slide = AnimationController.unbounded(vsync: this);
+  double _slideWidth = 1;
+  double? _chipStart;
+  bool _committing = false;
+
+  /// Where in [filters] a swipe toward [dx]'s side leads; out of range at either end.
+  int _next(List<LibraryFilter?> filters, double dx) {
+    final forward = (dx < 0) != (Directionality.of(context) == TextDirection.rtl);
+    return filters.indexOf(_filter) + (forward ? 1 : -1);
+  }
+
+  /// The chip row's offset that centres [filter]'s chip.
+  double? _chipOffset(LibraryFilter? filter) {
+    final chip = _chipKeys[filter]?.currentContext?.findRenderObject();
+    if (chip == null || !_chipScroll.hasClients) return null;
+    final p = _chipScroll.position;
+    return RenderAbstractViewport.of(
+      chip,
+    ).getOffsetToReveal(chip, .5).offset.clamp(p.minScrollExtent, p.maxScrollExtent);
+  }
+
+  void _dragStart(DragStartDetails _) {
+    if (_committing) return;
+    _slide.stop();
+    _chipStart = _chipScroll.hasClients ? _chipScroll.offset : null;
+  }
+
+  // The list follows the finger, and the chip row slides toward the next chip as it goes.
+  void _dragUpdate(DragUpdateDetails details, List<LibraryFilter?> filters) {
+    if (_committing || LayoutPrefs.effectiveMotion == Motion.off) return;
+    var delta = (details.primaryDelta ?? 0) / _slideWidth;
+    final next = _next(filters, _slide.value + delta);
+    final open = _slide.value + delta != 0 && next >= 0 && next < filters.length;
+    if (!open) delta *= .3; // nothing on that side: it gives a little, like an overscroll
+    _slide.value = (_slide.value + delta).clamp(-1.0, 1.0);
+    final from = _chipStart, to = open ? _chipOffset(filters[next]) : null;
+    if (from != null && to != null) _chipScroll.jumpTo(from + (to - from) * _slide.value.abs());
+  }
+
+  /// [slide]: the phone layout, where the list moves with the swipe; elsewhere the type just changes.
+  void _swipe(DragEndDetails details, List<LibraryFilter?> filters, {required bool slide}) {
+    if (_committing) return;
     final speed = details.primaryVelocity ?? 0;
-    if (speed.abs() < 400) return;
-    final forward = (speed < 0) != (Directionality.of(context) == TextDirection.rtl);
-    final next = filters.indexOf(_filter) + (forward ? 1 : -1);
-    if (next < 0 || next >= filters.length) return;
+    final pushed = speed.abs() >= 400 ? speed : (_slide.value.abs() > .35 ? _slide.value : 0.0);
+    final next = pushed == 0 ? -1 : _next(filters, pushed);
+    if (next < 0 || next >= filters.length) {
+      _slide.animateTo(0, duration: LayoutPrefs.dur(const Duration(milliseconds: 260)), curve: Curves.easeOutCubic);
+      return;
+    }
     final filter = filters[next];
+    if (!slide || LayoutPrefs.effectiveMotion == Motion.off) return _swipeTo(filter);
+    final side = pushed.sign;
+    _committing = true;
+    final rest = (1 - _slide.value * side).clamp(.25, 1.0);
+    // Out the way the finger went, then the next type comes in from the other side and settles.
+    _slide
+        .animateTo(side, duration: LayoutPrefs.dur(Duration(milliseconds: (160 * rest).round())), curve: Curves.easeOut)
+        .whenCompleteOrCancel(() {
+          _committing = false;
+          if (!mounted) return;
+          _swipeTo(filter);
+          _slide.value = -side * .35;
+          _slide.animateTo(0, duration: LayoutPrefs.dur(const Duration(milliseconds: 300)), curve: Curves.easeOutCubic);
+        });
+  }
+
+  /// The list, moved sideways by [_slide]; laid out where it is, so its rows and scroll stay put.
+  Widget _sliding(double width, Widget list) {
+    _slideWidth = math.max(width, 1);
+    return AnimatedBuilder(
+      animation: _slide,
+      child: RepaintBoundary(child: list),
+      builder: (context, child) => ClipRect(
+        clipBehavior: _slide.value == 0 ? Clip.none : Clip.hardEdge,
+        child: FractionalTranslation(translation: Offset(_slide.value, 0), child: child),
+      ),
+    );
+  }
+
+  void _swipeTo(LibraryFilter? filter) {
     _select(filter);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_chipKeys[filter]?.currentContext case final chip?) {
@@ -134,6 +209,7 @@ class _LibraryListState extends State<LibraryList> {
   void dispose() {
     _search.dispose();
     _chipScroll.dispose();
+    _slide.dispose();
     super.dispose();
   }
 
@@ -989,6 +1065,7 @@ class _LibraryListState extends State<LibraryList> {
             ),
           };
 
+    final swipes = !widget.dense && !widget.collapsed && Features.localLibrary;
     // Very short windows: drop the filter chips so the list keeps some room.
     return LayoutBuilder(
       builder: (context, constraints) => Stack(
@@ -1078,10 +1155,10 @@ class _LibraryListState extends State<LibraryList> {
                 child: GestureDetector(
                   // A swipe sideways moves to the next or previous type, in the chips' order.
                   behavior: HitTestBehavior.translucent,
-                  onHorizontalDragEnd: widget.dense || widget.collapsed || !Features.localLibrary
-                      ? null
-                      : (details) => _swipe(details, filters),
-                  child: SmoothScroll(
+                  onHorizontalDragStart: swipes ? _dragStart : null,
+                  onHorizontalDragUpdate: swipes && isMobile ? (details) => _dragUpdate(details, filters) : null,
+                  onHorizontalDragEnd: swipes ? (details) => _swipe(details, filters, slide: isMobile) : null,
+                  child: _sliding(constraints.maxWidth, SmoothScroll(
                     builder: (context, scroll) {
                       final searchSongs = _query.isNotEmpty && show(LibraryFilter.playlists);
                       // Albums and artists are built only as they scroll into view.
@@ -1317,7 +1394,7 @@ class _LibraryListState extends State<LibraryList> {
                         child: scrollView,
                       );
                     },
-                  ),
+                  )),
                 ),
               ),
             ],

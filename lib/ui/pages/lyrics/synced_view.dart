@@ -319,9 +319,28 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
         final after = current != null ? (current + 1 < lines.length ? current + 1 : null) : (at < 0 ? 0 : null);
         // Calm: the old lines fade out first, then the new ones fade in with a slight rise, so two sets of lines
         // are never on screen at once. Each half has its own soft curve (the old set runs it in reverse).
+        final kinetic = LayoutPrefs.instance.kineticLyrics;
         return AnimatedSwitcher(
-          duration: LayoutPrefs.dur(const Duration(milliseconds: 640)),
+          duration: LayoutPrefs.dur(Duration(milliseconds: kinetic ? 460 : 640)),
           transitionBuilder: (child, anim) {
+            // Kinetic: the old trio blurs and fades out upward while the new one rises in and sharpens, together.
+            if (kinetic) {
+              final incoming = child.key == ValueKey(at);
+              return AnimatedBuilder(
+                animation: anim,
+                child: RepaintBoundary(child: child),
+                builder: (context, child) {
+                  final t = Curves.easeOutCubic.transform(anim.value);
+                  final moving = LayoutPrefs.moves;
+                  return kineticVeil(
+                    child!,
+                    opacity: t,
+                    blur: moving ? 6 * (1 - t) : 0,
+                    dy: moving ? (incoming ? 22 : -22) * (1 - t) : 0,
+                  );
+                },
+              );
+            }
             final half = CurvedAnimation(
               parent: anim,
               curve: const Interval(0.5, 1, curve: Curves.easeInOutCubic),
@@ -584,6 +603,11 @@ class _LineSlot extends StatefulWidget {
 class _LineSlotState extends State<_LineSlot> {
   late _LinePlace _place = _placeAt(widget.at.value);
 
+  /// Kinetic motion: this line's distance from the one being sung, -2 to 2 (0 when off).
+  late int _near = _nearAt(widget.at.value);
+
+  int _nearAt(int at) => LayoutPrefs.instance.kineticLyrics ? (widget.index - at).clamp(-2, 2) : 0;
+
   _LinePlace _placeAt(int at) => widget.index == at
       ? _LinePlace.current
       : widget.index < at
@@ -604,6 +628,7 @@ class _LineSlotState extends State<_LineSlot> {
       widget.at.addListener(_moved);
     }
     _place = _placeAt(widget.at.value);
+    _near = _nearAt(widget.at.value);
   }
 
   @override
@@ -614,7 +639,13 @@ class _LineSlotState extends State<_LineSlot> {
 
   void _moved() {
     final place = _placeAt(widget.at.value);
-    if (place != _place) setState(() => _place = place);
+    final near = _nearAt(widget.at.value);
+    if (place != _place || near != _near) {
+      setState(() {
+        _place = place;
+        _near = near;
+      });
+    }
   }
 
   Color _faded(Color c) => widget.fade == 1 ? c : c.withValues(alpha: c.a * widget.fade);
@@ -631,12 +662,14 @@ class _LineSlotState extends State<_LineSlot> {
     // Line by line never fills word by word, even where the lyrics have word timings.
     // For regular line-synced LRC (where line.words is empty), estimate word timings up to
     // the next line so the fill glides smoothly and finishes right on time.
+    // Kinetic motion never estimates: line-synced lyrics get its line transitions only.
+    final kinetic = LayoutPrefs.instance.kineticLyrics;
     final wantWordSync = _place == _LinePlace.current && LayoutPrefs.instance.lyricsSync == LyricsSync.word;
     final words = !wantWordSync
         ? const <LyricWord>[]
         : (line.words.isNotEmpty
               ? line.words
-              : (LayoutPrefs.instance.estimateWordSync
+              : (!kinetic && LayoutPrefs.instance.estimateWordSync
                     ? estimateLineWords(line, widget.nextLineTime)
                     : const <LyricWord>[]));
     final timed = wantWordSync && words.isNotEmpty;
@@ -656,6 +689,7 @@ class _LineSlotState extends State<_LineSlot> {
     Widget? extraKaraoke;
     if (firstExtraWords.isNotEmpty) {
       final firstWidget = KaraokeLine(
+        kinetic: kinetic,
         words: firstExtraWords,
         textAlign: alignment,
         sungColor: _faded(AppColors.textPrimary),
@@ -687,7 +721,7 @@ class _LineSlotState extends State<_LineSlot> {
         );
       }
     }
-    return _Line(
+    final out = _Line(
       text: line.text.isEmpty ? '♪' : line.text,
       alignment: alignment,
       extra: widget.extra,
@@ -700,6 +734,7 @@ class _LineSlotState extends State<_LineSlot> {
       style: widget.style,
       karaoke: timed
           ? KaraokeLine(
+              kinetic: kinetic,
               words: words,
               textAlign: alignment,
               sungColor: AppColors.textPrimary,
@@ -719,6 +754,48 @@ class _LineSlotState extends State<_LineSlot> {
       highlight: _place == _LinePlace.current && widget.fade == 1,
       onTap: widget.onTap,
       onHold: widget.onHold,
+    );
+    return kinetic ? _KineticVeil(near: _near, child: out) : out;
+  }
+}
+
+typedef _Veil = ({double opacity, double blur, double dy});
+
+class _VeilTween extends Tween<_Veil> {
+  _VeilTween({super.end});
+
+  @override
+  _Veil lerp(double t) => (
+    opacity: lerpDouble(begin!.opacity, end!.opacity, t)!,
+    blur: lerpDouble(begin!.blur, end!.blur, t)!,
+    dy: lerpDouble(begin!.dy, end!.dy, t)!,
+  );
+}
+
+/// Kinetic motion around one line, by its distance [near] from the one being sung: the next line waits faint, blurred
+/// and a little lower; the line just sung blurs and fades out upward as the new one rises in and sharpens. Only those
+/// two lines blur (and only with full motion), so the rest of the song costs an opacity and an offset. Reduced motion
+/// fades only; Lightweight has motion off, so it jumps.
+class _KineticVeil extends StatelessWidget {
+  const _KineticVeil({required this.near, required this.child});
+
+  final int near;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final moving = LayoutPrefs.moves;
+    final _Veil target = (
+      opacity: near == 0 ? 1.0 : (near > 0 ? 0.8 : 0.55),
+      blur: moving && near.abs() == 1 ? (near > 0 ? 2.0 : 3.0) : 0.0,
+      dy: moving ? near.sign * 12.0 : 0.0,
+    );
+    return TweenAnimationBuilder<_Veil>(
+      tween: _VeilTween(end: target),
+      duration: _lineChange(460),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, child) => kineticVeil(child!, opacity: v.opacity, blur: v.blur, dy: v.dy),
+      child: child,
     );
   }
 }

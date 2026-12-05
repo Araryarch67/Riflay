@@ -8646,6 +8646,41 @@ class AppLocalizationsId extends AppLocalizations {
   String get chordsAutoWarning => 'Chord ini dibuat otomatis dan bisa salah';
 
   @override
+  String get chordsChange => 'Ganti chord';
+
+  @override
+  String get chordsChanged => 'Chord diganti';
+
+  @override
+  String get chordsRoot => 'Nada dasar';
+
+  @override
+  String get chordsQuality => 'Jenis';
+
+  @override
+  String get chordsBass => 'Nada bas';
+
+  @override
+  String get chordsBassNone => 'Tidak ada';
+
+  @override
+  String get chordsInvalid => 'Ketik chord seperti Am7 atau G/B';
+
+  @override
+  String chordsBackToOriginal(String chord) {
+    return 'Kembali ke $chord';
+  }
+
+  @override
+  String get chordsEditModeOn => 'Perbaiki chord';
+
+  @override
+  String get chordsEditModeOff => 'Selesai memperbaiki chord';
+
+  @override
+  String get chordsEditModeHint => 'Mode edit: ketuk chord untuk menggantinya';
+
+  @override
   String get appIcon => 'Ikon aplikasi';
 
   @override
@@ -9601,6 +9636,17 @@ class AppLocalizationsId extends AppLocalizations {
   String get posterAudioClip => 'Potongan audio';
 
   @override
+  String posterClipSeconds(int n) {
+    return '$n dtk';
+  }
+
+  @override
+  String get posterClipLength => 'Durasi potongan';
+
+  @override
+  String get posterClipDrag => 'Geser gelombang suara untuk memilih awal potongan';
+
+  @override
   String couldNotPostComment(String error) {
     return 'Gagal mengirim komentar: $error';
   }
@@ -9729,6 +9775,16 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get estimateWordSyncSubtitle =>
       'Perkirakan timing kata pada lirik LRC biasa agar mengalir halus sampai baris berikutnya.';
+
+  @override
+  String get kineticLyrics => 'Gerak kinetik';
+
+  @override
+  String get kineticLyricsSubtitle =>
+      'Lirik bertiming kata menyala kata demi kata; baris memudar ke atas saat baris berikutnya naik. Lirik tanpa timing tetap diam.';
+
+  @override
+  String get kineticLyricsNeedsTiming => 'Butuh lirik bertiming';
 
   @override
   String get onboardingGuide => 'Panduan & Kustomisasi Awal';

@@ -230,3 +230,60 @@ abstract final class Chords {
     }
   }
 }
+
+/// The person's fixes to single chords of a song's sheet, kept per song like [LyricsTiming]: each is keyed by
+/// `line:index` and holds the chord it replaces and the new one, both in the song's own key (before transpose).
+abstract final class ChordEdits {
+  static String _key(Track track) => 'chords.edits.${UserLyrics.keyOf(track)}';
+
+  static String slot(int line, int index) => '$line:$index';
+
+  /// A chord the editor accepts: a root, any quality, and an optional bass note.
+  static final pattern = RegExp(r'^([A-G][#b]?)([^/\s]*)(?:/([A-G][#b]?))?$');
+
+  static Future<Map<String, (String, String)>> read(Track track) async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_key(track));
+      if (raw == null) return {};
+      return {
+        for (final MapEntry(:key, :value) in (jsonDecode(raw) as Map<String, dynamic>).entries)
+          key: ((value as List)[0] as String, value[1] as String),
+      };
+    } catch (e) {
+      debugPrint('Chord edits: could not read: $e');
+      return {};
+    }
+  }
+
+  static Future<void> write(Track track, Map<String, (String, String)> edits) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      edits.isEmpty
+          ? await prefs.remove(_key(track))
+          : await prefs.setString(
+              _key(track),
+              jsonEncode({
+                for (final MapEntry(:key, value: (was, now)) in edits.entries) key: [was, now],
+              }),
+            );
+    } catch (e) {
+      debugPrint('Chord edits: could not save: $e');
+    }
+  }
+
+  /// [sheet] with [edits] in place; an edit whose chord is no longer the one at its slot (the sheet changed) is left
+  /// out.
+  static ChordSheet apply(ChordSheet sheet, Map<String, (String, String)> edits) {
+    if (edits.isEmpty) return sheet;
+    return ChordSheet([
+      for (var i = 0; i < sheet.lines.length; i++)
+        [
+          for (var j = 0; j < sheet.lines[i].length; j++)
+            switch (edits[slot(i, j)]) {
+              (final was, final now) when was == sheet.lines[i][j].$2 => (sheet.lines[i][j].$1, now),
+              _ => sheet.lines[i][j],
+            },
+        ],
+    ], guessed: sheet.guessed);
+  }
+}

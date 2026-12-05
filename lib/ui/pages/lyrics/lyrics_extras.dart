@@ -81,9 +81,11 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               'chordFile' => useMyChordFile(context, widget.track),
               'editChords' => editChords(context, widget.track, l),
               'noChordFile' => removeMyChordFile(context, widget.track),
+              'kinetic' => LayoutPrefs.instance.setKineticLyrics(!LayoutPrefs.instance.kineticLyrics),
               _ => removeMyLyrics(context, widget.track),
             },
             itemBuilder: (_) => [
+              if (has) _kineticItem(l.synced),
               if (has && l.synced) PopupMenuItem(value: 'chordSheet', child: Text(tr.chordSheetMetronome)),
               if (has) PopupMenuItem(value: 'vocab', child: Text(tr.learnVocab)),
               PopupMenuItem(value: 'flashcards', child: Text(tr.vocabFlashcards)),
@@ -101,6 +103,23 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
     },
   );
 }
+
+/// Kinetic motion, on or off; only timed lyrics can move, so untimed ones get it greyed with the reason.
+PopupMenuItem<String> _kineticItem(bool synced) => CheckedPopupMenuItem(
+  value: 'kinetic',
+  enabled: synced,
+  checked: synced && LayoutPrefs.instance.kineticLyrics,
+  child: synced ? Text(tr.kineticLyrics) : _withHint(tr.kineticLyrics, tr.kineticLyricsNeedsTiming),
+);
+
+Widget _withHint(String label, String hint) => Column(
+  mainAxisSize: MainAxisSize.min,
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    Text(label),
+    Text(hint, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+  ],
+);
 
 /// A round ⋯ button for the lyrics page's header on a phone: Pronunciation, Translation, Copy, timing, my own lyrics
 /// file, and the player's own options, so the header needs no second row.
@@ -148,13 +167,21 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
     builder: (context, snap) {
       final l = snap.data;
       final has = l != null && !l.isEmpty && !l.instrumental;
-      PopupMenuItem<String> option(String value, IconData icon, String label, {bool? on}) => PopupMenuItem(
+      PopupMenuItem<String> option(
+        String value,
+        IconData icon,
+        String label, {
+        bool? on,
+        bool enabled = true,
+        String? hint,
+      }) => PopupMenuItem(
         value: value,
+        enabled: enabled,
         child: Row(
           children: [
             AppIcon(icon, size: 20),
             const SizedBox(width: 12),
-            Expanded(child: Text(label)),
+            Expanded(child: hint == null ? Text(label) : _withHint(label, hint)),
             if (on ?? false) AppIcon(Icons.check_rounded, size: 18, color: AppColors.accent),
           ],
         ),
@@ -195,6 +222,7 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           'timing' => showLyricsTiming(context, widget.track),
           'use' => useMyLyricsFile(context, widget.track),
           'remove' => removeMyLyrics(context, widget.track),
+          'kinetic' => LayoutPrefs.instance.setKineticLyrics(!LayoutPrefs.instance.kineticLyrics),
           _ => showPlayerMore(context, closePlayer: true),
         },
         itemBuilder: (_) => [
@@ -202,6 +230,15 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
             option('romanize', Icons.abc_rounded, tr.pronunciation, on: LyricsTranslation.romanize.value),
           if (has) option('translate', Icons.translate_rounded, tr.translation, on: LyricsTranslation.translate.value),
           if (has && l.synced) option('chords', Icons.music_note_rounded, tr.chords, on: Chords.show.value),
+          if (has)
+            option(
+              'kinetic',
+              Icons.animation_rounded,
+              tr.kineticLyrics,
+              on: l.synced && LayoutPrefs.instance.kineticLyrics,
+              enabled: l.synced,
+              hint: l.synced ? null : tr.kineticLyricsNeedsTiming,
+            ),
           if (has && l.synced) option('chordSheet', Icons.queue_music_rounded, 'Chord sheet & metronome'),
           if (has) option('vocab', Icons.school_outlined, 'Learn vocab'),
           option('flashcards', Icons.style_outlined, 'Vocab flashcards'),

@@ -1185,8 +1185,9 @@ class PlayerController extends ChangeNotifier {
   static const _fadeOnPauseMsKey = 'playback.fadeOnPauseMs.v3';
   static const minFadeOnPauseMs = 200;
   static const maxFadeOnPauseMs = 3000;
+  static const defaultFadeOnPauseMs = 1000;
   bool _fadeOnPause = true;
-  int _fadeOnPauseMs = 500;
+  int _fadeOnPauseMs = defaultFadeOnPauseMs;
   bool get fadeOnPause => _fadeOnPause;
   int get fadeOnPauseMs => _fadeOnPauseMs;
 
@@ -1353,6 +1354,9 @@ class PlayerController extends ChangeNotifier {
       _fadingOut = true;
       notifyListeners();
       final target = _level.value;
+      // Play picks up where the fade began, not where it went silent: the faded part isn't lost.
+      final fadeFrom = player.position;
+      final fadeIndex = player.currentIndex;
       await _rampVolume(from: target, to: 0, durationMs: _fadeOnPauseMs, gen: gen);
       if (_disposed || gen != _pauseFadeGen) {
         _fadingOut = false;
@@ -1360,6 +1364,7 @@ class PlayerController extends ChangeNotifier {
         return;
       }
       await player.pause();
+      if (!_disposed && gen == _pauseFadeGen && player.currentIndex == fadeIndex) await player.seek(fadeFrom);
       _fadingOut = false;
       if (!_disposed && gen == _pauseFadeGen) {
         await _playAt(_level.value);
@@ -2265,7 +2270,7 @@ class PlayerController extends ChangeNotifier {
     final seekStep = prefs.getInt(_seekStepKey);
     _seekStepSeconds = seekSteps.contains(seekStep) ? seekStep! : 5;
     _fadeOnPause = prefs.getBool(_fadeOnPauseKey) ?? true;
-    _fadeOnPauseMs = (prefs.getInt(_fadeOnPauseMsKey) ?? 500).clamp(minFadeOnPauseMs, maxFadeOnPauseMs);
+    _fadeOnPauseMs = (prefs.getInt(_fadeOnPauseMsKey) ?? defaultFadeOnPauseMs).clamp(minFadeOnPauseMs, maxFadeOnPauseMs);
     final loop = LoopMode.values.asNameMap()[prefs.getString(_loopKey)];
     final level = prefs.getDouble(_volumeKey);
     if (level != null) _level.value = level.clamp(0, 1);
@@ -3929,7 +3934,31 @@ class PlayerController extends ChangeNotifier {
     _saveLongPosition();
     _cancelPlaybackRetry();
     final i = _neighbour(1);
-    if (i != null) await player.seek(Duration.zero, index: i);
+    if (i != null) await _fadedJump(i);
+  }
+
+  /// Fades the song out the way Pause does before moving to queue entry [index], then the new one starts at
+  /// full level. A second press while it is fading skips at once.
+  Future<void> _fadedJump(int index) async {
+    if (!_canFadePause || !player.playing || _fadingOut) {
+      if (_fadingOut) {
+        _pauseFadeGen++;
+        _fadingOut = false;
+        await player.seek(Duration.zero, index: index);
+        return _playAt(_level.value);
+      }
+      return player.seek(Duration.zero, index: index);
+    }
+    final gen = ++_pauseFadeGen;
+    _fadingOut = true;
+    notifyListeners();
+    await _rampVolume(from: _level.value, to: 0, durationMs: _fadeOnPauseMs, gen: gen);
+    // Pause, Play or another skip took over mid-fade: they set the level themselves.
+    if (_disposed || gen != _pauseFadeGen) return;
+    _fadingOut = false;
+    await player.seek(Duration.zero, index: index);
+    await _playAt(_level.value);
+    notifyListeners();
   }
 
   /// Restarts the current track unless we're near the beginning.
@@ -3945,7 +3974,7 @@ class PlayerController extends ChangeNotifier {
     if (restartCurrent && (position > const Duration(seconds: 3) || i == null)) {
       await seek(Duration.zero);
     } else if (i != null) {
-      await player.seek(Duration.zero, index: i);
+      await _fadedJump(i);
     }
   }
 

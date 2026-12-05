@@ -461,6 +461,13 @@ class LyricsSettings extends StatelessWidget {
                   value: p.estimateWordSync,
                   onChanged: p.setEstimateWordSync,
                 ),
+              SwitchListTile(
+                secondary: const AppIcon(Icons.animation_rounded),
+                title: Text(tr.kineticLyrics),
+                subtitle: Text(tr.kineticLyricsSubtitle, style: muted),
+                value: p.kineticLyrics,
+                onChanged: p.setKineticLyrics,
+              ),
               SettingTile(
                 icon: Icons.format_size_rounded,
                 title: Text(tr.textSize),

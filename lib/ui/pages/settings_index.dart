@@ -653,6 +653,13 @@ abstract final class SettingsOptions {
       parent: 'lyricsSync',
     ),
     SettingsOption(
+      'kineticLyrics',
+      .lyrics,
+      (t) => t.kineticLyrics,
+      subtitle: (t) => t.kineticLyricsSubtitle,
+      find: (t) => t.kwKaraoke,
+    ),
+    SettingsOption(
       'lyricsSize',
       .lyrics,
       (t) => t.textSize,
