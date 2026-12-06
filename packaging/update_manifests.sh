@@ -30,8 +30,8 @@ with open(sys.argv[2], 'w', encoding='utf-8', newline='\n') as f:
 PY
 
 # The cask's sha256 lines end with the file they check; one missing from the release is left unchecked.
-appimage_sha=$(sum_of Riflay-linux-x86_64.AppImage)
-[ -n "$appimage_sha" ] || { echo "Riflay-linux-x86_64.AppImage is missing from $dist" >&2; exit 1; }
+appimage_sha=$(sum_of Riflay-x86_64.AppImage)
+[ -n "$appimage_sha" ] || { echo "Riflay-x86_64.AppImage is missing from $dist" >&2; exit 1; }
 dmg_sha=$(sum_of Riflay-macos.dmg)
 dmg_check=\"$dmg_sha\"
 if [ -z "$dmg_sha" ]; then
@@ -40,5 +40,5 @@ if [ -z "$dmg_sha" ]; then
 fi
 sed -e "s/^  version \".*\"/  version \"$version\"/" \
   -e "s/^\( *\)sha256 .* # Riflay-macos\.dmg$/\1sha256 $dmg_check # Riflay-macos.dmg/" \
-  -e "s/^\( *\)sha256 .* # Riflay-linux-x86_64\.AppImage$/\1sha256 \"$appimage_sha\" # Riflay-linux-x86_64.AppImage/" \
+  -e "s/^\( *\)sha256 .* # Riflay-x86_64\.AppImage$/\1sha256 \"$appimage_sha\" # Riflay-x86_64.AppImage/" \
   packaging/homebrew/Casks/riflay.rb > "$out/riflay.rb"

@@ -362,7 +362,7 @@ jobs:
         run: |
           linux/packaging/build_arch.sh "$(tool/ci_app_version.sh)" dist/Riflay-linux-x64.tar.gz             dist/Riflay-linux-x86_64.pkg.tar.zst aur
       - name: AppImage
-        run: linux/packaging/build_appimage.sh dist/Riflay-linux-x86_64.AppImage
+        run: linux/packaging/build_appimage.sh dist/Riflay-x86_64.AppImage
       - uses: actions/upload-artifact@v7
         with:
           name: linux
@@ -785,7 +785,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release download "$RIFLAY_RELEASE_TAG" --dir dist \
-            --pattern Riflay-windows-x64.zip --pattern Riflay-linux-x86_64.AppImage --pattern Riflay-macos.dmg
+            --pattern Riflay-windows-x64.zip --pattern Riflay-x86_64.AppImage --pattern Riflay-macos.dmg
       - uses: actions/download-artifact@v8
         if: needs.linux-asset.result == 'success'
         with:

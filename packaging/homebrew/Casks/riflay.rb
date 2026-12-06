@@ -35,13 +35,13 @@ cask "riflay" do
     ]
   end
   on_linux do
-    sha256 "8712f165c38d2425d7c818c2d85fcd141be5c6dbd6ce4f986b5c2ca4bce38172" # Riflay-linux-x86_64.AppImage
+    sha256 "8712f165c38d2425d7c818c2d85fcd141be5c6dbd6ce4f986b5c2ca4bce38172" # Riflay-x86_64.AppImage
 
-    url "https://github.com/Araryarch67/Riflay/releases/download/v#{version}/Riflay-linux-x86_64.AppImage"
+    url "https://github.com/Araryarch67/Riflay/releases/download/v#{version}/Riflay-x86_64.AppImage"
 
     depends_on arch: :x86_64
 
-    app_image "Riflay-linux-x86_64.AppImage"
+    app_image "Riflay-x86_64.AppImage"
 
     zap trash: "~/.local/share/dev.riflay.riflay"
   end
