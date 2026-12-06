@@ -906,6 +906,17 @@ class AppLocalizationsId extends AppLocalizations {
   String get inYourLibrary => 'Di koleksimu';
 
   @override
+  String get fromTheLyrics => 'Dari lirik';
+
+  @override
+  String writtenBy(String names) {
+    return 'Ditulis oleh $names';
+  }
+
+  @override
+  String get fromMusixmatch => 'Dari Musixmatch';
+
+  @override
   String get searchHint => 'Mau putar apa?';
 
   @override

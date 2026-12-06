@@ -9,6 +9,7 @@ import '../../models/track.dart';
 import '../../services/sources/music_sources.dart';
 import '../../services/spotiflac.dart';
 import '../../services/language.dart';
+import '../../services/lyrics.dart' show LyricsSearch;
 import '../../services/layout_prefs.dart';
 import '../../services/player_controller.dart';
 import '../../services/soundcloud.dart' show SoundcloudCollection;
@@ -174,6 +175,13 @@ class _SearchPageState extends State<SearchPage> {
   /// What the library is searched for: [_query], a moment after typing pauses.
   String _localQuery = '';
   final _memo = LocalSearchMemo();
+
+  /// Library songs whose lyrics sing [_localQuery], for [_lyricsFor] (the query and library revision).
+  Future<List<({Track track, String line})>>? _lyricHits;
+  (String, int)? _lyricsFor;
+
+  /// Online songs whose lyrics sing the typed query ([LyricsSearch.online]).
+  Future<List<({Track track, String line})>>? _onlineLyricHits;
   Timer? _debounce;
   Timer? _localTimer;
   Future<List<Track>>? _youtube;
@@ -286,6 +294,7 @@ class _SearchPageState extends State<SearchPage> {
       _videoRun++;
       setState(() {
         _youtube = _all = _only = _top = null;
+        _onlineLyricHits = null;
         _soundcloud = _soundcloudShelves = null;
         _jiosaavn = null;
         _videoTracks = const [];
@@ -320,6 +329,7 @@ class _SearchPageState extends State<SearchPage> {
   void _searchYoutube(String q, {bool freshExtension = false}) {
     if (_blockedSource != null) return;
     final c = PlayerScope.read(context);
+    _onlineLyricHits = null;
     if (_onExtensions) {
       _extensionSelection = Spotiflac.instance.selected;
       _extensionResults = Spotiflac.instance.search(q, fresh: freshExtension)..ignore();
@@ -362,6 +372,7 @@ class _SearchPageState extends State<SearchPage> {
       return;
     }
     _youtube = c.searchYoutube(q);
+    _onlineLyricHits = LyricsSearch.online(_youtube!, q, c.searchYoutube);
     _all = c.ytMusic.search(q);
     _top = topAndSongsFuture(_all, _youtube);
     _only = _filter == null || _filter == WebResultKind.song ? null : c.ytMusic.searchOnly(q, _filter!);
@@ -492,6 +503,63 @@ class _SearchPageState extends State<SearchPage> {
 
   /// "In your library": the first songs of the library that match.
   List<Widget> _library(PlayerController c, List<Track> results, ShellScope shell) => [
+    ..._titleMatches(c, results, shell),
+    // Below the title matches: a line someone remembers, found in lyrics already on the device.
+    FutureBuilder(
+      future: _lyricHits,
+      builder: (context, snap) => FutureBuilder(
+        future: _onlineLyricHits,
+        builder: (context, online) => _lyricMatches(c, results, shell, [...?snap.data, ...?online.data]),
+      ),
+    ),
+  ];
+
+  /// "From the lyrics": library songs first, then online ones, each once and none already matched by title.
+  Widget _lyricMatches(
+    PlayerController c,
+    List<Track> results,
+    ShellScope shell,
+    List<({Track track, String line})> all,
+  ) {
+    final seen = {for (final t in results) t.videoId ?? t.id};
+    final hits = [
+      for (final h in all)
+        if (seen.add(h.track.videoId ?? h.track.id)) h,
+    ];
+    if (hits.isEmpty) return const SliverToBoxAdapter();
+    final secondary = Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary);
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: SectionTitle(tr.fromTheLyrics)),
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: shell.compact ? 12 : 16),
+          sliver: SliverList.builder(
+            itemCount: hits.length.clamp(0, 8),
+            itemBuilder: (context, i) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TrackRow(
+                  track: hits[i].track,
+                  onTap: () => playSearchHit(c, hits[i].track, from: tr.navSearch),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Text(
+                    '“${hits[i].line}”',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: secondary?.copyWith(fontStyle: FontStyle.italic),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _titleMatches(PlayerController c, List<Track> results, ShellScope shell) => [
     if (results.isNotEmpty) ...[
       SliverToBoxAdapter(child: SectionTitle(tr.inYourLibrary)),
       SliverPadding(
@@ -523,6 +591,10 @@ class _SearchPageState extends State<SearchPage> {
     final text = Theme.of(context).textTheme;
     final pad = shell.compact ? 16.0 : 24.0;
     final local = _memo.of(c, _localQuery, revision);
+    if (_lyricsFor != (_localQuery.trim(), revision)) {
+      _lyricsFor = (_localQuery.trim(), revision);
+      _lyricHits = LyricsSearch.inLibrary([...c.library, ...c.recentlyPlayed], _localQuery, revision);
+    }
     final results = local.songs;
     final artists = local.artists;
     final albums = local.albums;

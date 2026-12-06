@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The round cover widget: the song's cover in a circle, Like on a disc over its top-right edge and Play / pause on
+     a rounded square over its bottom-left. No card behind it. The square is kept square by CoverWidget on Android 12+. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:id="@+id/widget_square"
+        android:layout_width="140dp"
+        android:layout_height="140dp"
+        android:layout_gravity="center">
+
+        <ImageView
+            android:id="@+id/widget_cover"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="14dp"
+            android:contentDescription="@string/widget_open_app"
+            android:scaleType="fitCenter"
+            android:src="@drawable/widget_sample_circle" />
+
+        <FrameLayout
+            android:id="@+id/widget_like"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="top|end"
+            android:contentDescription="@string/widget_like">
+
+            <ImageView
+                android:id="@+id/widget_like_disc"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_cover_like"
+                android:tint="@color/widget_like_bg" />
+
+            <ImageView
+                android:id="@+id/widget_like_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_thumb_up"
+                android:tint="@color/widget_on_like" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/widget_play"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_gravity="bottom|start"
+            android:contentDescription="@string/widget_play">
+
+            <ImageView
+                android:id="@+id/widget_play_disc"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_cover_play"
+                android:tint="@color/widget_play_bg" />
+
+            <ImageView
+                android:id="@+id/widget_play_icon"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_play"
+                android:tint="@color/widget_on_play" />
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

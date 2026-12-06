@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The progress line in the widget picker's preview. PlayerWidget draws the wave itself, at the widget's width. -->
+<!-- The progress in the widget picker's preview, as PlayerWidget draws it (the app's WavySeekTrack): the wave up to a
+     gap before the round thumb, a faint straight line after with a dot at its end. Layered so the wave keeps its
+     size at any width. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:gravity="center_vertical|fill_horizontal" android:height="3dp">
+    <item android:left="118dp" android:gravity="center_vertical|fill_horizontal" android:height="4dp">
         <shape android:shape="rectangle">
             <solid android:color="@color/widget_track"/>
             <corners android:radius="2dp"/>
         </shape>
     </item>
+    <item android:gravity="center_vertical|right" android:width="4.4dp" android:height="4.4dp" android:right="0dp">
+        <shape android:shape="oval"><solid android:color="@color/widget_button"/></shape>
+    </item>
+    <item android:gravity="center_vertical|left" android:width="116dp" android:height="16dp"
+        android:drawable="@drawable/widget_wave_preview_wave"/>
 </layer-list>

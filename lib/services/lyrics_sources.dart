@@ -12,6 +12,23 @@ import 'lyrics.dart';
 /// Kugou (word by word), QQ Music, Musixmatch (word by word), Genius (words
 /// only) and Megalobiz. Each returns null when the song isn't there and throws
 /// when the site can't be reached, like [LyricsService.netease].
+/// What Musixmatch knows about a song, for About this music.
+@immutable
+class MusixmatchAbout {
+  const MusixmatchAbout({this.album, this.genres = const [], this.released, this.writers});
+
+  final String? album;
+  final List<String> genres;
+
+  /// The first release, as YYYY-MM-DD.
+  final String? released;
+
+  /// Who wrote it, as Musixmatch's lyrics credit lists them.
+  final String? writers;
+
+  bool get isEmpty => album == null && genres.isEmpty && released == null && writers == null;
+}
+
 abstract final class MoreLyrics {
   static final _http = http.Client();
 
@@ -278,6 +295,7 @@ abstract final class MoreLyrics {
   static void resetMusixmatch() {
     _mxmToken = null;
     _mxmPause = null;
+    _mxmReplies.clear();
   }
 
   static const _mxmHeaders = {..._browser, 'Cookie': 'AWSELB=0; AWSELBCORS=0'};
@@ -339,7 +357,32 @@ abstract final class MoreLyrics {
   static Future<Lyrics?> musixmatch(Track track, {http.Client? client}) async {
     final want = _ask(track);
     if (want == null) return null;
-    final c = client ?? _http;
+    final calls = await _mxmCalls(client ?? _http, want);
+    return calls == null ? null : parseMusixmatch(calls, want);
+  }
+
+  /// Musixmatch's replies by song, shared by its lyrics and its song info: one ask per song.
+  static final _mxmReplies = <String, Map<String, dynamic>>{};
+
+  static Future<Map<String, dynamic>?> _mxmCalls(
+    http.Client c,
+    ({String title, String artist, int? seconds}) want,
+  ) async {
+    final key = '${want.title}|${want.artist}|${want.seconds}';
+    if (_mxmReplies[key] case final kept?) return kept;
+    // A refusal or failure isn't kept: asked again next time.
+    final calls = await _mxmAsk(c, want);
+    if (calls != null) _mxmReplies[key] = calls;
+    while (_mxmReplies.length > 24) {
+      _mxmReplies.remove(_mxmReplies.keys.first);
+    }
+    return calls;
+  }
+
+  static Future<Map<String, dynamic>?> _mxmAsk(
+    http.Client c,
+    ({String title, String artist, int? seconds}) want,
+  ) async {
     final token = await _mxmGetToken(c);
     if (token == null) return null;
     final res = await c.get(
@@ -375,7 +418,49 @@ abstract final class MoreLyrics {
       debugPrint('Lyrics: Musixmatch reply not understood: $e');
       return null;
     }
-    return parseMusixmatch(calls.cast<String, dynamic>(), want);
+    return calls.cast<String, dynamic>();
+  }
+
+  /// What Musixmatch knows about [track] (album, genres, release date, writers), null when it doesn't have the song
+  /// or won't answer. Can stop working at any time, like its lyrics.
+  static Future<MusixmatchAbout?> musixmatchAbout(Track track, {http.Client? client}) async {
+    final want = _ask(track);
+    if (want == null) return null;
+    final calls = await _mxmCalls(client ?? _http, want);
+    return calls == null ? null : parseMusixmatchAbout(calls, want);
+  }
+
+  /// The `macro_calls` of a Musixmatch reply → song info, null when the match isn't the song or says nothing.
+  @visibleForTesting
+  static MusixmatchAbout? parseMusixmatchAbout(
+    Map<String, dynamic> calls,
+    ({String title, String artist, int? seconds}) want,
+  ) {
+    final track = _mxmBody(calls, 'matcher.track.get')?['track'];
+    if (track is! Map) return null;
+    if (!_isSong(
+      want,
+      title: '${track['track_name']}',
+      artists: _split('${track['artist_name']}'),
+      seconds: track['track_length'] as num?,
+    )) {
+      return null;
+    }
+    String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+    final genres = [
+      for (final g in ((track['primary_genres'] as Map?)?['music_genre_list'] as List? ?? const []).whereType<Map>())
+        ?text((g['music_genre'] as Map?)?['music_genre_name']),
+    ];
+    final released = text(track['first_release_date']);
+    final copyright = text((_mxmBody(calls, 'track.lyrics.get')?['lyrics'] as Map?)?['lyrics_copyright']);
+    final writers = copyright == null ? null : RegExp(r'Writer\(s\):\s*(.+)').firstMatch(copyright)?[1]?.trim();
+    final about = MusixmatchAbout(
+      album: text(track['album_name']),
+      genres: genres,
+      released: released == null || released.length < 10 ? null : released.substring(0, 10),
+      writers: writers == null || writers.isEmpty ? null : writers,
+    );
+    return about.isEmpty ? null : about;
   }
 
   static Map? _mxmBody(Map<String, dynamic> calls, String name) {
@@ -602,17 +687,16 @@ abstract final class MoreLyrics {
     return null;
   }
 
-  /// LrcApi (`api.lrc.cx`): free open-source synced LRC aggregator (global, J-Pop, K-Pop, Indo).
+  /// LrcApi (`api.lrc.cx`): free open-source synced LRC aggregator (global, J-Pop, K-Pop, Indo). Its matching is
+  /// fuzzy (another song that shares a word of the title), so only a candidate whose title, artist and length are
+  /// the song's ([_isSong]) is taken; none is no lyrics.
   static Future<Lyrics?> lrcApi(Track track, {http.Client? client}) async {
-    // LrcApi does server-side fuzzy matching and returns raw LRC without verified metadata;
-    // skip cover/channel uploads so it never returns another song by the same channel.
-    if (LyricsService.isUnverifiableUpload(track)) return null;
     final want = _ask(track);
     if (want == null) return null;
     final c = client ?? _http;
     final res = await c
         .get(
-          Uri.https('api.lrc.cx', '/lyrics', {
+          Uri.https('api.lrc.cx', '/jsonapi', {
             'title': want.title,
             'artist': want.artist,
             if (track.album != null && track.album!.trim().isNotEmpty) 'album': track.album!.trim(),
@@ -622,23 +706,16 @@ abstract final class MoreLyrics {
         .timeout(const Duration(seconds: 8));
     if (res.statusCode == 404) return null;
     if (res.statusCode != 200) _fail('LrcApi', res);
-    final raw = utf8.decode(res.bodyBytes, allowMalformed: true).trim();
-    if (raw.isEmpty || raw.startsWith('<')) return null;
-    // If the LRC header carries a [ti:...] tag, verify it actually matches our song title.
-    final tiMatch = RegExp(r'^\[ti:([^\]]+)\]', caseSensitive: false, multiLine: true).firstMatch(raw);
-    if (tiMatch != null) {
-      final got = LyricsService.norm(LyricsService.cleanTitle(tiMatch.group(1)!));
-      final exp = LyricsService.norm(want.title);
-      if (got.isNotEmpty && exp.isNotEmpty && got != exp && !got.contains(exp) && !exp.contains(got)) {
-        return null;
-      }
+    final body = jsonDecode(utf8.decode(res.bodyBytes, allowMalformed: true));
+    for (final m in (body is List ? body : const []).whereType<Map>()) {
+      final seconds = num.tryParse('${m['duration']}');
+      if (!_isSong(want, title: '${m['title']}', artists: _split('${m['artist']}'), seconds: seconds)) continue;
+      final text = m['lrc'];
+      if (text is! String || text.trim().isEmpty) continue;
+      // "[!text]" opens lyrics it has without times.
+      final parsed = _lines(text.replaceAll('[!text]', ''), want.title, 'LrcApi');
+      if (parsed != null && !parsed.isEmpty) return parsed;
     }
-    final parsed = _lines(raw, want.title, 'LrcApi');
-    if (parsed == null) return null;
-    final dur = track.duration;
-    if (dur != null && dur.inSeconds > 60 && parsed.lines.isNotEmpty) {
-      if (parsed.lines.last.time.inSeconds > dur.inSeconds + 25) return null;
-    }
-    return parsed;
+    return null;
   }
 }

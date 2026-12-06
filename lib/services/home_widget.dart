@@ -9,6 +9,7 @@ import '../platform/host.dart';
 import 'appearance.dart';
 import 'discord_presence.dart';
 import 'language.dart';
+import 'layout_prefs.dart';
 import 'media_session.dart';
 import 'metadata.dart';
 import 'player_controller.dart';
@@ -69,6 +70,7 @@ class HomeWidgetState {
     required this.colors,
     required this.cover,
     required this.labels,
+    this.look = const {},
   });
 
   /// What [c] is playing now. [liked] is null where the song can't be liked (not signed in to YouTube Music, or a
@@ -103,6 +105,12 @@ class HomeWidgetState {
         'unlike': tr.removeFromLiked,
         'open': tr.openRiflay,
       },
+      look: {
+        'grain': Appearance.instance.grain && !LayoutPrefs.lightweight,
+        // The mini window's progress: the wave, or the plain track in Lightweight.
+        'wavy': !LayoutPrefs.lightweight,
+        'playShape': LayoutPrefs.instance.playButton.name,
+      },
     );
   }
 
@@ -129,6 +137,9 @@ class HomeWidgetState {
   /// The buttons' names for TalkBack, in the app's language (which may not be the phone's).
   final Map<String, String> labels;
 
+  /// The app's look the widget follows: the grain, the mini window's wave and the play button's shape.
+  final Map<String, Object> look;
+
   Map<String, Object?> toMap({required Duration position, required Duration? duration}) => {
     'title': title,
     'artist': artist,
@@ -143,6 +154,7 @@ class HomeWidgetState {
     'colors': colors?.toMap(),
     'cover': cover,
     'labels': labels,
+    ...look,
     'position': position.inMilliseconds,
     'duration': duration?.inMilliseconds ?? 0,
   };
@@ -162,7 +174,8 @@ class HomeWidgetState {
       other.liked == liked &&
       other.colors == colors &&
       other.cover == cover &&
-      mapEquals(other.labels, labels);
+      mapEquals(other.labels, labels) &&
+      mapEquals(other.look, look);
 
   @override
   int get hashCode => Object.hash(
@@ -179,6 +192,7 @@ class HomeWidgetState {
     colors,
     cover,
     Object.hashAll(labels.values),
+    Object.hashAll(look.values),
   );
 }
 
@@ -246,6 +260,7 @@ class HomeWidget {
     _c.addListener(sync);
     _c.ytMusic.addListener(sync);
     Appearance.instance.addListener(sync);
+    LayoutPrefs.instance.addListener(sync);
     Language.instance.addListener(sync);
     _lyric.addListener(_sendLyric);
     _lyricSaid.addListener(_sendLyric);
@@ -272,6 +287,7 @@ class HomeWidget {
     _c.removeListener(sync);
     _c.ytMusic.removeListener(sync);
     Appearance.instance.removeListener(sync);
+    LayoutPrefs.instance.removeListener(sync);
     Language.instance.removeListener(sync);
     _lyric.removeListener(_sendLyric);
     _lyricSaid.removeListener(_sendLyric);

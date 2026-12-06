@@ -3,9 +3,11 @@ package dev.riflay.riflay
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -52,7 +54,7 @@ import kotlin.math.sin
 // counts by itself.
 // Play / pause runs through the player controller's toggle, including when playback is still opening.
 // Previous and next go through audio_service; like, shuffle and repeat are passed to Dart over the channel.
-class PlayerWidget : AppWidgetProvider() {
+open class PlayerWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = drawLater(context, ids)
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
@@ -124,6 +126,7 @@ class PlayerWidget : AppWidgetProvider() {
 
         private const val PREFS = "player_widget"
         private const val STATE = "state"
+        private const val PREVIEW = "preview"
 
         // Heights (dp) for what the two-row layout holds. Below PILL it is the one-row pill; it then needs about
         // 147 dp with the line being sung in the artist's place, 168 with its own row and 190 with the next line too.
@@ -164,7 +167,10 @@ class PlayerWidget : AppWidgetProvider() {
                             // When the position was taken, on the clock the Chronometer counts from.
                             args.put("at", SystemClock.elapsedRealtime())
                             prefs.edit().putString(STATE, args.toString()).apply()
-                            drawing.execute { draw(context, widgetIds(context)) }
+                            drawing.execute {
+                                draw(context, widgetIds(context) + coverIds(context))
+                                publishPreviews(context, args)
+                            }
                         }
                         // The lines being sung changed: kept with the rest, and swapped in without drawing it all.
                         "lyric" -> {
@@ -185,6 +191,9 @@ class PlayerWidget : AppWidgetProvider() {
 
         private fun widgetIds(context: Context) =
             AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, PlayerWidget::class.java))
+
+        private fun coverIds(context: Context) =
+            AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, CoverWidget::class.java))
 
         private class Size(val widthDp: Int, val heightDp: Int) {
             val pill get() = heightDp < PILL
@@ -277,7 +286,9 @@ class PlayerWidget : AppWidgetProvider() {
                 ?.let { runCatching { JSONObject(it) }.getOrNull() }
             for (id in ids) {
                 try {
-                    val views = build(context, state, manager.getAppWidgetOptions(id))
+                    val options = manager.getAppWidgetOptions(id)
+                    val round = manager.getAppWidgetInfo(id)?.provider?.className == CoverWidget::class.java.name
+                    val views = if (round) buildCover(context, state, options) else build(context, state, options)
                     main.post { runCatching { manager.updateAppWidget(id, views) } }
                 } catch (e: RuntimeException) {
                     Log.w(TAG, "Drawing widget $id: $e")
@@ -301,6 +312,10 @@ class PlayerWidget : AppWidgetProvider() {
 
             views.setInt(R.id.widget_card, "setColorFilter", look.surface)
             views.setInt(R.id.widget_card, "setImageAlpha", if (pill) PILL_ALPHA else CARD_ALPHA)
+            // The app's grain; before Android 12 the card's corners don't clip it, so it stays off there.
+            views.setViewVisibility(R.id.widget_grain,
+                if (state.optBoolean("grain", true) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) View.VISIBLE
+                else View.GONE)
 
             views.setTextViewText(R.id.widget_title, state.text("title") ?: res.getString(R.string.widget_nothing_playing))
             views.setTextColor(R.id.widget_title, look.onSurface)
@@ -319,7 +334,7 @@ class PlayerWidget : AppWidgetProvider() {
             // mini window's (drawn at the room it has, the ImageView keeping it square).
             val cover = if (hasTrack) state.text("cover") else null
             val coverPx = if (pill) (42 * dp).roundToInt() else ((size.heightDp - 102).coerceIn(48, 150) * dp).roundToInt()
-            val picture = cover?.let { decode(it, coverPx * 2) }
+            val picture = cover?.let { decode(it, coverPx * 2) } ?: sampleArt(context, state, coverPx)
             if (pill) {
                 val thumb = picture?.let { rounded(it, coverPx, coverPx, coverPx / 2f) }
                 if (thumb != null) {
@@ -334,7 +349,8 @@ class PlayerWidget : AppWidgetProvider() {
             } else {
                 val radius = coverPx * 0.13f
                 val art = picture?.let { rounded(it, coverPx, coverPx, radius) }
-                    ?: placeholder(context, coverPx, radius, look)
+                    ?: placeholder(context, coverPx, radius, look,
+                        if (state.optJSONObject("colors") != null) 0x26FFFFFF else context.getColor(R.color.widget_chip))
                 views.setImageViewBitmap(R.id.widget_cover, art)
             }
             picture?.recycle()
@@ -365,7 +381,8 @@ class PlayerWidget : AppWidgetProvider() {
                 views.setTextColor(R.id.widget_duration, look.onSurfaceVariant)
                 val waveWidthDp = (size.widthDp - 26 - 2 * 34 - 16).coerceAtLeast(40)
                 val fraction = if (duration > 0) position.toFloat() / duration else 0f
-                views.setImageViewBitmap(R.id.widget_wave, wave(waveWidthDp, dp, fraction, look))
+                views.setImageViewBitmap(R.id.widget_wave,
+                    wave(waveWidthDp, dp, fraction, look, state.optBoolean("wavy", true)))
             }
 
             fun button(id: Int, enabled: Boolean, description: String, intent: PendingIntent, tint: Int = look.onSurface) {
@@ -378,6 +395,12 @@ class PlayerWidget : AppWidgetProvider() {
             views.setImageViewResource(R.id.widget_play_icon, if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
             views.setInt(R.id.widget_play_icon, "setColorFilter", look.onAccent)
             views.setInt(R.id.widget_play_disc, "setColorFilter", look.accent)
+            // The app's play button shape (Player layout).
+            views.setImageViewResource(R.id.widget_play_disc, when (state.text("playShape")) {
+                "circle" -> R.drawable.widget_cover_like
+                "roundedSquare" -> R.drawable.widget_cover_play
+                else -> R.drawable.widget_flower
+            })
             views.setContentDescription(R.id.widget_play,
                 if (playing) label("pause", R.string.widget_pause) else label("play", R.string.widget_play))
             views.setOnClickPendingIntent(R.id.widget_play, broadcast(context, ACTION_PLAYBACK))
@@ -411,6 +434,104 @@ class PlayerWidget : AppWidgetProvider() {
             return views
         }
 
+        // The round cover widget: the cover in a circle, Like and Play / pause over its edge. The buttons take the
+        // song's accent when the app is tinted by the cover, else the system's Material You (pastels before 12).
+        private fun buildCover(context: Context, saved: JSONObject?, options: Bundle): RemoteViews {
+            val state = saved ?: JSONObject()
+            val res = context.resources
+            val dp = res.displayMetrics.density
+            val views = RemoteViews(context.packageName, R.layout.widget_cover)
+            val hasTrack = state.optBoolean("hasTrack")
+            val labels = state.optJSONObject("labels")
+            fun label(key: String, fallback: Int) = labels?.text(key) ?: res.getString(fallback)
+
+            // The circle and its buttons sit in a square, so the buttons overlap the circle's edge on any shape.
+            val sideDp = size(options).let { minOf(it.widthDp, it.heightDp) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setViewLayoutWidth(R.id.widget_square, sideDp.toFloat(), android.util.TypedValue.COMPLEX_UNIT_DIP)
+                views.setViewLayoutHeight(R.id.widget_square, sideDp.toFloat(), android.util.TypedValue.COMPLEX_UNIT_DIP)
+            }
+            val coverPx = ((sideDp - 28).coerceAtLeast(48) * dp).roundToInt()
+            val picture = (if (hasTrack) state.text("cover") else null)?.let { decode(it, coverPx * 2) }
+                ?: sampleArt(context, state, coverPx)
+            val art = picture?.let { rounded(it, coverPx, coverPx, coverPx / 2f) }
+                ?: placeholder(context, coverPx, coverPx / 2f, look(context, state), context.getColor(R.color.widget_chip))
+            picture?.recycle()
+            views.setImageViewBitmap(R.id.widget_cover, art)
+            views.setContentDescription(R.id.widget_cover, label("open", R.string.widget_open_app))
+            views.setOnClickPendingIntent(R.id.widget_cover, openAppIntent(context))
+
+            val colors = if (hasTrack) state.optJSONObject("colors") else null
+            val playBg = colors?.getLong("accent")?.toInt() ?: context.getColor(R.color.widget_play_bg)
+            val onPlay = colors?.getLong("onAccent")?.toInt() ?: context.getColor(R.color.widget_on_play)
+            // Tinted: Like is the accent washed toward white, with a dark glyph, beside the solid Play.
+            val likeBg = if (colors != null) androidx.core.graphics.ColorUtils.blendARGB(playBg, -1, 0.6f)
+                else context.getColor(R.color.widget_like_bg)
+            val onLike = if (colors != null) 0xFF1D1B20.toInt() else context.getColor(R.color.widget_on_like)
+
+            val playing = state.optBoolean("playing")
+            views.setImageViewResource(R.id.widget_play_icon, if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
+            views.setInt(R.id.widget_play_icon, "setColorFilter", onPlay)
+            views.setInt(R.id.widget_play_disc, "setColorFilter", playBg)
+            views.setContentDescription(R.id.widget_play,
+                if (playing) label("pause", R.string.widget_pause) else label("play", R.string.widget_play))
+            views.setOnClickPendingIntent(R.id.widget_play, broadcast(context, ACTION_PLAYBACK))
+
+            // As on the big widget: null where the song can't be liked here, faded, and it opens the app.
+            val liked = if (hasTrack && !state.isNull("liked")) state.optBoolean("liked") else null
+            views.setImageViewResource(R.id.widget_like_icon,
+                if (liked == true) R.drawable.ic_widget_thumb_up_filled else R.drawable.ic_widget_thumb_up)
+            views.setInt(R.id.widget_like_icon, "setColorFilter", onLike)
+            views.setInt(R.id.widget_like_icon, "setImageAlpha", if (liked != null) 255 else 97)
+            views.setInt(R.id.widget_like_disc, "setColorFilter", likeBg)
+            views.setContentDescription(R.id.widget_like,
+                if (liked == true) label("unlike", R.string.widget_unlike) else label("like", R.string.widget_like))
+            views.setOnClickPendingIntent(R.id.widget_like,
+                if (liked == null) openAppIntent(context) else broadcast(context, ACTION_LIKE))
+            return views
+        }
+
+        // Android 15+: the widget picker shows both widgets as they are drawn now, in the app's grain, progress and
+        // play shapes and the system's colours, with a sample song. Sent again only when that look changes (or the
+        // app is updated, which clears them), as Android limits how often previews may be set.
+        private fun publishPreviews(context: Context, sent: JSONObject) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+            val looks = listOf("grain", "wavy", "playShape")
+            val installed = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }
+                .getOrDefault(0L)
+            val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val key = looks.joinToString("|") { sent.opt(it).toString() } + "|$night|$installed"
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (prefs.getString(PREVIEW, null) == key) return
+            val res = context.resources
+            val sample = JSONObject()
+                .put("hasTrack", true)
+                .put("title", res.getString(R.string.widget_preview_title))
+                .put("artist", res.getString(R.string.widget_preview_artist))
+                .put("quality", "FLAC 24/96")
+                .put("duration", 210_000L)
+                .put("position", 70_000L)
+                .put("hasQueue", true)
+                .put("hasNext", true)
+                .put("liked", false)
+                .put("lyric", res.getString(R.string.widget_preview_lyric))
+                .put("sample", true)
+            for (k in looks + "labels") sent.opt(k)?.let { sample.put(k, it) }
+            fun options(w: Int, h: Int) = Bundle().apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h)
+            }
+            val manager = AppWidgetManager.getInstance(context)
+            val home = AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN
+            val ok = runCatching {
+                manager.setWidgetPreview(ComponentName(context, PlayerWidget::class.java), home,
+                    build(context, sample, options(320, 190))) &&
+                    manager.setWidgetPreview(ComponentName(context, CoverWidget::class.java), home,
+                        buildCover(context, sample, options(140, 140)))
+            }.onFailure { Log.w(TAG, "Widget previews: $it") }.getOrDefault(false)
+            if (ok) prefs.edit().putString(PREVIEW, key).apply()
+        }
+
         private fun clock(ms: Long): String = DateUtils.formatElapsedTime(ms / 1000)
 
         // A text field, or null when it is missing, empty or null (which optString would turn into "null").
@@ -427,44 +548,77 @@ class PlayerWidget : AppWidgetProvider() {
             Intent(context, PlayerWidget::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-        // The progress as the app draws it: a wave in the accent up to where the song is, a round thumb there, and a
-        // straight faint line for the rest.
-        private fun wave(widthDp: Int, dp: Float, fraction: Float, look: Look): Bitmap {
+        // The progress as the app's mini window draws it (WavySeekTrack): a 4 dp wave in the accent up to a gap before
+        // the round thumb, then a straight faint line with a dot at its end. In Lightweight the wave is a straight line.
+        private fun wave(widthDp: Int, dp: Float, fraction: Float, look: Look, wavy: Boolean): Bitmap {
             val w = (widthDp * dp).roundToInt()
-            val h = (14 * dp).roundToInt()
+            val h = (16 * dp).roundToInt()
             val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(out)
             val mid = h / 2f
-            val thumb = 5 * dp
-            val x = (thumb + (w - 2 * thumb) * fraction.coerceIn(0f, 1f))
+            val height = 4 * dp
+            val thumbRadius = 6 * dp
+            val gap = 5.6f * dp
+            val start = thumbRadius
+            val end = w - height / 2
+            val x = start + (end - start) * fraction.coerceIn(0f, 1f)
             val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 3 * dp
+                strokeWidth = height
                 strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
             }
-            stroke.color = look.track
-            canvas.drawLine(x, mid, w - stroke.strokeWidth / 2, mid, stroke)
-            stroke.color = look.accent
-            val path = Path().apply {
-                val amplitude = 2.6f * dp
-                val length = 11 * dp
-                moveTo(stroke.strokeWidth / 2, mid)
-                var px = stroke.strokeWidth / 2
-                while (px < x) {
-                    lineTo(px, mid + amplitude * sin(2 * PI * px / length).toFloat())
-                    px += dp / 2
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+            if (end - (x + gap) > dp) {
+                stroke.color = look.track
+                canvas.drawLine(x + gap, mid, end, mid, stroke)
+                fill.color = look.accent
+                fill.alpha = (255 * 0.7f).roundToInt()
+                canvas.drawCircle(end, mid, 2.2f * dp, fill)
+            }
+            val length = x - gap - height / 2
+            if (length > dp / 2) {
+                stroke.color = look.accent
+                if (wavy) {
+                    val amplitude = 4.4f * dp
+                    val wavelength = 32.8f * dp
+                    val fadeZone = wavelength / 2
+                    // Phase counted back from the thumb, so the wave flows into it; it eases in from the line at the start.
+                    fun y(d: Float): Float {
+                        val fade = 0.5f - 0.5f * kotlin.math.cos(PI.toFloat() * minOf(1f, d / fadeZone))
+                        return mid + sin(((d - length) / wavelength) * 2 * PI).toFloat() * amplitude * fade
+                    }
+                    val path = Path().apply {
+                        moveTo(height / 2, y(0f))
+                        var d = dp / 2
+                        while (d < length) { lineTo(height / 2 + d, y(d)); d += dp / 2 }
+                        lineTo(height / 2 + length, y(length))
+                    }
+                    canvas.drawPath(path, stroke)
+                } else {
+                    canvas.drawLine(height / 2, mid, height / 2 + length, mid, stroke)
                 }
             }
-            canvas.drawPath(path, stroke)
-            canvas.drawCircle(x, mid, thumb, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = look.accent })
+            fill.color = look.accent
+            canvas.drawCircle(x, mid, thumbRadius, fill)
             return out
         }
 
+        // The picker previews' sample cover (widget_sample_art), drawn at [size] px; null for a real song.
+        private fun sampleArt(context: Context, state: JSONObject, size: Int): Bitmap? {
+            if (!state.optBoolean("sample")) return null
+            val art = context.getDrawable(R.drawable.widget_sample_art) ?: return null
+            return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+                art.setBounds(0, 0, size, size)
+                art.draw(Canvas(it))
+            }
+        }
+
         // A song without a cover: its place in the card's chip colour with a note, as the app shows one.
-        private fun placeholder(context: Context, size: Int, radius: Float, look: Look): Bitmap {
+        private fun placeholder(context: Context, size: Int, radius: Float, look: Look, fillColor: Int = 0x26FFFFFF): Bitmap {
             val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(out)
-            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
+            val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor }
             canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, fill)
             context.getDrawable(R.drawable.ic_widget_note)?.let { note ->
                 val inset = size * 0.32f
@@ -504,3 +658,6 @@ class PlayerWidget : AppWidgetProvider() {
         }
     }
 }
+
+// The round cover widget (layout/widget_cover.xml): drawn and wired by PlayerWidget, whose receiver its buttons reach.
+class CoverWidget : PlayerWidget()

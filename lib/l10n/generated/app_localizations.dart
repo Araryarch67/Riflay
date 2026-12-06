@@ -1803,6 +1803,24 @@ abstract class AppLocalizations {
   /// **'In your library'**
   String get inYourLibrary;
 
+  /// No description provided for @fromTheLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'From the lyrics'**
+  String get fromTheLyrics;
+
+  /// No description provided for @writtenBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Written by {names}'**
+  String writtenBy(String names);
+
+  /// No description provided for @fromMusixmatch.
+  ///
+  /// In en, this message translates to:
+  /// **'From Musixmatch'**
+  String get fromMusixmatch;
+
   /// No description provided for @searchHint.
   ///
   /// In en, this message translates to:

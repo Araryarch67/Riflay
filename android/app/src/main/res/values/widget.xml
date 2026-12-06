@@ -13,6 +13,14 @@
     <color name="widget_chip">#26FFFFFF</color>
     <!-- The glass's light rim, the same in every theme, as the Liquid glass mini player's. -->
     <color name="widget_rim">#40FFFFFF</color>
+    <!-- The round cover widget's Like and Play / pause buttons: pastel lavender and blue. -->
+    <color name="widget_like_bg">#FFEADDFF</color>
+    <color name="widget_on_like">#FF4F4560</color>
+    <color name="widget_play_bg">#FFD8E2FF</color>
+    <color name="widget_on_play">#FF44536F</color>
+    <!-- The sample cover in the widget picker's previews. -->
+    <color name="widget_sample_start">#FF8E7CC3</color>
+    <color name="widget_sample_end">#FF3D5A9E</color>
     <dimen name="widget_radius">28dp</dimen>
     <!-- Shuffle, previous, play / pause, next and like: plain icons, as in the Liquid glass mini player. -->
     <style name="WidgetButton">

@@ -348,6 +348,14 @@
   },
   "browseArtists": "Browse artists",
   "inYourLibrary": "In your library",
+  "fromTheLyrics": "From the lyrics",
+  "writtenBy": "Written by {names}",
+  "@writtenBy": {
+    "placeholders": {
+      "names": {"type": "String"}
+    }
+  },
+  "fromMusixmatch": "From Musixmatch",
   "searchHint": "What do you want to play?",
   "clear": "Clear",
   "recentSearches": "Recent searches",

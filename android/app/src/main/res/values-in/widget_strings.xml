@@ -16,4 +16,7 @@
     <string name="widget_unlike">Hapus dari Musik yang disukai</string>
     <string name="widget_preview_title">Judul lagu</string>
     <string name="widget_preview_artist">Artis</string>
+    <string name="widget_cover_name">Sampul</string>
+    <string name="widget_cover_description">Sampul dalam lingkaran, dengan putar dan suka</string>
+    <string name="widget_preview_lyric">Dan malam bernyanyi kembali</string>
 </resources>

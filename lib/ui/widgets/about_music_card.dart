@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../models/track.dart';
+import '../../services/beta_features.dart';
+import '../../services/lyrics_sources.dart';
 import '../../services/player_controller.dart';
 import '../../services/recommendation_engine.dart';
 import '../../services/ytmusic_web.dart';
@@ -58,6 +60,9 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
   bool _loadingDetails = false;
   bool _descExpanded = false;
 
+  /// Album, genres, release and writers from Musixmatch (Settings › Beta features › Musixmatch).
+  MusixmatchAbout? _mxm;
+
   bool _commentsOpen = false;
   bool _loadingComments = false;
   List<WebSongComment> _comments = const [];
@@ -88,11 +93,17 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
     if (vid == null || vid == _loadedFor) return;
     _loadedFor = vid;
     _details = null;
+    _mxm = null;
     _descExpanded = false;
     _commentsOpen = false;
     _comments = const [];
     _createCommentParams = null;
     _loadingDetails = true;
+    if (BetaFeatures.instance.isOn(BetaFeature.musixmatch)) {
+      MoreLyrics.musixmatchAbout(widget.track).then((a) {
+        if (mounted && _loadedFor == vid && a != null) setState(() => _mxm = a);
+      }, onError: (_) {});
+    }
     final yt = PlayerScope.read(context).ytMusic;
     yt.songDetails(vid).then(
       (d) {
@@ -257,6 +268,24 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                         ),
                     ],
                   ),
+                ],
+
+                if (_mxm case final m?) ...[
+                  const SizedBox(height: 8),
+                  if ([
+                        ?m.album,
+                        ...m.genres,
+                        if (DateTime.tryParse(m.released ?? '') case final day?)
+                          MaterialLocalizations.of(context).formatMediumDate(day),
+                      ]
+                      case final facts when facts.isNotEmpty)
+                    Text(facts.join(' · '), style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                  if (m.writers case final w?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(tr.writtenBy(w), style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    ),
+                  Text(tr.fromMusixmatch, style: text.labelSmall?.copyWith(color: cs.outline)),
                 ],
 
                 // Expandable song description / credits

@@ -14,6 +14,7 @@ import '../models/track.dart';
 import '../platform/background.dart';
 import 'beta_features.dart';
 import 'lyrics_sources.dart';
+import 'playlist_transfer.dart';
 import 'ytmusic_web.dart';
 import 'language.dart';
 
@@ -486,6 +487,7 @@ abstract final class LyricsService {
   static void forget(Track track) {
     _cache.remove(track.id);
     _found.remove(track.id);
+    LyricsSearch.forget();
   }
 
   /// [track]'s lyrics when a look for them has already finished, null while one runs or none has: opening the
@@ -524,6 +526,7 @@ abstract final class LyricsService {
                 _cache.remove(track.id);
               } else {
                 _found[track.id] = r.lyrics;
+                LyricsSearch.forget();
               }
               return r.lyrics;
             });
@@ -563,10 +566,9 @@ abstract final class LyricsService {
   static Future<({Lyrics lyrics, bool missed})> _find(Track track) async {
     if (await localForTrack(track) case final local?) return (lyrics: local, missed: false);
     if (await LyricsCache.read(track) case final kept?) {
-      // Drop stale cached lyrics from unverifiable fuzzy sources (Better Lyrics / LrcApi)
+      // Drop stale cached lyrics from an unverifiable fuzzy source (Better Lyrics)
       // on cover/channel uploads so previously mismatched songs self-heal automatically.
-      final staleUnverified = isUnverifiableUpload(track) &&
-          (kept.source == 'Better Lyrics' || kept.source == 'LrcApi');
+      final staleUnverified = isUnverifiableUpload(track) && kept.source == 'Better Lyrics';
       if (!staleUnverified) return (lyrics: kept, missed: false);
     }
     final r = await _online(track);
@@ -1027,6 +1029,224 @@ abstract final class LyricsService {
   }
 }
 
+/// A song a lyric search site says sings a typed line.
+@immutable
+class SiteLyricHit {
+  const SiteLyricHit({required this.title, required this.artist, this.duration, required this.line});
+
+  final String title;
+  final String artist;
+  final Duration? duration;
+  final String line;
+}
+
+/// Finds library songs by a line of their lyrics, among lyrics already on the device: the person's own, those
+/// kept from online looks ([LyricsCache]), `.lrc` files beside songs and lyrics found this session (embedded ones too).
+abstract final class LyricsSearch {
+  static Future<Map<String, String>>? _index;
+  static int? _revision;
+
+  /// Lyrics changed somewhere: the next search reads them again.
+  static void forget() => _index = null;
+
+  static String _flat(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ').trim();
+
+  /// A query this long (letters and digits, case and punctuation ignored) is a line someone remembers, not a word
+  /// that every second song sings.
+  static const minLength = 6;
+
+  /// The line of [text] where [query] is sung, null when it isn't. Case and punctuation are ignored, and a fragment
+  /// may run over a line break (the line it starts on is returned).
+  static String? matchLine(String text, String query) {
+    final q = _flat(query);
+    if (q.length < minLength) return null;
+    final lines = [
+      for (final l in text.split('\n'))
+        if (_flat(l).isNotEmpty) l.trim(),
+    ];
+    final joined = StringBuffer();
+    final starts = <int>[];
+    for (final l in lines) {
+      starts.add(joined.length);
+      joined
+        ..write(_flat(l))
+        ..write(' ');
+    }
+    final at = joined.toString().indexOf(q);
+    if (at < 0) return null;
+    return lines[starts.lastIndexWhere((s) => s <= at)];
+  }
+
+  static String _text(Lyrics l) => l.synced ? l.lines.map((x) => x.text).join('\n') : l.plain ?? '';
+
+  /// Songs of [library] whose lyrics sing [query], with the line, in library order. [revision] is the library's
+  /// ([PlayerController.libraryRevision]): the lyrics are read again when it changes.
+  static Future<List<({Track track, String line})>> inLibrary(List<Track> library, String query, int revision) async {
+    if (_flat(query).length < minLength) return const [];
+    if (_revision != revision) _index = null;
+    _revision = revision;
+    final index = await (_index ??= _read(library));
+    return [
+      for (final t in library)
+        if (index[t.id] case final text?)
+          if (matchLine(text, query) case final line?) (track: t, line: line),
+    ];
+  }
+
+  /// How many of an online search's first songs have their lyrics looked up.
+  static const onlineLooks = 4;
+
+  /// Songs whose lyrics sing [query], with the line: the first of [songs] (YouTube Music's search for [query], which
+  /// matches lyrics too) whose lyrics have it, then what NetEase's lyric search finds, matched to a
+  /// song of [search] (YouTube Music's song search). Quiet: offline or failing sites just find nothing.
+  static Future<List<({Track track, String line})>> online(
+    Future<List<Track>> songs,
+    String query,
+    Future<List<Track>> Function(String query) search, {
+    http.Client? client,
+  }) async {
+    if (_flat(query).length < minLength) return const [];
+    final found = await Future.wait([
+      _searched(songs, query),
+      _fromSites(query, search, client ?? LyricsService._http),
+    ]);
+    final seen = <String>{};
+    return [
+      for (final h in found.expand((f) => f))
+        if (seen.add(h.track.videoId ?? h.track.id)) h,
+    ];
+  }
+
+  /// How many songs the lyric search sites name are looked up on YouTube Music.
+  static const siteLooks = 4;
+
+  static Future<List<({Track track, String line})>> _fromSites(
+    String query,
+    Future<List<Track>> Function(String query) search,
+    http.Client client,
+  ) async {
+    // shortcut: NetEase only; Genius's lyric search answers the app with 403 (curl gets through). Add more sites
+    // that search by lyrics when one is found.
+    final named = await netease(
+      query,
+      client,
+    ).timeout(const Duration(seconds: 8)).catchError((Object _) => <SiteLyricHit>[]);
+    final seen = <String>{};
+    final picks = [
+      for (final h in named)
+        if (seen.add(_flat('${h.title} ${h.artist}'))) h,
+    ].take(siteLooks);
+    Future<({Track track, String line})?> resolve(SiteLyricHit h) async {
+      try {
+        final song = ForeignSong(title: h.title, artist: h.artist, duration: h.duration);
+        final track = await PlaylistTransfer.find(song, search, null).timeout(const Duration(seconds: 10));
+        return track == null ? null : (track: track, line: h.line);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    return (await Future.wait(picks.map(resolve))).nonNulls.toList();
+  }
+
+  static final _tag = RegExp(r'<[^>]*>');
+
+  /// NetEase's lyric search (type 1006): songs with a snippet of their lyrics, kept when [query] is in it.
+  @visibleForTesting
+  static Future<List<SiteLyricHit>> netease(String query, http.Client client) async {
+    final res = await client.get(
+      Uri.https('music.163.com', '/api/cloudsearch/pc', {'s': query, 'type': '1006', 'limit': '10'}),
+      headers: const {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://music.163.com', 'Cookie': 'os=pc'},
+    );
+    if (res.statusCode != 200) throw HttpException('NetEase ${res.statusCode}');
+    final result = (jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>)['result'];
+    return [
+      for (final s in ((result is Map ? result['songs'] : null) as List? ?? const []).whereType<Map>())
+        if (matchLine([for (final l in s['lyrics'] as List? ?? const []) '$l'.replaceAll(_tag, '')].join('\n'), query)
+            case final line?)
+          SiteLyricHit(
+            title: s['name'] as String? ?? '',
+            artist: [for (final a in s['ar'] as List? ?? const []) (a as Map)['name'] ?? ''].join(', '),
+            duration: s['dt'] is num ? Duration(milliseconds: (s['dt'] as num).toInt()) : null,
+            line: line,
+          ),
+    ];
+  }
+
+  static Future<List<({Track track, String line})>> _searched(Future<List<Track>> songs, String query) async {
+    Future<({Track track, String line})?> look(Track t) async {
+      try {
+        final l = await LyricsService.forTrack(t).timeout(const Duration(seconds: 12));
+        return switch (matchLine(_text(l), query)) {
+          final line? => (track: t, line: line),
+          null => null,
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    try {
+      final found = await Future.wait((await songs).take(onlineLooks).map(look));
+      return found.nonNulls.toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<Map<String, String>> _read(List<Track> library) async {
+    Future<Set<String>> names(Future<Directory> dir) async {
+      try {
+        final d = await dir;
+        if (!await d.exists()) return const {};
+        return {for (final f in await d.list().toList()) p.basename(f.path)};
+      } catch (_) {
+        return const {};
+      }
+    }
+
+    final mine = await names(UserLyrics._dir());
+    final kept = await names(LyricsCache._dir());
+    final index = <String, String>{};
+    final sidecars = <String, String>{};
+    for (final t in [...library]) {
+      if (LyricsService._found[t.id] case final l? when !l.isEmpty) {
+        index[t.id] = _text(l);
+        continue;
+      }
+      final key = UserLyrics.keyOf(t);
+      final l = mine.contains('$key.lrc')
+          ? Lyrics.parse(await UserLyrics.read(t) ?? '', source: '')
+          : kept.contains('$key.json')
+          ? await LyricsCache.read(t)
+          : null;
+      if (l != null && !l.isEmpty) {
+        index[t.id] = _text(l);
+      } else if (t.path case final path? when !t.isCueTrack) {
+        sidecars[t.id] = path;
+      }
+    }
+    // shortcut: embedded tags are read only for songs played this session (via [LyricsService._found]); reading every
+    // file's tags on each search is too slow. Index them on library scan if people miss it.
+    final files = await inBackground(
+      () => {for (final MapEntry(:key, value: path) in sidecars.entries) key: ?_sidecar(path)},
+    );
+    return index..addAll(files);
+  }
+
+  static String? _sidecar(String path) {
+    try {
+      final dot = path.lastIndexOf('.');
+      final lrc = File('${dot < 0 ? path : path.substring(0, dot)}.lrc');
+      if (!lrc.existsSync()) return null;
+      final l = Lyrics.parse(lrc.readAsStringSync(), source: '');
+      return l.isEmpty ? null : _text(l);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
 /// Lyrics a person added to a downloaded song, kept in the app's own folder
 /// (never inside the audio file, never touched by online sources). One file
 /// per YouTube video, so the streamed and the downloaded copy of a song share them.
@@ -1130,6 +1350,7 @@ abstract final class LyricsCache {
     'at': DateTime.now().millisecondsSinceEpoch,
     'source': l.source,
     if (l.source == 'Better Lyrics') 'vocalSidesParsed': true,
+    if (l.source == 'LrcApi') 'matched': true,
     'plain': l.plain,
     'instrumental': l.instrumental,
     if (l.otherVersion) 'otherVersion': true,
@@ -1179,6 +1400,8 @@ abstract final class LyricsCache {
       final at = DateTime.fromMillisecondsSinceEpoch(j['at'] as int);
       if (DateTime.now().difference(at) > _maxAge) return null;
       if (j['source'] == 'Better Lyrics' && j['vocalSidesParsed'] != true) return null;
+      // Kept before LrcApi's answers were checked against the song (it once gave another song of the same title).
+      if (j['source'] == 'LrcApi' && j['matched'] != true) return null;
       final l = _fromJson(j);
       // Kept before flickering lines were recognised as junk: looked up again.
       if (l.synced && Lyrics.flickers(l.lines)) return null;

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's film grain (GrainOverlay's tile, the same noise), repeated over the home-screen player's card. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/widget_grain_tile"
+    android:tileMode="repeat" />

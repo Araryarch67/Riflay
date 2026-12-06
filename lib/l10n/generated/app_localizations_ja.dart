@@ -895,6 +895,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get inYourLibrary => 'ライブラリ内';
 
   @override
+  String get fromTheLyrics => '歌詞から';
+
+  @override
+  String writtenBy(String names) {
+    return '作詞・作曲: $names';
+  }
+
+  @override
+  String get fromMusixmatch => 'Musixmatch より';
+
+  @override
   String get searchHint => '何を聴く？';
 
   @override

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A sample cover for the widget picker's previews: a gradient in the widget's accent with a record's rings.
+     PlayerWidget crops it to the widget's shape (rounded square, circle). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="150dp" android:height="150dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M3,0h18a3,3 0,0 1,3 3v18a3,3 0,0 1,-3 3h-18a3,3 0,0 1,-3 -3v-18a3,3 0,0 1,3 -3z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="24" android:endY="24"
+                android:startColor="@color/widget_sample_start" android:endColor="@color/widget_sample_end" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#33FFFFFF" android:pathData="M6,16a10,10 0,1 0,20 0a10,10 0,1 0,-20 0z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#40FFFFFF" android:strokeWidth="0.35"
+        android:pathData="M9,16a7,7 0,1 0,14 0a7,7 0,1 0,-14 0z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#33FFFFFF" android:strokeWidth="0.35"
+        android:pathData="M11.5,16a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0z"/>
+    <path android:fillColor="#E6FFFFFF" android:pathData="M14.5,16a1.5,1.5 0,1 0,3 0a1.5,1.5 0,1 0,-3 0z"/>
+    <path android:fillColor="#59FFFFFF" android:pathData="M3.5,4.5h7a0.75,0.75 0,0 1,0 1.5h-7a0.75,0.75 0,0 1,0 -1.5z"/>
+    <path android:fillColor="#40FFFFFF" android:pathData="M3.5,7.2h4.5a0.6,0.6 0,0 1,0 1.2h-4.5a0.6,0.6 0,0 1,0 -1.2z"/>
+</vector>

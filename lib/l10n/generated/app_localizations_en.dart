@@ -903,6 +903,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inYourLibrary => 'In your library';
 
   @override
+  String get fromTheLyrics => 'From the lyrics';
+
+  @override
+  String writtenBy(String names) {
+    return 'Written by $names';
+  }
+
+  @override
+  String get fromMusixmatch => 'From Musixmatch';
+
+  @override
   String get searchHint => 'What do you want to play?';
 
   @override

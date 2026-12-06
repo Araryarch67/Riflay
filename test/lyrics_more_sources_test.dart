@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:riflay/models/track.dart';
+import 'package:riflay/services/lyrics.dart';
 import 'package:riflay/services/lyrics_sources.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -225,6 +226,70 @@ void main() {
       final client = MockClient((req) async => http.Response('', 500));
       expect(MoreLyrics.musixmatch(_song('Hello', 'Adele', 295), client: client), throwsA(isA<HttpException>()));
     });
+
+    Map<String, dynamic> ok(Map<String, dynamic> body) => {
+      'message': {
+        'header': {'status_code': 200},
+        'body': body,
+      },
+    };
+    const want = (title: 'Hello', artist: 'Adele', seconds: 295);
+
+    test('song info: album, genres, first release day and the writers of the lyrics credit', () {
+      final about = MoreLyrics.parseMusixmatchAbout({
+        'matcher.track.get': ok({
+          'track': {
+            'track_name': 'Hello',
+            'artist_name': 'Adele',
+            'track_length': 295,
+            'album_name': '25',
+            'first_release_date': '2015-10-23T00:00:00Z',
+            'primary_genres': {
+              'music_genre_list': [
+                {
+                  'music_genre': {'music_genre_name': 'Pop'},
+                },
+                {
+                  'music_genre': {'music_genre_name': 'Soul'},
+                },
+              ],
+            },
+          },
+        }),
+        'track.lyrics.get': ok({
+          'lyrics': {'lyrics_copyright': 'Writer(s): Adele Adkins, Greg Kurstin\nCopyright: Universal Music'},
+        }),
+      }, want)!;
+      expect((about.album, about.released, about.writers), ('25', '2015-10-23', 'Adele Adkins, Greg Kurstin'));
+      expect(about.genres, ['Pop', 'Soul']);
+    });
+
+    test('song info of another song, or of nothing, is none', () {
+      final other = {
+        'matcher.track.get': ok({
+          'track': {'track_name': 'NOKIA', 'artist_name': 'Drake', 'track_length': 295, 'album_name': 'x'},
+        }),
+      };
+      expect(MoreLyrics.parseMusixmatchAbout(other, want), isNull);
+      final bare = {
+        'matcher.track.get': ok({
+          'track': {'track_name': 'Hello', 'artist_name': 'Adele', 'track_length': 295},
+        }),
+      };
+      expect(MoreLyrics.parseMusixmatchAbout(bare, want), isNull);
+    });
+
+    test('lyrics and song info share one ask', () async {
+      var asked = 0;
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('token.get')) return _ok(tokenReply('2b4c8f1e5a9d4c7e8f2a6b3d1c0e9f8a7b6c5d4e'));
+        asked++;
+        return _ok(macro());
+      });
+      await MoreLyrics.musixmatch(_song('Hello', 'Adele', 295), client: client);
+      await MoreLyrics.musixmatchAbout(_song('Hello', 'Adele', 295), client: client);
+      expect(asked, 1);
+    });
   });
 
   group('Genius', () {
@@ -263,6 +328,49 @@ void main() {
         MoreLyrics.genius(_song('Hati-Hati di Jalan', 'Tulus', 242), client: broken),
         throwsA(isA<HttpException>()),
       );
+    });
+  });
+
+  group('LrcApi', () {
+    MockClient answering(List<Map<String, Object?>> candidates) => MockClient((req) async {
+      expect(req.url.path, '/jsonapi');
+      return _ok(jsonEncode(candidates));
+    });
+
+    test('another song that only shares the title is no lyrics', () async {
+      // What lrc.cx answers for the video "Secrets of Alexandra" by D-low.
+      final client = answering([
+        {'title': 'Alexandra', 'artist': 'Animal Crackas', 'lrc': '[!text]Envío un aviso a quien pueda interesar'},
+        {'title': 'Secrets of Alexandra', 'artist': 'María Laura', 'lrc': '[!text]Envío un aviso'},
+      ]);
+      expect(await MoreLyrics.lrcApi(_song('Secrets of Alexandra', 'D-low', 268), client: client), isNull);
+    });
+
+    test('the song by its artist is taken, without the "[!text]" mark of untimed lyrics', () async {
+      final client = answering([
+        {'title': 'Hello', 'artist': 'Lionel Richie', 'duration': '250', 'lrc': '[00:01.00]Wrong'},
+        {'title': 'Hello', 'artist': 'Adele', 'duration': '600', 'lrc': '[00:01.00]Too long'},
+        {'title': 'Hello', 'artist': 'Adele', 'duration': '295.5', 'lrc': "[!text]Hello, it's me\nI was wondering"},
+      ]);
+      final l = (await MoreLyrics.lrcApi(_song('Hello', 'Adele', 295), client: client))!;
+      expect(l.plain, "Hello, it's me\nI was wondering");
+      expect(l.source, 'LrcApi');
+    });
+
+    test('LrcApi lyrics kept before the check are looked up again', () async {
+      final dir = await Directory.systemTemp.createTemp('lrcapi_cache');
+      LyricsCache.dirOverride = dir;
+      addTearDown(() async {
+        LyricsCache.dirOverride = null;
+        await dir.delete(recursive: true);
+      });
+      final song = _song('Secrets of Alexandra', 'D-low', 268);
+      await LyricsCache.write(song, const Lyrics(plain: 'checked', source: 'LrcApi'));
+      expect((await LyricsCache.read(song))?.plain, 'checked');
+      final file = dir.listSync().whereType<File>().single;
+      final old = (jsonDecode(file.readAsStringSync()) as Map<String, dynamic>)..remove('matched');
+      file.writeAsStringSync(jsonEncode(old));
+      expect(await LyricsCache.read(song), isNull);
     });
   });
 
