@@ -24,7 +24,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: ${{ inputs.platform }}
+          # Linux comes from two jobs: linux and linux-appimage.
+          pattern: ${{ inputs.platform }}*
+          merge-multiple: true
           path: dist
       - name: Upload this platform and publish the release
         env:

@@ -20,7 +20,7 @@ else
 fi
 
 mkdir dist
-for platform in android windows linux macos ios; do
+for platform in android windows linux linux-appimage macos ios; do
   cp -- "artifacts/$platform/"* dist/
 done
 (cd dist && sha256sum -- *) > SHA256SUMS

@@ -361,8 +361,6 @@ jobs:
         # makepkg in an archlinux:base-devel container; the filled PKGBUILD and .SRCINFO (for the AUR) go to aur/.
         run: |
           linux/packaging/build_arch.sh "$(tool/ci_app_version.sh)" dist/Riflay-linux-x64.tar.gz             dist/Riflay-linux-x86_64.pkg.tar.zst aur
-      - name: AppImage
-        run: linux/packaging/build_appimage.sh dist/Riflay-x86_64.AppImage
       - uses: actions/upload-artifact@v7
         with:
           name: linux
@@ -372,6 +370,91 @@ jobs:
           name: aur
           path: aur/
           include-hidden-files: true
+
+  # The AppImage runs on any distro with this glibc or newer, so it is built on the oldest supported Ubuntu LTS (the
+  # AppImage catalog tests there), apart from the .deb, .rpm and Arch packages, which follow 24.04.
+  linux-appimage:
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'linux')
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Tools the steps below need
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl unzip xz-utils zstd file python3 sudo
+          git config --global --add safe.directory '*'
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/nightly-branding
+        if: env.RIFLAY_NIGHTLY == 'true'
+        with:
+          platform: linux
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: tool/spotiflac_bridge/go.sum
+      - name: libmpv
+        run: linux/packaging/build_libmpv_jammy.sh
+      - name: Build tools and libraries
+        run: |
+          apt-get install -y -qq --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libepoxy-dev libstdc++-12-dev make
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Version from the tag
+        run: echo "BUILD_ARGS=$(tool/ci_version.sh)" >> "$GITHUB_ENV"
+      - name: Build
+        env:
+          PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
+        run: flutter build linux --release --split-debug-info=build/symbols/linux $BUILD_ARGS
+      - name: AppImage
+        run: |
+          mkdir -p dist
+          linux/packaging/build_appimage.sh dist/Riflay-x86_64.AppImage
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-appimage
+          path: dist/*
+
+  # The AppImage catalog's own test (code/worker.sh of AppImage/appimage.github.io, run as its test.yml runs it): a
+  # pass here means a /retest there passes. Nothing waits for it.
+  appimage-catalog-test:
+    needs: linux-appimage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      DISPLAY: ':99'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-appimage
+          path: dist
+      - uses: actions/checkout@v7
+        with:
+          repository: AppImage/appimage.github.io
+          path: catalog
+      - name: The catalog's test
+        working-directory: catalog
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick libasound2-dev pulseaudio-utils alsa-utils alsa-oss libjack0 \
+            desktop-file-utils xmlstarlet xsel xterm xvfb icewm x11-utils x11-apps netpbm xdotool libgl1-mesa-dri \
+            libgl1-mesa-dev mesa-utils libosmesa6 libvulkan1 mesa-vulkan-drivers libsdl2-2.0-0 \
+            libfile-mimeinfo-perl tesseract-ocr tesseract-ocr-eng libfuse2 stalonetray jq
+          bash code/fetch-deps.sh
+          cp -a deps/. .
+          sudo bash code/prep-dummy-soundcard.sh
+          Xvfb :99 -screen 0 800x600x24 > /dev/null 2>&1 &
+          (cd ../dist && python3 -m http.server 8000 > /dev/null 2>&1 &)
+          sleep 2
+          echo http://127.0.0.1:8000/Riflay-x86_64.AppImage > data/Riflay
+          timeout --kill-after=30 600 bash -e code/worker.sh "$(readlink -f data/Riflay)" 2>&1 | tee log.txt
+          grep -q 'SUCCESS :-)' log.txt
 
   macos:
     if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'macos')
@@ -549,7 +632,7 @@ jobs:
 
   nightly:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [android, windows, linux, macos, ios]
+    needs: [android, windows, linux, linux-appimage, macos, ios]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -698,7 +781,7 @@ jobs:
 
   linux-asset:
     if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || inputs.publish_tag != ''
-    needs: [release, linux]
+    needs: [release, linux, linux-appimage]
     permissions:
       contents: write
     uses: ./.github/workflows/release-platform.yml
