@@ -75,5 +75,12 @@ exec "$here/usr/share/riflay/riflay" "$@"
 APPRUN
 chmod +x "$appdir/AppRun"
 
+# Update information, for AppImageUpdate and the like: the .zsync appimagetool writes next to the AppImage goes on
+# the latest release with it. Not for Nightly builds, which would then update to the stable release.
+update=()
+[ "${RIFLAY_NIGHTLY:-}" = true ] || update=(-u "gh-releases-zsync|Araryarch67|Riflay|latest|Riflay-x86_64.AppImage.zsync")
 # zstd at a high level with 1 MiB blocks: a noticeably smaller download, unpacked as fast as the default.
-ARCH=x86_64 "$tools/appimagetool" --runtime-file "$tools/runtime-x86_64" --no-appstream --comp zstd   --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19 --mksquashfs-opt -b --mksquashfs-opt 1M   "$appdir" "$out"
+ARCH=x86_64 "$tools/appimagetool" "${update[@]}" --runtime-file "$tools/runtime-x86_64" --no-appstream --comp zstd   --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19 --mksquashfs-opt -b --mksquashfs-opt 1M   "$appdir" "$out"
+# appimagetool writes the .zsync into the current folder; it goes next to the AppImage, to be uploaded with it.
+zsync=$(realpath -m "$(basename "$out").zsync")
+[ ${#update[@]} -eq 0 ] || [ "$zsync" = "$out.zsync" ] || mv "$zsync" "$out.zsync"

@@ -776,8 +776,8 @@ class Appearance extends ChangeNotifier {
   Color? customText;
 
   /// Dark, light, or whatever the system is set to. A custom theme keeps its own background colour in any
-  /// of them: brightness does not flip a colour you chose.
-  ThemeBrightness brightness = ThemeBrightness.dark;
+  /// of them: brightness does not flip a colour you chose. New installs follow the system.
+  ThemeBrightness brightness = ThemeBrightness.system;
 
   /// Whether the app is light right now ([brightness], with "Match system" resolved).
   bool get isLight => switch (brightness) {
@@ -1066,7 +1066,13 @@ class Appearance extends ChangeNotifier {
         final base = int.tryParse(last[0]), accent = int.tryParse(last[1]);
         if (base != null && accent != null) _dynTarget = _lastCover = CoverColors(Color(base), Color(accent));
       }
-      if (raw == null) return;
+      if (raw == null) {
+        // Dark was the default before "Match system": someone who used Riflay then and never changed the look
+        // (the welcome guide has been shown) keeps it.
+        final usedBefore = (await SharedPreferences.getInstance()).getBool('onboarding.completed.v1') == true;
+        brightness = usedBefore ? ThemeBrightness.dark : ThemeBrightness.system;
+        return;
+      }
       final j = jsonDecode(raw) as Map<String, dynamic>;
       theme = ThemeChoice.values.asNameMap()[j['theme']] ?? ThemeChoice.dynamic;
       if (theme == ThemeChoice.standard) theme = ThemeChoice.dynamic;
@@ -1090,8 +1096,8 @@ class Appearance extends ChangeNotifier {
       _palette = null;
       nowPlaying = NowPlayingBackground.values.asNameMap()[j['nowPlaying']] ?? nowPlaying;
       glass = j['glass'] as bool? ?? glass;
-    grain = j['grain'] as bool? ?? grain;
-    autoScale = j['autoScale'] as bool? ?? autoScale;
+      grain = j['grain'] as bool? ?? grain;
+      autoScale = j['autoScale'] as bool? ?? autoScale;
       blur = (j['blur'] as num?)?.toDouble().clamp(4, 48) ?? blur;
       componentOpacity = hasComponentOpacity ? (j['componentOpacity'] as num?)?.toDouble().clamp(0.3, 1) ?? 1 : 1;
       windowOpacity = hasWindowOpacity ? (j['windowOpacity'] as num?)?.toDouble().clamp(0.5, 1) ?? 1 : 1;
@@ -1132,8 +1138,8 @@ class Appearance extends ChangeNotifier {
         'customText': customText?.toARGB32(),
         'nowPlaying': nowPlaying.name,
         'glass': glass,
-    'grain': grain,
-    'autoScale': autoScale,
+        'grain': grain,
+        'autoScale': autoScale,
         'blur': blur,
         'windowOpacity': windowOpacity,
         'componentOpacity': componentOpacity,
@@ -1218,13 +1224,13 @@ class Appearance extends ChangeNotifier {
       coverStrength = 1;
       nowPlaying = NowPlayingBackground.color;
       glass = false;
-    grain = true;
+      grain = true;
       autoScale = true;
       blur = 18;
       windowOpacity = 1;
       componentOpacity = 1;
       textSize = defaultTextSize;
-      brightness = ThemeBrightness.dark;
+      brightness = ThemeBrightness.system;
       highContrast = false;
       _washFrom = null;
       _washTo = null;

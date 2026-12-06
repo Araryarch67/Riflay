@@ -192,8 +192,20 @@ void main() {
       expect(a.brightness, ThemeBrightness.system);
       expect(a.highContrast, isTrue);
       await a.reset();
-      expect(a.brightness, ThemeBrightness.dark);
+      expect(a.brightness, ThemeBrightness.system);
       expect(a.highContrast, isFalse);
+    });
+
+    test('a new install follows the system, someone from before keeps dark', () async {
+      final a = Appearance.instance;
+      SharedPreferences.setMockInitialValues({});
+      a.brightness = ThemeBrightness.dark;
+      await a.load();
+      expect(a.brightness, ThemeBrightness.system);
+      SharedPreferences.setMockInitialValues({'onboarding.completed.v1': true});
+      await a.load();
+      expect(a.brightness, ThemeBrightness.dark);
+      await a.reset();
     });
 
     test('an old save with Latte stays light', () async {
@@ -211,6 +223,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final a = Appearance.instance;
       await a.reset();
+      await a.setBrightness(ThemeBrightness.dark);
       await a.setTheme(ThemeChoice.catppuccinLatte);
       expect(a.brightness, ThemeBrightness.light);
       await a.setBrightness(ThemeBrightness.dark);
