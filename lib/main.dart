@@ -52,6 +52,7 @@ import 'services/taskbar_buttons.dart';
 import 'services/desktop_visibility.dart';
 import 'services/window_focus.dart';
 import 'services/streak_reminder.dart';
+import 'services/update_notifications.dart';
 import 'services/wrap_notifications.dart';
 import 'ui/widgets/app_update_tile.dart' show showUpdatePopup;
 import 'ui/widgets/support_prompt.dart';
@@ -314,6 +315,7 @@ class RiflayApp extends StatefulWidget {
 }
 
 class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
+  (AppUpdates, AppRelease)? _pendingUpdate;
   bool _animate =
       WidgetsBinding.instance.lifecycleState != AppLifecycleState.hidden &&
       WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused &&
@@ -378,9 +380,23 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
       AppUpdates.checkAtStart((updates, release) {
         final context = _navigator.currentContext;
         if (!mounted || context == null) return updates.dispose();
+        unawaited(UpdateNotifier.markSeen(release));
         unawaited(showUpdatePopup(context, updates, release));
       }),
     );
+    // Later checks while Riflay keeps running tell through a system notification; its tap opens the popup.
+    AppUpdates.recheckPeriodically((updates, release) async {
+      if (!await UpdateNotifier.instance.offer(release)) return updates.dispose();
+      _pendingUpdate?.$1.dispose();
+      _pendingUpdate = (updates, release);
+    });
+    DownloadNotifications.openUpdate = () {
+      final pending = _pendingUpdate;
+      final context = _navigator.currentContext;
+      if (pending == null || !mounted || context == null) return;
+      _pendingUpdate = null;
+      unawaited(showUpdatePopup(context, pending.$1, pending.$2));
+    };
     unawaited(
       SupportPrompt.checkAtStart(
         () async {

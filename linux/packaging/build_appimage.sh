@@ -29,8 +29,8 @@ indicator=$(ldconfig -p | awk '/libayatana-appindicator3\.so\.1 .*x86-64/ {print
 rm -rf "$appdir"
 mkdir -p "$appdir/usr/lib" "$appdir/usr/share/riflay"
 cp -r "$bundle"/. "$appdir/usr/share/riflay/"
-# libmpv, the AppIndicator library and their dependencies into usr/lib, and the dependencies of the bundle's own
-# plugin libraries too: libwebrtc needs libpipewire, which minimal systems lack, and the app then doesn't start at all
+# libmpv, the AppIndicator library and their dependencies into usr/lib, and what the bundle's own plugin libraries
+# need too (libwebrtc's libpulse-simple)
 # (linuxdeploy leaves out what every system has: glibc, GL, X11/Wayland, ALSA...).
 plugins=()
 for f in "$bundle"/lib/*.so; do plugins+=(--library "$f"); done
@@ -45,10 +45,15 @@ for f in "$bundle"/lib/*.so; do rm -f "$appdir/usr/lib/$(basename "$f")"; done
   libblkid.so* libmount.so* libselinux.so* libpcre2-*.so* libz.so* libstdc++.so* libgcc_s.so* \
   libpng16.so* libexpat.so* libuuid.so* libbsd.so* libmd.so* libdatrie.so* libthai.so* libgraphite2.so*)
 
-# Nothing the app links may be missing on a system without it (the AppImage catalog tests on a bare one).
-if LD_LIBRARY_PATH="$appdir/usr/lib" ldd "$appdir/usr/share/riflay/riflay" | grep -q 'libpipewire-0\.3'; then
-  [ -e "$appdir/usr/lib/libpipewire-0.3.so.0" ] || { echo "libpipewire-0.3.so.0 is not bundled" >&2; exit 1; }
-fi
+# libmpv links libpipewire and libjack (and FFmpeg libusb), which the AppImage tools leave out on purpose: each has to be the system's, to
+# talk to the system's sound server. A system without them (the AppImage catalog tests on one) couldn't start the app
+# at all, so AppRun falls back to these copies there, and mpv then plays through PulseAudio or ALSA.
+for lib in libpipewire-0.3.so.0 libjack.so.0 libusb-1.0.so.0; do
+  path=$(ldconfig -p | awk -v l="$lib" '$1 == l && /x86-64/ {print $NF}' | head -n1 || true)
+  [ -n "$path" ] || { echo "$lib not found" >&2; exit 1; }
+  mkdir -p "$appdir/usr/lib/fallback/$lib"
+  cp -L "$path" "$appdir/usr/lib/fallback/$lib/"
+done
 
 # media_kit tries "libmpv.so" first; make that the bundled one too, or a
 # system libmpv would load against the bundled FFmpeg.
@@ -62,6 +67,10 @@ cat > "$appdir/AppRun" <<'APPRUN'
 here="$(dirname "$(readlink -f "$0")")"
 # media_kit dlopen()s libmpv by name; let it find the bundled one.
 export LD_LIBRARY_PATH="$here/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# The sound server libraries, one by one, only where the system has none of its own (see build_appimage.sh).
+for dir in "$here"/usr/lib/fallback/*; do
+  { ldconfig -p || /sbin/ldconfig -p; } 2>/dev/null | grep -qF "${dir##*/} " || LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$dir"
+done
 exec "$here/usr/share/riflay/riflay" "$@"
 APPRUN
 chmod +x "$appdir/AppRun"

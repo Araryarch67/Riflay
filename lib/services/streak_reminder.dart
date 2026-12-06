@@ -98,14 +98,14 @@ class StreakReminder {
 
   static Future<(bool, int)> load() async {
     final prefs = await SharedPreferences.getInstance();
-    return (prefs.getBool(enabledKey) ?? false, prefs.getInt(minuteKey) ?? defaultMinute);
+    return (prefs.getBool(enabledKey) ?? true, prefs.getInt(minuteKey) ?? defaultMinute);
   }
 
   /// Follows [history] (only while the reminder is on) and sets the next reminder.
   Future<void> start(PlayHistory history) async {
     _history = history;
     final prefs = _prefs = await SharedPreferences.getInstance();
-    _enabled = prefs.getBool(enabledKey) ?? false;
+    _enabled = prefs.getBool(enabledKey) ?? true;
     _minute = prefs.getInt(minuteKey) ?? defaultMinute;
     _follow();
     await _sync(force: true);

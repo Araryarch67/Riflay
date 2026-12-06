@@ -26,7 +26,7 @@ class PrivacySettings extends StatefulWidget {
 
 class _PrivacySettingsState extends State<PrivacySettings> {
   bool _wrapNotes = true;
-  bool _streakNotes = false;
+  bool _streakNotes = true;
   int _streakMinute = StreakReminder.defaultMinute;
 
   PlayHistory get _history => widget.history ?? PlayHistory.instance;

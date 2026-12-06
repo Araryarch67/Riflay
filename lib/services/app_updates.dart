@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -148,6 +149,22 @@ class AppUpdates {
     if (!remindOnStartup.value) return;
     _checkedAtStart = true;
     await Future<void>.delayed(const Duration(seconds: 10));
+    await _checkOnce(found);
+  }
+
+  static Timer? _recheck;
+
+  /// Every 6 hours while Riflay keeps running (the tray, playback in the background on a phone), the same check as
+  /// at start, while "Remind about updates" is on.
+  static void recheckPeriodically(void Function(AppUpdates updates, AppRelease release) found) {
+    if (!_checksAtStart || _recheck != null || Host.isWeb || Host.environment.containsKey('FLUTTER_TEST')) return;
+    _recheck = Timer.periodic(const Duration(hours: 6), (_) async {
+      await loadReminderPref();
+      if (remindOnStartup.value) await _checkOnce(found);
+    });
+  }
+
+  static Future<void> _checkOnce(void Function(AppUpdates updates, AppRelease release) found) async {
     if (isDownloading) return;
     final updates = AppUpdates();
     try {
@@ -237,9 +254,8 @@ class AppUpdates {
     final latestRes = await _client.send(latestReq).timeout(const Duration(seconds: 20));
     await latestRes.stream.drain<void>();
     final location = latestRes.headers['location'] ?? latestRes.request?.url.toString() ?? '';
-    final tagMatch = RegExp(
-      '^${RegExp.escape(AppRelease.repository)}/releases/tag/(v\\d+\\.\\d+\\.\\d+)\$',
-    ).firstMatch(location);
+    final tagMatch = RegExp('^${RegExp.escape(AppRelease.repository)}/releases/tag/(v\\d+\\.\\d+\\.\\d+)\$')
+        .firstMatch(location);
     if (tagMatch == null) {
       throw StateError('Could not resolve latest release tag (HTTP ${latestRes.statusCode})');
     }
@@ -248,11 +264,7 @@ class AppUpdates {
 
     final assets = <UpdateAsset>[];
     if (android || windowsInstaller) {
-      final sumNames = [
-        'SHA256SUMS',
-        if (android) 'SHA256SUMS-android',
-        if (windowsInstaller) 'SHA256SUMS-windows',
-      ];
+      final sumNames = ['SHA256SUMS', if (android) 'SHA256SUMS-android', if (windowsInstaller) 'SHA256SUMS-windows'];
       final digests = <String, String>{};
       for (final sumFile in sumNames) {
         final sumRes = await _client

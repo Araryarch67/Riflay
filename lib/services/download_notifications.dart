@@ -359,6 +359,9 @@ class DownloadNotifications {
   /// Computers: brings the window back from the tray for a tap that only opens the app (the streak reminder).
   static Future<void> Function()? bringAppToFront;
 
+  /// Shows the update popup for the release the update notification told about.
+  static void Function()? openUpdate;
+
   /// The notification plugin, started and permitted, for the app's other notifications (the monthly Wrap). Null
   /// where notifications are unavailable or were refused.
   static Future<FlutterLocalNotificationsPlugin?> sharedPlugin() async {
@@ -382,6 +385,11 @@ class DownloadNotifications {
     }
     if (payload == 'streak') {
       bringAppToFront?.call().catchError((Object _) {});
+      return;
+    }
+    if (payload == 'update') {
+      bringAppToFront?.call().catchError((Object _) {});
+      openUpdate?.call();
       return;
     }
     if (payload != null && payload.startsWith('wrap:')) {
@@ -408,6 +416,7 @@ class DownloadNotifications {
     _wrapWhenReady = null;
     _presentInApp = null;
     bringAppToFront = null;
+    openUpdate = null;
   }
 
   void _tapped(NotificationResponse r) => handleTap(actionId: r.actionId, payload: r.payload, importer: _importer);

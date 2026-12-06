@@ -426,7 +426,12 @@ void main() {
 
     testWidgets('Next pressed again while the card is still sliding in goes one further', (tester) async {
       final d = MonthlyWrap.compute(march(), const WrapMonth(2026, 3))!;
-      await pump(tester, MaterialApp(home: WrapStory(data: d, trackFor: (s) => s.toTrack())));
+      await pump(
+        tester,
+        MaterialApp(
+          home: WrapStory(data: d, trackFor: (s) => s.toTrack()),
+        ),
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump(const Duration(milliseconds: 60));
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -520,6 +525,7 @@ void main() {
       await tester.pump();
       expect(h.enabled, isFalse);
 
+      await tester.ensureVisible(find.text('Clear'));
       await tester.tap(find.text('Clear'));
       await tester.pumpAndSettle();
       expect(find.text('Clear listening history?'), findsOneWidget);

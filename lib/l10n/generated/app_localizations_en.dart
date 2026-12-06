@@ -9167,7 +9167,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateReminderTitle => 'Remind about updates';
 
   @override
-  String get updateReminderSubtitle => 'Check quietly when Riflay starts and notify when a new version is available';
+  String get updateReminderSubtitle =>
+      'Check quietly when Riflay starts and every few hours while it runs, and notify when a new version is available';
+
+  @override
+  String updateNoteTitle(String version) {
+    return 'Riflay $version is available';
+  }
+
+  @override
+  String get updateNoteBody => 'Tap to see what\'s new and update.';
+
+  @override
+  String get updateNoteChannel => 'When a new version of Riflay is out';
 
   @override
   String get importPlaylistUrlTab => 'Link (URL)';

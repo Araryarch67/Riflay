@@ -94,7 +94,17 @@ void main() {
 
     Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
 
-    test('off by default: nothing is set and the history is not followed', () async {
+    test("on by default: today's reminder is set", () async {
+      final sink = FakeSink();
+      final r = StreakReminder(sink, clock: () => now);
+      await r.start(history);
+      expect(r.enabled, isTrue);
+      expect(sink.scheduled, [(3, DateTime(2026, 11, 23, 19))]);
+      r.stop();
+    });
+
+    test('turned off: nothing is set and the history is not followed', () async {
+      SharedPreferences.setMockInitialValues({StreakReminder.enabledKey: false});
       final sink = FakeSink();
       final r = StreakReminder(sink, clock: () => now);
       await r.start(history);
@@ -110,7 +120,7 @@ void main() {
       final r = StreakReminder(sink, clock: () => now);
       await r.start(history);
       await r.setEnabled(true);
-      expect(sink.scheduled, [(3, DateTime(2026, 11, 23, 19))]);
+      expect(sink.scheduled.last, (3, DateTime(2026, 11, 23, 19)));
 
       now = DateTime(2026, 11, 23, 11);
       history.record(song('today'), const Duration(seconds: 60), at: now);

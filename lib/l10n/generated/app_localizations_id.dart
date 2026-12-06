@@ -9102,7 +9102,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get updateReminderSubtitle =>
-      'Periksa pembaruan otomatis saat Riflay dibuka dan beri tahu jika ada versi baru';
+      'Periksa pembaruan otomatis saat Riflay dibuka dan tiap beberapa jam selama berjalan, lalu beri tahu jika ada versi baru';
+
+  @override
+  String updateNoteTitle(String version) {
+    return 'Riflay $version sudah tersedia';
+  }
+
+  @override
+  String get updateNoteBody => 'Ketuk untuk lihat yang baru dan perbarui.';
+
+  @override
+  String get updateNoteChannel => 'Saat versi baru Riflay keluar';
 
   @override
   String get importPlaylistUrlTab => 'Tautan (URL)';

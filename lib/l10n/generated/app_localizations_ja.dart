@@ -8905,7 +8905,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateReminderTitle => 'アップデートの通知';
 
   @override
-  String get updateReminderSubtitle => '起動時に新しいバージョンを自動で確認してお知らせします';
+  String get updateReminderSubtitle => '起動時と、起動中は数時間ごとに新しいバージョンを自動で確認してお知らせします';
+
+  @override
+  String updateNoteTitle(String version) {
+    return 'Riflay $version が利用できます';
+  }
+
+  @override
+  String get updateNoteBody => 'タップして新機能を確認し、アップデートします。';
+
+  @override
+  String get updateNoteChannel => 'Riflay の新しいバージョンが出たとき';
 
   @override
   String get importPlaylistUrlTab => 'リンク (URL)';

@@ -403,12 +403,7 @@ abstract final class SettingsOptions {
       parent: 'coverColours',
     ),
     SettingsOption('grainTexture', .appearance, (t) => t.grainTexture),
-    SettingsOption(
-      'coverGlassRails',
-      .appearance,
-      (t) => t.coverGlassRails,
-      available: () => Features.desktopLayout,
-    ),
+    SettingsOption('coverGlassRails', .appearance, (t) => t.coverGlassRails, available: () => Features.desktopLayout),
     SettingsOption(
       'highContrast',
       .appearance,
@@ -1080,6 +1075,13 @@ abstract final class SettingsOptions {
       .history,
       (t) => t.streakReminder,
       subtitle: (t) => t.streakReminderSubtitle,
+      available: () => Features.systemNotifications,
+    ),
+    SettingsOption(
+      'streakReminderTime',
+      .history,
+      (t) => t.streakReminderTime,
+      parent: 'streakReminder',
       available: () => Features.systemNotifications,
     ),
     SettingsOption(

@@ -4561,7 +4561,17 @@
   "settingsGroupDevices": "Devices & controls",
   "settingsGroupSystem": "System",
   "updateReminderTitle": "Remind about updates",
-  "updateReminderSubtitle": "Check quietly when Riflay starts and notify when a new version is available",
+  "updateReminderSubtitle": "Check quietly when Riflay starts and every few hours while it runs, and notify when a new version is available",
+  "updateNoteTitle": "Riflay {version} is available",
+  "@updateNoteTitle": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNoteBody": "Tap to see what's new and update.",
+  "updateNoteChannel": "When a new version of Riflay is out",
   "importPlaylistUrlTab": "Link (URL)",
   "importPlaylistFileTab": "File (M3U / CSV)",
   "importPlaylistFromUrl": "Import playlist from link",

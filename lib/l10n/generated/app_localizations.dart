@@ -16458,8 +16458,26 @@ abstract class AppLocalizations {
   /// No description provided for @updateReminderSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Check quietly when Riflay starts and notify when a new version is available'**
+  /// **'Check quietly when Riflay starts and every few hours while it runs, and notify when a new version is available'**
   String get updateReminderSubtitle;
+
+  /// No description provided for @updateNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Riflay {version} is available'**
+  String updateNoteTitle(String version);
+
+  /// No description provided for @updateNoteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to see what\'s new and update.'**
+  String get updateNoteBody;
+
+  /// No description provided for @updateNoteChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'When a new version of Riflay is out'**
+  String get updateNoteChannel;
 
   /// No description provided for @importPlaylistUrlTab.
   ///
