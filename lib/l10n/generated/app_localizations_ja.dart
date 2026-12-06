@@ -4627,6 +4627,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get supportRiflaySubtitle => 'Tako でギフトを送って開発を応援';
 
   @override
+  String get supportPromptTitle => 'Riflayを応援';
+
+  @override
+  String get supportPromptBody =>
+      'こんにちは、Riflayを作っているAraryaです。毎日の音楽にRiflayが役立っているなら、ギフトやGitHubのスターで開発を応援してください。ありがとうございます！';
+
+  @override
+  String get supportPromptDonate => 'ギフトを送る';
+
+  @override
+  String get supportPromptStar => 'GitHubでスター';
+
+  @override
+  String get supportPromptNever => '今後表示しない';
+
+  @override
   String get sourceCode => 'ソースコード';
 
   @override

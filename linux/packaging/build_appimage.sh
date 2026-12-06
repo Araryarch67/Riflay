@@ -29,9 +29,14 @@ indicator=$(ldconfig -p | awk '/libayatana-appindicator3\.so\.1 .*x86-64/ {print
 rm -rf "$appdir"
 mkdir -p "$appdir/usr/lib" "$appdir/usr/share/riflay"
 cp -r "$bundle"/. "$appdir/usr/share/riflay/"
-# libmpv, the AppIndicator library and their dependencies into usr/lib
+# libmpv, the AppIndicator library and their dependencies into usr/lib, and the dependencies of the bundle's own
+# plugin libraries too: libwebrtc needs libpipewire, which minimal systems lack, and the app then doesn't start at all
 # (linuxdeploy leaves out what every system has: glibc, GL, X11/Wayland, ALSA...).
-"$tools/linuxdeploy" --appdir "$appdir" --library "$libmpv" --library "$indicator"
+plugins=()
+for f in "$bundle"/lib/*.so; do plugins+=(--library "$f"); done
+"$tools/linuxdeploy" --appdir "$appdir" --library "$libmpv" --library "$indicator" "${plugins[@]}"
+# The plugin libraries themselves already sit in usr/share/riflay/lib; only what they need stays here.
+for f in "$bundle"/lib/*.so; do rm -f "$appdir/usr/lib/$(basename "$f")"; done
 # GTK's own stack must come from the system too: an older bundled GLib or
 # libstdc++ in LD_LIBRARY_PATH would break the system's GTK on newer distros.
 (cd "$appdir/usr/lib" && rm -f libglib-2.0.so* libgio-2.0.so* libgobject-2.0.so* libgmodule-2.0.so* \
@@ -39,6 +44,11 @@ cp -r "$bundle"/. "$appdir/usr/share/riflay/"
   libfreetype.so* libpixman-1.so* libgdk_pixbuf-2.0.so* libglycin*.so* libdbus-1.so* libsystemd.so* \
   libblkid.so* libmount.so* libselinux.so* libpcre2-*.so* libz.so* libstdc++.so* libgcc_s.so* \
   libpng16.so* libexpat.so* libuuid.so* libbsd.so* libmd.so* libdatrie.so* libthai.so* libgraphite2.so*)
+
+# Nothing the app links may be missing on a system without it (the AppImage catalog tests on a bare one).
+if LD_LIBRARY_PATH="$appdir/usr/lib" ldd "$appdir/usr/share/riflay/riflay" | grep -q 'libpipewire-0\.3'; then
+  [ -e "$appdir/usr/lib/libpipewire-0.3.so.0" ] || { echo "libpipewire-0.3.so.0 is not bundled" >&2; exit 1; }
+fi
 
 # media_kit tries "libmpv.so" first; make that the bundled one too, or a
 # system libmpv would load against the bundled FFmpeg.

@@ -4723,6 +4723,22 @@ class AppLocalizationsId extends AppLocalizations {
   String get supportRiflaySubtitle => 'Kirim hadiah lewat Tako supaya Riflay terus berjalan';
 
   @override
+  String get supportPromptTitle => 'Dukung Riflay';
+
+  @override
+  String get supportPromptBody =>
+      'Halo, aku Ararya, pembuat Riflay. Kalau Riflay menemani kamu dengerin musik tiap hari, kirim hadiah atau beri bintang di GitHub supaya Riflay terus berkembang. Terima kasih!';
+
+  @override
+  String get supportPromptDonate => 'Kirim hadiah';
+
+  @override
+  String get supportPromptStar => 'Bintangi di GitHub';
+
+  @override
+  String get supportPromptNever => 'Jangan tampilkan lagi';
+
+  @override
   String get sourceCode => 'Kode sumber';
 
   @override

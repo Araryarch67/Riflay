@@ -42,6 +42,9 @@ abstract final class Backup {
 
   static bool _backedUp(String key) => !_kept.contains(key) && !_keptPrefixes.any(key.startsWith);
 
+  /// Backed up, but a restore of a backup made before they were set leaves them: "Don't show again" stays said.
+  static const _neverUndone = {'support.done.v1'};
+
   /// Lyrics files past this size aren't lyrics and stay out.
   static const _maxLyrics = 1 << 20;
 
@@ -167,7 +170,7 @@ abstract final class Backup {
       }
     }
     for (final key in prefs.getKeys().toList()) {
-      if (_backedUp(key) && !restored.contains(key)) await prefs.remove(key);
+      if (_backedUp(key) && !restored.contains(key) && !_neverUndone.contains(key)) await prefs.remove(key);
     }
     if (j['history'] case final String text) await (history ?? PlayHistory.instance).replaceWith(text);
     if (j['lyrics'] case final Map<String, dynamic> lyrics) {

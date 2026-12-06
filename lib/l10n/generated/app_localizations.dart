@@ -8703,6 +8703,36 @@ abstract class AppLocalizations {
   /// **'Send a gift on Tako to keep it going'**
   String get supportRiflaySubtitle;
 
+  /// No description provided for @supportPromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Support Riflay'**
+  String get supportPromptTitle;
+
+  /// No description provided for @supportPromptBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hi, I\'m Ararya, and I make Riflay. If it\'s part of your daily listening, a gift or a star on GitHub helps keep it growing. Thank you!'**
+  String get supportPromptBody;
+
+  /// No description provided for @supportPromptDonate.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a gift'**
+  String get supportPromptDonate;
+
+  /// No description provided for @supportPromptStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Star on GitHub'**
+  String get supportPromptStar;
+
+  /// No description provided for @supportPromptNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t show again'**
+  String get supportPromptNever;
+
   /// No description provided for @sourceCode.
   ///
   /// In en, this message translates to:

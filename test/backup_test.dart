@@ -83,6 +83,13 @@ void main() {
     expect(File('${dir.path}/my-lyrics/ok.lrc').existsSync(), isTrue);
   });
 
+  test('restoring an older backup never brings the support prompt back', () async {
+    SharedPreferences.setMockInitialValues({'support.done.v1': true});
+    final summary = Backup.read(jsonEncode({'riflay_backup': 1, 'prefs': {}}));
+    await Backup.restore(summary, history: PlayHistory(file: File('${dir.path}/h.jsonl')));
+    expect((await SharedPreferences.getInstance()).getBool('support.done.v1'), isTrue);
+  });
+
   test('file name carries the date', () {
     expect(Backup.fileName(DateTime(2026, 3, 7)), 'riflay-backup-2026-03-07.json');
   });

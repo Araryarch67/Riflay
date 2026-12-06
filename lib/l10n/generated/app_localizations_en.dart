@@ -4733,6 +4733,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supportRiflaySubtitle => 'Send a gift on Tako to keep it going';
 
   @override
+  String get supportPromptTitle => 'Support Riflay';
+
+  @override
+  String get supportPromptBody =>
+      'Hi, I\'m Ararya, and I make Riflay. If it\'s part of your daily listening, a gift or a star on GitHub helps keep it growing. Thank you!';
+
+  @override
+  String get supportPromptDonate => 'Send a gift';
+
+  @override
+  String get supportPromptStar => 'Star on GitHub';
+
+  @override
+  String get supportPromptNever => 'Don\'t show again';
+
+  @override
   String get sourceCode => 'Source code';
 
   @override
