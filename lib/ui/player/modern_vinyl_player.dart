@@ -296,113 +296,101 @@ class _ModernVinylPlayerState extends State<ModernVinylPlayer> with TickerProvid
                     right: inset,
                     bottom: 0,
                     height: sheetHeight,
-                    child: GestureDetector(
-                      // Persistent drag recognizer outside conditional children so it is never unmounted mid-drag.
-                      behavior: HitTestBehavior.translucent,
-                      onVerticalDragUpdate: t < 0.98 ? (d) => _onLyricsDragUpdate(d, travel) : null,
-                      onVerticalDragEnd: t < 0.98 ? _onLyricsDragEnd : null,
-                      onVerticalDragCancel: t < 0.98 ? _onLyricsDragCancel : null,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
-                          boxShadow: lift > 0.01
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.50 * lift),
-                                    blurRadius: 32 * lift,
-                                    offset: Offset(0, -8 * lift),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Material(
-                          color: bgColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
-                            side: borderAlpha > 0.002
-                                ? BorderSide(color: Colors.white.withValues(alpha: borderAlpha))
-                                : BorderSide.none,
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              // Collapsed single-line preview bar (visible when t < 0.18).
-                              if (t < 0.18)
-                                Opacity(
-                                  opacity: (1.0 - t / 0.18).clamp(0.0, 1.0),
-                                  child: _VinylLyricsBar(track: track, onTap: _openLyricsSheet),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
+                        boxShadow: lift > 0.01
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.50 * lift),
+                                  blurRadius: 32 * lift,
+                                  offset: Offset(0, -8 * lift),
                                 ),
-                              // Expanded full-screen scrollable Lyrics view (mounted only while opening/open).
-                              if (t > 0.04 && track != null)
-                                Opacity(
-                                  opacity: ((t - 0.12) / 0.35).clamp(0.0, 1.0),
-                                  child: Column(
-                                    children: [
-                                      GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onVerticalDragUpdate: (d) => _onLyricsDragUpdate(d, travel),
-                                        onVerticalDragEnd: _onLyricsDragEnd,
-                                        onVerticalDragCancel: _onLyricsDragCancel,
-                                        child: Padding(
-                                          padding: EdgeInsets.fromLTRB(12, pad.top + 8, 12, 6),
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 40,
-                                                height: 4,
-                                                margin: const EdgeInsets.only(bottom: 8),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white.withValues(alpha: 0.35),
-                                                  borderRadius: BorderRadius.circular(2),
+                              ]
+                            : null,
+                      ),
+                      child: Material(
+                        color: bgColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
+                          side: borderAlpha > 0.002
+                              ? BorderSide(color: Colors.white.withValues(alpha: borderAlpha))
+                              : BorderSide.none,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            // Single persistent drag recognizer for both open (drag up) and close (drag down):
+                            // never unmounted across t = 0..1 so vertical drags can never stall mid-gesture.
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onVerticalDragUpdate: (d) => _onLyricsDragUpdate(d, travel),
+                              onVerticalDragEnd: _onLyricsDragEnd,
+                              onVerticalDragCancel: _onLyricsDragCancel,
+                              child: t < 0.20
+                                  ? _VinylLyricsBar(track: track, onTap: _openLyricsSheet)
+                                  : Padding(
+                                      padding: EdgeInsets.fromLTRB(12, pad.top + 8, 12, 6),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 40,
+                                            height: 4,
+                                            margin: const EdgeInsets.only(bottom: 8),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white.withValues(alpha: 0.35),
+                                              borderRadius: BorderRadius.circular(2),
+                                            ),
+                                          ),
+                                          if (track != null)
+                                            Row(
+                                              children: [
+                                                IconButton(
+                                                  tooltip: tr.close,
+                                                  color: Colors.white,
+                                                  onPressed: _closeLyricsSheet,
+                                                  icon: const AppIcon(Icons.keyboard_arrow_down_rounded),
                                                 ),
-                                              ),
-                                              Row(
-                                                children: [
-                                                  IconButton(
-                                                    tooltip: tr.close,
-                                                    color: Colors.white,
-                                                    onPressed: _closeLyricsSheet,
-                                                    icon: const AppIcon(Icons.keyboard_arrow_down_rounded),
-                                                  ),
-                                                  Expanded(
-                                                    child: Column(
-                                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                                      children: [
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        track.title,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                                          color: Colors.white,
+                                                          fontWeight: FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                      if (track.artist.isNotEmpty)
                                                         Text(
-                                                          track.title,
+                                                          track.artist,
                                                           maxLines: 1,
                                                           overflow: TextOverflow.ellipsis,
-                                                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                                            color: Colors.white,
-                                                            fontWeight: FontWeight.w800,
-                                                          ),
+                                                          style: Theme.of(context).textTheme.bodySmall
+                                                              ?.copyWith(color: Colors.white.withValues(alpha: 0.68)),
                                                         ),
-                                                        if (track.artist.isNotEmpty)
-                                                          Text(
-                                                            track.artist,
-                                                            maxLines: 1,
-                                                            overflow: TextOverflow.ellipsis,
-                                                            style: Theme.of(context).textTheme.bodySmall
-                                                                ?.copyWith(color: Colors.white.withValues(alpha: 0.68)),
-                                                          ),
-                                                      ],
-                                                    ),
+                                                    ],
                                                   ),
-                                                  LyricsExtrasButtons(key: ValueKey(track.id), track: track),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                        ),
+                                                ),
+                                                LyricsExtrasButtons(key: ValueKey(track.id), track: track),
+                                              ],
+                                            ),
+                                        ],
                                       ),
-                                      Expanded(child: LyricsView(track: track)),
-                                    ],
-                                  ),
+                                    ),
+                            ),
+                            if (t > 0.08 && track != null)
+                              Expanded(
+                                child: Opacity(
+                                  opacity: ((t - 0.14) / 0.34).clamp(0.0, 1.0),
+                                  child: LyricsView(track: track),
                                 ),
-                            ],
-                          ),
+                              ),
+                          ],
                         ),
                       ),
                     ),

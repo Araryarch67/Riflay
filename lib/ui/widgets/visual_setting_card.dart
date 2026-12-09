@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../services/layout_prefs.dart';
 import '../theme.dart';
+import 'animated_mascot.dart';
 import 'app_icon.dart';
 
 /// Material You tonal color role for [VisualSettingCard].
@@ -67,27 +67,14 @@ class MascotSettingBanner extends StatefulWidget {
   State<MascotSettingBanner> createState() => _MascotSettingBannerState();
 }
 
-class _MascotSettingBannerState extends State<MascotSettingBanner> with SingleTickerProviderStateMixin {
+class _MascotSettingBannerState extends State<MascotSettingBanner> {
+  final _mascotKey = GlobalKey<AnimatedMascotState>();
   bool _pressed = false;
   bool _hovered = false;
   Offset _pointer = Offset.zero;
 
-  /// One-shot playful bounce + note burst when the user pokes/taps the mascot (0 idle redraws at rest).
-  late final AnimationController _poke = AnimationController(
-    vsync: this,
-    duration: LayoutPrefs.dur(const Duration(milliseconds: 620)),
-  );
-
-  @override
-  void dispose() {
-    _poke.dispose();
-    super.dispose();
-  }
-
   void _triggerPoke() {
-    if (!LayoutPrefs.moves) return;
-    HapticFeedback.lightImpact();
-    _poke.forward(from: 0.0);
+    _mascotKey.currentState?.poke();
   }
 
   @override
@@ -160,95 +147,34 @@ class _MascotSettingBannerState extends State<MascotSettingBanner> with SingleTi
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Interactive transparent-cutout mascot with morphing scalloped halo & note burst.
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _triggerPoke,
-                      child: SizedBox(
-                        width: 82,
-                        height: 82,
-                        child: AnimatedBuilder(
-                          animation: _poke,
-                          builder: (context, child) {
-                            final p = _poke.value;
-                            // Damped elastic bounce + playful head tilt on poke.
-                            final bounce = p > 0 ? math.sin(p * math.pi * 2.5) * (1.0 - p) : 0.0;
-                            final scale = (_hovered ? 1.06 : 1.0) + bounce * 0.09;
-                            final tilt = _pointer.dx * 0.06 + bounce * 0.14;
-                            final dx = _pointer.dx * 3.5;
-                            final dy = _pointer.dy * 2.5 - bounce.abs() * 5.0;
-                            final haloTurns = (_hovered ? 0.06 : 0.0) + p * 0.18;
-                            return Stack(
-                              clipBehavior: Clip.none,
-                              alignment: Alignment.bottomCenter,
-                              children: [
-                                // Morphing M3 Expressive scalloped halo behind the transparent mascot.
-                                Center(
-                                  child: AnimatedScale(
-                                    scale: _hovered ? 1.08 : 0.96,
-                                    duration: LayoutPrefs.dur(const Duration(milliseconds: 260)),
-                                    curve: Curves.easeOutCubic,
-                                    child: AnimatedRotation(
-                                      turns: haloTurns,
-                                      duration: LayoutPrefs.dur(const Duration(milliseconds: 340)),
-                                      curve: Curves.easeOutCubic,
-                                      child: CustomPaint(
-                                        size: const Size.square(68),
-                                        painter: _MascotHaloPainter(
-                                          color: cs.primary.withValues(alpha: _hovered ? 0.24 : 0.15),
-                                        ),
-                                      ),
-                                    ),
+                    // Interactive frame-by-frame transparent-cutout mascot with morphing scalloped halo & note burst.
+                    SizedBox(
+                      width: 82,
+                      height: 82,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.bottomCenter,
+                        children: [
+                          Center(
+                            child: AnimatedScale(
+                              scale: _hovered ? 1.08 : 0.96,
+                              duration: LayoutPrefs.dur(const Duration(milliseconds: 260)),
+                              curve: Curves.easeOutCubic,
+                              child: AnimatedRotation(
+                                turns: _hovered ? 0.06 : 0.0,
+                                duration: LayoutPrefs.dur(const Duration(milliseconds: 340)),
+                                curve: Curves.easeOutCubic,
+                                child: CustomPaint(
+                                  size: const Size.square(68),
+                                  painter: _MascotHaloPainter(
+                                    color: cs.primary.withValues(alpha: _hovered ? 0.24 : 0.15),
                                   ),
                                 ),
-                                // Cutout mascot image with parallax + poke bounce.
-                                Transform.translate(
-                                  offset: Offset(dx, dy),
-                                  child: Transform.rotate(
-                                    angle: tilt,
-                                    alignment: Alignment.bottomCenter,
-                                    child: Transform.scale(
-                                      scale: scale,
-                                      alignment: Alignment.bottomCenter,
-                                      child: child,
-                                    ),
-                                  ),
-                                ),
-                                // Floating musical notes on poke (0 work when p == 0).
-                                if (p > 0.01 && p < 0.99)
-                                  for (final (i, dir) in const [-1.0, 0.2, 1.0].indexed)
-                                    Positioned(
-                                      top: 16 - p * (34 + i * 8),
-                                      left: 34 + dir * (10 + p * 22),
-                                      child: Opacity(
-                                        opacity: (math.sin(p * math.pi)).clamp(0.0, 1.0),
-                                        child: Transform.scale(
-                                          scale: 0.7 + p * 0.45,
-                                          child: Icon(
-                                            i.isEven ? Icons.music_note_rounded : Icons.audiotrack_rounded,
-                                            size: 14,
-                                            color: cs.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                              ],
-                            );
-                          },
-                          child: Image.asset(
-                            'assets/icon/launcher/mascot.png',
-                            width: 82,
-                            height: 82,
-                            fit: BoxFit.contain,
-                            cacheWidth: 256,
-                            errorBuilder: (_, _, _) => Container(
-                              width: 56,
-                              height: 56,
-                              decoration: BoxDecoration(color: cs.surfaceContainerHighest, shape: BoxShape.circle),
-                              child: AppIcon(Icons.library_music_rounded, color: cs.onSurface),
+                              ),
                             ),
                           ),
-                        ),
+                          AnimatedMascot(key: _mascotKey, size: 82, pointer: _pointer, hovered: _hovered),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 12),
