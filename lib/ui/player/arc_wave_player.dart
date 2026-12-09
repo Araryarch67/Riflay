@@ -1671,9 +1671,9 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     final c = PlayerScope.read(playerContext);
     final shell = ShellScope.of(playerContext);
-    final stageTone = Color.lerp(accent, const Color(0xFF141318), 0.78)!;
-    final pillBg = Color.lerp(stageTone, Colors.white, 0.14)!.withValues(alpha: 0.90);
-    final activeBg = Color.lerp(stageTone, Colors.white, 0.26)!.withValues(alpha: 0.95);
+    final stageTone = Color.lerp(accent, const Color(0xFF120C10), 0.48)!;
+    final pillBg = Color.lerp(stageTone, Colors.white, 0.16)!.withValues(alpha: 0.94);
+    final activeBg = Color.lerp(stageTone, Colors.white, 0.28)!.withValues(alpha: 0.98);
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
     final a = anchor;
