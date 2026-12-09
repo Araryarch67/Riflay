@@ -1651,9 +1651,8 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
     final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
     return FadeTransition(
       opacity: curved,
-      child: ScaleTransition(
-        scale: curved.drive(Tween<double>(begin: 0.92, end: 1.0)),
-        alignment: Alignment.topRight,
+      child: SlideTransition(
+        position: curved.drive(Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero)),
         child: child,
       ),
     );
@@ -1666,10 +1665,11 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
     final a = anchor;
-    final right = a != null ? math.max(16.0, size.width - a.left + 10) : 82.0;
-    final minTop = pad.top + 12.0;
-    final maxTop = math.max(minTop, size.height - pad.bottom - 140.0);
-    final top = (a?.top ?? (size.height - pad.bottom - 180.0)).clamp(minTop, maxTop);
+    // Align directly above the ⋮ button, stacked vertically upward in the same right-hand column.
+    final pillPad = 6.0;
+    final right = a != null ? math.max(8.0, size.width - a.right - pillPad) : 12.0;
+    final bottom = a != null ? math.max(pad.bottom + 16.0, size.height - a.top + 8.0) : pad.bottom + 240.0;
+    final maxHeight = math.max(120.0, size.height - bottom - pad.top - 12.0);
 
     void closeAnd(VoidCallback act) {
       Navigator.of(context).pop();
@@ -1683,33 +1683,53 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
           children: [
             Positioned(
               right: right,
-              top: top,
+              bottom: bottom,
               child: Material(
                 key: const ValueKey('crescent-quick-menu'),
                 color: Colors.black.withValues(alpha: 0.78),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(32),
                   side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 216),
-                    child: Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.all(pillPad),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         _ArcPillButton(
-                          icon: Icons.volume_up_rounded,
-                          tooltip: tr.volume,
-                          onTap: () => closeAnd(() => showVolumePopup(playerContext)),
+                          key: const ValueKey('crescent-full-more'),
+                          icon: Icons.more_horiz_rounded,
+                          tooltip: tr.more,
+                          onTap: track == null
+                              ? null
+                              : () => closeAnd(() => showPlayerMore(playerContext, closePlayer: true)),
                         ),
-                        _ArcPillButton(
-                          icon: Icons.queue_music_rounded,
-                          tooltip: tr.queue,
-                          onTap: () => closeAnd(shell.openQueue),
+                        if (track != null && track!.isRemote && c.ytMusic.canEdit) ...[
+                          const SizedBox(height: 8),
+                          PlayerLike(
+                            track: track!,
+                            builder: (context, liked, toggle) => _ArcPillButton(
+                              icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
+                              highlighted: liked,
+                              onTap: toggle,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        PlayerSelect<({bool shuffle, bool hasQueue})>(
+                          select: (p) => (shuffle: p.shuffle, hasQueue: p.queue.isNotEmpty),
+                          builder: (context, s, _) => _ArcPillButton(
+                            icon: Icons.shuffle_rounded,
+                            tooltip: s.shuffle ? tr.disableShuffle : tr.enableShuffle,
+                            highlighted: s.shuffle,
+                            onTap: s.hasQueue ? c.toggleShuffle : null,
+                          ),
                         ),
+                        const SizedBox(height: 8),
                         PlayerSelect<({LoopMode loop, bool hasQueue})>(
                           select: (p) => (loop: p.loopMode, hasQueue: p.queue.isNotEmpty),
                           builder: (context, r, _) => _ArcPillButton(
@@ -1723,32 +1743,17 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
                             onTap: r.hasQueue ? c.cycleLoopMode : null,
                           ),
                         ),
-                        PlayerSelect<({bool shuffle, bool hasQueue})>(
-                          select: (p) => (shuffle: p.shuffle, hasQueue: p.queue.isNotEmpty),
-                          builder: (context, s, _) => _ArcPillButton(
-                            icon: Icons.shuffle_rounded,
-                            tooltip: s.shuffle ? tr.disableShuffle : tr.enableShuffle,
-                            highlighted: s.shuffle,
-                            onTap: s.hasQueue ? c.toggleShuffle : null,
-                          ),
-                        ),
-                        if (track != null && track!.isRemote && c.ytMusic.canEdit)
-                          PlayerLike(
-                            track: track!,
-                            builder: (context, liked, toggle) => _ArcPillButton(
-                              icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
-                              highlighted: liked,
-                              onTap: toggle,
-                            ),
-                          ),
+                        const SizedBox(height: 8),
                         _ArcPillButton(
-                          key: const ValueKey('crescent-full-more'),
-                          icon: Icons.more_horiz_rounded,
-                          tooltip: tr.more,
-                          onTap: track == null
-                              ? null
-                              : () => closeAnd(() => showPlayerMore(playerContext, closePlayer: true)),
+                          icon: Icons.queue_music_rounded,
+                          tooltip: tr.queue,
+                          onTap: () => closeAnd(shell.openQueue),
+                        ),
+                        const SizedBox(height: 8),
+                        _ArcPillButton(
+                          icon: Icons.volume_up_rounded,
+                          tooltip: tr.volume,
+                          onTap: () => closeAnd(() => showVolumePopup(playerContext)),
                         ),
                       ],
                     ),

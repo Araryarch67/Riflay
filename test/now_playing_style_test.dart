@@ -477,10 +477,14 @@ void main() {
       expect(tester.getRect(prev).bottom, lessThan(tester.getRect(play).top));
       expect(tester.getRect(play).bottom, lessThan(tester.getRect(next).top));
 
-      // First tap on More opens the quick controls menu.
+      // First tap on More opens the quick controls menu stacked vertically above the More pill.
       await tester.tap(quickMore);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('crescent-quick-menu')), findsOneWidget);
+      final quickMenu = find.byKey(const ValueKey('crescent-quick-menu'));
+      expect(quickMenu, findsOneWidget);
+      expect(tester.getRect(quickMenu).bottom, lessThanOrEqualTo(tester.getRect(quickMore).top));
+      expect(tester.getCenter(find.byTooltip('Volume')).dx, closeTo(tester.getCenter(quickMore).dx, 4));
+      expect(tester.getCenter(find.byTooltip('Queue')).dy, lessThan(tester.getCenter(find.byTooltip('Volume')).dy));
       expect(find.byTooltip('Volume'), findsOneWidget);
       expect(find.byTooltip('Queue'), findsOneWidget);
       expect(find.byIcon(Icons.repeat_rounded), findsOneWidget);
