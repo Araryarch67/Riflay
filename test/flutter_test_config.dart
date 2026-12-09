@@ -17,7 +17,7 @@ const classicLook = <String, dynamic>{
   'glassTransport': false,
   'bottomRow': 'classic',
   'lyricsLayout': 'classic',
-  'miniPlayer': 'classic',
+  'miniPlayer': 'plain',
   'albumHeader': 'classic',
   'playingRow': 'classic',
   'qualityBadgePlace': 'timeRow',

@@ -228,6 +228,7 @@ class PlayerPreset {
     homeStyle: HomeStyle.classic,
     badge: QualityBadgePlace.timeRow,
     volumeSlider: VolumeSliderShape.classic,
+    mini: MiniPlayerStyle.plain,
     tabBar: TabBarStyle.capsule,
     background: NowPlayingBackground.color,
     glassTransport: false,
@@ -251,6 +252,7 @@ class PlayerPreset {
     lyrics: LyricsLayout.bottomCard,
     badge: QualityBadgePlace.timeRow,
     volumeSlider: VolumeSliderShape.pill,
+    mini: MiniPlayerStyle.plain,
     tabBar: TabBarStyle.capsule,
   );
 

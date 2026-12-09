@@ -248,7 +248,7 @@ void main() {
     expect(p.transport, PlayerTransport.pill);
     expect(p.bottomRow, PlayerBottomRow.chips);
     expect(p.lyricsLayout, LyricsLayout.bottomCard);
-    expect(p.miniPlayer, MiniPlayerStyle.classic);
+    expect(p.miniPlayer, MiniPlayerStyle.plain);
     expect(p.albumHeader, AlbumHeaderStyle.classic);
     expect(p.showVolumeRow, isTrue);
     expect(p.volumeSlider, VolumeSliderShape.pill);

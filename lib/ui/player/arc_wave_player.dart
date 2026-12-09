@@ -15,6 +15,7 @@ import '../../services/lyrics_translation.dart';
 import '../../services/player_controller.dart';
 import '../../services/video_mode.dart';
 import '../shell_scope.dart';
+import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/signal_path.dart';
@@ -1633,7 +1634,7 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
   final String barrierLabel;
 
   @override
-  Color get barrierColor => Colors.black26;
+  Color get barrierColor => Colors.transparent;
 
   @override
   bool get barrierDismissible => true;
@@ -1652,7 +1653,7 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
     return FadeTransition(
       opacity: curved,
       child: SlideTransition(
-        position: curved.drive(Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero)),
+        position: curved.drive(Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero)),
         child: child,
       ),
     );
@@ -1662,13 +1663,15 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     final c = PlayerScope.read(playerContext);
     final shell = ShellScope.of(playerContext);
+    final colors = AppColors.of(playerContext);
+    final pillBg = Color.lerp(colors.elevated, colors.accent, 0.16)!.withValues(alpha: 0.90);
+    final activeBg = Color.lerp(colors.elevated, colors.accent, 0.42)!.withValues(alpha: 0.96);
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
     final a = anchor;
-    // Align directly above the ⋮ button, stacked vertically upward in the same right-hand column.
-    final pillPad = 6.0;
-    final right = a != null ? math.max(8.0, size.width - a.right - pillPad) : 12.0;
-    final bottom = a != null ? math.max(pad.bottom + 16.0, size.height - a.top + 8.0) : pad.bottom + 240.0;
+    // Stack directly above the ⋮ pill with identical alignment and spacing, no backdrop box.
+    final right = a != null ? math.max(8.0, size.width - a.right) : 14.0;
+    final bottom = a != null ? math.max(pad.bottom + 16.0, size.height - a.top + 10.0) : pad.bottom + 240.0;
     final maxHeight = math.max(120.0, size.height - bottom - pad.top - 12.0);
 
     void closeAnd(VoidCallback act) {
@@ -1686,16 +1689,10 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
               bottom: bottom,
               child: Material(
                 key: const ValueKey('crescent-quick-menu'),
-                color: Colors.black.withValues(alpha: 0.78),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(32),
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
-                ),
-                clipBehavior: Clip.antiAlias,
+                type: MaterialType.transparency,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: maxHeight),
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.all(pillPad),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1703,33 +1700,36 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
                           key: const ValueKey('crescent-full-more'),
                           icon: Icons.more_horiz_rounded,
                           tooltip: tr.more,
+                          background: pillBg,
                           onTap: track == null
                               ? null
                               : () => closeAnd(() => showPlayerMore(playerContext, closePlayer: true)),
                         ),
                         if (track != null && track!.isRemote && c.ytMusic.canEdit) ...[
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           PlayerLike(
                             track: track!,
                             builder: (context, liked, toggle) => _ArcPillButton(
                               icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                               tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
                               highlighted: liked,
+                              background: liked ? activeBg : pillBg,
                               onTap: toggle,
                             ),
                           ),
                         ],
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         PlayerSelect<({bool shuffle, bool hasQueue})>(
                           select: (p) => (shuffle: p.shuffle, hasQueue: p.queue.isNotEmpty),
                           builder: (context, s, _) => _ArcPillButton(
                             icon: Icons.shuffle_rounded,
                             tooltip: s.shuffle ? tr.disableShuffle : tr.enableShuffle,
                             highlighted: s.shuffle,
+                            background: s.shuffle ? activeBg : pillBg,
                             onTap: s.hasQueue ? c.toggleShuffle : null,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         PlayerSelect<({LoopMode loop, bool hasQueue})>(
                           select: (p) => (loop: p.loopMode, hasQueue: p.queue.isNotEmpty),
                           builder: (context, r, _) => _ArcPillButton(
@@ -1740,19 +1740,22 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
                               LoopMode.one => tr.disableRepeat,
                             },
                             highlighted: r.loop != LoopMode.off,
+                            background: r.loop != LoopMode.off ? activeBg : pillBg,
                             onTap: r.hasQueue ? c.cycleLoopMode : null,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         _ArcPillButton(
                           icon: Icons.queue_music_rounded,
                           tooltip: tr.queue,
+                          background: pillBg,
                           onTap: () => closeAnd(shell.openQueue),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         _ArcPillButton(
                           icon: Icons.volume_up_rounded,
                           tooltip: tr.volume,
+                          background: pillBg,
                           onTap: () => closeAnd(() => showVolumePopup(playerContext)),
                         ),
                       ],
@@ -1776,6 +1779,7 @@ class _ArcPillButton extends StatefulWidget {
     this.onTap,
     this.loading = false,
     this.highlighted = false,
+    this.background,
     this.iconSize = 22,
   });
 
@@ -1784,6 +1788,7 @@ class _ArcPillButton extends StatefulWidget {
   final VoidCallback? onTap;
   final bool loading;
   final bool highlighted;
+  final Color? background;
   final double iconSize;
 
   @override
@@ -1796,7 +1801,7 @@ class _ArcPillButtonState extends State<_ArcPillButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
-    final bg = Colors.white.withValues(alpha: widget.highlighted ? 0.28 : 0.16);
+    final bg = widget.background ?? Colors.white.withValues(alpha: widget.highlighted ? 0.28 : 0.16);
     return Tooltip(
       message: widget.tooltip,
       child: AnimatedScale(

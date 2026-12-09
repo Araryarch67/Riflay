@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart' show LoopMode;
 
 import '../../models/track.dart';
 import '../../services/language.dart';
@@ -10,6 +11,7 @@ import '../../services/layout_prefs.dart';
 import '../../services/lyrics.dart';
 import '../../services/player_controller.dart';
 import '../shell_scope.dart';
+import '../theme.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/signal_path.dart';
@@ -105,25 +107,20 @@ class ModernVinylPlayer extends StatelessWidget {
           // Right-edge vertical stack of translucent pill transport controls.
           Positioned(
             right: 16,
-            bottom: pad.bottom + 178,
+            bottom: pad.bottom + 148,
             child: _VinylRightControls(track: track),
           ),
 
-          // Bottom track metadata + synced lyrics preview bar.
+          // Bottom track metadata directly above the half-peeking lyrics sheet.
           Positioned(
             left: 16,
             right: 16,
-            bottom: pad.bottom + 12,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _VinylTrackFooter(track: track),
-                const SizedBox(height: 16),
-                _VinylLyricsBar(track: track),
-              ],
-            ),
+            bottom: pad.bottom + 66,
+            child: _VinylTrackFooter(track: track),
           ),
+
+          // Half-peeking synced lyrics card docked flush to the bottom edge.
+          Positioned(left: 16, right: 16, bottom: 0, child: _VinylLyricsBar(track: track)),
         ],
       ),
     );
@@ -304,31 +301,41 @@ class _ModernTonearmPainter extends CustomPainter {
   bool shouldRepaint(_ModernTonearmPainter old) => old.pivot != pivot;
 }
 
-class _VinylRightControls extends StatelessWidget {
+class _VinylRightControls extends StatefulWidget {
   const _VinylRightControls({required this.track});
 
   final Track? track;
 
   @override
+  State<_VinylRightControls> createState() => _VinylRightControlsState();
+}
+
+class _VinylRightControlsState extends State<_VinylRightControls> {
+  final _moreKey = GlobalKey();
+
+  void _openQuickControls() {
+    HapticFeedback.lightImpact();
+    final box = _moreKey.currentContext?.findRenderObject() as RenderBox?;
+    final anchor = box != null ? (box.localToGlobal(Offset.zero) & box.size) : null;
+    Navigator.of(context).push(_VinylQuickControlsRoute(playerContext: context, track: widget.track, anchor: anchor));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
+    final track = widget.track;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (track != null)
-          PlayerLike(
-            track: track!,
-            builder: (context, liked, toggle) => _VinylPillButton(
-              key: const ValueKey('vinyl-like'),
-              icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
-              active: liked,
-              onTap: () {
-                HapticFeedback.lightImpact();
-                toggle();
-              },
-            ),
+        KeyedSubtree(
+          key: _moreKey,
+          child: _VinylPillButton(
+            key: const ValueKey('vinyl-quick-more'),
+            icon: Icons.more_vert_rounded,
+            tooltip: tr.more,
+            onTap: _openQuickControls,
           ),
+        ),
         const SizedBox(height: 10),
         _VinylPillButton(
           key: const ValueKey('vinyl-prev'),
@@ -373,6 +380,157 @@ class _VinylRightControls extends StatelessWidget {
   }
 }
 
+/// First-stage More popup for Modern Vinyl: stacks Volume, Queue, Repeat, Shuffle, Like,
+/// and the second-stage More pill vertically upward right above the ⋮ button.
+class _VinylQuickControlsRoute extends PopupRoute<void> {
+  _VinylQuickControlsRoute({required this.playerContext, required this.track, required this.anchor});
+
+  final BuildContext playerContext;
+  final Track? track;
+  final Rect? anchor;
+
+  @override
+  Color? get barrierColor => Colors.transparent;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String? get barrierLabel => tr.close;
+
+  @override
+  Duration get transitionDuration => LayoutPrefs.dur(const Duration(milliseconds: 180));
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: curved.drive(Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero)),
+        child: child,
+      ),
+    );
+  }
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    final c = PlayerScope.read(playerContext);
+    final shell = ShellScope.of(playerContext);
+    final colors = AppColors.of(playerContext);
+    final pillBg = Color.lerp(colors.elevated, colors.accent, 0.16)!.withValues(alpha: 0.90);
+    final activeBg = Color.lerp(colors.elevated, colors.accent, 0.42)!.withValues(alpha: 0.96);
+    final size = MediaQuery.sizeOf(context);
+    final pad = MediaQuery.paddingOf(context);
+    final a = anchor;
+    // Stack directly above the ⋮ pill with identical alignment and spacing, no backdrop box.
+    final right = a != null ? math.max(8.0, size.width - a.right) : 16.0;
+    final bottom = a != null ? math.max(pad.bottom + 16.0, size.height - a.top + 10.0) : pad.bottom + 240.0;
+    final maxHeight = math.max(120.0, size.height - bottom - pad.top - 12.0);
+
+    void closeAnd(VoidCallback act) {
+      Navigator.of(context).pop();
+      if (playerContext.mounted) act();
+    }
+
+    return PlayerScope(
+      controller: c,
+      child: shell.wrap(
+        Stack(
+          children: [
+            Positioned(
+              right: right,
+              bottom: bottom,
+              child: Material(
+                key: const ValueKey('vinyl-quick-menu'),
+                type: MaterialType.transparency,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _VinylPillButton(
+                          key: const ValueKey('vinyl-full-more'),
+                          icon: Icons.more_horiz_rounded,
+                          tooltip: tr.more,
+                          background: pillBg,
+                          onTap: track == null
+                              ? null
+                              : () => closeAnd(() => showPlayerMore(playerContext, closePlayer: true)),
+                        ),
+                        if (track != null && track!.isRemote && c.ytMusic.canEdit) ...[
+                          const SizedBox(height: 10),
+                          PlayerLike(
+                            track: track!,
+                            builder: (context, liked, toggle) => _VinylPillButton(
+                              key: const ValueKey('vinyl-like'),
+                              icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
+                              active: liked,
+                              background: liked ? activeBg : pillBg,
+                              onTap: toggle,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        PlayerSelect<({bool shuffle, bool hasQueue})>(
+                          select: (p) => (shuffle: p.shuffle, hasQueue: p.queue.isNotEmpty),
+                          builder: (context, s, _) => _VinylPillButton(
+                            icon: Icons.shuffle_rounded,
+                            tooltip: s.shuffle ? tr.disableShuffle : tr.enableShuffle,
+                            active: s.shuffle,
+                            background: s.shuffle ? activeBg : pillBg,
+                            onTap: s.hasQueue ? c.toggleShuffle : null,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        PlayerSelect<({LoopMode loop, bool hasQueue})>(
+                          select: (p) => (loop: p.loopMode, hasQueue: p.queue.isNotEmpty),
+                          builder: (context, r, _) => _VinylPillButton(
+                            icon: r.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                            tooltip: switch (r.loop) {
+                              LoopMode.off => tr.enableRepeat,
+                              LoopMode.all => tr.enableRepeatOne,
+                              LoopMode.one => tr.disableRepeat,
+                            },
+                            active: r.loop != LoopMode.off,
+                            background: r.loop != LoopMode.off ? activeBg : pillBg,
+                            onTap: r.hasQueue ? c.cycleLoopMode : null,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _VinylPillButton(
+                          icon: Icons.queue_music_rounded,
+                          tooltip: tr.queue,
+                          background: pillBg,
+                          onTap: () => closeAnd(shell.openQueue),
+                        ),
+                        const SizedBox(height: 10),
+                        _VinylPillButton(
+                          icon: Icons.volume_up_rounded,
+                          tooltip: tr.volume,
+                          background: pillBg,
+                          onTap: () => closeAnd(() => showVolumePopup(playerContext)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _VinylPillButton extends StatelessWidget {
   const _VinylPillButton({
     super.key,
@@ -380,12 +538,14 @@ class _VinylPillButton extends StatelessWidget {
     required this.tooltip,
     required this.onTap,
     this.active = false,
+    this.background,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onTap;
   final bool active;
+  final Color? background;
 
   @override
   Widget build(BuildContext context) {
@@ -393,7 +553,7 @@ class _VinylPillButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.white.withValues(alpha: active ? 0.22 : 0.12),
+        color: background ?? Colors.white.withValues(alpha: active ? 0.22 : 0.12),
         shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -549,18 +709,19 @@ class _VinylLyricsBarState extends State<_VinylLyricsBar> {
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
     final text = Theme.of(context).textTheme;
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
     return Material(
       color: Colors.white.withValues(alpha: 0.08),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: const ValueKey('vinyl-lyrics-bar'),
         onTap: widget.track != null ? () => ShellScope.of(context).openLyrics() : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+          padding: EdgeInsets.fromLTRB(18, 12, 18, bottomPad + 6),
           child: StreamBuilder<Duration>(
             stream: c.lyricsPosition(),
             initialData: c.player.position,

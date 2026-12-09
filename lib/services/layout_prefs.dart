@@ -870,7 +870,7 @@ class LayoutPrefs extends ChangeNotifier {
   PlayerBottomRow bottomRow = PlayerBottomRow.minimal;
   LyricsLayout lyricsLayout = LyricsLayout.bottomCard;
   LyricsBackground desktopLyricsBackground = LyricsBackground.color;
-  MiniPlayerStyle miniPlayer = MiniPlayerStyle.capsule;
+  MiniPlayerStyle miniPlayer = MiniPlayerStyle.plain;
   AlbumHeaderStyle albumHeader = AlbumHeaderStyle.hero;
   PlayingRowStyle playingRow = PlayingRowStyle.card;
   QualityBadgePlace qualityBadgePlace = QualityBadgePlace.underArtist;
