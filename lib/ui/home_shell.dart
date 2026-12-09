@@ -804,11 +804,20 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       if (_phoneRoutes.isNotEmpty) _closePhoneRoutes();
       switch (kind) {
         case InviteKind.blend:
-          _open(BlendPlaylistPage(key: ValueKey(code), initialCode: code), location: 'blend');
+          _open(
+            BlendPlaylistPage(key: ValueKey(code), initialCode: code),
+            location: 'blend',
+          );
         case InviteKind.listen:
-          _open(ListenTogetherPage(key: ValueKey(code), initialCode: code), location: Locations.listen);
+          _open(
+            ListenTogetherPage(key: ValueKey(code), initialCode: code),
+            location: Locations.listen,
+          );
         case InviteKind.connect:
-          _open(ConnectPage(key: ValueKey(code), initialCode: code), location: Locations.settingsTopic('connect'));
+          _open(
+            ConnectPage(key: ValueKey(code), initialCode: code),
+            location: Locations.settingsTopic('connect'),
+          );
       }
       return;
     }
@@ -1008,7 +1017,12 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                 children: [
                   AnimatedBuilder(
                     animation: _playerExpansion,
-                    child: LivePreview(canvas: size, preserveInsets: true, child: const NowPlayingPage()),
+                    child: RepaintBoundary(
+                      child: TickerMode(
+                        enabled: false,
+                        child: LivePreview(canvas: size, preserveInsets: true, child: const NowPlayingPage()),
+                      ),
+                    ),
                     builder: (context, page) {
                       final progress = _playerExpansion.value;
                       final frame = Rect.lerp(origin, Offset.zero & size, progress)!;
@@ -1686,20 +1700,19 @@ class _PhonePlayerRoute extends PageRouteBuilder<void> {
     required this.originRadius,
     required bool expanded,
     required Widget Function() buildPage,
-  })
-    : morph = origin != null && LayoutPrefs.moves,
-      super(
-        settings: const RouteSettings(name: nowPlayingRouteName),
-        transitionDuration: expanded
-            ? Duration.zero
-            : origin != null && LayoutPrefs.moves
-            ? morphOpen
-            : LayoutPrefs.pageDuration(player: true),
-        reverseTransitionDuration: origin != null && LayoutPrefs.moves
-            ? morphClose
-            : LayoutPrefs.pageDuration(reverse: true, player: true),
-        pageBuilder: (_, _, _) => buildPage(),
-      );
+  }) : morph = origin != null && LayoutPrefs.moves,
+       super(
+         settings: const RouteSettings(name: nowPlayingRouteName),
+         transitionDuration: expanded
+             ? Duration.zero
+             : origin != null && LayoutPrefs.moves
+             ? morphOpen
+             : LayoutPrefs.pageDuration(player: true),
+         reverseTransitionDuration: origin != null && LayoutPrefs.moves
+             ? morphClose
+             : LayoutPrefs.pageDuration(reverse: true, player: true),
+         pageBuilder: (_, _, _) => buildPage(),
+       );
 
   static const morphOpen = Duration(milliseconds: 420);
   static const morphClose = Duration(milliseconds: 400);
@@ -1758,12 +1771,22 @@ class _PhonePlayerRoute extends PageRouteBuilder<void> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (!_dragging && !morph) return LayoutPrefs.pageTransition(context, animation, secondaryAnimation, child, player: true);
+    if (!_dragging && !morph) {
+      return LayoutPrefs.pageTransition(context, animation, secondaryAnimation, child, player: true);
+    }
     // The finger drives the card as it is; taps and Back run on the curves. A drag that lets go to close stays linear.
     final Animation<double> progress = _dragging
         ? animation
-        : (_curved ??= CurvedAnimation(parent: animation, curve: Easing.emphasizedDecelerate, reverseCurve: _closeCurve));
-    final page = RepaintBoundary(child: child);
+        : (_curved ??= CurvedAnimation(
+            parent: animation,
+            curve: Easing.emphasizedDecelerate,
+            reverseCurve: _closeCurve,
+          ));
+    // Clear at first, so the real mini player under the card shows through and the page fades in over it.
+    final page = FadeTransition(
+      opacity: progress.drive(CurveTween(curve: const Interval(0.04, 0.38, curve: Curves.easeOut))),
+      child: RepaintBoundary(child: child),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
@@ -1775,28 +1798,38 @@ class _PhonePlayerRoute extends PageRouteBuilder<void> {
             final t = progress.value;
             final p = t.clamp(0.0, 1.0);
             var rect = Rect.lerp(anchor, Offset.zero & size, p)!;
-            if (t < 0) rect = Rect.fromCenter(center: rect.center, width: rect.width * (1 + 2.5 * t), height: rect.height * (1 + 2.5 * t));
-            // Clear at first, so the real mini player under the card shows through and the page fades in over it.
-            final opacity = const Interval(0.04, 0.38, curve: Curves.easeOut).transform(p);
+            if (t < 0) {
+              rect = Rect.fromCenter(
+                center: rect.center,
+                width: rect.width * (1 + 2.5 * t),
+                height: rect.height * (1 + 2.5 * t),
+              );
+            }
+            final settled = p >= 0.999;
             return Stack(
               children: [
                 // The page behind and the tab bar dim as the card grows.
-                Positioned.fill(child: IgnorePointer(child: ColoredBox(color: Colors.black.withValues(alpha: 0.4 * p)))),
+                if (!settled)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(color: Colors.black.withValues(alpha: 0.4 * p)),
+                    ),
+                  ),
                 Positioned.fromRect(
                   rect: rect,
                   child: ClipRRect(
                     key: ValueKey(_dragging ? 'interactive-player-dismiss-frame' : 'player-morph-frame'),
-                    borderRadius: BorderRadius.circular(lerpDouble(math.min(originRadius, rect.shortestSide / 2), 0, p)!),
-                    child: Opacity(
-                      opacity: opacity,
-                      child: OverflowBox(
-                        minWidth: size.width,
-                        maxWidth: size.width,
-                        minHeight: size.height,
-                        maxHeight: size.height,
-                        // The whole page, cover and all, scales with the card rather than being cropped by it.
-                        child: Transform.scale(scale: rect.width / size.width, child: page),
-                      ),
+                    clipBehavior: settled ? Clip.none : Clip.antiAlias,
+                    borderRadius: BorderRadius.circular(
+                      lerpDouble(math.min(originRadius, rect.shortestSide / 2), 0, p)!,
+                    ),
+                    child: OverflowBox(
+                      minWidth: size.width,
+                      maxWidth: size.width,
+                      minHeight: size.height,
+                      maxHeight: size.height,
+                      // The whole page, cover and all, scales with the card rather than being cropped by it.
+                      child: Transform.scale(scale: rect.width / size.width, child: page),
                     ),
                   ),
                 ),

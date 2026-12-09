@@ -365,11 +365,13 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _memoryMode = _layout.performance;
+    _styleRevision = _layout.styleRevision;
+    MemoryTrim.currentTrack = () => widget.controller.currentTrack;
     DesktopVisibility.instance.start();
     DesktopVisibility.instance.addListener(_windowVisibilityChanged);
     WidgetsBinding.instance.addObserver(this);
     _appearance.addListener(_restyle);
-    _layout.addListener(_restyle);
+    _layout.addListener(_onLayoutChanged);
     Language.instance.addListener(_relanguage);
     widget.controller.addListener(_syncTint);
     _syncTint();
@@ -422,10 +424,11 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     DesktopVisibility.instance.stop();
     WidgetsBinding.instance.removeObserver(this);
     _appearance.removeListener(_restyle);
-    _layout.removeListener(_restyle);
+    _layout.removeListener(_onLayoutChanged);
     Language.instance.removeListener(_relanguage);
     widget.controller.removeListener(_syncTint);
     VideoMode.instance.qualityChanged.removeListener(_videoQuality);
+    MemoryTrim.currentTrack = null;
     super.dispose();
   }
 
@@ -439,6 +442,11 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.resumed) {
       MemoryTrim.focus(state == AppLifecycleState.resumed);
     }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    MemoryTrim.pressure(keep: widget.controller.currentTrack);
   }
 
   void _windowVisibilityChanged() {
@@ -534,6 +542,13 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
   /// Widgets that still read [AppColors] statically are rebuilt by [restyleTree], which leaves out everything
   /// that cannot show a colour.
   late PerformanceMode _memoryMode;
+  late int _styleRevision;
+
+  void _onLayoutChanged() {
+    if (_layout.styleRevision == _styleRevision && _memoryMode == _layout.performance) return;
+    _styleRevision = _layout.styleRevision;
+    _restyle();
+  }
 
   void _restyle() {
     if (_memoryMode != _layout.performance) {

@@ -8,12 +8,7 @@ import '../../services/layout_prefs.dart';
 /// only updates the child's paint transform matrix as it moves across the viewport.
 /// Automatically becomes a no-op when motion is reduced/off or in Lightweight mode.
 class ScrollParallax extends StatefulWidget {
-  const ScrollParallax({
-    super.key,
-    required this.child,
-    this.maxShift = 12.0,
-    this.scale = 1.10,
-  });
+  const ScrollParallax({super.key, required this.child, this.maxShift = 12.0, this.scale = 1.10});
 
   final Widget child;
 
@@ -28,8 +23,6 @@ class ScrollParallax extends StatefulWidget {
 }
 
 class _ScrollParallaxState extends State<ScrollParallax> {
-  final _childKey = GlobalKey();
-
   @override
   Widget build(BuildContext context) {
     if (!LayoutPrefs.moves || widget.maxShift <= 0) return widget.child;
@@ -40,13 +33,10 @@ class _ScrollParallaxState extends State<ScrollParallax> {
       delegate: _ScrollParallaxDelegate(
         scrollable: scrollable,
         itemContext: context,
-        childKey: _childKey,
         maxShift: widget.maxShift,
         scale: widget.scale,
       ),
-      children: [
-        KeyedSubtree(key: _childKey, child: widget.child),
-      ],
+      children: [widget.child],
     );
   }
 }
@@ -55,14 +45,12 @@ class _ScrollParallaxDelegate extends FlowDelegate {
   _ScrollParallaxDelegate({
     required this.scrollable,
     required this.itemContext,
-    required this.childKey,
     required this.maxShift,
     required this.scale,
   }) : super(repaint: scrollable.position);
 
   final ScrollableState scrollable;
   final BuildContext itemContext;
-  final GlobalKey childKey;
   final double maxShift;
   final double scale;
 
@@ -87,7 +75,8 @@ class _ScrollParallaxDelegate extends FlowDelegate {
     final baseDx = (itemSize.width - childSize.width) / 2;
     final baseDy = (itemSize.height - childSize.height) / 2;
 
-    final isHorizontal = scrollable.axisDirection == AxisDirection.left || scrollable.axisDirection == AxisDirection.right;
+    final isHorizontal =
+        scrollable.axisDirection == AxisDirection.left || scrollable.axisDirection == AxisDirection.right;
     final itemOrigin = itemBox.localToGlobal(itemBox.size.center(Offset.zero), ancestor: scrollableBox);
     final viewportExtent = isHorizontal ? scrollableBox.size.width : scrollableBox.size.height;
     if (viewportExtent <= 0) {
@@ -110,7 +99,6 @@ class _ScrollParallaxDelegate extends FlowDelegate {
   bool shouldRepaint(covariant _ScrollParallaxDelegate oldDelegate) =>
       scrollable != oldDelegate.scrollable ||
       itemContext != oldDelegate.itemContext ||
-      childKey != oldDelegate.childKey ||
       maxShift != oldDelegate.maxShift ||
       scale != oldDelegate.scale;
 }

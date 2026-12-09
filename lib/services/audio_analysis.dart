@@ -13,7 +13,7 @@ import 'audio_engine.dart';
 import 'pcm_decoder.dart';
 import 'youtube_stream.dart';
 
-export 'audio_analysis_core.dart' show AudioAnalyzer, AudioReport, SourceVerdict;
+export 'audio_analysis_core.dart' show AudioAnalyzer, AudioDetail, AudioReport, ChannelLevels, SourceVerdict;
 
 /// Measures songs on this device (files, not streams): their loudness, for leveling songs without ReplayGain
 /// tags; their dynamic range; and their spectrum, which shows a "lossless" file made from an MP3. One decode with
@@ -136,7 +136,8 @@ abstract final class AudioAnalysis {
     try {
       final r = await measuring;
       if (r != null) {
-        _saved![key] = r;
+        // Only the numbers are kept for good: the picture and the detail stay with the few shown lately.
+        _saved![key] = spectrogram ? AudioReport.fromJson(r.toJson()) : r;
         _withoutBits.remove(key);
         _save();
         if (spectrogram) {
@@ -235,8 +236,8 @@ abstract final class AudioAnalysis {
           }
           queued.clear();
           if (ended) port.send(null);
-        case (Map<String, dynamic> report, TransferableTypedData? picture, int columns):
-          var r = AudioReport.fromJson(report).withStoredBits(stored);
+        case (Map<String, dynamic> report, TransferableTypedData? picture, int columns, AudioDetail? detail):
+          var r = AudioReport.fromJson(report).withStoredBits(stored).withDetail(detail);
           if (picture != null) r = r.withSpectrogram(picture.materialize().asUint8List(), columns);
           answer.complete(r);
         case String error:
@@ -281,7 +282,12 @@ abstract final class AudioAnalysis {
         if (message == null) {
           final r = analyzer.finish(spectrogram: spectrogram);
           final picture = r.spectrogram;
-          out.send((r.toJson(), picture == null ? null : TransferableTypedData.fromList([picture]), r.columns));
+          out.send((
+            r.toJson(),
+            picture == null ? null : TransferableTypedData.fromList([picture]),
+            r.columns,
+            spectrogram ? r.detail : null,
+          ));
           input.close();
           return;
         }

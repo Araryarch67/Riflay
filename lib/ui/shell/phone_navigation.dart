@@ -108,60 +108,59 @@ class PhoneSideTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: cs.surface.withValues(alpha: 0.78),
-            border: Border(right: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.35))),
-          ),
-          child: SafeArea(
-            right: false,
-            child: SizedBox(
-              width: width,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  children: [
-                    for (final i in _tabItems)
-                      if (i.tab.available)
-                        Semantics(
-                          button: true,
-                          selected: tab == i.tab,
-                          child: InkResponse(
-                            onTap: () => onSelect(i.tab),
-                            radius: 36,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: SizedBox(
-                                width: width,
-                                child: Column(
-                                  children: [
-                                    _TabIcon(info: i, selected: tab == i.tab),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      i.label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: text.labelSmall?.copyWith(
-                                        color: tab == i.tab ? AppColors.textPrimary : AppColors.textSecondary,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
+    final sideRail = DecoratedBox(
+      decoration: BoxDecoration(
+        color: cs.surface.withValues(alpha: LayoutPrefs.lightweight ? 0.96 : 0.78),
+        border: Border(right: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.35))),
+      ),
+      child: SafeArea(
+        right: false,
+        child: SizedBox(
+          width: width,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              children: [
+                for (final i in _tabItems)
+                  if (i.tab.available)
+                    Semantics(
+                      button: true,
+                      selected: tab == i.tab,
+                      child: InkResponse(
+                        onTap: () => onSelect(i.tab),
+                        radius: 36,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: SizedBox(
+                            width: width,
+                            child: Column(
+                              children: [
+                                _TabIcon(info: i, selected: tab == i.tab),
+                                const SizedBox(height: 4),
+                                Text(
+                                  i.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelSmall?.copyWith(
+                                    color: tab == i.tab ? AppColors.textPrimary : AppColors.textSecondary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         ),
-                  ],
-                ),
-              ),
+                      ),
+                    ),
+              ],
             ),
           ),
         ),
       ),
+    );
+    if (LayoutPrefs.lightweight) return sideRail;
+    return ClipRect(
+      child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32), child: sideRail),
     );
   }
 }
@@ -176,7 +175,7 @@ class PhoneSideTabs extends StatelessWidget {
 /// - Liquid glass: the page blurring behind glass pills. The mini player sits on its own row above the tabs, with
 ///   Search as a round button beside them; scrolling down shrinks it all to one row (see [GlassBarLink]). On the
 ///   Search tab the search field moves into the bar, and while typing it rides on the keyboard.
-class PhoneBottomBar extends StatelessWidget {
+class PhoneBottomBar extends StatefulWidget {
   const PhoneBottomBar({
     super.key,
     required this.onOpenPlayer,
@@ -198,49 +197,90 @@ class PhoneBottomBar extends StatelessWidget {
   static const tabsButtonKey = ValueKey('glass-tabs-button');
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: LayoutPrefs.instance,
-    builder: (context, _) {
-      final style = LayoutPrefs.instance.tabBar;
-      final mini = MiniPlayer(onOpen: onOpenPlayer);
-      if (showTabs && style == TabBarStyle.glass) {
-        return _GlassBar(tab: tab, onSelect: onSelect, onOpenPlayer: onOpenPlayer, link: link);
-      }
-      if (showTabs && style.docked) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SafeArea(top: false, bottom: false, child: mini),
-            _DockedBar(style: style, tab: tab, onSelect: onSelect),
-          ],
-        );
-      }
-      return SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            mini,
-            if (showTabs)
-              Padding(
-                // As far in as each style's mini player above it, so the two line up.
-                padding: style == TabBarStyle.capsule
-                    ? const EdgeInsets.fromLTRB(26, 0, 26, 10)
-                    : const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                // As wide as a phone at most: the phone layout also serves a phone held sideways and a narrow
-                // browser window, where a bar across the whole width looked stretched.
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: _FloatingBar(style: style, tab: tab, onSelect: onSelect),
-                  ),
+  State<PhoneBottomBar> createState() => _PhoneBottomBarState();
+}
+
+class _PhoneBottomBarState extends State<PhoneBottomBar> {
+  late Object _prefs = _barPrefs();
+
+  static Object _barPrefs() {
+    final p = LayoutPrefs.instance;
+    return (
+      p.tabBar,
+      p.miniPlayer,
+      p.miniGlassTint,
+      p.glassTint,
+      p.corners,
+      p.hidePhoneNavLabels,
+      p.keepPhoneNavOpen,
+      p.performance,
+      LayoutPrefs.effectiveMotion,
+    );
+  }
+
+  void _onPrefsChanged() {
+    final next = _barPrefs();
+    if (next != _prefs && mounted) setState(() => _prefs = next);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    LayoutPrefs.instance.addListener(_onPrefsChanged);
+  }
+
+  @override
+  void dispose() {
+    LayoutPrefs.instance.removeListener(_onPrefsChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = LayoutPrefs.instance.tabBar;
+    final mini = MiniPlayer(onOpen: widget.onOpenPlayer);
+    if (widget.showTabs && style == TabBarStyle.glass) {
+      return _GlassBar(
+        tab: widget.tab,
+        onSelect: widget.onSelect,
+        onOpenPlayer: widget.onOpenPlayer,
+        link: widget.link,
+      );
+    }
+    if (widget.showTabs && style.docked) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SafeArea(top: false, bottom: false, child: mini),
+          _DockedBar(style: style, tab: widget.tab, onSelect: widget.onSelect),
+        ],
+      );
+    }
+    return SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          mini,
+          if (widget.showTabs)
+            Padding(
+              // As far in as each style's mini player above it, so the two line up.
+              padding: style == TabBarStyle.capsule
+                  ? const EdgeInsets.fromLTRB(26, 0, 26, 10)
+                  : const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              // As wide as a phone at most: the phone layout also serves a phone held sideways and a narrow
+              // browser window, where a bar across the whole width looked stretched.
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: _FloatingBar(style: style, tab: widget.tab, onSelect: widget.onSelect),
                 ),
               ),
-          ],
-        ),
-      );
-    },
-  );
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// What the shell, the pages and the Liquid glass bar share: whether the bar is shrunk to one row, fed by the
@@ -1179,12 +1219,7 @@ class _DockedBar extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(inset.left, 0, inset.right, inset.bottom),
       child: SizedBox(
         height: height,
-        child: _tabRow(
-          style,
-          tab,
-          onSelect,
-          (i, selected, _) => _IconOverLabel(info: i, selected: selected),
-        ),
+        child: _tabRow(style, tab, onSelect, (i, selected, _) => _IconOverLabel(info: i, selected: selected)),
       ),
     );
     return ColoredBox(color: colors.solidBackground, child: barContent);
@@ -1219,7 +1254,8 @@ class _FloatingBar extends StatelessWidget {
           style,
           tab,
           onSelect,
-          (i, selected, _) => capsule ? _Capsule(info: i, selected: selected) : _IconOverLabel(info: i, selected: selected),
+          (i, selected, _) =>
+              capsule ? _Capsule(info: i, selected: selected) : _IconOverLabel(info: i, selected: selected),
         ),
       ),
     );
@@ -1332,7 +1368,12 @@ class _IconOverLabel extends StatelessWidget {
         SizedBox(
           height: iconRow,
           child: Center(
-            child: _TabIcon(info: info, selected: selected, fade: true, color: selected ? colors.accent : colors.textSecondary),
+            child: _TabIcon(
+              info: info,
+              selected: selected,
+              fade: true,
+              color: selected ? colors.accent : colors.textSecondary,
+            ),
           ),
         ),
         if (!LayoutPrefs.instance.hidePhoneNavLabels) ...[

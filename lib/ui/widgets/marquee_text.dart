@@ -76,7 +76,10 @@ class MarqueeText extends StatefulWidget {
 
   /// Forgets the measured widths (tests).
   @visibleForTesting
-  static void clearMeasurements() => _sizes.clear();
+  static void clearMeasurements() => releaseCache();
+
+  /// Drops the measured widths to free memory (memory pressure, app hidden); titles re-measure on demand.
+  static void releaseCache() => _sizes.clear();
 
   /// Measured size per (text, style, text scale, direction), least recently used first:
   /// the same title is laid out once, not on each build.

@@ -1,8 +1,16 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:riflay/main.dart';
+import 'package:riflay/models/track.dart';
 import 'package:riflay/services/appearance.dart';
 import 'package:riflay/services/cover_palette.dart';
+import 'package:riflay/services/layout_prefs.dart';
+import 'package:riflay/services/memory_trim.dart';
+import 'package:riflay/services/metadata.dart';
 import 'package:riflay/services/player_controller.dart';
 import 'package:riflay/ui/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -184,5 +192,62 @@ void main() {
     expect(nord.colorScheme.primary, ThemeChoice.nord.palette.accent);
     expect(first.textTheme.bodyMedium?.fontFamily, 'Space Grotesk', reason: 'the bundled typeface, not a download');
     await a.reset();
+  });
+
+  testWidgets('non-visual layout prefs do not increment styleRevision or restyle the app', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final a = Appearance.instance;
+    await a.reset();
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(RiflayApp(controller: PlayerController()));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final quiet = <int>[];
+    final page = Material(type: MaterialType.transparency, child: _Quiet(quiet));
+    tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => page));
+    await tester.pump(const Duration(seconds: 1));
+    quiet.clear();
+
+    final revBefore = LayoutPrefs.instance.styleRevision;
+    await LayoutPrefs.instance.setLibraryChip('albums');
+    await tester.pump();
+    expect(LayoutPrefs.instance.styleRevision, revBefore);
+    expect(quiet, isEmpty, reason: 'switching library chip never triggers restyleTree');
+
+    await LayoutPrefs.instance.setCorners(CornerStyle.square);
+    await tester.pump();
+    expect(LayoutPrefs.instance.styleRevision, revBefore + 1);
+    expect(quiet, isNotEmpty);
+
+    await LayoutPrefs.instance.reset();
+    await a.reset();
+  });
+
+  test('MemoryTrim.pressure evicts inactive artwork caches while keeping the current track', () async {
+    final dir = Directory.systemTemp.createTempSync('riflay-mem-trim-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    Track makeSong(String name) {
+      final audio = File('${dir.path}/$name.mp3')..writeAsBytesSync([0, 1, 2, 3]);
+      final cover = Uint8List.fromList(img.encodeJpg(img.Image(width: 64, height: 64)));
+      File('${dir.path}/$name.jpg').writeAsBytesSync(cover);
+      return Track.fromUri(Uri.file(audio.path));
+    }
+
+    final active = makeSong('active');
+    final other = makeSong('other');
+    await Metadata.thumbnail(active);
+    await Metadata.thumbnail(other);
+    expect(Metadata.hasCachedArtwork(active), isTrue);
+    expect(Metadata.hasCachedArtwork(other), isTrue);
+    expect(Metadata.hasCachedThumbnail(active), isTrue);
+    expect(Metadata.hasCachedThumbnail(other), isTrue);
+
+    MemoryTrim.pressure(keep: active);
+    expect(Metadata.hasCachedArtwork(active), isTrue);
+    expect(Metadata.hasCachedThumbnail(active), isTrue);
+    expect(Metadata.hasCachedArtwork(other), isFalse);
+    expect(Metadata.hasCachedThumbnail(other), isFalse);
   });
 }

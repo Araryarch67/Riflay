@@ -110,9 +110,17 @@ class _GrainOverlayState extends State<GrainOverlay> with WindowListener {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Appearance.instance, LayoutPrefs.instance, VideoMode.instance, StartupSplash.covering]),
+      listenable: Listenable.merge([
+        Appearance.instance,
+        LayoutPrefs.instance,
+        VideoMode.instance,
+        StartupSplash.covering,
+      ]),
       builder: (context, _) {
-        if (!Appearance.instance.grain || StartupSplash.covering.value || LayoutPrefs.lightweight || VideoMode.instance.showingPageBackground) {
+        if (!Appearance.instance.grain ||
+            StartupSplash.covering.value ||
+            LayoutPrefs.lightweight ||
+            VideoMode.instance.showingPageBackground) {
           return const SizedBox.shrink();
         }
         final tile = _tile;
@@ -150,12 +158,14 @@ class _GrainPainter extends CustomPainter {
       ..filterQuality = FilterQuality.none;
     final screen = Offset.zero & size;
     if (holes.rects.isEmpty) return canvas.drawRect(screen, paint);
-    // Covers stay clean: the grain is drawn everywhere but over them.
-    final covers = Path();
+    // Covers stay clean: clip out each cover rectangle on the canvas instead of
+    // allocating and combining Path objects on the CPU every frame.
+    canvas.save();
     for (final r in holes.rects) {
-      covers.addRect(r);
+      canvas.clipRect(r, clipOp: ui.ClipOp.difference);
     }
-    canvas.drawPath(Path.combine(PathOperation.difference, Path()..addRect(screen), covers), paint);
+    canvas.drawRect(screen, paint);
+    canvas.restore();
   }
 
   @override
@@ -175,7 +185,8 @@ class GrainFree extends SingleChildRenderObjectWidget {
 
   // A route under an opaque one is kept offstage with its tickers off: its covers aren't on screen.
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderGrainFree()..onstage = TickerMode.valuesOf(context).enabled;
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderGrainFree()..onstage = TickerMode.valuesOf(context).enabled;
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
@@ -224,14 +235,20 @@ class _GrainHoles extends ChangeNotifier {
   /// The part of [box] actually painted: null when an ancestor doesn't paint it (another tab of an
   /// IndexedStack, Offstage), else its rectangle cut to the scroll views and clips around it.
   static Rect? _onScreen(RenderBox box) {
-    var rect = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+    // Check visibility up the tree first so hidden/offstage boxes bail out with zero Matrix4 allocations.
+    List<(RenderObject, Rect)>? clips;
     RenderObject child = box;
     for (var parent = box.parent; parent != null; child = parent, parent = parent.parent) {
       if (!parent.paintsChild(child) || (parent is RenderIndexedStack && !_shown(parent, child))) return null;
       final clip = parent.describeApproximatePaintClip(child);
-      if (clip == null) continue;
-      rect = rect.intersect(MatrixUtils.transformRect(parent.getTransformTo(null), clip));
-      if (rect.width <= 0 || rect.height <= 0) return null;
+      if (clip != null) (clips ??= []).add((parent, clip));
+    }
+    var rect = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
+    if (clips != null) {
+      for (final (parent, clip) in clips) {
+        rect = rect.intersect(MatrixUtils.transformRect(parent.getTransformTo(null), clip));
+        if (rect.width <= 0 || rect.height <= 0) return null;
+      }
     }
     return rect;
   }

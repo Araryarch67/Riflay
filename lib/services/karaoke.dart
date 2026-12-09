@@ -47,7 +47,13 @@ enum KaraokeStage {
 /// one 4-channel WAV per song (instrumental left/right, vocals left/right); the engine mixes the two at the chosen
 /// levels ([karaokeFilter]), each turned up or down on its own, so moving a slider needs no new split.
 class Karaoke extends ChangeNotifier {
-  Karaoke({required this.current, required this.input, required this.reload, required this.applyLevels}) {
+  Karaoke({
+    required this.current,
+    required this.input,
+    required this.reload,
+    required this.applyLevels,
+    this.canSeparate,
+  }) {
     _prepare();
   }
 
@@ -63,6 +69,17 @@ class Karaoke extends ChangeNotifier {
 
   /// The levels the engine mixes the stems at; null with Karaoke off.
   final void Function(KaraokeLevels?) applyLevels;
+
+  /// Whether [t] is fully available on this device (local file, downloaded, or fully cached) so Karaoke can run.
+  final bool Function(Track)? canSeparate;
+
+  /// True when Karaoke can be turned on for the current song (or when no device-cache gate is configured).
+  bool get currentReady {
+    final check = canSeparate;
+    if (check == null) return true;
+    final t = current();
+    return t != null && check(t);
+  }
 
   // Kim Vocal 2's STFT and output, from UVR's model data (mdx_n_fft_scale_set 7680, hop 1024, mdx_dim_f_set 3072,
   // mdx_dim_t_set 8, compensate 1.009): the model reads the first [bins] of the STFT's 3841 bins.
@@ -156,7 +173,7 @@ class Karaoke extends ChangeNotifier {
       .toString();
 
   Future<void> setEnabled(bool on) async {
-    if (on == enabled || (on && !supported)) return;
+    if (on == enabled || (on && (!supported || !currentReady))) return;
     enabled = on;
     applyLevels(on ? levels : null);
     if (!on) {
@@ -203,6 +220,14 @@ class Karaoke extends ChangeNotifier {
       notifyListeners();
       File(stems).setLastModifiedSync(DateTime.now()); // played: kept longest
       if (!playingStems) await reload();
+      return;
+    }
+    if (canSeparate != null && !canSeparate!(t)) {
+      _job?.cancel();
+      _job = null;
+      stage = KaraokeStage.unsupported;
+      progress = null;
+      notifyListeners();
       return;
     }
     final key = _keyFor(t);

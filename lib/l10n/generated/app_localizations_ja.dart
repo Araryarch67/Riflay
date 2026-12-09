@@ -7719,6 +7719,48 @@ class AppLocalizationsJa extends AppLocalizations {
   String get kwClearCache => 'キャッシュ, ストレージ, 容量, 空き, 掃除, 一時ファイル';
 
   @override
+  String get cleanUpData => 'データをクリーンアップ';
+
+  @override
+  String get cleanUpDataSubtitle => 'インストールしたばかりの状態に戻します。ダウンロードした曲は残ります。';
+
+  @override
+  String get cleanUpDataQuestion => 'すべてのデータをクリーンアップしますか？';
+
+  @override
+  String get cleanUpDataBody =>
+      '設定、ライブラリ、プレイリスト、履歴、保存したBlend、ストリーク、Wrap、キャッシュ、その他のRiflayのファイルが削除され、予約済みの通知はキャンセルされます。ダウンロードした曲はフォルダに残ります。元に戻せません。';
+
+  @override
+  String get cleanUpSignOut => 'サインアウトもする';
+
+  @override
+  String get cleanUpSignOutSubtitle => 'オフ: YouTube Music、Spotify、Scrobble、サーバー、Discordのサインインは残ります。';
+
+  @override
+  String get cleanUpAction => 'クリーンアップ';
+
+  @override
+  String get cleaningUpData => 'クリーンアップ中…';
+
+  @override
+  String get cleanUpDone => 'データをクリーンアップしました';
+
+  @override
+  String get couldntCleanUp => 'データをクリーンアップできませんでした';
+
+  @override
+  String get kwCleanUpData => 'リセット, 初期化, 全データ削除, やり直し, 新規インストール, サインアウト';
+
+  @override
+  String get cleanUpConfirmWord => '削除';
+
+  @override
+  String cleanUpTypeToConfirm(String word) {
+    return '確認のため「$word」と入力';
+  }
+
+  @override
   String get dsDeviceRate => 'デバイスのサンプルレート';
 
   @override
@@ -9805,4 +9847,139 @@ class AppLocalizationsJa extends AppLocalizations {
   String foldersCount(int count) {
     return '$count個のフォルダ';
   }
+
+  @override
+  String get dsIntegrated => '統合ラウドネス (EBU R128)';
+
+  @override
+  String get dsLoudnessRange => 'ラウドネスレンジ';
+
+  @override
+  String get dsMaxMomentary => '最大モーメンタリー';
+
+  @override
+  String get dsMaxShortTerm => '最大ショートターム';
+
+  @override
+  String get dsTruePeakLabel => 'トゥルーピーク';
+
+  @override
+  String get dsSamplePeak => 'サンプルピーク';
+
+  @override
+  String dsValueAt(String value, String time) {
+    return '$value（$time）';
+  }
+
+  @override
+  String get dsPeakToLoudness => 'ピーク対ラウドネス (PLR)';
+
+  @override
+  String get dsSuggestedGain => '推奨ゲイン';
+
+  @override
+  String dsSuggestedGainValue(String gain) {
+    return '$gain dB で -18 LUFS';
+  }
+
+  @override
+  String get dsHotMaster => '音圧の高いマスター: サンプル間のピークが 0 dBFS を超えるため、DAC や音量・エフェクトの後でクリップすることがあります。';
+
+  @override
+  String get dsDynamics => 'ダイナミクス';
+
+  @override
+  String get dsCrestFactor => 'クレストファクター';
+
+  @override
+  String get dsClipping => 'クリッピング';
+
+  @override
+  String dsClippedRuns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count 箇所のクリップ', zero: 'なし');
+    return '$_temp0';
+  }
+
+  @override
+  String get dsInterSampleOvers => 'インターサンプルオーバー';
+
+  @override
+  String dsInterSampleOversValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count 点', zero: 'なし');
+    return '$_temp0';
+  }
+
+  @override
+  String get dsDcOffset => 'DC オフセット';
+
+  @override
+  String get dsChannelLeft => '左チャンネル';
+
+  @override
+  String get dsChannelRight => '右チャンネル';
+
+  @override
+  String dsChannelN(int n) {
+    return 'チャンネル $n';
+  }
+
+  @override
+  String get dsStereoImage => 'ステレオイメージ';
+
+  @override
+  String get dsCorrelation => '位相相関';
+
+  @override
+  String get dsStereoNarrow => 'ほぼモノラル';
+
+  @override
+  String get dsStereoWide => '広く、スピーカー 1 台でも安全';
+
+  @override
+  String get dsStereoVeryWide => 'とても広く、スピーカー 1 台では薄くなる';
+
+  @override
+  String get dsStereoOutOfPhase => '逆相、スピーカー 1 台では打ち消し合う';
+
+  @override
+  String get dsBalance => 'バランス';
+
+  @override
+  String get dsBalanceCentered => '中央';
+
+  @override
+  String get dsSideVsMid => 'サイド対ミッド';
+
+  @override
+  String get dsOutOfPhase => '逆相';
+
+  @override
+  String get dsToneBalance => 'トーンバランス';
+
+  @override
+  String get dsBandSub => 'サブ (20–60 Hz)';
+
+  @override
+  String get dsBandBass => '低域 (60–250 Hz)';
+
+  @override
+  String get dsBandLowMids => '中低域 (250 Hz–2 kHz)';
+
+  @override
+  String get dsBandHighMids => '中高域 (2–6 kHz)';
+
+  @override
+  String get dsBandHighs => '高域 (6 kHz 以上)';
+
+  @override
+  String get dsPeakHold => 'ピークホールド';
+
+  @override
+  String get dsAverage => '平均';
+
+  @override
+  String get dsLoudnessOverTime => '曲全体のショートタームラウドネス';
+
+  @override
+  String get karaokeNeedsCache => 'カラオケには曲全体がこのデバイスに必要です。ダウンロードするか、完全にキャッシュされるまで再生してからカラオケをオンにしてください。';
 }

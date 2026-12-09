@@ -137,4 +137,38 @@ void main() {
     expect(k.music, 0);
     expect(applied.last, (vocals: k.vocals, music: 0.0));
   });
+
+  testWidgets('Karaoke stays disabled until the song is downloaded or fully cached', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var cached = false;
+    final song = Track.youtube(videoId: 'stream123', title: 'Stream', artist: 'Artist');
+    final k = Karaoke(
+      current: () => song,
+      input: (_) => null,
+      reload: () async {},
+      applyLevels: (_) {},
+      canSeparate: (_) => cached,
+    );
+    addTearDown(k.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: KaraokePanel(karaoke: k)),
+      ),
+    );
+    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
+    await k.setEnabled(true);
+    expect(k.enabled, isFalse);
+
+    cached = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: KaraokePanel(karaoke: k)),
+      ),
+    );
+    expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(k.enabled, isTrue);
+  });
 }

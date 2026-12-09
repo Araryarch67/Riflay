@@ -20,24 +20,40 @@ class TruePeakMeter {
 
   final _history = List<double>.filled(_taps, 0); // oldest first
   double _peak = 0;
+  int _count = 0;
 
   /// The highest |value| seen so far, linear (1.0 is full scale).
   double get peak => _peak;
+
+  /// The sample (counted from the first fed) at or next to [peak].
+  int peakAt = 0;
+
+  /// Points between samples that go past full scale: the overs a DAC's filter rebuilds although no sample clips.
+  int overs = 0;
 
   void add(double x) {
     for (var i = 0; i < _taps - 1; i++) {
       _history[i] = _history[i + 1];
     }
     _history[_taps - 1] = x;
+    _count++;
     final a = x.abs();
-    if (a > _peak) _peak = a;
+    if (a > _peak) {
+      _peak = a;
+      peakAt = _count - 1;
+    }
     // The three points between the two middle samples.
     for (final k in _kernel) {
       var y = 0.0;
       for (var i = 0; i < _taps; i++) {
         y += k[i] * _history[i];
       }
-      if (y.abs() > _peak) _peak = y.abs();
+      final b = y.abs();
+      if (b > 1) overs++;
+      if (b > _peak) {
+        _peak = b;
+        peakAt = math.max(0, _count - 7);
+      }
     }
   }
 }

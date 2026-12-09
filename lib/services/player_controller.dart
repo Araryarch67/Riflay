@@ -766,6 +766,7 @@ class PlayerController extends ChangeNotifier {
     input: _karaokeInput,
     reload: _reloadForKaraoke,
     applyLevels: (v) => audio.setKaraokeLevels(v).ignore(),
+    canSeparate: isOffline,
   );
 
   /// Overlaps the end of a song with the start of the next (Settings › Sound › Sound effects (DSP) › Crossfade).
@@ -2285,7 +2286,10 @@ class PlayerController extends ChangeNotifier {
     final seekStep = prefs.getInt(_seekStepKey);
     _seekStepSeconds = seekSteps.contains(seekStep) ? seekStep! : 5;
     _fadeOnPause = prefs.getBool(_fadeOnPauseKey) ?? true;
-    _fadeOnPauseMs = (prefs.getInt(_fadeOnPauseMsKey) ?? defaultFadeOnPauseMs).clamp(minFadeOnPauseMs, maxFadeOnPauseMs);
+    _fadeOnPauseMs = (prefs.getInt(_fadeOnPauseMsKey) ?? defaultFadeOnPauseMs).clamp(
+      minFadeOnPauseMs,
+      maxFadeOnPauseMs,
+    );
     final loop = LoopMode.values.asNameMap()[prefs.getString(_loopKey)];
     final level = prefs.getDouble(_volumeKey);
     if (level != null) _level.value = level.clamp(0, 1);
@@ -3287,10 +3291,21 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// Exposes a decodable PCM input (local file or stream) for audio-analysis features like live Chords.
-  PcmInput? pcmInputFor(Track t) => _karaokeInput(t)?.$1;
+  PcmInput? pcmInputFor(Track t) => _pcmInput(t)?.$1;
 
-  /// What Karaoke decodes for [t]: the file or stream it plays from, and its slice of a cue sheet.
+  /// What Karaoke decodes for [t]: only a local file, a downloaded copy, or a fully cached stream on this device.
   (PcmInput, Duration?, Duration?)? _karaokeInput(Track t) {
+    if (!isOffline(t)) return null;
+    if (t.videoId case final id? when downloadedCopy(t) == null) {
+      if (YoutubeAudioSource.cachedFilePath(id) case final path?) {
+        return (PcmInput.file(path), null, null);
+      }
+    }
+    return _pcmInput(t);
+  }
+
+  /// What a decoder reads for [t]: the file or stream it plays from, and its slice of a cue sheet.
+  (PcmInput, Duration?, Duration?)? _pcmInput(Track t) {
     var source = _buildSourceFor(t);
     Duration? start, end;
     if (source is ClippingAudioSource) {

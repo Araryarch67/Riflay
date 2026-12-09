@@ -28,7 +28,7 @@ String? karaokeStatus(Karaoke k) {
     KaraokeStage.downloading => tr.karaokeDownloading(percent),
     KaraokeStage.reading => tr.karaokeReading,
     KaraokeStage.separating => tr.karaokeSeparating(percent),
-    KaraokeStage.unsupported => tr.karaokeUnsupported,
+    KaraokeStage.unsupported => k.currentReady ? tr.karaokeUnsupported : tr.karaokeNeedsCache,
     KaraokeStage.failed => tr.karaokeFailed,
     KaraokeStage.idle || KaraokeStage.ready => null,
   };
@@ -87,6 +87,8 @@ class KaraokePanel extends StatelessWidget {
       listenable: karaoke,
       builder: (context, _) {
         final k = karaoke;
+        final ready = k.currentReady;
+        final canToggle = Karaoke.supported && (k.enabled || ready);
         final busy =
             k.enabled &&
             const {KaraokeStage.downloading, KaraokeStage.reading, KaraokeStage.separating}.contains(k.stage);
@@ -102,12 +104,14 @@ class KaraokePanel extends StatelessWidget {
               subtitle: Text(
                 !Karaoke.supported
                     ? tr.karaokeUnavailable
+                    : !ready && !k.enabled
+                    ? tr.karaokeNeedsCache
                     : k.modelDownloaded
                     ? tr.karaokeHint
                     : tr.karaokeDownloadNote((Karaoke.modelBytes / (1 << 20)).round()),
               ),
               value: k.enabled,
-              onChanged: Karaoke.supported ? (on) => k.setEnabled(on) : null,
+              onChanged: canToggle ? (on) => k.setEnabled(on) : null,
             ),
             if (status != null)
               Padding(

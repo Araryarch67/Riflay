@@ -4,9 +4,14 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 
+import '../models/track.dart';
 import '../platform/background.dart';
 import '../platform/host.dart';
 import '../platform/native_calls.dart';
+import '../ui/player/player_styles_page.dart';
+import '../ui/widgets/faded_cover.dart';
+import '../ui/widgets/marquee_text.dart';
+import 'metadata.dart';
 import 'rendering_memory.dart';
 
 /// Hands memory freed by the engine, mpv and FFmpeg back to the OS.
@@ -26,6 +31,11 @@ abstract final class MemoryTrim {
   static final bool _available =
       (Host.isLinux || Host.isWindows || (Host.isAndroid && !const bool.fromEnvironment('RIFLAY_NO_ANDROID_TRIM'))) &&
       !Host.environment.containsKey('FLUTTER_TEST');
+
+  static final bool _cacheAvailable = !Host.isWeb && !Host.environment.containsKey('FLUTTER_TEST');
+
+  /// Optional supplier of the active track so cache trims can retain its cover.
+  static Track? Function()? currentTrack;
 
   /// How long without a pointer or key event before the window counts as idle.
   static const _idleAfter = Duration(seconds: 8);
@@ -139,16 +149,38 @@ abstract final class MemoryTrim {
   /// GPU resources are dropped and the working set goes back to the system
   /// until it is shown again.
   static void hidden() {
-    if (!_available || _hidden) return;
+    if ((!_available && !_cacheAvailable) || _hidden) return;
     _hidden = true;
-    _listen();
-    _every ??= Timer.periodic(const Duration(minutes: 1), (_) => _tick());
+    if (_available) {
+      _listen();
+      _every ??= Timer.periodic(const Duration(minutes: 1), (_) => _tick());
+    }
     _soon?.cancel();
     _soon = Timer(const Duration(seconds: 2), () async {
-      if (_software) return _trim();
+      if (_software) {
+        if (_available) _trim();
+        return;
+      }
       await RenderingMemory.release();
-      _trim(workingSet: _pagesOut);
+      if (Host.isAndroid || Host.isIOS) {
+        FadedCover.evictCache();
+        PlayerStylesPage.evictCache();
+        Metadata.trimMemory(keep: currentTrack?.call());
+      }
+      if (_available) _trim(workingSet: _pagesOut);
     });
+  }
+
+  /// Drops evictable image, cover, and text-measurement caches on OS memory pressure.
+  static void pressure({Track? keep}) {
+    PaintingBinding.instance.imageCache.clear();
+    FadedCover.evictCache();
+    PlayerStylesPage.evictCache();
+    Metadata.trimMemory(keep: keep ?? currentTrack?.call());
+    MarqueeText.releaseCache();
+    if (_available) {
+      inBackground(() => trimProcessMemory(workingSet: false)).ignore();
+    }
   }
 
   /// Whether the window has the focus. On Linux, losing it pages the app out once another window has had the focus

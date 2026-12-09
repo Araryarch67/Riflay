@@ -7959,6 +7959,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kwClearCache => 'cache, storage, space, free up, clean, temporary files';
 
   @override
+  String get cleanUpData => 'Clean up data';
+
+  @override
+  String get cleanUpDataSubtitle => 'Start over as if Riflay was just installed. Songs you downloaded stay.';
+
+  @override
+  String get cleanUpDataQuestion => 'Clean up all data?';
+
+  @override
+  String get cleanUpDataBody =>
+      'Settings, the library, playlists, history, saved Blends, your streak, Wrap, caches and Riflay\'s other files are deleted, and scheduled notifications are cancelled. Songs you downloaded stay in their folder. This can\'t be undone.';
+
+  @override
+  String get cleanUpSignOut => 'Sign out too';
+
+  @override
+  String get cleanUpSignOutSubtitle =>
+      'Off: YouTube Music, Spotify, scrobbling, your servers and Discord stay signed in.';
+
+  @override
+  String get cleanUpAction => 'Clean up';
+
+  @override
+  String get cleaningUpData => 'Cleaning up…';
+
+  @override
+  String get cleanUpDone => 'Data cleaned up';
+
+  @override
+  String get couldntCleanUp => 'Couldn\'t clean up the data';
+
+  @override
+  String get kwCleanUpData => 'reset, factory reset, wipe, delete all data, start over, fresh install, sign out';
+
+  @override
+  String get cleanUpConfirmWord => 'DELETE';
+
+  @override
+  String cleanUpTypeToConfirm(String word) {
+    return 'Type $word to confirm';
+  }
+
+  @override
   String get dsDeviceRate => 'Device sample rate';
 
   @override
@@ -10083,4 +10126,153 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count folders', one: '1 folder');
     return '$_temp0';
   }
+
+  @override
+  String get dsIntegrated => 'Integrated (EBU R128)';
+
+  @override
+  String get dsLoudnessRange => 'Loudness range';
+
+  @override
+  String get dsMaxMomentary => 'Max momentary';
+
+  @override
+  String get dsMaxShortTerm => 'Max short-term';
+
+  @override
+  String get dsTruePeakLabel => 'True peak';
+
+  @override
+  String get dsSamplePeak => 'Sample peak';
+
+  @override
+  String dsValueAt(String value, String time) {
+    return '$value at $time';
+  }
+
+  @override
+  String get dsPeakToLoudness => 'Peak to loudness (PLR)';
+
+  @override
+  String get dsSuggestedGain => 'Suggested gain';
+
+  @override
+  String dsSuggestedGainValue(String gain) {
+    return '$gain dB to -18 LUFS';
+  }
+
+  @override
+  String get dsHotMaster =>
+      'Hot master: peaks between the samples go past 0 dBFS, so they can clip in the DAC or after volume and effects.';
+
+  @override
+  String get dsDynamics => 'Dynamics';
+
+  @override
+  String get dsCrestFactor => 'Crest factor';
+
+  @override
+  String get dsClipping => 'Clipping';
+
+  @override
+  String dsClippedRuns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clipped runs',
+      one: '1 clipped run',
+      zero: 'None',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dsInterSampleOvers => 'Inter-sample overs';
+
+  @override
+  String dsInterSampleOversValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count points',
+      one: '1 point',
+      zero: 'None',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dsDcOffset => 'DC offset';
+
+  @override
+  String get dsChannelLeft => 'Left channel';
+
+  @override
+  String get dsChannelRight => 'Right channel';
+
+  @override
+  String dsChannelN(int n) {
+    return 'Channel $n';
+  }
+
+  @override
+  String get dsStereoImage => 'Stereo image';
+
+  @override
+  String get dsCorrelation => 'Phase correlation';
+
+  @override
+  String get dsStereoNarrow => 'nearly mono';
+
+  @override
+  String get dsStereoWide => 'wide and safe on one speaker';
+
+  @override
+  String get dsStereoVeryWide => 'very wide, thinner on one speaker';
+
+  @override
+  String get dsStereoOutOfPhase => 'out of phase, cancels on one speaker';
+
+  @override
+  String get dsBalance => 'Balance';
+
+  @override
+  String get dsBalanceCentered => 'Centered';
+
+  @override
+  String get dsSideVsMid => 'Side vs mid';
+
+  @override
+  String get dsOutOfPhase => 'Out of phase';
+
+  @override
+  String get dsToneBalance => 'Tone balance';
+
+  @override
+  String get dsBandSub => 'Sub (20–60 Hz)';
+
+  @override
+  String get dsBandBass => 'Bass (60–250 Hz)';
+
+  @override
+  String get dsBandLowMids => 'Low mids (250 Hz–2 kHz)';
+
+  @override
+  String get dsBandHighMids => 'High mids (2–6 kHz)';
+
+  @override
+  String get dsBandHighs => 'Highs (6 kHz and up)';
+
+  @override
+  String get dsPeakHold => 'Peak hold';
+
+  @override
+  String get dsAverage => 'Average';
+
+  @override
+  String get dsLoudnessOverTime => 'Short-term loudness over the song';
+
+  @override
+  String get karaokeNeedsCache =>
+      'Karaoke needs the whole song on this device. Download it, or play it until it\'s fully cached, then turn Karaoke on.';
 }

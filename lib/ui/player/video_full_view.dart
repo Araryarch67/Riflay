@@ -38,7 +38,7 @@ bool _isPhone(BuildContext context) =>
 
 /// Opens the music video full screen ([VideoFullView]) over Now Playing. [rotated]: the phone was turned sideways
 /// to open it, so turning it back upright closes it (the orientation isn't locked then).
-Future<void> openVideoFullView(BuildContext context, {bool rotated = false}) {
+Future<void> openVideoFullView(BuildContext context, {bool rotated = false, bool? lockLandscape}) {
   final shell = context.dependOnInheritedWidgetOfExactType<ShellScope>();
   final phone = _isPhone(context);
   // The root navigator: on a computer the cover sits in the page history, which this view must not join.
@@ -48,7 +48,7 @@ Future<void> openVideoFullView(BuildContext context, {bool rotated = false}) {
       transitionDuration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
       reverseTransitionDuration: LayoutPrefs.dur(const Duration(milliseconds: 180)),
       pageBuilder: (_, _, _) => VideoFullView(
-        lockLandscape: phone && !rotated,
+        lockLandscape: lockLandscape ?? (phone && !rotated),
         closeUpright: phone && rotated,
         openQueue: shell?.openQueue,
         shell: shell,

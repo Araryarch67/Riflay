@@ -7894,6 +7894,49 @@ class AppLocalizationsId extends AppLocalizations {
   String get kwClearCache => 'cache, penyimpanan, ruang, bersihkan, file sementara';
 
   @override
+  String get cleanUpData => 'Bersihkan data';
+
+  @override
+  String get cleanUpDataSubtitle => 'Mulai lagi seperti Riflay baru diinstal. Lagu yang kamu download tetap ada.';
+
+  @override
+  String get cleanUpDataQuestion => 'Bersihkan semua data?';
+
+  @override
+  String get cleanUpDataBody =>
+      'Pengaturan, library, playlist, riwayat, Blend tersimpan, streak, Wrap, cache, dan file Riflay lainnya dihapus, dan notifikasi terjadwal dibatalkan. Lagu yang kamu download tetap di foldernya. Ini tidak bisa dibatalkan.';
+
+  @override
+  String get cleanUpSignOut => 'Sekalian logout';
+
+  @override
+  String get cleanUpSignOutSubtitle =>
+      'Mati: YouTube Music, Spotify, scrobbling, server kamu, dan Discord tetap login.';
+
+  @override
+  String get cleanUpAction => 'Bersihkan';
+
+  @override
+  String get cleaningUpData => 'Membersihkan…';
+
+  @override
+  String get cleanUpDone => 'Data dibersihkan';
+
+  @override
+  String get couldntCleanUp => 'Gagal membersihkan data';
+
+  @override
+  String get kwCleanUpData => 'reset, reset pabrik, hapus semua data, mulai ulang, instal baru, logout, keluar';
+
+  @override
+  String get cleanUpConfirmWord => 'HAPUS';
+
+  @override
+  String cleanUpTypeToConfirm(String word) {
+    return 'Ketik $word untuk konfirmasi';
+  }
+
+  @override
   String get dsDeviceRate => 'Sample rate perangkat';
 
   @override
@@ -10019,4 +10062,146 @@ class AppLocalizationsId extends AppLocalizations {
   String foldersCount(int count) {
     return '$count folder';
   }
+
+  @override
+  String get dsIntegrated => 'Terintegrasi (EBU R128)';
+
+  @override
+  String get dsLoudnessRange => 'Rentang kenyaringan';
+
+  @override
+  String get dsMaxMomentary => 'Momentary maks';
+
+  @override
+  String get dsMaxShortTerm => 'Short-term maks';
+
+  @override
+  String get dsTruePeakLabel => 'True peak';
+
+  @override
+  String get dsSamplePeak => 'Puncak sampel';
+
+  @override
+  String dsValueAt(String value, String time) {
+    return '$value di $time';
+  }
+
+  @override
+  String get dsPeakToLoudness => 'Puncak ke kenyaringan (PLR)';
+
+  @override
+  String get dsSuggestedGain => 'Gain yang disarankan';
+
+  @override
+  String dsSuggestedGainValue(String gain) {
+    return '$gain dB ke -18 LUFS';
+  }
+
+  @override
+  String get dsHotMaster =>
+      'Master terlalu panas: puncak di antara sampel melewati 0 dBFS, jadi bisa clipping di DAC atau setelah volume dan efek.';
+
+  @override
+  String get dsDynamics => 'Dinamika';
+
+  @override
+  String get dsCrestFactor => 'Crest factor';
+
+  @override
+  String get dsClipping => 'Clipping';
+
+  @override
+  String dsClippedRuns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rangkaian clipping',
+      zero: 'Tidak ada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dsInterSampleOvers => 'Over antar-sampel';
+
+  @override
+  String dsInterSampleOversValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count titik', zero: 'Tidak ada');
+    return '$_temp0';
+  }
+
+  @override
+  String get dsDcOffset => 'DC offset';
+
+  @override
+  String get dsChannelLeft => 'Kanal kiri';
+
+  @override
+  String get dsChannelRight => 'Kanal kanan';
+
+  @override
+  String dsChannelN(int n) {
+    return 'Kanal $n';
+  }
+
+  @override
+  String get dsStereoImage => 'Citra stereo';
+
+  @override
+  String get dsCorrelation => 'Korelasi fase';
+
+  @override
+  String get dsStereoNarrow => 'hampir mono';
+
+  @override
+  String get dsStereoWide => 'lebar dan aman di satu speaker';
+
+  @override
+  String get dsStereoVeryWide => 'sangat lebar, lebih tipis di satu speaker';
+
+  @override
+  String get dsStereoOutOfPhase => 'fase terbalik, saling meniadakan di satu speaker';
+
+  @override
+  String get dsBalance => 'Keseimbangan';
+
+  @override
+  String get dsBalanceCentered => 'Di tengah';
+
+  @override
+  String get dsSideVsMid => 'Side vs mid';
+
+  @override
+  String get dsOutOfPhase => 'Fase terbalik';
+
+  @override
+  String get dsToneBalance => 'Keseimbangan nada';
+
+  @override
+  String get dsBandSub => 'Sub (20–60 Hz)';
+
+  @override
+  String get dsBandBass => 'Bass (60–250 Hz)';
+
+  @override
+  String get dsBandLowMids => 'Mid rendah (250 Hz–2 kHz)';
+
+  @override
+  String get dsBandHighMids => 'Mid tinggi (2–6 kHz)';
+
+  @override
+  String get dsBandHighs => 'Treble (6 kHz ke atas)';
+
+  @override
+  String get dsPeakHold => 'Tahan puncak';
+
+  @override
+  String get dsAverage => 'Rata-rata';
+
+  @override
+  String get dsLoudnessOverTime => 'Kenyaringan short-term sepanjang lagu';
+
+  @override
+  String get karaokeNeedsCache =>
+      'Karaoke butuh lagu utuh di perangkat ini. Unduh lagunya, atau putar sampai ter-cache penuh, lalu nyalakan Karaoke.';
 }

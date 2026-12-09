@@ -14265,6 +14265,84 @@ abstract class AppLocalizations {
   /// **'cache, storage, space, free up, clean, temporary files'**
   String get kwClearCache;
 
+  /// No description provided for @cleanUpData.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up data'**
+  String get cleanUpData;
+
+  /// No description provided for @cleanUpDataSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over as if Riflay was just installed. Songs you downloaded stay.'**
+  String get cleanUpDataSubtitle;
+
+  /// No description provided for @cleanUpDataQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up all data?'**
+  String get cleanUpDataQuestion;
+
+  /// No description provided for @cleanUpDataBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings, the library, playlists, history, saved Blends, your streak, Wrap, caches and Riflay\'s other files are deleted, and scheduled notifications are cancelled. Songs you downloaded stay in their folder. This can\'t be undone.'**
+  String get cleanUpDataBody;
+
+  /// No description provided for @cleanUpSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out too'**
+  String get cleanUpSignOut;
+
+  /// No description provided for @cleanUpSignOutSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: YouTube Music, Spotify, scrobbling, your servers and Discord stay signed in.'**
+  String get cleanUpSignOutSubtitle;
+
+  /// No description provided for @cleanUpAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up'**
+  String get cleanUpAction;
+
+  /// No description provided for @cleaningUpData.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaning up…'**
+  String get cleaningUpData;
+
+  /// No description provided for @cleanUpDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Data cleaned up'**
+  String get cleanUpDone;
+
+  /// No description provided for @couldntCleanUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t clean up the data'**
+  String get couldntCleanUp;
+
+  /// No description provided for @kwCleanUpData.
+  ///
+  /// In en, this message translates to:
+  /// **'reset, factory reset, wipe, delete all data, start over, fresh install, sign out'**
+  String get kwCleanUpData;
+
+  /// No description provided for @cleanUpConfirmWord.
+  ///
+  /// In en, this message translates to:
+  /// **'DELETE'**
+  String get cleanUpConfirmWord;
+
+  /// No description provided for @cleanUpTypeToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Type {word} to confirm'**
+  String cleanUpTypeToConfirm(String word);
+
   /// No description provided for @dsDeviceRate.
   ///
   /// In en, this message translates to:
@@ -18104,6 +18182,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 folder} other{{count} folders}}'**
   String foldersCount(int count);
+
+  /// No description provided for @dsIntegrated.
+  ///
+  /// In en, this message translates to:
+  /// **'Integrated (EBU R128)'**
+  String get dsIntegrated;
+
+  /// No description provided for @dsLoudnessRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Loudness range'**
+  String get dsLoudnessRange;
+
+  /// No description provided for @dsMaxMomentary.
+  ///
+  /// In en, this message translates to:
+  /// **'Max momentary'**
+  String get dsMaxMomentary;
+
+  /// No description provided for @dsMaxShortTerm.
+  ///
+  /// In en, this message translates to:
+  /// **'Max short-term'**
+  String get dsMaxShortTerm;
+
+  /// No description provided for @dsTruePeakLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'True peak'**
+  String get dsTruePeakLabel;
+
+  /// No description provided for @dsSamplePeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample peak'**
+  String get dsSamplePeak;
+
+  /// No description provided for @dsValueAt.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} at {time}'**
+  String dsValueAt(String value, String time);
+
+  /// No description provided for @dsPeakToLoudness.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak to loudness (PLR)'**
+  String get dsPeakToLoudness;
+
+  /// No description provided for @dsSuggestedGain.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested gain'**
+  String get dsSuggestedGain;
+
+  /// No description provided for @dsSuggestedGainValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{gain} dB to -18 LUFS'**
+  String dsSuggestedGainValue(String gain);
+
+  /// No description provided for @dsHotMaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Hot master: peaks between the samples go past 0 dBFS, so they can clip in the DAC or after volume and effects.'**
+  String get dsHotMaster;
+
+  /// No description provided for @dsDynamics.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamics'**
+  String get dsDynamics;
+
+  /// No description provided for @dsCrestFactor.
+  ///
+  /// In en, this message translates to:
+  /// **'Crest factor'**
+  String get dsCrestFactor;
+
+  /// No description provided for @dsClipping.
+  ///
+  /// In en, this message translates to:
+  /// **'Clipping'**
+  String get dsClipping;
+
+  /// No description provided for @dsClippedRuns.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{None} =1{1 clipped run} other{{count} clipped runs}}'**
+  String dsClippedRuns(int count);
+
+  /// No description provided for @dsInterSampleOvers.
+  ///
+  /// In en, this message translates to:
+  /// **'Inter-sample overs'**
+  String get dsInterSampleOvers;
+
+  /// No description provided for @dsInterSampleOversValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{None} =1{1 point} other{{count} points}}'**
+  String dsInterSampleOversValue(int count);
+
+  /// No description provided for @dsDcOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'DC offset'**
+  String get dsDcOffset;
+
+  /// No description provided for @dsChannelLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left channel'**
+  String get dsChannelLeft;
+
+  /// No description provided for @dsChannelRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right channel'**
+  String get dsChannelRight;
+
+  /// No description provided for @dsChannelN.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel {n}'**
+  String dsChannelN(int n);
+
+  /// No description provided for @dsStereoImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stereo image'**
+  String get dsStereoImage;
+
+  /// No description provided for @dsCorrelation.
+  ///
+  /// In en, this message translates to:
+  /// **'Phase correlation'**
+  String get dsCorrelation;
+
+  /// No description provided for @dsStereoNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'nearly mono'**
+  String get dsStereoNarrow;
+
+  /// No description provided for @dsStereoWide.
+  ///
+  /// In en, this message translates to:
+  /// **'wide and safe on one speaker'**
+  String get dsStereoWide;
+
+  /// No description provided for @dsStereoVeryWide.
+  ///
+  /// In en, this message translates to:
+  /// **'very wide, thinner on one speaker'**
+  String get dsStereoVeryWide;
+
+  /// No description provided for @dsStereoOutOfPhase.
+  ///
+  /// In en, this message translates to:
+  /// **'out of phase, cancels on one speaker'**
+  String get dsStereoOutOfPhase;
+
+  /// No description provided for @dsBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get dsBalance;
+
+  /// No description provided for @dsBalanceCentered.
+  ///
+  /// In en, this message translates to:
+  /// **'Centered'**
+  String get dsBalanceCentered;
+
+  /// No description provided for @dsSideVsMid.
+  ///
+  /// In en, this message translates to:
+  /// **'Side vs mid'**
+  String get dsSideVsMid;
+
+  /// No description provided for @dsOutOfPhase.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of phase'**
+  String get dsOutOfPhase;
+
+  /// No description provided for @dsToneBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Tone balance'**
+  String get dsToneBalance;
+
+  /// No description provided for @dsBandSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Sub (20–60 Hz)'**
+  String get dsBandSub;
+
+  /// No description provided for @dsBandBass.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass (60–250 Hz)'**
+  String get dsBandBass;
+
+  /// No description provided for @dsBandLowMids.
+  ///
+  /// In en, this message translates to:
+  /// **'Low mids (250 Hz–2 kHz)'**
+  String get dsBandLowMids;
+
+  /// No description provided for @dsBandHighMids.
+  ///
+  /// In en, this message translates to:
+  /// **'High mids (2–6 kHz)'**
+  String get dsBandHighMids;
+
+  /// No description provided for @dsBandHighs.
+  ///
+  /// In en, this message translates to:
+  /// **'Highs (6 kHz and up)'**
+  String get dsBandHighs;
+
+  /// No description provided for @dsPeakHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak hold'**
+  String get dsPeakHold;
+
+  /// No description provided for @dsAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average'**
+  String get dsAverage;
+
+  /// No description provided for @dsLoudnessOverTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Short-term loudness over the song'**
+  String get dsLoudnessOverTime;
+
+  /// No description provided for @karaokeNeedsCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Karaoke needs the whole song on this device. Download it, or play it until it\'s fully cached, then turn Karaoke on.'**
+  String get karaokeNeedsCache;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

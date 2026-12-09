@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ImageFilter, PathMetric;
 
 import 'package:flutter/gestures.dart' show VelocityTracker, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart' show LoopMode;
 
 import '../../models/track.dart';
 import '../../services/language.dart';
@@ -259,7 +260,8 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
   }
 
   /// How far the big title has moved down into the label, 0 to 1.
-  double get _fly => Curves.easeInOutCubic.transform(((_arrival.value - _flyFrom) / (_flyTo - _flyFrom)).clamp(0.0, 1.0));
+  double get _fly =>
+      Curves.easeInOutCubic.transform(((_arrival.value - _flyFrom) / (_flyTo - _flyFrom)).clamp(0.0, 1.0));
 
   @override
   Widget build(BuildContext context) {
@@ -336,10 +338,12 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
                           duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
                           child: AnimatedBuilder(
                             animation: ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation,
-                            builder: (context, _) => CustomPaint(
-                              painter: _HandlePainter(
-                                // Fully an arrow halfway to where letting go closes the player.
-                                ((1 - (ModalRoute.of(context)?.animation?.value ?? 1)) / 0.12).clamp(0.0, 1.0),
+                            builder: (context, _) => RepaintBoundary(
+                              child: CustomPaint(
+                                painter: _HandlePainter(
+                                  // Fully an arrow halfway to where letting go closes the player.
+                                  ((1 - (ModalRoute.of(context)?.animation?.value ?? 1)) / 0.12).clamp(0.0, 1.0),
+                                ),
                               ),
                             ),
                           ),
@@ -349,6 +353,17 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
                   ),
                 ),
               ),
+
+              if (track != null)
+                Positioned(
+                  right: 16,
+                  top: pad.top + 10,
+                  child: AnimatedOpacity(
+                    opacity: _arcRevealed ? 1 : arcGhost / 0.72,
+                    duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
+                    child: _CrescentFullscreenButton(track: track),
+                  ),
+                ),
             ],
           ),
         );
@@ -380,81 +395,85 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
       onCoverDoubleTap: _onArtworkDoubleTap,
       // Bottom-left live synced lyrics + track title & artist.
       // Gestures: tap lyrics -> Lyrics, flick up -> Queue, tap title -> More sheet.
-      stage: _leavesWithSwipe(g, Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: _onBottomPointerDown,
-        onPointerUp: _onBottomPointerUp,
-        onPointerCancel: (_) {
-          _bottomDownPos = null;
-          _bottomDownTime = null;
-        },
-        child: LayoutBuilder(
-          builder: (context, box) => Stack(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: GestureDetector(
+      stage: _leavesWithSwipe(
+        g,
+        Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _onBottomPointerDown,
+          onPointerUp: _onBottomPointerUp,
+          onPointerCancel: (_) {
+            _bottomDownPos = null;
+            _bottomDownTime = null;
+          },
+          child: LayoutBuilder(
+            builder: (context, box) => Stack(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => ShellScope.of(context).openLyrics(),
+                        child: track != null
+                            ? _fadeIn(
+                                // The lyrics take the big title's place as it moves down.
+                                () => _fly,
+                                KineticLyricsMode(track: track, accent: accent, embedded: true, compact: true),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => ShellScope.of(context).openLyrics(),
-                      child: track != null
-                          ? _fadeIn(
-                              // The lyrics take the big title's place as it moves down.
-                              () => _fly,
-                              KineticLyricsMode(track: track, accent: accent, embedded: true, compact: true),
-                            )
-                          : const SizedBox.shrink(),
+                      onTap: track != null ? () => showPlayerMore(context, closePlayer: true) : null,
+                      // The label, with the codec badge under the title: it shows as the big title lands in it.
+                      child: _fadeIn(() => ((_fly - 0.65) / 0.35).clamp(0.0, 1.0), _CrescentLabel(track: track)),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: track != null ? () => showPlayerMore(context, closePlayer: true) : null,
-                    // The label, with the codec badge under the title: it shows as the big title lands in it.
-                    child: _fadeIn(() => ((_fly - 0.65) / 0.35).clamp(0.0, 1.0), _CrescentLabel(track: track)),
-                  ),
-                ],
-              ),
-              if (track != null)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 6,
-                  child: IgnorePointer(
-                    child: AnimatedBuilder(
-                      animation: _arrival,
-                      builder: (context, big) {
-                        final v = _arrival.value;
-                        if (v >= 1) return const SizedBox.shrink();
-                        final into = Curves.easeOutCubic.transform((v / _settled).clamp(0.0, 1.0));
-                        final fly = _fly;
-                        final gone = ((fly - 0.6) / 0.4).clamp(0.0, 1.0);
-                        if (gone >= 1) return const SizedBox.shrink();
-                        // Down to where the label sits, at its size (18 / 30).
-                        final drop = box.maxHeight - _CrescentLabel.height - 6 - _BigTitle.height(box.maxWidth, track);
-                        return Opacity(
-                          key: const ValueKey('crescent-big-title'),
-                          opacity: into * (1 - gone),
-                          child: moving
-                              ? Transform(
-                                  alignment: Alignment.bottomLeft,
-                                  transform: Matrix4.identity()
-                                    ..translateByDouble(0, -12 * (1 - into) + fly * math.max(0.0, drop), 0, 1)
-                                    ..scaleByDouble(1 - 0.4 * fly, 1 - 0.4 * fly, 1, 1),
-                                  child: _blurred(6 * (1 - into), big!),
-                                )
-                              : big,
-                        );
-                      },
-                      child: _BigTitle(track: track),
-                    ),
-                  ),
+                  ],
                 ),
-            ],
+                if (track != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 6,
+                    child: IgnorePointer(
+                      child: AnimatedBuilder(
+                        animation: _arrival,
+                        builder: (context, big) {
+                          final v = _arrival.value;
+                          if (v >= 1) return const SizedBox.shrink();
+                          final into = Curves.easeOutCubic.transform((v / _settled).clamp(0.0, 1.0));
+                          final fly = _fly;
+                          final gone = ((fly - 0.6) / 0.4).clamp(0.0, 1.0);
+                          if (gone >= 1) return const SizedBox.shrink();
+                          // Down to where the label sits, at its size (18 / 30).
+                          final drop =
+                              box.maxHeight - _CrescentLabel.height - 6 - _BigTitle.height(box.maxWidth, track);
+                          return Opacity(
+                            key: const ValueKey('crescent-big-title'),
+                            opacity: into * (1 - gone),
+                            child: moving
+                                ? Transform(
+                                    alignment: Alignment.bottomLeft,
+                                    transform: Matrix4.identity()
+                                      ..translateByDouble(0, -12 * (1 - into) + fly * math.max(0.0, drop), 0, 1)
+                                      ..scaleByDouble(1 - 0.4 * fly, 1 - 0.4 * fly, 1, 1),
+                                    child: _blurred(6 * (1 - into), big!),
+                                  )
+                                : big,
+                          );
+                        },
+                        child: RepaintBoundary(child: _BigTitle(track: track)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-      )),
+      ),
     );
   }
 
@@ -485,7 +504,10 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
 /// [child] blurred by [sigma] when motion is on and the device isn't in Lightweight; as is otherwise.
 Widget _blurred(double sigma, Widget child) {
   if (sigma < 0.05 || LayoutPrefs.lightweight || LayoutPrefs.effectiveMotion != Motion.full) return child;
-  return ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma), child: child);
+  return ImageFiltered(
+    imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+    child: child,
+  );
 }
 
 /// Where Crescent's curve and stage sit, for a page of [w] by [h].
@@ -598,7 +620,9 @@ class _CrescentBackdrop extends StatelessWidget {
                         shaderCallback: (rect) => LinearGradient(
                           begin: Alignment(x(dx < 0 ? edge - band : edge), 0),
                           end: Alignment(x(dx < 0 ? edge : edge + band), 0),
-                          colors: dx < 0 ? const [Colors.transparent, Colors.white] : const [Colors.white, Colors.transparent],
+                          colors: dx < 0
+                              ? const [Colors.transparent, Colors.white]
+                              : const [Colors.white, Colors.transparent],
                         ).createShader(rect),
                         child: DecoratedBox(decoration: BoxDecoration(gradient: gradient(theirs))),
                       ),
@@ -615,13 +639,15 @@ class _CrescentBackdrop extends StatelessWidget {
             top: 0,
             height: g.h * 0.64,
             child: IgnorePointer(
-              child: CustomPaint(
-                painter: _DiagonalArcShadowPainter(
-                  startY: g.startY,
-                  ctrlX: g.ctrlX,
-                  ctrlY: g.ctrlY,
-                  endY: g.endY,
-                  shade: crescentShade(accent),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _DiagonalArcShadowPainter(
+                    startY: g.startY,
+                    ctrlX: g.ctrlX,
+                    ctrlY: g.ctrlY,
+                    endY: g.endY,
+                    shade: crescentShade(accent),
+                  ),
                 ),
               ),
             ),
@@ -657,7 +683,10 @@ class _CrescentBackdrop extends StatelessWidget {
                           return Stack(
                             fit: StackFit.expand,
                             children: [
-                              Transform.translate(offset: Offset(dx * _ArcWavePlayerState._outgoingDrift, 0), child: cover),
+                              Transform.translate(
+                                offset: Offset(dx * _ArcWavePlayerState._outgoingDrift, 0),
+                                child: cover,
+                              ),
                               if (over != null) ...[
                                 ColoredBox(color: Colors.black.withValues(alpha: 0.3 * p)),
                                 Transform.translate(
@@ -707,7 +736,13 @@ class _BigTitle extends StatelessWidget {
 
   final Track track;
 
-  static const _title = TextStyle(fontSize: 30, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: Colors.white);
+  static const _title = TextStyle(
+    fontSize: 30,
+    height: 1.15,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.6,
+    color: Colors.white,
+  );
   static const _artist = TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w600);
 
   /// How tall it lays out at [width], to move it down onto the label.
@@ -801,12 +836,7 @@ class _HandlePainter extends CustomPainter {
 }
 
 class _DiagonalArcClipper extends CustomClipper<Path> {
-  const _DiagonalArcClipper({
-    required this.startY,
-    required this.ctrlX,
-    required this.ctrlY,
-    required this.endY,
-  });
+  const _DiagonalArcClipper({required this.startY, required this.ctrlX, required this.ctrlY, required this.endY});
 
   final double startY;
   final double ctrlX;
@@ -914,6 +944,23 @@ class _CurvedArcSeekBar extends StatefulWidget {
 class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
   double? _scrub;
 
+  ({
+    double width,
+    double startY,
+    double ctrlX,
+    double ctrlY,
+    double endY,
+    Path trackPath,
+    PathMetric? metric,
+    double startLen,
+    double span,
+    Offset leftPt,
+    Offset rightPt,
+    double leftAngle,
+    double rightAngle,
+  })?
+  _arcCache;
+
   String _fmt(Duration d) {
     final total = d.inSeconds.clamp(0, 359999);
     final m = total ~/ 60;
@@ -941,6 +988,64 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
     );
   }
 
+  ({
+    double width,
+    double startY,
+    double ctrlX,
+    double ctrlY,
+    double endY,
+    Path trackPath,
+    PathMetric? metric,
+    double startLen,
+    double span,
+    Offset leftPt,
+    Offset rightPt,
+    double leftAngle,
+    double rightAngle,
+  })
+  _arcGeometry(double width) {
+    final cached = _arcCache;
+    if (cached != null &&
+        cached.width == width &&
+        cached.startY == widget.startY &&
+        cached.ctrlX == widget.ctrlX &&
+        cached.ctrlY == widget.ctrlY &&
+        cached.endY == widget.endY) {
+      return cached;
+    }
+    final fullPath = _fullArcPath(width);
+    final metrics = fullPath.computeMetrics().toList();
+    final metric = metrics.isNotEmpty ? metrics.first : null;
+    final totalLen = metric?.length ?? 1.0;
+    final startLen = totalLen * _trimStart;
+    final endLen = totalLen * _trimEnd;
+    final span = math.max(1.0, endLen - startLen);
+    final trackPath = metric?.extractPath(startLen, endLen) ?? Path();
+    final leftCenterOff = math.max(24.0, startLen - 25.0);
+    final rightCenterOff = math.min(math.max(0.0, totalLen - 24.0), endLen + 25.0);
+    final leftTangent = metric?.getTangentForOffset(leftCenterOff);
+    final rightTangent = metric?.getTangentForOffset(rightCenterOff);
+    final leftPt = leftTangent?.position ?? _pointAt(_trimStart, width);
+    final rightPt = rightTangent?.position ?? _pointAt(_trimEnd, width);
+    final leftAngle = leftTangent != null ? math.atan2(leftTangent.vector.dy, leftTangent.vector.dx) : 0.0;
+    final rightAngle = rightTangent != null ? math.atan2(rightTangent.vector.dy, rightTangent.vector.dx) : 0.0;
+    return _arcCache = (
+      width: width,
+      startY: widget.startY,
+      ctrlX: widget.ctrlX,
+      ctrlY: widget.ctrlY,
+      endY: widget.endY,
+      trackPath: trackPath,
+      metric: metric,
+      startLen: startLen,
+      span: span,
+      leftPt: leftPt,
+      rightPt: rightPt,
+      leftAngle: leftAngle,
+      rightAngle: rightAngle,
+    );
+  }
+
   bool _isNearCurve(Offset pos, double width) {
     final t = (pos.dx / width).clamp(0.0, 1.0);
     final curvePt = _pointAt(t, width);
@@ -959,22 +1064,7 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final fullPath = _fullArcPath(w);
-        final metrics = fullPath.computeMetrics().toList();
-        final metric = metrics.isNotEmpty ? metrics.first : null;
-        final totalLen = metric?.length ?? 1.0;
-        final leftCenterOff = math.max(24.0, totalLen * _trimStart - 25.0);
-        final rightCenterOff = math.min(math.max(0.0, totalLen - 24.0), totalLen * _trimEnd + 25.0);
-        final leftTangent = metric?.getTangentForOffset(leftCenterOff);
-        final rightTangent = metric?.getTangentForOffset(rightCenterOff);
-        final leftPt = leftTangent?.position ?? _pointAt(_trimStart, w);
-        final rightPt = rightTangent?.position ?? _pointAt(_trimEnd, w);
-        final leftAngle = leftTangent != null
-            ? math.atan2(leftTangent.vector.dy, leftTangent.vector.dx)
-            : 0.0;
-        final rightAngle = rightTangent != null
-            ? math.atan2(rightTangent.vector.dy, rightTangent.vector.dx)
-            : 0.0;
+        final arc = _arcGeometry(w);
 
         return PlayerSelect<bool>(
           select: (p) => p.isPlaying,
@@ -990,129 +1080,136 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
                 key: const ValueKey('crescent-arc-tuck'),
                 offset: Offset(0, -arcTuck * (1 - t)),
                 child: Opacity(
-                key: const ValueKey('crescent-arc'),
-                opacity: arcGhost + (1 - arcGhost) * t.clamp(0.0, 1.0),
-                child: RepaintBoundary(
-                child: StreamBuilder<Duration>(
-                  stream: c.smoothPosition(),
-                  initialData: c.position,
-                  builder: (context, snap) {
-                    final dur = c.duration ?? Duration.zero;
-                    final pos = snap.data ?? c.position;
-                    final totalMs = dur.inMilliseconds;
-                    final progress = _scrub ?? (totalMs > 0 ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0);
-                    final shownPos = _scrub != null && totalMs > 0
-                        ? Duration(milliseconds: (_scrub! * totalMs).round())
-                        : pos;
+                  key: const ValueKey('crescent-arc'),
+                  opacity: arcGhost + (1 - arcGhost) * t.clamp(0.0, 1.0),
+                  child: RepaintBoundary(
+                    child: StreamBuilder<Duration>(
+                      stream: c.smoothPosition(),
+                      initialData: c.position,
+                      builder: (context, snap) {
+                        final dur = c.duration ?? Duration.zero;
+                        final pos = snap.data ?? c.position;
+                        final totalMs = dur.inMilliseconds;
+                        final progress = _scrub ?? (totalMs > 0 ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0);
+                        final shownPos = _scrub != null && totalMs > 0
+                            ? Duration(milliseconds: (_scrub! * totalMs).round())
+                            : pos;
 
-                    return Stack(
-                    children: [
-                      // Non-blocking hit area strictly around the curved track.
-                      Positioned.fill(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onHorizontalDragStart: (d) {
-                            if (totalMs <= 0 || !_isNearCurve(d.localPosition, w)) return;
-                            widget.onScrubbingChanged(true);
-                            setState(() => _scrub = _fractionFor(d.localPosition, w));
-                          },
-                          onHorizontalDragUpdate: (d) {
-                            if (_scrub == null) return;
-                            setState(() => _scrub = _fractionFor(d.localPosition, w));
-                          },
-                          onHorizontalDragEnd: (_) {
-                            final target = _scrub;
-                            setState(() => _scrub = null);
-                            widget.onScrubbingChanged(false);
-                            if (target != null && totalMs > 0) {
-                              c.seek(Duration(milliseconds: (target * totalMs).round()));
-                            }
-                          },
-                          onHorizontalDragCancel: () {
-                            if (_scrub != null) {
-                              setState(() => _scrub = null);
-                              widget.onScrubbingChanged(false);
-                            }
-                          },
-                          onTapUp: (d) {
-                            if (!_isNearCurve(d.localPosition, w)) return;
-                            if (!visible) {
-                              widget.onReveal();
-                              return;
-                            }
-                            widget.onReveal();
-                            if (totalMs <= 0) return;
-                            final f = _fractionFor(d.localPosition, w);
-                            c.seek(Duration(milliseconds: (f * totalMs).round()));
-                          },
-                          child: CustomPaint(
-                            painter: _ArcTrackPainter(
-                              fullPath: fullPath,
-                              trimStart: _trimStart,
-                              trimEnd: _trimEnd,
-                              progress: progress,
-                              scrubbing: _scrub != null,
-                              shown: t.clamp(0.0, 1.0),
+                        return Stack(
+                          children: [
+                            // Non-blocking hit area strictly around the curved track.
+                            Positioned.fill(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                onHorizontalDragStart: (d) {
+                                  if (totalMs <= 0 || !_isNearCurve(d.localPosition, w)) return;
+                                  widget.onScrubbingChanged(true);
+                                  setState(() => _scrub = _fractionFor(d.localPosition, w));
+                                },
+                                onHorizontalDragUpdate: (d) {
+                                  if (_scrub == null) return;
+                                  setState(() => _scrub = _fractionFor(d.localPosition, w));
+                                },
+                                onHorizontalDragEnd: (_) {
+                                  final target = _scrub;
+                                  setState(() => _scrub = null);
+                                  widget.onScrubbingChanged(false);
+                                  if (target != null && totalMs > 0) {
+                                    c.seek(Duration(milliseconds: (target * totalMs).round()));
+                                  }
+                                },
+                                onHorizontalDragCancel: () {
+                                  if (_scrub != null) {
+                                    setState(() => _scrub = null);
+                                    widget.onScrubbingChanged(false);
+                                  }
+                                },
+                                onTapUp: (d) {
+                                  if (!_isNearCurve(d.localPosition, w)) return;
+                                  if (!visible) {
+                                    widget.onReveal();
+                                    return;
+                                  }
+                                  widget.onReveal();
+                                  if (totalMs <= 0) return;
+                                  final f = _fractionFor(d.localPosition, w);
+                                  c.seek(Duration(milliseconds: (f * totalMs).round()));
+                                },
+                                child: CustomPaint(
+                                  painter: _ArcTrackPainter(
+                                    trackPath: arc.trackPath,
+                                    metric: arc.metric,
+                                    startLen: arc.startLen,
+                                    span: arc.span,
+                                    progress: progress,
+                                    scrubbing: _scrub != null,
+                                    shown: t.clamp(0.0, 1.0),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ),
-                        // Left elapsed timestamp sitting along the curve continuation & tilted to match the arc tangent.
-                        Positioned(
-                          left: leftPt.dx - 24,
-                          top: leftPt.dy - 10,
-                          width: 48,
-                          height: 20,
-                          child: IgnorePointer(
-                            child: Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.rotate(
-                              angle: leftAngle,
-                              child: Center(
-                                child: Text(
-                                  _fmt(shownPos),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    height: 1.0,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.92),
-                                    fontFeatures: const [FontFeature.tabularFigures()],
+                            // Left elapsed timestamp sitting along the curve continuation & tilted to match the arc tangent.
+                            Positioned(
+                              left: arc.leftPt.dx - 24,
+                              top: arc.leftPt.dy - 10,
+                              width: 48,
+                              height: 20,
+                              child: IgnorePointer(
+                                child: Opacity(
+                                  opacity: t.clamp(0.0, 1.0),
+                                  child: Transform.rotate(
+                                    angle: arc.leftAngle,
+                                    child: Center(
+                                      child: Text(
+                                        _fmt(shownPos),
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          height: 1.0,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white.withValues(alpha: 0.92),
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            )),
-                          ),
-                        ),
-                        // Right total duration timestamp sitting along the curve continuation & tilted to match the arc tangent.
-                        Positioned(
-                          left: rightPt.dx - 24,
-                          top: rightPt.dy - 10,
-                          width: 48,
-                          height: 20,
-                          child: IgnorePointer(
-                            child: Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.rotate(
-                              angle: rightAngle,
-                              child: Center(
-                                child: Text(
-                                  _fmt(dur),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    height: 1.0,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.90),
-                                    fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                            // Right total duration timestamp sitting along the curve continuation & tilted to match the arc tangent.
+                            Positioned(
+                              left: arc.rightPt.dx - 24,
+                              top: arc.rightPt.dy - 10,
+                              width: 48,
+                              height: 20,
+                              child: IgnorePointer(
+                                child: Opacity(
+                                  opacity: t.clamp(0.0, 1.0),
+                                  child: Transform.rotate(
+                                    angle: arc.rightAngle,
+                                    child: Center(
+                                      child: Text(
+                                        _fmt(dur),
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          height: 1.0,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white.withValues(alpha: 0.90),
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            )),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
                 ),
-              ),
-              ),
               ),
             );
           },
@@ -1124,17 +1221,19 @@ class _CurvedArcSeekBarState extends State<_CurvedArcSeekBar> {
 
 class _ArcTrackPainter extends CustomPainter {
   const _ArcTrackPainter({
-    required this.fullPath,
-    required this.trimStart,
-    required this.trimEnd,
+    required this.trackPath,
+    required this.metric,
+    required this.startLen,
+    required this.span,
     required this.progress,
     required this.scrubbing,
     this.shown = 1,
   });
 
-  final Path fullPath;
-  final double trimStart;
-  final double trimEnd;
+  final Path trackPath;
+  final PathMetric? metric;
+  final double startLen;
+  final double span;
   final double progress;
   final bool scrubbing;
 
@@ -1143,14 +1242,6 @@ class _ArcTrackPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final metrics = fullPath.computeMetrics().toList();
-    if (metrics.isEmpty) return;
-    final metric = metrics.first;
-    final startLen = metric.length * trimStart;
-    final endLen = metric.length * trimEnd;
-    final span = math.max(1.0, endLen - startLen);
-
-    final trackPath = metric.extractPath(startLen, endLen);
     final trackPaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.28)
       ..style = PaintingStyle.stroke
@@ -1158,7 +1249,8 @@ class _ArcTrackPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(trackPath, trackPaint);
 
-    if (progress <= 0.002) return;
+    final metric = this.metric;
+    if (progress <= 0.002 || metric == null) return;
     final activeEnd = startLen + span * progress.clamp(0.0, 1.0);
     final activePath = metric.extractPath(startLen, activeEnd);
 
@@ -1184,7 +1276,11 @@ class _ArcTrackPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ArcTrackPainter old) =>
-      old.progress != progress || old.scrubbing != scrubbing || old.shown != shown || old.fullPath != fullPath;
+      old.progress != progress ||
+      old.scrubbing != scrubbing ||
+      old.shown != shown ||
+      old.trackPath != trackPath ||
+      old.metric != metric;
 }
 
 class _ArcLiveLyrics extends StatefulWidget {
@@ -1287,11 +1383,7 @@ class _ArcLiveLyricsState extends State<_ArcLiveLyrics> {
           padding: const EdgeInsets.only(top: 12),
           child: Text(
             tr.lyrics,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: Colors.white.withValues(alpha: 0.32),
-            ),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.32)),
           ),
         ),
       );
@@ -1305,7 +1397,8 @@ class _ArcLiveLyricsState extends State<_ArcLiveLyrics> {
     final rom = (idx >= 0 && idx < (_extras?.length ?? 0)) ? _extras![idx].romanized?.trim() : null;
     final c = PlayerScope.read(context);
     final lineStartMs = currentLine.time.inMilliseconds;
-    final lineEndMs = currentLine.end?.inMilliseconds ??
+    final lineEndMs =
+        currentLine.end?.inMilliseconds ??
         (idx + 1 < _lines.length ? _lines[idx + 1].time.inMilliseconds : lineStartMs + 4000);
     final lineSpanMs = math.max(400, lineEndMs - lineStartMs);
 
@@ -1318,10 +1411,8 @@ class _ArcLiveLyricsState extends State<_ArcLiveLyrics> {
         duration: duration,
         switchInCurve: const Interval(0.35, 1.0, curve: Curves.easeOutCubic),
         switchOutCurve: const Interval(0.55, 1.0, curve: Curves.easeInCubic),
-        layoutBuilder: (currentChild, previousChildren) => Stack(
-          alignment: Alignment.topLeft,
-          children: [...previousChildren, ?currentChild],
-        ),
+        layoutBuilder: (currentChild, previousChildren) =>
+            Stack(alignment: Alignment.topLeft, children: [...previousChildren, ?currentChild]),
         transitionBuilder: (child, animation) {
           final isIncoming = child.key == ValueKey(keyId);
           final offset = Tween<Offset>(
@@ -1372,9 +1463,7 @@ class _ArcLiveLyricsState extends State<_ArcLiveLyrics> {
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.45,
                       color: Colors.white,
-                      shadows: [
-                        Shadow(color: Colors.white.withValues(alpha: 0.24), blurRadius: 16),
-                      ],
+                      shadows: [Shadow(color: Colors.white.withValues(alpha: 0.24), blurRadius: 16)],
                     ),
                   ),
                 );
@@ -1440,6 +1529,39 @@ class _ArcLiveLyricsState extends State<_ArcLiveLyrics> {
   }
 }
 
+class _CrescentFullscreenButton extends StatelessWidget {
+  const _CrescentFullscreenButton({required this.track});
+
+  final Track track;
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = VideoMode.instance..follow(PlayerScope.read(context));
+    if (!LayoutPrefs.lightweight) mode.lookUp(track);
+    return ListenableBuilder(
+      listenable: Listenable.merge([mode, LayoutPrefs.instance]),
+      builder: (context, _) {
+        final hasVideo = !LayoutPrefs.lightweight && mode.on && mode.videoOf(track) != null;
+        return IconButton(
+          key: const ValueKey('crescent-fullscreen'),
+          tooltip: hasVideo ? tr.watchVideo : tr.fullScreen,
+          onPressed: () => openVideoFullView(context, lockLandscape: hasVideo ? null : false),
+          icon: const AppIcon(Icons.fullscreen_rounded),
+          iconSize: 20,
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.black.withValues(alpha: 0.42),
+            foregroundColor: Colors.white,
+            fixedSize: const Size.square(38),
+            minimumSize: const Size.square(38),
+            padding: EdgeInsets.zero,
+            shape: const CircleBorder(),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _VerticalTransportPills extends StatelessWidget {
   const _VerticalTransportPills({required this.track});
 
@@ -1448,7 +1570,6 @@ class _VerticalTransportPills extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.of(context);
-    final shell = ShellScope.of(context);
 
     return PlayerSelect<({bool playing, bool loading, bool canPlay, bool hasQueue, bool hasNext})>(
       select: (p) => (
@@ -1458,69 +1579,193 @@ class _VerticalTransportPills extends StatelessWidget {
         hasQueue: p.queue.isNotEmpty,
         hasNext: p.hasNext,
       ),
-      builder: (context, t, _) {
-        final topButton = track != null && track!.isRemote && c.ytMusic.canEdit
-            ? PlayerLike(
-                track: track!,
-                builder: (context, liked, toggle) => _ArcPillButton(
-                  icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
-                  highlighted: liked,
-                  onTap: toggle,
-                ),
-              )
-            : _ArcPillButton(
-                icon: Icons.queue_music_rounded,
-                tooltip: tr.queue,
-                onTap: shell.openQueue,
-              );
-
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _ArcPillButton(
+      builder: (context, t, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Builder(
+            builder: (buttonContext) => _ArcPillButton(
+              key: const ValueKey('crescent-quick-more'),
               icon: Icons.more_vert_rounded,
               tooltip: tr.more,
-              onTap: () => showPlayerMore(context, closePlayer: true),
+              onTap: () => _showCrescentQuickControls(buttonContext, context, track),
             ),
-            const SizedBox(height: 10),
-            _ArcPillButton(
-              icon: Icons.volume_up_rounded,
-              tooltip: tr.volume,
-              onTap: () => showVolumePopup(context),
-            ),
-            const SizedBox(height: 10),
-            topButton,
-            const SizedBox(height: 10),
-            _ArcPillButton(
-              icon: Icons.fast_rewind_rounded,
-              tooltip: tr.previous,
-              onTap: t.hasQueue ? c.previous : null,
-            ),
-            const SizedBox(height: 10),
-            _ArcPillButton(
-              icon: t.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-              tooltip: t.playing ? tr.pause : tr.play,
-              loading: t.loading,
-              highlighted: t.playing,
-              iconSize: 26,
-              onTap: t.canPlay ? c.togglePlay : null,
-            ),
-            const SizedBox(height: 10),
-            _ArcPillButton(
-              icon: Icons.fast_forward_rounded,
-              tooltip: tr.next,
-              onTap: t.hasNext ? c.next : null,
+          ),
+          const SizedBox(height: 10),
+          _ArcPillButton(icon: Icons.fast_rewind_rounded, tooltip: tr.previous, onTap: t.hasQueue ? c.previous : null),
+          const SizedBox(height: 10),
+          _ArcPillButton(
+            icon: t.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            tooltip: t.playing ? tr.pause : tr.play,
+            loading: t.loading,
+            highlighted: t.playing,
+            iconSize: 26,
+            onTap: t.canPlay ? c.togglePlay : null,
+          ),
+          const SizedBox(height: 10),
+          _ArcPillButton(icon: Icons.fast_forward_rounded, tooltip: tr.next, onTap: t.hasNext ? c.next : null),
+        ],
+      ),
+    );
+  }
+}
+
+void _showCrescentQuickControls(BuildContext buttonContext, BuildContext playerContext, Track? track) {
+  final box = buttonContext.findRenderObject() as RenderBox?;
+  final anchor = box != null && box.hasSize ? (box.localToGlobal(Offset.zero) & box.size) : null;
+  Navigator.of(playerContext, rootNavigator: true).push(
+    _CrescentQuickControlsRoute(anchor: anchor, playerContext: playerContext, track: track, barrierLabel: tr.close),
+  );
+}
+
+class _CrescentQuickControlsRoute extends PopupRoute<void> {
+  _CrescentQuickControlsRoute({
+    required this.anchor,
+    required this.playerContext,
+    required this.track,
+    required this.barrierLabel,
+  });
+
+  final Rect? anchor;
+  final BuildContext playerContext;
+  final Track? track;
+
+  @override
+  final String barrierLabel;
+
+  @override
+  Color get barrierColor => Colors.black26;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  Duration get transitionDuration => LayoutPrefs.dur(const Duration(milliseconds: 160));
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    return FadeTransition(
+      opacity: curved,
+      child: ScaleTransition(
+        scale: curved.drive(Tween<double>(begin: 0.92, end: 1.0)),
+        alignment: Alignment.topRight,
+        child: child,
+      ),
+    );
+  }
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    final c = PlayerScope.read(playerContext);
+    final shell = ShellScope.of(playerContext);
+    final size = MediaQuery.sizeOf(context);
+    final pad = MediaQuery.paddingOf(context);
+    final a = anchor;
+    final right = a != null ? math.max(16.0, size.width - a.left + 10) : 82.0;
+    final minTop = pad.top + 12.0;
+    final maxTop = math.max(minTop, size.height - pad.bottom - 140.0);
+    final top = (a?.top ?? (size.height - pad.bottom - 180.0)).clamp(minTop, maxTop);
+
+    void closeAnd(VoidCallback act) {
+      Navigator.of(context).pop();
+      if (playerContext.mounted) act();
+    }
+
+    return PlayerScope(
+      controller: c,
+      child: shell.wrap(
+        Stack(
+          children: [
+            Positioned(
+              right: right,
+              top: top,
+              child: Material(
+                key: const ValueKey('crescent-quick-menu'),
+                color: Colors.black.withValues(alpha: 0.78),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 216),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        _ArcPillButton(
+                          icon: Icons.volume_up_rounded,
+                          tooltip: tr.volume,
+                          onTap: () => closeAnd(() => showVolumePopup(playerContext)),
+                        ),
+                        _ArcPillButton(
+                          icon: Icons.queue_music_rounded,
+                          tooltip: tr.queue,
+                          onTap: () => closeAnd(shell.openQueue),
+                        ),
+                        PlayerSelect<({LoopMode loop, bool hasQueue})>(
+                          select: (p) => (loop: p.loopMode, hasQueue: p.queue.isNotEmpty),
+                          builder: (context, r, _) => _ArcPillButton(
+                            icon: r.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                            tooltip: switch (r.loop) {
+                              LoopMode.off => tr.enableRepeat,
+                              LoopMode.all => tr.enableRepeatOne,
+                              LoopMode.one => tr.disableRepeat,
+                            },
+                            highlighted: r.loop != LoopMode.off,
+                            onTap: r.hasQueue ? c.cycleLoopMode : null,
+                          ),
+                        ),
+                        PlayerSelect<({bool shuffle, bool hasQueue})>(
+                          select: (p) => (shuffle: p.shuffle, hasQueue: p.queue.isNotEmpty),
+                          builder: (context, s, _) => _ArcPillButton(
+                            icon: Icons.shuffle_rounded,
+                            tooltip: s.shuffle ? tr.disableShuffle : tr.enableShuffle,
+                            highlighted: s.shuffle,
+                            onTap: s.hasQueue ? c.toggleShuffle : null,
+                          ),
+                        ),
+                        if (track != null && track!.isRemote && c.ytMusic.canEdit)
+                          PlayerLike(
+                            track: track!,
+                            builder: (context, liked, toggle) => _ArcPillButton(
+                              icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
+                              highlighted: liked,
+                              onTap: toggle,
+                            ),
+                          ),
+                        _ArcPillButton(
+                          key: const ValueKey('crescent-full-more'),
+                          icon: Icons.more_horiz_rounded,
+                          tooltip: tr.more,
+                          onTap: track == null
+                              ? null
+                              : () => closeAnd(() => showPlayerMore(playerContext, closePlayer: true)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
 class _ArcPillButton extends StatefulWidget {
   const _ArcPillButton({
+    super.key,
     required this.icon,
     required this.tooltip,
     this.onTap,

@@ -5,6 +5,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:riflay/ui/widgets/app_dialog.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:riflay/models/track.dart';
@@ -21,11 +22,13 @@ import 'package:riflay/services/youtube_music_account.dart';
 import 'package:riflay/ui/pages/lyrics_page.dart';
 import 'package:riflay/ui/pages/player_presets_page.dart';
 import 'package:riflay/ui/player/mini_player.dart';
+import 'package:riflay/ui/player/more_sheet.dart';
 import 'package:riflay/ui/player/now_playing_page.dart';
 import 'package:riflay/ui/player/side_panel.dart';
 import 'package:riflay/ui/player/player_styles_page.dart';
 import 'package:riflay/ui/player/player_parts.dart';
 import 'package:riflay/ui/player/player_glass.dart';
+import 'package:riflay/ui/player/video_full_view.dart';
 import 'package:riflay/ui/shell_scope.dart';
 import 'package:riflay/ui/widgets/audio_visualizer.dart';
 import 'package:riflay/ui/widgets/controls.dart';
@@ -34,6 +37,7 @@ import 'package:riflay/ui/widgets/signal_path.dart';
 import 'package:riflay/ui/widgets/wavy_seek_track.dart' show PillSeekTrack;
 import 'package:riflay/ui/widgets/stats_for_nerds.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'flutter_test_config.dart' show resetToClassic;
 
 final _track = Track(id: 'style-test', uri: Uri.parse('file:///style-test.mp3'), title: 'Style test', artist: 'Artist');
@@ -43,9 +47,13 @@ class _Player extends PlayerController {
   final Track track;
   bool playing = false;
   int toggles = 0;
+  LoopMode loop = LoopMode.off;
+  bool shuffled = false;
 
   @override
   Track get currentTrack => track;
+  @override
+  List<Track> get queue => [track];
   @override
   bool get canPlay => true;
   @override
@@ -53,9 +61,25 @@ class _Player extends PlayerController {
   @override
   Duration? get duration => const Duration(minutes: 3);
   @override
+  LoopMode get loopMode => loop;
+  @override
+  bool get shuffle => shuffled;
+  @override
   Future<void> togglePlay() async {
     toggles++;
     playing = !playing;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> cycleLoopMode() async {
+    loop = LoopMode.values[(loop.index + 1) % LoopMode.values.length];
+    notifyListeners();
+  }
+
+  @override
+  Future<void> toggleShuffle() async {
+    shuffled = !shuffled;
     notifyListeners();
   }
 }
@@ -87,7 +111,7 @@ class _LikePlayer extends _Player {
 
 Finder _tip(String start) => find.byWidgetPredicate((w) => w is Tooltip && (w.message ?? '').startsWith(start));
 
-Widget _tree(_Player c, Size size, Widget page) => PlayerScope(
+Widget _tree(_Player c, Size size, Widget page, {VoidCallback? onQueue}) => PlayerScope(
   controller: c,
   child: MaterialApp(
     home: ShellScope(
@@ -95,7 +119,7 @@ Widget _tree(_Player c, Size size, Widget page) => PlayerScope(
       width: size.width,
       open: (_, {location}) {},
       openCollection: (_) {},
-      openQueue: () {},
+      openQueue: onQueue ?? () {},
       openNowPlaying: () {},
       openLyrics: () {},
       openDownloads: () {},
@@ -107,7 +131,7 @@ Widget _tree(_Player c, Size size, Widget page) => PlayerScope(
   ),
 );
 
-Future<_Player> _show(WidgetTester tester, Widget page, Size size, {Track? track}) async {
+Future<_Player> _show(WidgetTester tester, Widget page, Size size, {Track? track, VoidCallback? onQueue}) async {
   SharedPreferences.setMockInitialValues({'library.v1': jsonEncode(<Object>[]), 'discord.enabled': false});
   final c = _Player(track);
   await tester.runAsync(c.load);
@@ -116,7 +140,7 @@ Future<_Player> _show(WidgetTester tester, Widget page, Size size, {Track? track
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(_tree(c, size, page));
+  await tester.pumpWidget(_tree(c, size, page, onQueue: onQueue));
   await tester.pump(const Duration(milliseconds: 100));
   return c;
 }
@@ -431,34 +455,90 @@ void main() {
     await _close(tester, c);
   });
 
-  testWidgets('Crescent has a volume pill under More that opens the volume popup, on phones and desktop', (tester) async {
+  testWidgets('Crescent shows only More, Previous, Play/Pause, Next and moves extra controls into two-stage More', (
+    tester,
+  ) async {
     await tester.runAsync(() => PlayerPreset.arcWave.apply(p));
     for (final size in const [Size(412, 915), Size(1280, 800)]) {
-      final c = await _show(tester, const NowPlayingPage(), size);
-      final volume = find.byTooltip('Volume');
-      expect(volume, findsOneWidget, reason: '$size');
-      final more = tester.getRect(find.byTooltip('More').last);
-      expect(tester.getRect(volume).top, greaterThan(more.bottom), reason: '$size: under More');
-      expect(find.byType(PlayerVolumeRow), findsNothing);
-      await tester.tap(volume);
+      var queueOpens = 0;
+      final c = await _show(tester, const NowPlayingPage(), size, onQueue: () => queueOpens++);
+      final quickMore = find.byKey(const ValueKey('crescent-quick-more'));
+      final prev = find.byIcon(Icons.fast_rewind_rounded);
+      final play = find.byIcon(Icons.play_arrow_rounded);
+      final next = find.byIcon(Icons.fast_forward_rounded);
+      expect(quickMore, findsOneWidget, reason: '$size');
+      expect(prev, findsOneWidget, reason: '$size');
+      expect(play, findsOneWidget, reason: '$size');
+      expect(next, findsOneWidget, reason: '$size');
+      expect(find.byTooltip('Volume'), findsNothing, reason: '$size: hidden in quick More');
+      expect(find.byTooltip('Queue'), findsNothing, reason: '$size: hidden in quick More');
+      expect(find.byIcon(Icons.repeat_rounded), findsNothing, reason: '$size: hidden in quick More');
+      expect(tester.getRect(quickMore).bottom, lessThan(tester.getRect(prev).top));
+      expect(tester.getRect(prev).bottom, lessThan(tester.getRect(play).top));
+      expect(tester.getRect(play).bottom, lessThan(tester.getRect(next).top));
+
+      // First tap on More opens the quick controls menu.
+      await tester.tap(quickMore);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('crescent-quick-menu')), findsOneWidget);
+      expect(find.byTooltip('Volume'), findsOneWidget);
+      expect(find.byTooltip('Queue'), findsOneWidget);
+      expect(find.byIcon(Icons.repeat_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.shuffle_rounded), findsOneWidget);
+      expect(find.byKey(const ValueKey('crescent-full-more')), findsOneWidget);
+
+      // Repeat and Shuffle update live inside the quick menu.
+      final loopBefore = c.loop;
+      await tester.tap(find.byIcon(Icons.repeat_rounded));
+      await tester.pump();
+      expect(c.loop, isNot(loopBefore));
+      await tester.tap(find.byIcon(Icons.shuffle_rounded));
+      await tester.pump();
+      expect(c.shuffled, isTrue);
+
+      // Volume opens the shared volume sheet.
+      await tester.tap(find.byTooltip('Volume'));
       await tester.pumpAndSettle();
       expect(find.byType(PlayerVolumeRow), findsOneWidget, reason: '$size: the shared volume popup');
-      expect(tester.takeException(), isNull);
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
+
+      // Reopen quick menu and tap Queue.
+      await tester.tap(quickMore);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Queue'));
+      await tester.pumpAndSettle();
+      expect(queueOpens, 1);
+
+      // Reopen quick menu and tap the second More to open the full PlayerMoreSheet.
+      await tester.tap(quickMore);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('crescent-full-more')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayerMoreSheet), findsOneWidget);
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
       await _close(tester, c);
     }
   });
 
-  testWidgets('Crescent has no close arrow, its handle closes, and More sits on top of the pills', (tester) async {
+  testWidgets('Crescent has no close arrow, its handle closes, and its cover has a fullscreen button', (tester) async {
     await tester.runAsync(() => PlayerPreset.arcWave.apply(p));
     final c = await _show(tester, const NowPlayingPage(), const Size(412, 915));
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsNothing);
     expect(find.byTooltip('Close'), findsOneWidget, reason: 'the handle');
-    final more = tester.getRect(find.byIcon(Icons.more_vert_rounded));
-    final queue = tester.getRect(find.byIcon(Icons.queue_music_rounded));
-    expect(more.bottom, lessThan(queue.top), reason: 'More above the top pill');
-    expect(more.center.dx, closeTo(queue.center.dx, 1));
+    final fullscreen = find.byKey(const ValueKey('crescent-fullscreen'));
+    expect(fullscreen, findsOneWidget);
+    await tester.tap(fullscreen);
+    await tester.pumpAndSettle();
+    expect(find.byType(VideoFullView), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(VideoFullView), findsNothing);
+    // Let VideoMode's 2s view-removal cleanup timer drain before teardown.
+    await tester.pump(const Duration(seconds: 3));
     await _close(tester, c);
   });
 
@@ -924,8 +1004,8 @@ void main() {
       (tester) async {
         final c = await _show(tester, const SizedBox(), size);
         var n = 0;
-        // Crescent is a layout of its own (lyrics on the page, no top or bottom rows to mix).
-        for (final cover in PlayerCover.values.where((c) => c != PlayerCover.arcWave)) {
+        // Crescent and Modern Vinyl are full-bleed layouts of their own (no classic top or bottom rows to mix).
+        for (final cover in PlayerCover.values.where((c) => c != PlayerCover.arcWave && c != PlayerCover.vinyl)) {
           for (final header in PlayerHeader.values) {
             for (final actions in TitleActions.values) {
               for (final transport in PlayerTransport.values) {

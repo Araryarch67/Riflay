@@ -9,15 +9,22 @@ import 'package:riflay/services/layout_prefs.dart';
 import 'package:riflay/services/lyrics.dart';
 import 'package:riflay/services/player_controller.dart';
 import 'package:riflay/services/player_presets.dart';
+import 'package:riflay/services/ui_beat.dart';
 import 'package:riflay/ui/player/arc_wave_player.dart';
 import 'package:riflay/ui/player/kinetic_lyrics_mode.dart';
 import 'package:riflay/ui/player/now_playing_page.dart';
 import 'package:riflay/ui/shell_scope.dart';
 import 'package:riflay/ui/widgets/signal_path.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'flutter_test_config.dart' show resetToClassic;
 
-final _track = Track(id: 'crescent-motion', uri: Uri.parse('file:///crescent.mp3'), title: 'Crescent', artist: 'Artist');
+final _track = Track(
+  id: 'crescent-motion',
+  uri: Uri.parse('file:///crescent.mp3'),
+  title: 'Crescent',
+  artist: 'Artist',
+);
 
 final _other = Track(id: 'crescent-other', uri: Uri.parse('file:///other.mp3'), title: 'Other song', artist: 'Someone');
 
@@ -176,7 +183,9 @@ void main() {
     await _close(tester, c);
   });
 
-  testWidgets('typing dots hold the stage until the first line, and come back for a line with no words', (tester) async {
+  testWidgets('typing dots hold the stage until the first line, and come back for a line with no words', (
+    tester,
+  ) async {
     LyricsService.remember(
       _track,
       const Lyrics(
@@ -218,12 +227,40 @@ void main() {
     await _close(tester, c);
   });
 
-  Widget crescent(Track track) => Scaffold(body: ArcWavePlayer(track: track, accent: Colors.pink));
+  testWidgets('paused kinetic lyrics schedule zero continuous redraws', (tester) async {
+    LyricsService.remember(
+      _track,
+      const Lyrics(
+        source: 'test',
+        lines: [
+          LyricLine(
+            Duration.zero,
+            'hello world',
+            end: Duration(seconds: 2),
+            words: [
+              LyricWord(Duration.zero, Duration(seconds: 1), 'hello '),
+              LyricWord(Duration(seconds: 1), Duration(seconds: 2), 'world'),
+            ],
+          ),
+        ],
+      ),
+    );
+    final c = await _show(tester, _stage);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(UiBeat.listeners, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await _close(tester, c);
+  });
+
+  Widget crescent(Track track) => Scaffold(
+    body: ArcWavePlayer(track: track, accent: Colors.pink),
+  );
 
   testWidgets('dragging left slides the next cover in over this one; the page itself stays', (tester) async {
     final c = await _show(tester, crescent(_track));
     await tester.pump(const Duration(seconds: 3));
-    final pill = tester.getTopLeft(find.byTooltip('Volume'));
+    final pill = tester.getTopLeft(find.byKey(const ValueKey('crescent-quick-more')));
     final incomingCover = find.byKey(const ValueKey('crescent-cover-crescent-other'));
     final currentCover = find.byKey(const ValueKey('crescent-cover-crescent-motion'));
     final arc = find.byKey(const ValueKey('crescent-arc'));
@@ -246,19 +283,35 @@ void main() {
     expect(blend, findsOneWidget, reason: 'the colour under it blends toward the next song');
     final title = find.byKey(const ValueKey('crescent-incoming-title-crescent-other'));
     expect(tester.widget<Opacity>(title).opacity, inExclusiveRange(0, 1), reason: 'its title fades in');
-    expect(find.descendant(of: title, matching: find.byType(ImageFiltered)), findsOneWidget, reason: 'blurred');
-    expect(tester.getTopLeft(find.byTooltip('Volume')), pill, reason: 'the controls do not slide');
+    expect(
+      find.descendant(of: title, matching: find.byType(ImageFiltered)),
+      findsOneWidget,
+      reason: 'blurred',
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('crescent-quick-more'))),
+      pill,
+      reason: 'the controls do not slide',
+    );
     await g.moveBy(const Offset(-60, 0));
     await g.up();
     await tester.pumpAndSettle();
     expect(c.nexts, 1, reason: 'drag left: next');
-    expect(tester.getTopLeft(incomingCover).dx, closeTo(0, 0.5), reason: 'its cover fills the frame, waiting for the player');
+    expect(
+      tester.getTopLeft(incomingCover).dx,
+      closeTo(0, 0.5),
+      reason: 'its cover fills the frame, waiting for the player',
+    );
 
     // The player switches: that page is the song's own now, without a jump.
     await tester.pumpWidget(_tree(c, crescent(_other)));
     await tester.pump();
     expect(blend, findsNothing);
-    expect(find.byKey(const ValueKey('crescent-cover-crescent-other')), findsOneWidget, reason: 'now the song own cover');
+    expect(
+      find.byKey(const ValueKey('crescent-cover-crescent-other')),
+      findsOneWidget,
+      reason: 'now the song own cover',
+    );
     expect(find.byType(ArcWavePlayer), findsOneWidget);
     await tester.pumpAndSettle();
     await _close(tester, c);
@@ -288,14 +341,20 @@ void main() {
     await _close(tester, c);
   });
 
-  testWidgets('a new song shows its title big, then it moves down into the label as the lyrics fade in', (tester) async {
+  testWidgets('a new song shows its title big, then it moves down into the label as the lyrics fade in', (
+    tester,
+  ) async {
     final c = await _show(tester, crescent(_track));
     await tester.pumpAndSettle();
     await tester.pumpWidget(_tree(c, crescent(_other)));
     await tester.pump(const Duration(milliseconds: 100));
     final big = find.byKey(const ValueKey('crescent-big-title'));
     expect(big, findsOneWidget);
-    expect(find.descendant(of: big, matching: find.byType(ImageFiltered)), findsWidgets, reason: 'blurred coming in');
+    expect(
+      find.descendant(of: big, matching: find.byType(ImageFiltered)),
+      findsWidgets,
+      reason: 'blurred coming in',
+    );
     double labelOpacity() => tester
         .widget<Opacity>(find.ancestor(of: find.byType(QualityBadge), matching: find.byType(Opacity)).first)
         .opacity;
@@ -308,9 +367,17 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(big, findsNothing, reason: 'landed in the label');
-    expect(find.ancestor(of: find.byType(QualityBadge), matching: find.byType(Opacity)), findsNothing, reason: 'fully shown');
+    expect(
+      find.ancestor(of: find.byType(QualityBadge), matching: find.byType(Opacity)),
+      findsNothing,
+      reason: 'fully shown',
+    );
     expect(find.byKey(const ValueKey('crescent-arc')), findsOneWidget);
-    expect(tester.widget<Opacity>(find.byKey(const ValueKey('crescent-arc'))).opacity, 1, reason: 'the arc shows on a new song');
+    expect(
+      tester.widget<Opacity>(find.byKey(const ValueKey('crescent-arc'))).opacity,
+      1,
+      reason: 'the arc shows on a new song',
+    );
     await _close(tester, c);
   });
 
@@ -324,7 +391,11 @@ void main() {
     expect(find.descendant(of: big, matching: find.byType(ImageFiltered)), findsNothing);
     final y = tester.getTopLeft(find.descendant(of: big, matching: find.text('Other song'))).dy;
     await tester.pump(const Duration(milliseconds: 1500));
-    expect(tester.getTopLeft(find.descendant(of: big, matching: find.text('Other song'))).dy, y, reason: 'no move');
+    expect(
+      tester.getTopLeft(find.descendant(of: big, matching: find.text('Other song'))).dy,
+      y,
+      reason: 'no move',
+    );
     await tester.pumpAndSettle();
     expect(big, findsNothing);
     await _close(tester, c);

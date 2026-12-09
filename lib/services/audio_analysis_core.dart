@@ -33,7 +33,12 @@ class AudioReport {
     this.waveform,
     this.usedBits,
     this.storedBits,
+    this.detail,
   });
+
+  /// The rest of what was measured (loudness over time, dynamics, stereo image, tone, spectrum), for Detail stats.
+  /// Not saved; measured again with the spectrogram.
+  final AudioDetail? detail;
 
   /// Integrated loudness, LUFS; null for silence.
   final double? lufs;
@@ -123,6 +128,23 @@ class AudioReport {
     waveform: waveform,
     usedBits: usedBits,
     storedBits: bits,
+    detail: detail,
+  );
+
+  AudioReport withDetail(AudioDetail? value) => AudioReport(
+    lufs: lufs,
+    peakDb: peakDb,
+    truePeakDb: truePeakDb,
+    dr: dr,
+    rate: rate,
+    cutoffHz: cutoffHz,
+    verdict: verdict,
+    spectrogram: spectrogram,
+    columns: columns,
+    waveform: waveform,
+    usedBits: usedBits,
+    storedBits: storedBits,
+    detail: value,
   );
 
   AudioReport withSpectrogram(Uint8List data, int columns) => AudioReport(
@@ -138,7 +160,99 @@ class AudioReport {
     waveform: waveform,
     usedBits: usedBits,
     storedBits: storedBits,
+    detail: detail,
   );
+}
+
+/// One channel's levels.
+class ChannelLevels {
+  const ChannelLevels({required this.peakDb, required this.rmsDb, this.dr});
+
+  /// The highest sample, dBFS.
+  final double peakDb;
+
+  /// Root mean square over the song, dBFS (a full-scale sine reads -3 dB).
+  final double rmsDb;
+
+  /// DR Meter value, unrounded; null when too short.
+  final double? dr;
+
+  double get crestDb => peakDb - rmsDb;
+}
+
+/// What Detail stats shows beyond the saved numbers: EBU R128 loudness range and maxima, dynamics, the stereo image,
+/// the tone balance, and the spectrum's average and peak hold.
+class AudioDetail {
+  const AudioDetail({
+    this.loudnessRange,
+    this.maxMomentary,
+    this.maxMomentaryAt,
+    this.maxShortTerm,
+    this.maxShortTermAt,
+    required this.peakAt,
+    required this.truePeakAt,
+    required this.rmsDb,
+    required this.clippedRuns,
+    required this.interSampleOvers,
+    required this.dcOffset,
+    required this.channels,
+    this.correlation,
+    this.balanceDb,
+    this.sideVsMidDb,
+    this.outOfPhase = Duration.zero,
+    this.bands = const [],
+    required this.spectrumAverage,
+    required this.spectrumPeak,
+    required this.loudnessCurve,
+  });
+
+  /// EBU Tech 3342 loudness range, LU.
+  final double? loudnessRange;
+
+  /// The loudest 400 ms (momentary) and 3 s (short-term), LUFS, and where they end.
+  final double? maxMomentary, maxShortTerm;
+  final Duration? maxMomentaryAt, maxShortTermAt;
+
+  /// Where the highest sample and the true peak are.
+  final Duration peakAt, truePeakAt;
+
+  /// All channels' RMS, dBFS.
+  final double rmsDb;
+
+  /// Runs of two or more samples in a row at full scale, over all channels.
+  final int clippedRuns;
+
+  /// Points between samples past full scale (4× oversampled).
+  final int interSampleOvers;
+
+  /// The mean sample, as a fraction of full scale (the largest of the channels').
+  final double dcOffset;
+
+  final List<ChannelLevels> channels;
+
+  /// Left/right phase correlation, -1 to +1; null for mono or silence.
+  final double? correlation;
+
+  /// Right over left energy, dB (+ leans right).
+  final double? balanceDb;
+
+  /// Side energy under mid energy, dB.
+  final double? sideVsMidDb;
+
+  /// How long the channels were out of phase (100 ms steps with negative correlation).
+  final Duration outOfPhase;
+
+  /// Energy of sub (20–60 Hz), bass (60–250), low mids (250–2k), high mids (2k–6k) and highs (6k and up), dB
+  /// under all of it.
+  final List<double> bands;
+
+  /// [spectrumPoints] levels each from 0 Hz up to half the rate, dB (a full-scale sine reads about 0).
+  final Float32List spectrumAverage, spectrumPeak;
+
+  /// Short-term loudness across the song, LUFS (-70 for silence), up to [AudioAnalyzer.waveformBars] points.
+  final Float32List loudnessCurve;
+
+  static const spectrumPoints = 256;
 }
 
 /// Measures a song fed to it in pieces ([add]), then [finish]es with its [AudioReport]. Pure Dart, so it runs in an
@@ -176,6 +290,16 @@ class AudioAnalyzer {
   double _peak = 0;
   late final _truePeaks = List.generate(channels, (_) => TruePeakMeter());
 
+  // Detail: where the peak is, each channel's sums and clipping, the stereo image.
+  static const _clip = 0.99999;
+  int _frame = 0;
+  int _peakAt = 0;
+  late final _sum = Float64List(channels), _sumSquares = Float64List(channels), _channelPeaks = Float64List(channels);
+  late final _clipRun = Int32List(channels);
+  int _clippedRuns = 0;
+  double _lr = 0, _mid = 0, _side = 0, _stepLr = 0, _stepL = 0, _stepR = 0;
+  int _outOfPhaseSteps = 0;
+
   // Bit depth: every sample's bits OR'd together.
   int _bitMask = 0;
 
@@ -197,6 +321,7 @@ class AudioAnalyzer {
   int _ring = 0;
   int _sinceFrame = 0;
   final Float64List _power;
+  late final _peakPower = Float64List(_fft ~/ 2 + 1);
   int _frames = 0;
   final _columns = <Float32List>[];
 
@@ -211,7 +336,18 @@ class AudioAnalyzer {
         final x = interleaved[i + ch];
         mono += x;
         final a = x.abs();
-        if (a > _peak) _peak = a;
+        if (a > _peak) {
+          _peak = a;
+          _peakAt = _frame;
+        }
+        if (a > _channelPeaks[ch]) _channelPeaks[ch] = a;
+        _sum[ch] += x;
+        _sumSquares[ch] += x * x;
+        if (a >= _clip) {
+          if (++_clipRun[ch] == 2) _clippedRuns++;
+        } else {
+          _clipRun[ch] = 0;
+        }
         _truePeaks[ch].add(x);
         if (a > _blockPeaks[ch]) _blockPeaks[ch] = a;
         _blockSquares[ch] += x * x;
@@ -228,11 +364,25 @@ class AudioAnalyzer {
         s[6] = z;
         energy += z * z;
       }
+      if (channels >= 2) {
+        final l = interleaved[i], r = interleaved[i + 1];
+        final lr = l * r, m = (l + r) / 2, sd = (l - r) / 2;
+        _lr += lr;
+        _mid += m * m;
+        _side += sd * sd;
+        _stepLr += lr;
+        _stepL += l * l;
+        _stepR += r * r;
+      }
+      _frame++;
       _stepEnergy += energy;
       if (++_stepCount == step) {
         _steps.add(_stepEnergy / step);
         _stepEnergy = 0;
         _stepCount = 0;
+        // Out of phase: a step with sound (above -60 dB) in both channels that cancels more than it adds.
+        if (_stepL > 1e-6 * step && _stepR > 1e-6 * step && _stepLr < 0) _outOfPhaseSteps++;
+        _stepLr = _stepL = _stepR = 0;
       }
       if (++_blockCount == drBlock) _closeDrBlock();
       // The spectrum's frame: the last 4096 samples (a ring), taken every quarter second.
@@ -274,6 +424,7 @@ class AudioAnalyzer {
       // Scaled so a full-scale sine reads about 0 dB.
       final p = (_re[k] * _re[k] + _im[k] * _im[k]) / (_fft * _fft / 16);
       _power[k] += p;
+      if (p > _peakPower[k]) _peakPower[k] = p;
       final row = math.min(rows - 1, k * rows ~/ bins);
       if (p > column[row]) column[row] = p;
     }
@@ -332,6 +483,157 @@ class AudioAnalyzer {
       columns: spectrogram ? math.min(_columns.length, 600) : 0,
       waveform: _waveform(),
       usedBits: _usedBits,
+      detail: _detail(),
+    );
+  }
+
+  static double _lufs(double energy) => energy <= 0 ? -70 : math.max(-70.0, -0.691 + 10 * math.log(energy) / math.ln10);
+
+  Duration _at(int frame) => Duration(microseconds: frame * 1000000 ~/ rate);
+
+  AudioDetail _detail() {
+    // Momentary (400 ms) and short-term (3 s) loudness, a value every 100 ms.
+    List<double> windows(int size) {
+      if (_steps.length < size) return const [];
+      final out = <double>[];
+      var sum = 0.0;
+      for (var i = 0; i < _steps.length; i++) {
+        sum += _steps[i];
+        if (i >= size) sum -= _steps[i - size];
+        if (i >= size - 1) out.add(math.max(0.0, sum / size));
+      }
+      return out;
+    }
+
+    final momentary = windows(4), shortTerm = windows(30);
+    (double, Duration)? loudest(List<double> energies, int size) {
+      if (energies.isEmpty) return null;
+      var best = 0;
+      for (var i = 1; i < energies.length; i++) {
+        if (energies[i] > energies[best]) best = i;
+      }
+      return (_lufs(energies[best]), Duration(milliseconds: (best + size) * 100));
+    }
+
+    final maxMomentary = loudest(momentary, 4), maxShortTerm = loudest(shortTerm, 30);
+
+    // Loudness range (EBU Tech 3342): short-term values over -70 LUFS and above 20 LU under their mean, from the
+    // 10th to the 95th percentile.
+    double? range;
+    final loud = shortTerm.where((e) => e > 0 && _lufs(e) > -70).toList();
+    if (loud.isNotEmpty) {
+      final gate = _lufs(loud.reduce((a, b) => a + b) / loud.length) - 20;
+      final gated = [for (final e in loud) _lufs(e)].where((l) => l > gate).toList()..sort();
+      if (gated.length > 1) {
+        double at(double q) => gated[((gated.length - 1) * q).round()];
+        range = at(0.95) - at(0.10);
+      }
+    }
+
+    // The curve: short-term loudness (momentary for songs under 3 s) in up to [waveformBars] points.
+    final source = shortTerm.isNotEmpty ? shortTerm : momentary;
+    final points = math.min(source.length, waveformBars);
+    final curve = Float32List(points);
+    for (var b = 0; b < points; b++) {
+      final from = b * source.length ~/ points, to = math.max(from + 1, (b + 1) * source.length ~/ points);
+      var sum = 0.0;
+      for (var i = from; i < to; i++) {
+        sum += source[i];
+      }
+      curve[b] = _lufs(sum / (to - from));
+    }
+
+    // Levels.
+    final frames = math.max(1, _frame);
+    final drs = _channelDr();
+    final levels = [
+      for (var ch = 0; ch < channels; ch++)
+        ChannelLevels(
+          peakDb: _db(_channelPeaks[ch]),
+          rmsDb: _db(math.sqrt(_sumSquares[ch] / frames)),
+          dr: ch < drs.length ? drs[ch] : null,
+        ),
+    ];
+    final allSquares = _sumSquares.fold(0.0, (a, b) => a + b);
+    var dc = 0.0;
+    for (var ch = 0; ch < channels; ch++) {
+      final mean = _sum[ch] / frames;
+      if (mean.abs() > dc.abs()) dc = mean;
+    }
+    var truePeak = 0.0, truePeakAt = 0, overs = 0;
+    for (final m in _truePeaks) {
+      overs += m.overs;
+      if (m.peak > truePeak) {
+        truePeak = m.peak;
+        truePeakAt = m.peakAt;
+      }
+    }
+
+    // The stereo image, from the first two channels.
+    double? correlation, balance, sideVsMid;
+    if (channels >= 2) {
+      final l = _sumSquares[0], r = _sumSquares[1];
+      if (l > 0 && r > 0) {
+        correlation = (_lr / math.sqrt(l * r)).clamp(-1.0, 1.0);
+        balance = 10 * math.log(r / l) / math.ln10;
+      }
+      if (_mid > 0 && _side > 0) sideVsMid = 10 * math.log(_side / _mid) / math.ln10;
+    }
+
+    // Tone balance and the spectrum.
+    final bands = <double>[];
+    final average = Float32List(AudioDetail.spectrumPoints), peak = Float32List(AudioDetail.spectrumPoints);
+    if (_frames > 0) {
+      var total = 0.0;
+      for (var k = _bin(20); k < _power.length; k++) {
+        total += _power[k];
+      }
+      double band(double from, double to) {
+        var sum = 0.0;
+        for (var k = _bin(from); k < math.min(_power.length, _bin(to)); k++) {
+          sum += _power[k];
+        }
+        return total <= 0 || sum <= 0 ? -120 : 10 * math.log(sum / total) / math.ln10;
+      }
+
+      if (total > 0) {
+        bands.addAll([band(20, 60), band(60, 250), band(250, 2000), band(2000, 6000), band(6000, rate / 2 + 1)]);
+      }
+      const points = AudioDetail.spectrumPoints;
+      for (var x = 0; x < points; x++) {
+        final from = x * (_power.length - 1) ~/ points;
+        final to = math.max(from + 1, (x + 1) * (_power.length - 1) ~/ points);
+        var sum = 0.0, top = 0.0;
+        for (var k = from; k < to; k++) {
+          sum += _power[k];
+          if (_peakPower[k] > top) top = _peakPower[k];
+        }
+        average[x] = 10 * math.log(sum / (to - from) / _frames + 1e-16) / math.ln10;
+        peak[x] = 10 * math.log(top + 1e-16) / math.ln10;
+      }
+    }
+
+    return AudioDetail(
+      loudnessRange: range,
+      maxMomentary: maxMomentary?.$1,
+      maxMomentaryAt: maxMomentary?.$2,
+      maxShortTerm: maxShortTerm?.$1,
+      maxShortTermAt: maxShortTerm?.$2,
+      peakAt: _at(_peakAt),
+      truePeakAt: _at(truePeakAt),
+      rmsDb: _db(math.sqrt(allSquares / (frames * channels))),
+      clippedRuns: _clippedRuns,
+      interSampleOvers: overs,
+      dcOffset: dc,
+      channels: levels,
+      correlation: correlation,
+      balanceDb: balance,
+      sideVsMidDb: sideVsMid,
+      outOfPhase: Duration(milliseconds: _outOfPhaseSteps * 100),
+      bands: bands,
+      spectrumAverage: average,
+      spectrumPeak: peak,
+      loudnessCurve: curve,
     );
   }
 
@@ -376,20 +678,26 @@ class AudioAnalyzer {
   /// 3-second blocks (RMS taken as √2 × the root mean square, so a sine's RMS equals its peak), averaged over
   /// the channels and rounded.
   int? _dynamicRange() {
-    final values = <double>[];
+    if (_drSquares.any((s) => s.isEmpty)) return null;
+    final values = _channelDr().whereType<double>().toList();
+    if (values.isEmpty) return null;
+    return (values.reduce((a, b) => a + b) / values.length).round();
+  }
+
+  /// Each channel's DR value, unrounded (null for a silent channel); empty when too short to tell.
+  List<double?> _channelDr() {
+    final values = <double?>[];
     for (var ch = 0; ch < channels; ch++) {
       final squares = _drSquares[ch], peaks = _drPeaks[ch];
-      if (squares.isEmpty) return null;
+      if (squares.isEmpty) return const [];
       final rms = [for (final s in squares) math.sqrt(2 * s)]..sort((a, b) => b.compareTo(a));
       final top = rms.take(math.max(1, (rms.length * 0.2).round()));
       final loud = math.sqrt(top.map((r) => r * r).reduce((a, b) => a + b) / top.length);
       final sorted = [...peaks]..sort((a, b) => b.compareTo(a));
       final peak = sorted.length > 1 ? sorted[1] : sorted[0];
-      if (loud <= 0 || peak <= 0) continue;
-      values.add(20 * math.log(peak / loud) / math.ln10);
+      values.add(loud <= 0 || peak <= 0 ? null : 20 * math.log(peak / loud) / math.ln10);
     }
-    if (values.isEmpty) return null;
-    return (values.reduce((a, b) => a + b) / values.length).round();
+    return values;
   }
 
   int _bin(double hz) => (hz * _fft / rate).round().clamp(0, _fft ~/ 2);

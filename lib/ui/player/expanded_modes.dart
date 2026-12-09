@@ -249,10 +249,14 @@ class _VinylMode extends StatelessWidget {
 /// a stop and the arm lifts off. [size] is the record's; the arm takes a fifth more beside it. The desktop's vinyl
 /// mode, and the phone player's Vinyl cover.
 class VinylDeck extends StatefulWidget {
-  const VinylDeck({super.key, required this.track, required this.size});
+  const VinylDeck({super.key, required this.track, required this.size, this.modern = false});
 
   final Track? track;
   final double size;
+
+  /// Modern editorial disc: larger glossy album-art label and no built-in classic S-arm (the caller positions
+  /// the modern tonearm separately at the screen corner).
+  final bool modern;
 
   /// How much wider than [size] the deck is, with its arm.
   static const armRoom = 1.2;
@@ -348,6 +352,18 @@ class _VinylDeckState extends State<VinylDeck> with WidgetsBindingObserver {
     builder: (context, playing, _) {
       _follow(playing);
       final side = widget.size;
+      if (widget.modern) {
+        return SizedBox.square(
+          dimension: side,
+          child: RepaintBoundary(
+            child: ValueListenableBuilder<double>(
+              valueListenable: _turns,
+              builder: (_, turns, child) => Transform.rotate(angle: turns * 2 * math.pi, child: child),
+              child: RepaintBoundary(child: _Record(track: widget.track, modern: true)),
+            ),
+          ),
+        );
+      }
       return SizedBox(
         width: side * VinylDeck.armRoom,
         height: side,
@@ -388,45 +404,76 @@ class _VinylDeckState extends State<VinylDeck> with WidgetsBindingObserver {
 }
 
 class _Record extends StatelessWidget {
-  const _Record({required this.track});
+  const _Record({required this.track, this.modern = false});
 
   final Track? track;
+  final bool modern;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final d = box.maxWidth;
+      final labelSize = d * (modern ? 0.54 : 0.44);
       return Stack(
         alignment: Alignment.center,
         children: [
           DecoratedBox(
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: Color(0x99000000), blurRadius: 40, offset: Offset(0, 18))],
+              boxShadow: [BoxShadow(color: Color(0xAA000000), blurRadius: 44, offset: Offset(0, 18))],
             ),
             child: SizedBox.square(
               dimension: d,
-              child: const CustomPaint(painter: _GroovesPainter()),
+              child: CustomPaint(painter: _GroovesPainter(modern: modern)),
             ),
           ),
           ClipOval(
-            child: Artwork(track: track, size: d * 0.38, radius: 0, keepsGrain: true),
-          ),
-          // Machined steel center spindle with subtle shadow rim.
-          Container(
-            width: d * 0.032,
-            height: d * 0.032,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const RadialGradient(
-                center: Alignment(-0.3, -0.35),
-                colors: [Color(0xFFF3F5F8), Color(0xFF9EA4AE), Color(0xFF3E4249)],
-                stops: [0.0, 0.55, 1.0],
+            child: SizedBox.square(
+              dimension: labelSize,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Artwork(track: track, size: labelSize, radius: 0, keepsGrain: true),
+                  if (modern)
+                    // Subtle glossy dome sheen across the circular center art, like a modern acrylic vinyl label.
+                    IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            center: const Alignment(-0.28, -0.34),
+                            radius: 0.92,
+                            colors: [
+                              Colors.white.withValues(alpha: 0.22),
+                              Colors.white.withValues(alpha: 0.04),
+                              Colors.black.withValues(alpha: 0.14),
+                            ],
+                            stops: const [0.0, 0.52, 1.0],
+                          ),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.16), width: 1.2),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              border: Border.all(color: const Color(0xCC0A0B0D), width: 1.2),
-              boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 4, offset: Offset(0, 1.5))],
             ),
           ),
+          if (!modern)
+            // Machined steel center spindle with subtle shadow rim.
+            Container(
+              width: d * 0.032,
+              height: d * 0.032,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const RadialGradient(
+                  center: Alignment(-0.3, -0.35),
+                  colors: [Color(0xFFF3F5F8), Color(0xFF9EA4AE), Color(0xFF3E4249)],
+                  stops: [0.0, 0.55, 1.0],
+                ),
+                border: Border.all(color: const Color(0xCC0A0B0D), width: 1.2),
+                boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 4, offset: Offset(0, 1.5))],
+              ),
+            ),
         ],
       );
     },
@@ -435,28 +482,40 @@ class _Record extends StatelessWidget {
 
 /// The record's black face: its grooves, and light caught across it.
 class _GroovesPainter extends CustomPainter {
-  const _GroovesPainter();
+  const _GroovesPainter({this.modern = false});
+
+  final bool modern;
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero), r = size.width / 2;
-    canvas.drawCircle(c, r, Paint()..color = const Color(0xFF0D0D0F));
+    canvas.drawCircle(c, r, Paint()..color = modern ? const Color(0xFF09090B) : const Color(0xFF0D0D0F));
     final groove = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.6;
-    for (var k = r * 0.2; k < r * 0.97; k += r * 0.012) {
-      groove.color = Colors.white.withValues(alpha: 0.025 + 0.02 * ((k / r * 37).floor() % 2));
+      ..strokeWidth = modern ? 0.7 : 0.6;
+    final start = modern ? r * 0.55 : r * 0.2;
+    for (var k = start; k < r * 0.985; k += r * 0.011) {
+      groove.color = Colors.white.withValues(alpha: (modern ? 0.022 : 0.025) + 0.018 * ((k / r * 37).floor() % 2));
       canvas.drawCircle(c, k, groove);
     }
+    // Subtle outer rim specular edge.
+    canvas.drawCircle(
+      c,
+      r - 1.0,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = Colors.white.withValues(alpha: modern ? 0.14 : 0.08),
+    );
     // Two quiet bands between the tracks, and the rim.
-    for (final k in [0.55, 0.78]) {
+    for (final k in modern ? const [0.68, 0.84] : const [0.55, 0.78]) {
       canvas.drawCircle(
         c,
         r * k,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = r * 0.012
-          ..color = const Color(0xFF070708),
+          ..color = const Color(0xFF050506),
       );
     }
     canvas.drawCircle(
@@ -466,10 +525,10 @@ class _GroovesPainter extends CustomPainter {
         ..shader = SweepGradient(
           colors: [
             Colors.white.withValues(alpha: 0),
-            Colors.white.withValues(alpha: 0.10),
+            Colors.white.withValues(alpha: modern ? 0.08 : 0.10),
             Colors.white.withValues(alpha: 0),
             Colors.white.withValues(alpha: 0),
-            Colors.white.withValues(alpha: 0.07),
+            Colors.white.withValues(alpha: modern ? 0.05 : 0.07),
             Colors.white.withValues(alpha: 0),
           ],
           stops: const [0, 0.12, 0.25, 0.5, 0.62, 0.75],
@@ -478,7 +537,7 @@ class _GroovesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GroovesPainter old) => false;
+  bool shouldRepaint(_GroovesPainter old) => old.modern != modern;
 }
 
 /// Realistic machined turntable tonearm: brushed-metal gimbal housing, counterweight barrel,
@@ -497,11 +556,7 @@ class _ArmPainter extends CustomPainter {
     // Smooth S-shaped tonearm curve (Technics SL-1200 style).
     final armPath = Path()
       ..moveTo(pivot.dx, pivot.dy)
-      ..cubicTo(
-        w * 0.66, h * 0.42,
-        w * 0.64, h * 0.68,
-        collar.dx, collar.dy,
-      )
+      ..cubicTo(w * 0.66, h * 0.42, w * 0.64, h * 0.68, collar.dx, collar.dy)
       ..lineTo(tip.dx, tip.dy);
 
     // Tangent angle at the headshell tip.
@@ -981,7 +1036,9 @@ class _CdDiscDeckState extends State<CdDiscDeck> with SingleTickerProviderStateM
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          ClipOval(child: Artwork(track: widget.track, size: d * 0.90, radius: 0, keepsGrain: true)),
+                          ClipOval(
+                            child: Artwork(track: widget.track, size: d * 0.90, radius: 0, keepsGrain: true),
+                          ),
                           // Iridescent optical disc sheen overlay
                           DecoratedBox(
                             decoration: BoxDecoration(
@@ -1366,7 +1423,8 @@ class _HifiModeState extends State<_HifiMode> {
     final hiColor = Color.lerp(widget.accent, Colors.white, 0.35)!;
 
     final isResampled = path != null && path.inRate > 0 && path.outRate > 0 && path.inRate != path.outRate;
-    final isBitPerfect = path != null &&
+    final isBitPerfect =
+        path != null &&
         !isResampled &&
         path.filters.isEmpty &&
         (path.exclusive || path.usbBitPerfect || path.dacMatches);
@@ -1388,12 +1446,7 @@ class _HifiModeState extends State<_HifiMode> {
         ? Colors.amberAccent.shade200
         : hiColor;
 
-    Widget glassCard({
-      required String title,
-      required IconData icon,
-      Widget? trailing,
-      required Widget child,
-    }) =>
+    Widget glassCard({required String title, required IconData icon, Widget? trailing, required Widget child}) =>
         Material(
           color: AppColors.textPrimary.withValues(alpha: 0.065),
           shape: RoundedRectangleBorder(
@@ -1409,10 +1462,7 @@ class _HifiModeState extends State<_HifiMode> {
                   children: [
                     AppIcon(icon, size: 18, color: hiColor),
                     const SizedBox(width: 8),
-                    Text(
-                      title,
-                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.2),
-                    ),
+                    Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.2)),
                     const Spacer(),
                     ?trailing,
                   ],
@@ -1557,7 +1607,12 @@ class _HifiModeState extends State<_HifiMode> {
               final tiles = [
                 specTile('CODEC', codecVal, sub: containerSub),
                 specTile('SOURCE PCM', inPcmVal, sub: inPcmSub),
-                specTile('OUTPUT DAC', outPcmVal, sub: outPcmSub, accentValue: isResampled ? Colors.amberAccent.shade200 : null),
+                specTile(
+                  'OUTPUT DAC',
+                  outPcmVal,
+                  sub: outPcmSub,
+                  accentValue: isResampled ? Colors.amberAccent.shade200 : null,
+                ),
                 specTile('BITRATE', bitrateVal, sub: bitrateSub),
                 specTile('LOUDNESS / DR', dynamicsVal, sub: dynamicsSub),
                 specTile('ENDPOINT', deviceVal, sub: deviceSub),
@@ -1602,9 +1657,7 @@ class _HifiModeState extends State<_HifiMode> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
-                            child: RepaintBoundary(
-                              child: CustomPaint(painter: _SpectrumPainter(levels, hiColor)),
-                            ),
+                            child: RepaintBoundary(child: CustomPaint(painter: _SpectrumPainter(levels, hiColor))),
                           ),
                           const SizedBox(height: 10),
                           ValueListenableBuilder<List<double>>(
@@ -1705,10 +1758,17 @@ class _HifiModeState extends State<_HifiMode> {
                               spacing: 6,
                               runSpacing: 6,
                               children: [
-                                _DspPill(label: audio.eqEnabled ? 'EQ Active' : 'EQ Bypass', active: audio.eqEnabled, color: hiColor),
-                                if (path?.clipGuard ?? false) _DspPill(label: 'Clip Guard', active: true, color: hiColor),
-                                if (path?.leveling ?? false) _DspPill(label: 'ReplayGain', active: true, color: hiColor),
-                                if (path?.exclusive ?? false) _DspPill(label: tr.exclusive, active: true, color: Colors.greenAccent.shade400),
+                                _DspPill(
+                                  label: audio.eqEnabled ? 'EQ Active' : 'EQ Bypass',
+                                  active: audio.eqEnabled,
+                                  color: hiColor,
+                                ),
+                                if (path?.clipGuard ?? false)
+                                  _DspPill(label: 'Clip Guard', active: true, color: hiColor),
+                                if (path?.leveling ?? false)
+                                  _DspPill(label: 'ReplayGain', active: true, color: hiColor),
+                                if (path?.exclusive ?? false)
+                                  _DspPill(label: tr.exclusive, active: true, color: Colors.greenAccent.shade400),
                                 for (final f in activeFilters.take(3)) _DspPill(label: f, active: true, color: hiColor),
                               ],
                             ),
@@ -1785,11 +1845,7 @@ class _MiniMeter extends StatelessWidget {
         children: [
           Text(
             label,
-            style: text.labelSmall?.copyWith(
-              color: AppColors.textMuted,
-              fontWeight: FontWeight.w700,
-              fontSize: 10,
-            ),
+            style: text.labelSmall?.copyWith(color: AppColors.textMuted, fontWeight: FontWeight.w700, fontSize: 10),
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -1823,17 +1879,12 @@ class _DspPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: active ? color.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: active ? color.withValues(alpha: 0.45) : Colors.white.withValues(alpha: 0.08),
-        ),
+        border: Border.all(color: active ? color.withValues(alpha: 0.45) : Colors.white.withValues(alpha: 0.08)),
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: active ? color : AppColors.textMuted,
-          fontWeight: FontWeight.w700,
-          fontSize: 11,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: active ? color : AppColors.textMuted, fontWeight: FontWeight.w700, fontSize: 11),
       ),
     );
   }

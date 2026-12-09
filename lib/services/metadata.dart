@@ -18,6 +18,7 @@ import '../platform/background.dart';
 import '../platform/host.dart';
 import 'cover_palette.dart';
 import 'ffmpeg.dart';
+import 'layout_prefs.dart';
 import 'tag_writer.dart';
 import 'audio_engine.dart' show AudioEngine, SignalPath;
 
@@ -79,7 +80,11 @@ class TagEdit {
 abstract final class Metadata {
   /// Encoded covers kept in memory, newest last. Capped by size: an embedded
   /// hi-res cover can be several MB, so a count alone could hold hundreds.
-  static const _maxCachedArtworkBytes = 6 << 20;
+  static int get _maxCachedArtworkBytes => LayoutPrefs.lightweight
+      ? (2 << 20)
+      : (Host.isAndroid || Host.isIOS)
+      ? (4 << 20)
+      : (6 << 20);
   static var _cachedArtworkBytes = 0;
 
   static final _artwork = <String, Uint8List?>{};
@@ -445,7 +450,8 @@ abstract final class Metadata {
       if (entry.dropped) return null;
       _artwork[key] = bytes;
       _cachedArtworkBytes += bytes?.length ?? 0;
-      while (_cachedArtworkBytes > _maxCachedArtworkBytes && _artwork.length > 1) {
+      final limit = _maxCachedArtworkBytes;
+      while (_cachedArtworkBytes > limit && _artwork.length > 1) {
         _cachedArtworkBytes -= _artwork.remove(_artwork.keys.first)?.length ?? 0;
       }
       return bytes;
@@ -455,7 +461,11 @@ abstract final class Metadata {
 
   /// Longest side of the small covers lists and the mini player paint.
   static const thumbnailSide = 256;
-  static const _maxThumbBytes = 4 << 20;
+  static int get _maxThumbBytes => LayoutPrefs.lightweight
+      ? (2 << 20)
+      : (Host.isAndroid || Host.isIOS)
+      ? (3 << 20)
+      : (4 << 20);
   static var _thumbBytes = 0;
 
   /// Least recently used first.
@@ -510,12 +520,46 @@ abstract final class Metadata {
           if (entry.abandoned) return null;
           _thumbs[key] = small;
           _thumbBytes += small?.length ?? 0;
-          while (_thumbBytes > _maxThumbBytes && _thumbs.length > 1) {
+          final limit = _maxThumbBytes;
+          while (_thumbBytes > limit && _thumbs.length > 1) {
             _thumbBytes -= _thumbs.remove(_thumbs.keys.first)?.length ?? 0;
           }
           return small;
         })
         .whenComplete(() => _pendingThumbs.remove(key));
+  }
+
+  /// Drops cached artwork and thumbnails under memory pressure or while backgrounded,
+  /// keeping [keep] (e.g. the currently playing track) warm when provided.
+  static void trimMemory({Track? keep}) {
+    final keepKey = keep == null ? null : _artKey(keep);
+    if (keepKey == null) {
+      _artwork.clear();
+      _cachedArtworkBytes = 0;
+      _thumbs.clear();
+      _thumbBytes = 0;
+    } else {
+      final keptArt = _artwork.remove(keepKey);
+      _artwork.clear();
+      _cachedArtworkBytes = 0;
+      if (keptArt != null) {
+        _artwork[keepKey] = keptArt;
+        _cachedArtworkBytes = keptArt.length;
+      }
+      final keptThumb = _thumbs.remove(keepKey);
+      _thumbs.clear();
+      _thumbBytes = 0;
+      if (keptThumb != null) {
+        _thumbs[keepKey] = keptThumb;
+        _thumbBytes = keptThumb.length;
+      }
+    }
+    while (_accents.length > 64) {
+      _accents.remove(_accents.keys.first);
+    }
+    while (_coverColors.length > 64) {
+      _coverColors.remove(_coverColors.keys.first);
+    }
   }
 
   static Future<Uint8List?> _queueThumbnail(Uint8List full, _PendingArt entry) {

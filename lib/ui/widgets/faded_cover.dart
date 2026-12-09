@@ -55,6 +55,9 @@ class FadedCover extends StatefulWidget {
   @override
   State<FadedCover> createState() => _FadedCoverState();
 
+  /// Disposes the cached baked cover image when backgrounded or under memory pressure.
+  static void evictCache() => _FadedCoverState.evictCache();
+
   /// [child] fading to see-through towards its foot, with [dissolve].
   Widget _dissolved(Widget child) => !dissolve
       ? child
@@ -74,6 +77,12 @@ class _FadedCoverState extends State<FadedCover> {
   // The last one baked, so reopening a page on the same song draws it at once.
   static String? _lastKey;
   static ui.Image? _last;
+
+  static void evictCache() {
+    _last?.dispose();
+    _last = null;
+    _lastKey = null;
+  }
 
   // Longest picture baked: the page's logical size, capped.
   static const _maxWidth = 720;

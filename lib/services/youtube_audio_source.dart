@@ -79,6 +79,15 @@ class YoutubeAudioSource extends StreamAudioSource {
   /// Whether [videoId] has a complete cached audio file on disk playable without internet.
   static bool isCachedOffline(String videoId) => cacheCompleteFor(videoId) || cacheCompleteFor('aac:$videoId');
 
+  /// Path to [videoId]'s complete cached audio file on disk, or null if not fully cached yet.
+  static String? cachedFilePath(String videoId) {
+    for (final key in [videoId, 'aac:$videoId']) {
+      final entry = _cache.find(key);
+      if (entry != null && entry.complete && entry.file.existsSync()) return entry.file.path;
+    }
+    return null;
+  }
+
   /// All YouTube video IDs whose audio is completely cached on disk right now.
   static Set<String> cachedVideoIds() => {
     for (final key in _cache.completedKeys) key.startsWith('aac:') ? key.substring(4) : key,

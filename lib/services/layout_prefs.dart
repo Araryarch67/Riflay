@@ -735,6 +735,12 @@ class LayoutPrefs extends ChangeNotifier {
   /// [icons] for the whole app, apart from the rest so an icon redraws only when its style changes.
   static final iconStyle = ValueNotifier(IconStyle.rounded);
 
+  int _styleRevision = 0;
+
+  /// Incremented only when a visual/theme/layout preference changes, so non-visual
+  /// updates (e.g. library filter chips or track pins) do not restyle the whole app.
+  int get styleRevision => _styleRevision;
+
   @override
   void notifyListeners() {
     if (identical(this, instance)) iconStyle.value = icons;
@@ -794,7 +800,8 @@ class LayoutPrefs extends ChangeNotifier {
   String? lastPlaylistChoice;
   Set<String> hiddenRecommendations = const {};
 
-  Future<void> hideRecommendation(String id) => _set(() => hiddenRecommendations = {...hiddenRecommendations, id});
+  Future<void> hideRecommendation(String id) =>
+      _set(() => hiddenRecommendations = {...hiddenRecommendations, id}, visual: false);
 
   Future<void> setExtraFeature(ExtraFeature feature, bool enabled) => _set(() {
     extraFeatures = {...extraFeatures};
@@ -803,9 +810,9 @@ class LayoutPrefs extends ChangeNotifier {
     } else {
       extraFeatures.remove(feature);
     }
-  });
+  }, visual: false);
 
-  Future<void> rememberPlaylist(String key) => _set(() => lastPlaylistChoice = key);
+  Future<void> rememberPlaylist(String key) => _set(() => lastPlaylistChoice = key, visual: false);
 
   Future<void> toggleTrackPin(String collection, String id) => _set(() {
     final pins = {...?pinnedTracks[collection]};
@@ -816,11 +823,11 @@ class LayoutPrefs extends ChangeNotifier {
     } else {
       pinnedTracks[collection] = pins;
     }
-  });
+  }, visual: false);
 
-  Future<void> setLikedTrackOrder(List<String> ids) => _set(() => likedTrackOrder = List.of(ids));
+  Future<void> setLikedTrackOrder(List<String> ids) => _set(() => likedTrackOrder = List.of(ids), visual: false);
 
-  Future<void> setPlaylistOrder(PlaylistOrder order) => _set(() => playlistOrder = order);
+  Future<void> setPlaylistOrder(PlaylistOrder order) => _set(() => playlistOrder = order, visual: false);
 
   Future<void> movePlaylist(List<String> visible, String moved, int delta) {
     final at = visible.indexOf(moved);
@@ -832,17 +839,17 @@ class LayoutPrefs extends ChangeNotifier {
       final visibleKeys = visible.toSet();
       customPlaylistOrder = [...order, ...customPlaylistOrder.where((key) => !visibleKeys.contains(key))];
       playlistOrder = PlaylistOrder.custom;
-    });
+    }, visual: false);
   }
 
   Future<void> togglePinnedPlaylist(String key) => _set(() {
     final pins = {...pinnedPlaylists};
     if (!pins.remove(key)) pins.add(key);
     pinnedPlaylists = pins;
-  });
-  Future<void> setStartupTab(String value) => _set(() => startupTab = value);
-  Future<void> setLibraryChip(String value) => _set(() => libraryChip = value);
-  Future<void> setSwipeDistance(int value) => _set(() => swipeDistance = value.clamp(32, 120));
+  }, visual: false);
+  Future<void> setStartupTab(String value) => _set(() => startupTab = value, visual: false);
+  Future<void> setLibraryChip(String value) => _set(() => libraryChip = value, visual: false);
+  Future<void> setSwipeDistance(int value) => _set(() => swipeDistance = value.clamp(32, 120), visual: false);
   Future<void> showCollection(String key, bool show) => _set(() {
     hiddenCollections = {...hiddenCollections};
     if (show) {
@@ -850,7 +857,7 @@ class LayoutPrefs extends ChangeNotifier {
     } else {
       hiddenCollections.add(key);
     }
-  });
+  }, visual: false);
   GlassTint glassTint = GlassTint.theme;
   GlassTint playerGlassTint = GlassTint.theme;
   GlassTint miniGlassTint = GlassTint.theme;
@@ -1366,9 +1373,10 @@ class LayoutPrefs extends ChangeNotifier {
             .toJson(),
       );
 
-  Future<void> _set(VoidCallback change) async {
+  Future<void> _set(VoidCallback change, {bool visual = true}) async {
     change();
     _fitPlayerOptions();
+    if (visual) _styleRevision++;
     notifyListeners();
     try {
       await (await SharedPreferences.getInstance()).setString(_key, jsonEncode(toJson()));
@@ -1435,6 +1443,7 @@ class LayoutPrefs extends ChangeNotifier {
   Future<void> setMiniQuality(bool v) => _set(() => miniQuality = v);
   Future<void> setHidePhoneNavLabels(bool value) => _set(() => hidePhoneNavLabels = value);
   Future<void> setKeepPhoneNavOpen(bool value) => _set(() => keepPhoneNavOpen = value);
+
   /// [v] with its own mini player ([TabBarStyle.mini]); the Mini player setting can change that one after.
   Future<void> setTabBar(TabBarStyle v) => _set(() {
     tabBar = v;

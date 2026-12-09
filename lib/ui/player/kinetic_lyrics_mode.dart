@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../../models/track.dart';
 import '../../services/language.dart';
@@ -10,6 +9,7 @@ import '../../services/layout_prefs.dart';
 import '../../services/lyrics.dart';
 import '../../services/lyrics_translation.dart';
 import '../../services/player_controller.dart';
+import '../../services/ui_beat.dart';
 import '../widgets/controls.dart';
 import '../widgets/kinetic_motion.dart';
 
@@ -46,16 +46,22 @@ class KineticLyricsMode extends StatefulWidget {
 }
 
 class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProviderStateMixin {
+  static final _trailingSpace = RegExp(r'\s$');
+
   late final AnimationController _lineAnim = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 460),
   );
-  Ticker? _ticker;
+  VoidCallback? _unlistenFrames;
+  PlayerController? _player;
+  bool _visible = true;
   int _anchorPosMs = 0;
   DateTime _anchorWall = DateTime.now();
   int _smoothPosMs = 0;
 
   List<LyricLine> _lines = const [];
+  List<List<List<LyricWord>>> _mergedRows = const [];
+  List<int> _lineWordEndMs = const [];
   List<LineExtras>? _extras;
   bool _asked = false;
   int _gen = 0;
@@ -73,20 +79,41 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
   void initState() {
     super.initState();
     LyricsTranslation.romanize.addListener(_onRomChanged);
-    if (_isRealApp) {
-      _ticker = createTicker(_onFrame)..start();
+  }
+
+  bool get _wantsFrames {
+    if (!_isRealApp || !_visible || !(_player?.showsPlaying ?? false) || _lines.isEmpty) return false;
+    final idx = _index;
+    if (idx >= 0 && idx < _mergedRows.length && _mergedRows[idx].isNotEmpty) {
+      if (_smoothPosMs <= _lineWordEndMs[idx] + 360) return true;
+    }
+    if (widget.compact) {
+      final next = idx + 1 < _lines.length && _lines[idx + 1].text.trim().isNotEmpty ? idx + 1 : null;
+      if (next != null) {
+        final untilNext = _lines[next].time.inMilliseconds - _smoothPosMs;
+        if (untilNext <= 1350 && untilNext >= -100) return true;
+      }
+    }
+    return false;
+  }
+
+  void _syncClock() {
+    if (_wantsFrames) {
+      _unlistenFrames ??= UiBeat.listenFrames(_onFrame);
+    } else {
+      _unlistenFrames?.call();
+      _unlistenFrames = null;
     }
   }
 
   void _onFrame(Duration _) {
     if (!mounted) return;
-    final c = PlayerScope.read(context);
-    final nextMs = c.isPlaying
-        ? _anchorPosMs + DateTime.now().difference(_anchorWall).inMilliseconds
-        : _anchorPosMs;
+    final c = _player ?? PlayerScope.read(context);
+    final nextMs = c.showsPlaying ? _anchorPosMs + DateTime.now().difference(_anchorWall).inMilliseconds : _anchorPosMs;
     if ((nextMs - _smoothPosMs).abs() >= 8) {
       setState(() => _smoothPosMs = nextMs);
     }
+    _syncClock();
   }
 
   void _onRomChanged() {
@@ -112,14 +139,38 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ticks ??= PlayerScope.read(context).lyricsPosition().listen(_at);
+    _visible = TickerMode.valuesOf(context).enabled;
+    final c = PlayerScope.read(context);
+    if (!identical(c, _player)) {
+      _player?.removeListener(_syncClock);
+      _player = c..addListener(_syncClock);
+    }
+    _ticks ??= c.lyricsPosition().listen(_at);
     _load();
+    _syncClock();
   }
 
   @override
   void didUpdateWidget(KineticLyricsMode old) {
     super.didUpdateWidget(old);
     _load();
+    _syncClock();
+  }
+
+  void _cacheRows() {
+    _mergedRows = [for (final l in _lines) l.words.isEmpty ? const <List<LyricWord>>[] : _mergeSyllableRows(l.words)];
+    _lineWordEndMs = [
+      for (final rows in _mergedRows)
+        rows.isEmpty
+            ? 0
+            : rows.fold<int>(
+                0,
+                (best, r) => r.fold<int>(
+                  best,
+                  (m, w) => math.max(m, math.max(w.start.inMilliseconds + 180, w.end.inMilliseconds)),
+                ),
+              ),
+    ];
   }
 
   void _load() {
@@ -130,6 +181,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     _asked = false;
     _extras = null;
     _lines = LyricsService.loaded(track)?.lines ?? const [];
+    _cacheRows();
     _index = -1;
     _prevIndex = null;
     // Settled, so the dots before the first line show at once.
@@ -138,7 +190,10 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     _loadExtras();
     LyricsService.forPlayback(track, null).then((l) {
       if (!mounted || _for != track.id) return;
-      setState(() => _lines = l.lines);
+      setState(() {
+        _lines = l.lines;
+        _cacheRows();
+      });
       _at(PlayerScope.read(context).position);
       _loadExtras();
     }, onError: (_) {});
@@ -160,17 +215,20 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
         _index = i;
       });
       _lineAnim.forward(from: 0);
-    } else if (_ticker == null) {
-      // No frame ticker (tests): these position ticks are the only clock for the words and the waiting line.
+    } else if (_unlistenFrames == null) {
+      // No frame listener active (tests, or just entering a preview window): update from position ticks.
       setState(() {});
     }
+    _syncClock();
   }
 
   @override
   void dispose() {
     LyricsTranslation.romanize.removeListener(_onRomChanged);
+    _player?.removeListener(_syncClock);
     _ticks?.cancel();
-    _ticker?.dispose();
+    _unlistenFrames?.call();
+    _unlistenFrames = null;
     _lineAnim.dispose();
     super.dispose();
   }
@@ -216,7 +274,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
             start ??= w.start;
             end = w.end > end ? w.end : end;
             buf.write(part);
-            if (RegExp(r'\s$').hasMatch(part)) flushWord();
+            if (_trailingSpace.hasMatch(part)) flushWord();
           }
           if (p < parts.length - 1) flushRow();
         }
@@ -225,7 +283,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
       start ??= w.start;
       end = w.end > end ? w.end : end;
       buf.write(w.text);
-      if (RegExp(r'\s$').hasMatch(w.text)) flushWord();
+      if (_trailingSpace.hasMatch(w.text)) flushWord();
     }
     flushRow();
     return rows.isEmpty ? [raw] : rows;
@@ -233,11 +291,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
 
   /// Splits plain lyric text into explicit `\n` rows so each row animates sequentially top-to-bottom.
   static List<String> _splitLines(String text) {
-    final lines = text
-        .split('\n')
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final lines = text.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
     return lines.isEmpty ? [text.trim()] : lines;
   }
 
@@ -245,7 +299,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
   Widget _compactLine(int i) {
     final line = _lines[i];
     final rom = i < (_extras?.length ?? 0) ? _extras![i].romanized?.trim() : null;
-    final rows = line.words.isEmpty ? const <List<LyricWord>>[] : _mergeSyllableRows(line.words);
+    final rows = _mergedRows[i];
     return Column(
       key: ValueKey('crescent-line-$i'),
       mainAxisSize: MainAxisSize.min,
@@ -367,9 +421,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
   @override
   Widget build(BuildContext context) {
     final compact = widget.compact;
-    final align = compact
-        ? Alignment.topLeft
-        : (widget.embedded ? Alignment.centerLeft : Alignment.center);
+    final align = compact ? Alignment.topLeft : (widget.embedded ? Alignment.centerLeft : Alignment.center);
     final cross = (widget.embedded || compact) ? CrossAxisAlignment.start : CrossAxisAlignment.center;
     final textAlign = (widget.embedded || compact) ? TextAlign.left : TextAlign.center;
     final pad = compact
@@ -384,11 +436,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
             padding: const EdgeInsets.only(top: 12),
             child: Text(
               tr.lyrics,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: Colors.white.withValues(alpha: 0.32),
-              ),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.32)),
             ),
           ),
         );
@@ -399,17 +447,10 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: cross,
           children: [
-            if (!widget.embedded) ...[
-              Artwork(track: widget.track, size: 112, radius: 22),
-              const SizedBox(height: 18),
-            ],
+            if (!widget.embedded) ...[Artwork(track: widget.track, size: 112, radius: 22), const SizedBox(height: 18)],
             Text(
               widget.track.title,
-              style: TextStyle(
-                fontSize: widget.embedded ? 20 : 28,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
+              style: TextStyle(fontSize: widget.embedded ? 20 : 28, fontWeight: FontWeight.w800, color: Colors.white),
               textAlign: textAlign,
             ),
             const SizedBox(height: 6),
@@ -531,7 +572,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
 
     // Word-by-word timed lyrics: 60/120fps butter-smooth Kinetic Motion Graphics!
     // Preserve explicit \n breaks as distinct rows so top rows complete before bottom rows begin.
-    final wordRows = _mergeSyllableRows(currentLine.words);
+    final wordRows = _mergedRows[idx];
     final allWords = [for (final r in wordRows) ...r];
     final styleIndex = idx % 4;
     final heroWord = allWords.reduce((a, b) => a.text.trim().length >= b.text.trim().length ? a : b).text.trim();
@@ -664,23 +705,24 @@ class _TimedKineticWord extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Snappy 150ms entrance ramp with +120ms lookahead from _smoothPosMs so words peak right on the beat.
-    final (enter: rawEnter, active: activeEnv) =
-        kineticWordEnvelope(posMs, word.start.inMilliseconds, word.end.inMilliseconds);
+    final (enter: rawEnter, active: activeEnv) = kineticWordEnvelope(
+      posMs,
+      word.start.inMilliseconds,
+      word.end.inMilliseconds,
+    );
     final easeOut = Curves.easeOutQuart.transform(rawEnter);
     final overshoot = Curves.easeOutBack.transform(rawEnter);
 
     final (dx, dy, scale) = compact
         ? (0.0, 0.0, 1.0)
         : switch (styleIndex) {
-      0 => (0.0, (1.0 - easeOut) * 14.0, 0.90 + 0.10 * overshoot),
-      1 => ((1.0 - easeOut) * (wordIndex.isEven ? -14.0 : 14.0), 0.0, 0.92 + 0.08 * easeOut),
-      2 => (0.0, (1.0 - overshoot) * 18.0, 0.88 + 0.12 * overshoot),
-      _ => (0.0, (1.0 - easeOut) * 12.0, 0.92 + 0.08 * easeOut),
+            0 => (0.0, (1.0 - easeOut) * 14.0, 0.90 + 0.10 * overshoot),
+            1 => ((1.0 - easeOut) * (wordIndex.isEven ? -14.0 : 14.0), 0.0, 0.92 + 0.08 * easeOut),
+            2 => (0.0, (1.0 - overshoot) * 18.0, 0.88 + 0.12 * overshoot),
+            _ => (0.0, (1.0 - easeOut) * 12.0, 0.92 + 0.08 * easeOut),
           };
 
-    final baseSize = compact
-        ? (isHero ? 26.0 : 21.5)
-        : (embedded ? (isHero ? 34.0 : 27.0) : (isHero ? 58.0 : 44.0));
+    final baseSize = compact ? (isHero ? 26.0 : 21.5) : (embedded ? (isHero ? 34.0 : 27.0) : (isHero ? 58.0 : 44.0));
     final alpha = 0.24 + 0.76 * easeOut;
     final textColor = isHero
         ? Color.lerp(Colors.white, accent, 0.34 * easeOut)!.withValues(alpha: alpha)
@@ -703,7 +745,10 @@ class _TimedKineticWord extends StatelessWidget {
           color: textColor,
           shadows: [
             if (activeEnv > 0.05)
-              Shadow(color: accent.withValues(alpha: 0.58 * activeEnv), blurRadius: embedded ? 16 : 24),
+              Shadow(
+                color: accent.withValues(alpha: 0.58 * activeEnv),
+                blurRadius: embedded ? 16 : 24,
+              ),
           ],
         ),
       ),
@@ -723,7 +768,10 @@ class _TypingDots extends StatefulWidget {
 }
 
 class _TypingDotsState extends State<_TypingDots> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
 
   @override
   void initState() {
