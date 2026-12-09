@@ -1774,23 +1774,25 @@ class _PhonePlayerRoute extends PageRouteBuilder<void> {
     if (!_dragging && !morph) {
       return LayoutPrefs.pageTransition(context, animation, secondaryAnimation, child, player: true);
     }
-    // The finger drives the card as it is; taps and Back run on the curves. A drag that lets go to close stays linear.
+    // The finger drives the card as it is; taps and Back run on a smooth exponential ease-out curve so the
+    // container transform is visibly fluid from the mini player all the way to full screen.
     final Animation<double> progress = _dragging
         ? animation
         : (_curved ??= CurvedAnimation(
             parent: animation,
-            curve: Easing.emphasizedDecelerate,
+            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
             reverseCurve: _closeCurve,
           ));
-    // Clear at first, so the real mini player under the card shows through and the page blooms in smoothly.
+    // Smooth container-transform reveal: the full player cross-fades in cleanly inside the solid expanding card.
     final page = FadeTransition(
-      opacity: progress.drive(CurveTween(curve: const Interval(0.0, 0.32, curve: Curves.easeOut))),
+      opacity: progress.drive(CurveTween(curve: const Interval(0.06, 0.42, curve: Curves.easeOut))),
       child: RepaintBoundary(child: child),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
         final anchor = origin ?? Rect.fromLTWH(8, size.height - 86, size.width - 16, 60);
+        final cardBg = AppColors.of(context).solidBackground;
         return AnimatedBuilder(
           animation: progress,
           child: page,
@@ -1809,27 +1811,29 @@ class _PhonePlayerRoute extends PageRouteBuilder<void> {
             final radius = lerpDouble(math.min(originRadius, rect.shortestSide / 2), 0, p)!;
             // Subtle floating card elevation during the morph so the mini player visibly lifts into full screen.
             final lift = settled ? 0.0 : math.sin(p * math.pi);
+            final contentScale = lerpDouble(0.86, 1.0, p)!;
             return Stack(
               children: [
-                // The page behind and the tab bar dim as the card grows.
+                // The page behind and the tab bar dim smoothly as the card grows.
                 if (!settled)
                   Positioned.fill(
                     child: IgnorePointer(
-                      child: ColoredBox(color: Colors.black.withValues(alpha: 0.44 * p)),
+                      child: ColoredBox(color: Colors.black.withValues(alpha: 0.52 * p)),
                     ),
                   ),
                 Positioned.fromRect(
                   rect: rect,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
+                      color: settled ? null : cardBg.withValues(alpha: (p / 0.16).clamp(0.0, 1.0)),
                       borderRadius: BorderRadius.circular(radius),
                       boxShadow: lift > 0.01
                           ? [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.36 * lift),
-                                blurRadius: 28 * lift,
+                                color: Colors.black.withValues(alpha: 0.44 * lift),
+                                blurRadius: 34 * lift,
                                 spreadRadius: 2 * lift,
-                                offset: Offset(0, 10 * lift),
+                                offset: Offset(0, 12 * lift),
                               ),
                             ]
                           : null,
@@ -1839,12 +1843,13 @@ class _PhonePlayerRoute extends PageRouteBuilder<void> {
                       clipBehavior: settled ? Clip.none : Clip.antiAlias,
                       borderRadius: BorderRadius.circular(radius),
                       child: OverflowBox(
+                        alignment: Alignment(0, lerpDouble(-0.55, 0.0, p)!),
                         minWidth: size.width,
                         maxWidth: size.width,
                         minHeight: size.height,
                         maxHeight: size.height,
-                        // The whole page, cover and all, scales with the card rather than being cropped by it.
-                        child: Transform.scale(scale: rect.width / size.width, child: page),
+                        // Top-aligned glide + smooth scale so cover & controls visibly bloom out of the mini player.
+                        child: Transform.scale(scale: contentScale, alignment: Alignment.topCenter, child: page),
                       ),
                     ),
                   ),
@@ -1879,35 +1884,52 @@ class _MorphSheetRoute<T> extends PageRouteBuilder<T> {
     if (!LayoutPrefs.moves) return child;
     final curved = CurvedAnimation(
       parent: animation,
-      curve: Easing.emphasizedDecelerate,
+      curve: const Cubic(0.22, 1.0, 0.36, 1.0),
       reverseCurve: Curves.easeInCubic,
     );
+    final cardBg = AppColors.of(context).solidBackground;
     return AnimatedBuilder(
       animation: curved,
       child: RepaintBoundary(child: child),
       builder: (context, page) {
         final p = curved.value.clamp(0.0, 1.0);
         final settled = p >= 0.999;
-        final radius = (1.0 - p) * 28.0;
+        final radius = (1.0 - p) * 32.0;
+        final lift = settled ? 0.0 : math.sin(p * math.pi);
         return Stack(
           children: [
             if (!settled)
               Positioned.fill(
                 child: IgnorePointer(
-                  child: ColoredBox(color: Colors.black.withValues(alpha: 0.35 * p)),
+                  child: ColoredBox(color: Colors.black.withValues(alpha: 0.45 * p)),
                 ),
               ),
             FractionalTranslation(
-              translation: Offset(0, (1.0 - p) * 0.14),
+              translation: Offset(0, (1.0 - p) * 0.22),
               child: Transform.scale(
-                scale: 0.95 + 0.05 * p,
+                scale: 0.90 + 0.10 * p,
                 alignment: Alignment.bottomCenter,
-                child: Opacity(
-                  opacity: (p / 0.35).clamp(0.0, 1.0),
-                  child: ClipRRect(
-                    clipBehavior: settled ? Clip.none : Clip.antiAlias,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: settled ? null : cardBg,
                     borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
-                    child: page,
+                    boxShadow: lift > 0.01
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.42 * lift),
+                              blurRadius: 30 * lift,
+                              offset: Offset(0, -8 * lift),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Opacity(
+                    opacity: (p / 0.22).clamp(0.0, 1.0),
+                    child: ClipRRect(
+                      clipBehavior: settled ? Clip.none : Clip.antiAlias,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+                      child: page,
+                    ),
                   ),
                 ),
               ),

@@ -38,9 +38,10 @@ class _ModernVinylPlayerState extends State<ModernVinylPlayer> with TickerProvid
   /// 0.0 = half-peeking lyrics bar at bottom, 1.0 = full-screen scrollable Lyrics sheet.
   late final AnimationController _lyricsSheet = AnimationController(
     vsync: this,
-    duration: LayoutPrefs.dur(const Duration(milliseconds: 380)),
-    reverseDuration: LayoutPrefs.dur(const Duration(milliseconds: 320)),
+    duration: LayoutPrefs.dur(const Duration(milliseconds: 440)),
+    reverseDuration: LayoutPrefs.dur(const Duration(milliseconds: 340)),
   );
+  static const _morphCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
   /// Horizontal drag offset on the vinyl disc for interactive swipe-to-skip.
   late final AnimationController _discSwipe = AnimationController.unbounded(vsync: this);
@@ -56,12 +57,12 @@ class _ModernVinylPlayerState extends State<ModernVinylPlayer> with TickerProvid
   void _openLyricsSheet() {
     if (widget.track == null) return;
     HapticFeedback.selectionClick();
-    _lyricsSheet.animateTo(1.0, curve: Easing.emphasizedDecelerate);
+    _lyricsSheet.animateTo(1.0, curve: _morphCurve);
   }
 
   void _closeLyricsSheet() {
     HapticFeedback.selectionClick();
-    _lyricsSheet.animateTo(0.0, curve: Curves.easeOutCubic);
+    _lyricsSheet.animateTo(0.0, curve: _morphCurve);
   }
 
   void _onLyricsDragUpdate(DragUpdateDetails d, double travel) {
@@ -71,10 +72,10 @@ class _ModernVinylPlayerState extends State<ModernVinylPlayer> with TickerProvid
 
   void _onLyricsDragEnd(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
-    if (v < -320 || (_lyricsSheet.value > 0.28 && v <= 320)) {
-      _lyricsSheet.animateTo(1.0, curve: Easing.emphasizedDecelerate);
+    if (v < -280 || (_lyricsSheet.value > 0.25 && v <= 280)) {
+      _lyricsSheet.animateTo(1.0, curve: _morphCurve);
     } else {
-      _lyricsSheet.animateTo(0.0, curve: Curves.easeOutCubic);
+      _lyricsSheet.animateTo(0.0, curve: _morphCurve);
     }
   }
 
@@ -101,269 +102,306 @@ class _ModernVinylPlayerState extends State<ModernVinylPlayer> with TickerProvid
   Widget build(BuildContext context) {
     final track = widget.track;
     final accent = widget.accent;
-    final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
-    final w = size.width;
-    final h = size.height;
 
     // Deep ambient charcoal-tinted backdrop derived from the cover's accent color.
     final topTint = Color.lerp(accent, const Color(0xFF16131C), 0.78)!;
     final midTint = Color.lerp(accent, const Color(0xFF1B1622), 0.72)!;
     final bottomTint = Color.lerp(accent, const Color(0xFF111015), 0.86)!;
 
-    // Oversized vinyl disc bleeding past the top and left edges of the viewport.
-    final discSize = math.min(w * 1.34, h * 0.68);
-    final discLeft = -discSize * 0.34;
-    final discTop = pad.top - discSize * 0.08;
-    final collapsedLyricsH = pad.bottom + 52.0;
-    final travel = math.max(120.0, h - collapsedLyricsH);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final h = constraints.maxHeight;
+        // Oversized vinyl disc bleeding past the top and left edges of the viewport.
+        final discSize = math.min(w * 1.34, h * 0.68);
+        final discLeft = -discSize * 0.34;
+        final discTop = pad.top - discSize * 0.08;
+        final collapsedLyricsH = pad.bottom + 52.0;
+        final travel = math.max(120.0, h - collapsedLyricsH);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [topTint, midTint, bottomTint],
-          stops: const [0.0, 0.55, 1.0],
-        ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Main vinyl player stage — subtly scales down & dims as the lyrics sheet morphs open.
-          AnimatedBuilder(
-            animation: _lyricsSheet,
-            builder: (context, child) {
-              final t = _lyricsSheet.value;
-              return Transform.scale(
-                scale: 1.0 - t * 0.06,
-                child: Opacity(opacity: (1.0 - t * 0.65).clamp(0.0, 1.0), child: child),
-              );
-            },
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Oversized off-center spinning vinyl disc: tap to play/pause, swipe horizontally to skip tracks.
-                Positioned(
-                  left: discLeft,
-                  top: discTop,
-                  width: discSize,
-                  height: discSize,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTapDown: (_) => setState(() => _discPressed = true),
-                    onTapUp: (_) => setState(() => _discPressed = false),
-                    onTapCancel: () => setState(() => _discPressed = false),
-                    onTap: track == null
-                        ? null
-                        : () {
-                            HapticFeedback.mediumImpact();
-                            PlayerScope.read(context).togglePlay();
-                          },
-                    onHorizontalDragUpdate: _onDiscDragUpdate,
-                    onHorizontalDragEnd: _onDiscDragEnd,
-                    onHorizontalDragCancel: () => _discSwipe.animateTo(
-                      0.0,
-                      duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
-                      curve: Curves.easeOutCubic,
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [topTint, midTint, bottomTint],
+              stops: const [0.0, 0.55, 1.0],
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Main vinyl player stage — vinyl glides up & scales back cleanly as the lyrics sheet morphs open.
+              AnimatedBuilder(
+                animation: _lyricsSheet,
+                builder: (context, child) {
+                  final t = _lyricsSheet.value;
+                  return Transform.translate(
+                    offset: Offset(0, -t * 32),
+                    child: Transform.scale(
+                      scale: 1.0 - t * 0.08,
+                      child: Opacity(opacity: (1.0 - t * 0.72).clamp(0.0, 1.0), child: child),
                     ),
-                    child: AnimatedScale(
-                      scale: _discPressed ? 0.975 : 1.0,
-                      duration: LayoutPrefs.dur(const Duration(milliseconds: 140)),
-                      curve: Curves.easeOutCubic,
-                      child: AnimatedBuilder(
-                        animation: _discSwipe,
-                        builder: (context, child) {
-                          final dx = _discSwipe.value;
-                          return Transform.translate(
-                            offset: Offset(dx, 0),
-                            child: Transform.rotate(angle: dx * 0.0018, child: child),
-                          );
-                        },
-                        child: VinylDeck(track: track, size: discSize, modern: true),
+                  );
+                },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Oversized off-center spinning vinyl disc: tap to play/pause, swipe horizontally to skip tracks.
+                    Positioned(
+                      left: discLeft,
+                      top: discTop,
+                      width: discSize,
+                      height: discSize,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTapDown: (_) => setState(() => _discPressed = true),
+                        onTapUp: (_) => setState(() => _discPressed = false),
+                        onTapCancel: () => setState(() => _discPressed = false),
+                        onTap: track == null
+                            ? null
+                            : () {
+                                HapticFeedback.mediumImpact();
+                                PlayerScope.read(context).togglePlay();
+                              },
+                        onHorizontalDragUpdate: _onDiscDragUpdate,
+                        onHorizontalDragEnd: _onDiscDragEnd,
+                        onHorizontalDragCancel: () => _discSwipe.animateTo(
+                          0.0,
+                          duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
+                          curve: Curves.easeOutCubic,
+                        ),
+                        child: AnimatedScale(
+                          scale: _discPressed ? 0.975 : 1.0,
+                          duration: LayoutPrefs.dur(const Duration(milliseconds: 140)),
+                          curve: Curves.easeOutCubic,
+                          child: AnimatedBuilder(
+                            animation: _discSwipe,
+                            builder: (context, child) {
+                              final dx = _discSwipe.value;
+                              return Transform.translate(
+                                offset: Offset(dx, 0),
+                                child: Transform.rotate(angle: dx * 0.0018, child: child),
+                              );
+                            },
+                            child: VinylDeck(track: track, size: discSize, modern: true),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
 
-                // Modern minimalist tonearm in the top-right corner reaching onto the outer vinyl groove.
-                Positioned(
-                  right: 4,
-                  top: pad.top - 4,
-                  width: math.min(w * 0.38, 168),
-                  height: math.min(h * 0.52, discSize * 0.84),
-                  child: const _ModernTonearm(),
-                ),
+                    // Modern minimalist tonearm in the top-right corner reaching onto the outer vinyl groove.
+                    Positioned(
+                      right: 4,
+                      top: pad.top - 4,
+                      width: math.min(w * 0.38, 168),
+                      height: math.min(h * 0.52, discSize * 0.84),
+                      child: const _ModernTonearm(),
+                    ),
 
-                // Top-center drag handle.
-                Positioned(
-                  top: pad.top + 10,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => Navigator.of(context).maybePop(),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-                        child: Semantics(
-                          button: true,
-                          label: tr.close,
-                          child: Container(
-                            width: 108,
-                            height: 4.5,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.45),
-                              borderRadius: BorderRadius.circular(3),
+                    // Top-center drag handle.
+                    Positioned(
+                      top: pad.top + 10,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Navigator.of(context).maybePop(),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+                            child: Semantics(
+                              button: true,
+                              label: tr.close,
+                              child: Container(
+                                width: 108,
+                                height: 4.5,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.45),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ),
 
-                // Right-edge vertical stack of translucent pill transport controls.
-                Positioned(
-                  right: 16,
-                  bottom: pad.bottom + 188,
-                  child: _VinylRightControls(track: track, accent: accent),
-                ),
-
-                // Bottom track metadata + playback seek bar directly above the half-peeking lyrics sheet.
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: pad.bottom + 62,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _VinylTrackFooter(track: track),
-                      const SizedBox(height: 6),
-                      const SeekBar(phonePlayer: true),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Morphing lyrics sheet: half-peeking bar at rest (t=0), drag up or tap to morph into full scrollable Lyrics (t=1).
-          AnimatedBuilder(
-            animation: _lyricsSheet,
-            builder: (context, _) {
-              final t = _lyricsSheet.value;
-              final inset = 16.0 * (1.0 - t);
-              final sheetHeight = collapsedLyricsH + (h - collapsedLyricsH) * t;
-              final topRadius = 22.0 * (1.0 - t);
-              final bgColor = Color.lerp(
-                Colors.white.withValues(alpha: 0.08),
-                Color.lerp(midTint, const Color(0xFF0E0D12), 0.35)!.withValues(alpha: 0.96),
-                Curves.easeOut.transform(t),
-              )!;
-              final borderAlpha = (0.07 * (1.0 - t)).clamp(0.0, 0.07);
-              return Positioned(
-                left: inset,
-                right: inset,
-                bottom: 0,
-                height: sheetHeight,
-                child: Material(
-                  color: bgColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
-                    side: borderAlpha > 0.002
-                        ? BorderSide(color: Colors.white.withValues(alpha: borderAlpha))
-                        : BorderSide.none,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // Collapsed single-line preview bar (visible when t < 0.35).
-                      if (t < 0.35)
-                        Opacity(
-                          opacity: (1.0 - t / 0.35).clamp(0.0, 1.0),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onVerticalDragUpdate: (d) => _onLyricsDragUpdate(d, travel),
-                            onVerticalDragEnd: _onLyricsDragEnd,
-                            child: _VinylLyricsBar(track: track, onTap: _openLyricsSheet),
-                          ),
+                    // Right-edge controls & bottom metadata fade out early so they never bleed behind the rising sheet.
+                    Positioned.fill(
+                      child: AnimatedBuilder(
+                        animation: _lyricsSheet,
+                        builder: (context, child) => IgnorePointer(
+                          ignoring: _lyricsSheet.value > 0.05,
+                          child: Opacity(opacity: (1.0 - _lyricsSheet.value * 5.0).clamp(0.0, 1.0), child: child),
                         ),
-                      // Expanded full-screen scrollable Lyrics view (mounted only while opening/open).
-                      if (t > 0.02 && track != null)
-                        Opacity(
-                          opacity: ((t - 0.15) / 0.65).clamp(0.0, 1.0),
-                          child: Column(
-                            children: [
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onVerticalDragUpdate: (d) => _onLyricsDragUpdate(d, travel),
-                                onVerticalDragEnd: _onLyricsDragEnd,
-                                child: Padding(
-                                  padding: EdgeInsets.fromLTRB(12, pad.top + 8, 12, 6),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 40,
-                                        height: 4,
-                                        margin: const EdgeInsets.only(bottom: 8),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(alpha: 0.35),
-                                          borderRadius: BorderRadius.circular(2),
-                                        ),
-                                      ),
-                                      Row(
-                                        children: [
-                                          IconButton(
-                                            tooltip: tr.close,
-                                            color: Colors.white,
-                                            onPressed: _closeLyricsSheet,
-                                            icon: const AppIcon(Icons.keyboard_arrow_down_rounded),
-                                          ),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  track.title,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: Theme.of(context).textTheme.titleMedium
-                                                      ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
-                                                ),
-                                                if (track.artist.isNotEmpty)
-                                                  Text(
-                                                    track.artist,
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: Theme.of(context).textTheme.bodySmall
-                                                        ?.copyWith(color: Colors.white.withValues(alpha: 0.68)),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                          LyricsExtrasButtons(key: ValueKey(track.id), track: track),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
+                        child: Stack(
+                          children: [
+                            Positioned(
+                              right: 16,
+                              bottom: pad.bottom + 188,
+                              child: _VinylRightControls(track: track, accent: accent),
+                            ),
+                            Positioned(
+                              left: 16,
+                              right: 16,
+                              bottom: pad.bottom + 62,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _VinylTrackFooter(track: track),
+                                  const SizedBox(height: 6),
+                                  const SeekBar(phonePlayer: true),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Morphing lyrics sheet: half-peeking bar at rest (t=0), drag up or tap to morph into an opaque full-screen drawer (t=1).
+              AnimatedBuilder(
+                animation: _lyricsSheet,
+                builder: (context, _) {
+                  final t = _lyricsSheet.value;
+                  final inset = 16.0 * (1.0 - t);
+                  final sheetHeight = collapsedLyricsH + (h - collapsedLyricsH) * t;
+                  final topRadius = 22.0 * (1.0 - t);
+                  final solidSurface = Color.lerp(midTint, const Color(0xFF0E0D12), 0.32)!;
+                  // Quickly turn opaque as soon as dragging starts so nothing behind the card ever bleeds through.
+                  final fillT = (t / 0.14).clamp(0.0, 1.0);
+                  final bgColor = Color.lerp(
+                    Colors.white.withValues(alpha: 0.08),
+                    solidSurface,
+                    Curves.easeOut.transform(fillT),
+                  )!;
+                  final borderAlpha = (0.08 * (1.0 - t)).clamp(0.0, 0.08);
+                  final lift = math.sin(t * math.pi);
+                  return Positioned(
+                    left: inset,
+                    right: inset,
+                    bottom: 0,
+                    height: sheetHeight,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
+                        boxShadow: lift > 0.01
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.50 * lift),
+                                  blurRadius: 32 * lift,
+                                  offset: Offset(0, -8 * lift),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Material(
+                        color: bgColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
+                          side: borderAlpha > 0.002
+                              ? BorderSide(color: Colors.white.withValues(alpha: borderAlpha))
+                              : BorderSide.none,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            // Collapsed single-line preview bar (visible when t < 0.18).
+                            if (t < 0.18)
+                              Opacity(
+                                opacity: (1.0 - t / 0.18).clamp(0.0, 1.0),
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onVerticalDragUpdate: (d) => _onLyricsDragUpdate(d, travel),
+                                  onVerticalDragEnd: _onLyricsDragEnd,
+                                  child: _VinylLyricsBar(track: track, onTap: _openLyricsSheet),
                                 ),
                               ),
-                              Expanded(child: LyricsView(track: track)),
-                            ],
-                          ),
+                            // Expanded full-screen scrollable Lyrics view (mounted only while opening/open).
+                            if (t > 0.04 && track != null)
+                              Opacity(
+                                opacity: ((t - 0.12) / 0.35).clamp(0.0, 1.0),
+                                child: Column(
+                                  children: [
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onVerticalDragUpdate: (d) => _onLyricsDragUpdate(d, travel),
+                                      onVerticalDragEnd: _onLyricsDragEnd,
+                                      child: Padding(
+                                        padding: EdgeInsets.fromLTRB(12, pad.top + 8, 12, 6),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 40,
+                                              height: 4,
+                                              margin: const EdgeInsets.only(bottom: 8),
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withValues(alpha: 0.35),
+                                                borderRadius: BorderRadius.circular(2),
+                                              ),
+                                            ),
+                                            Row(
+                                              children: [
+                                                IconButton(
+                                                  tooltip: tr.close,
+                                                  color: Colors.white,
+                                                  onPressed: _closeLyricsSheet,
+                                                  icon: const AppIcon(Icons.keyboard_arrow_down_rounded),
+                                                ),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        track.title,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                                          color: Colors.white,
+                                                          fontWeight: FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                      if (track.artist.isNotEmpty)
+                                                        Text(
+                                                          track.artist,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: Theme.of(context).textTheme.bodySmall
+                                                              ?.copyWith(color: Colors.white.withValues(alpha: 0.68)),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                LyricsExtrasButtons(key: ValueKey(track.id), track: track),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(child: LyricsView(track: track)),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
-                ),
-              );
-            },
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
