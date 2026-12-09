@@ -969,12 +969,12 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
   void _openQueue() {
     if (!_compact) return _open(const QueuePage());
-    _pushPhoneRoute(MaterialPageRoute(builder: (_) => _scoped(const Scaffold(body: QueuePage()))));
+    _pushPhoneRoute(_MorphSheetRoute(builder: (_) => _scoped(const Scaffold(body: QueuePage()))));
   }
 
   void _openLyrics() {
     if (!_compact) return _open(const LyricsPage());
-    _pushPhoneRoute(MaterialPageRoute(builder: (_) => _scoped(const LyricsPage(fullScreen: true))));
+    _pushPhoneRoute(_MorphSheetRoute(builder: (_) => _scoped(const LyricsPage(fullScreen: true))));
   }
 
   void _updatePlayerExpansion(Rect origin, double distance) {
@@ -1782,9 +1782,9 @@ class _PhonePlayerRoute extends PageRouteBuilder<void> {
             curve: Easing.emphasizedDecelerate,
             reverseCurve: _closeCurve,
           ));
-    // Clear at first, so the real mini player under the card shows through and the page fades in over it.
+    // Clear at first, so the real mini player under the card shows through and the page blooms in smoothly.
     final page = FadeTransition(
-      opacity: progress.drive(CurveTween(curve: const Interval(0.04, 0.38, curve: Curves.easeOut))),
+      opacity: progress.drive(CurveTween(curve: const Interval(0.0, 0.32, curve: Curves.easeOut))),
       child: RepaintBoundary(child: child),
     );
     return LayoutBuilder(
@@ -1806,36 +1806,113 @@ class _PhonePlayerRoute extends PageRouteBuilder<void> {
               );
             }
             final settled = p >= 0.999;
+            final radius = lerpDouble(math.min(originRadius, rect.shortestSide / 2), 0, p)!;
+            // Subtle floating card elevation during the morph so the mini player visibly lifts into full screen.
+            final lift = settled ? 0.0 : math.sin(p * math.pi);
             return Stack(
               children: [
                 // The page behind and the tab bar dim as the card grows.
                 if (!settled)
                   Positioned.fill(
                     child: IgnorePointer(
-                      child: ColoredBox(color: Colors.black.withValues(alpha: 0.4 * p)),
+                      child: ColoredBox(color: Colors.black.withValues(alpha: 0.44 * p)),
                     ),
                   ),
                 Positioned.fromRect(
                   rect: rect,
-                  child: ClipRRect(
-                    key: ValueKey(_dragging ? 'interactive-player-dismiss-frame' : 'player-morph-frame'),
-                    clipBehavior: settled ? Clip.none : Clip.antiAlias,
-                    borderRadius: BorderRadius.circular(
-                      lerpDouble(math.min(originRadius, rect.shortestSide / 2), 0, p)!,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(radius),
+                      boxShadow: lift > 0.01
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.36 * lift),
+                                blurRadius: 28 * lift,
+                                spreadRadius: 2 * lift,
+                                offset: Offset(0, 10 * lift),
+                              ),
+                            ]
+                          : null,
                     ),
-                    child: OverflowBox(
-                      minWidth: size.width,
-                      maxWidth: size.width,
-                      minHeight: size.height,
-                      maxHeight: size.height,
-                      // The whole page, cover and all, scales with the card rather than being cropped by it.
-                      child: Transform.scale(scale: rect.width / size.width, child: page),
+                    child: ClipRRect(
+                      key: ValueKey(_dragging ? 'interactive-player-dismiss-frame' : 'player-morph-frame'),
+                      clipBehavior: settled ? Clip.none : Clip.antiAlias,
+                      borderRadius: BorderRadius.circular(radius),
+                      child: OverflowBox(
+                        minWidth: size.width,
+                        maxWidth: size.width,
+                        minHeight: size.height,
+                        maxHeight: size.height,
+                        // The whole page, cover and all, scales with the card rather than being cropped by it.
+                        child: Transform.scale(scale: rect.width / size.width, child: page),
+                      ),
                     ),
                   ),
                 ),
               ],
             );
           },
+        );
+      },
+    );
+  }
+}
+
+/// Rising morph route for phone Lyrics & Queue: smoothly scales & un-rounds from a bottom sheet into full screen,
+/// with zero clip overhead once settled.
+class _MorphSheetRoute<T> extends PageRouteBuilder<T> {
+  _MorphSheetRoute({required WidgetBuilder builder})
+    : super(
+        opaque: false,
+        transitionDuration: LayoutPrefs.dur(const Duration(milliseconds: 340)),
+        reverseTransitionDuration: LayoutPrefs.dur(const Duration(milliseconds: 260)),
+        pageBuilder: (context, _, _) => builder(context),
+      );
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (!LayoutPrefs.moves) return child;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Easing.emphasizedDecelerate,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return AnimatedBuilder(
+      animation: curved,
+      child: RepaintBoundary(child: child),
+      builder: (context, page) {
+        final p = curved.value.clamp(0.0, 1.0);
+        final settled = p >= 0.999;
+        final radius = (1.0 - p) * 28.0;
+        return Stack(
+          children: [
+            if (!settled)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(color: Colors.black.withValues(alpha: 0.35 * p)),
+                ),
+              ),
+            FractionalTranslation(
+              translation: Offset(0, (1.0 - p) * 0.14),
+              child: Transform.scale(
+                scale: 0.95 + 0.05 * p,
+                alignment: Alignment.bottomCenter,
+                child: Opacity(
+                  opacity: (p / 0.35).clamp(0.0, 1.0),
+                  child: ClipRRect(
+                    clipBehavior: settled ? Clip.none : Clip.antiAlias,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+                    child: page,
+                  ),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

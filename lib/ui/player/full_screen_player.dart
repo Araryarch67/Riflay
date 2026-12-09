@@ -290,11 +290,30 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                                       // The mode (the cover, or another filling the space), with Lyrics or the equalizer beside it in every
                                       // mode but Lyrics itself.
                                       final mode = expandedMode.value;
-                                      Widget main(BoxConstraints room, {required bool beside}) =>
-                                          mode == ExpandedMode.cover
-                                          ? _cover(context, track, next, room, widthShare: beside ? 0.8 : 0.5)
-                                          : expandedModeView(mode, track, accent: accent);
-                                      final panel = mode == ExpandedMode.lyrics ||
+                                      Widget main(BoxConstraints room, {required bool beside}) {
+                                        final content = KeyedSubtree(
+                                          key: ValueKey(mode),
+                                          child: mode == ExpandedMode.cover
+                                              ? _cover(context, track, next, room, widthShare: beside ? 0.8 : 0.5)
+                                              : expandedModeView(mode, track, accent: accent),
+                                        );
+                                        return AnimatedSwitcher(
+                                          duration: LayoutPrefs.dur(const Duration(milliseconds: 260)),
+                                          switchInCurve: Curves.easeOutCubic,
+                                          switchOutCurve: Curves.easeInCubic,
+                                          transitionBuilder: (child, anim) => FadeTransition(
+                                            opacity: anim,
+                                            child: ScaleTransition(
+                                              scale: anim.drive(Tween<double>(begin: 0.95, end: 1.0)),
+                                              child: child,
+                                            ),
+                                          ),
+                                          child: content,
+                                        );
+                                      }
+
+                                      final panel =
+                                          mode == ExpandedMode.lyrics ||
                                               mode == ExpandedMode.kinetic ||
                                               (mode == ExpandedMode.deck &&
                                                   expandedPlayerPanel.value == ExpandedPanel.lyrics)

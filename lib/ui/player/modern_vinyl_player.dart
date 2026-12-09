@@ -10,6 +10,7 @@ import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/lyrics.dart';
 import '../../services/player_controller.dart';
+import '../pages/lyrics_page.dart' show LyricsExtrasButtons, LyricsView;
 import '../shell_scope.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/controls.dart';
@@ -23,14 +24,83 @@ import 'player_parts.dart';
 /// an oversized glossy vinyl record bleeding off the top-left edge, a minimalist brushed-silver
 /// straight tonearm anchored in the top-right corner, translucent vertical pill transport controls
 /// along the right edge, bold title + codec badge at the bottom, and a live synced-lyrics bar.
-class ModernVinylPlayer extends StatelessWidget {
+class ModernVinylPlayer extends StatefulWidget {
   const ModernVinylPlayer({super.key, required this.track, required this.accent});
 
   final Track? track;
   final Color accent;
 
   @override
+  State<ModernVinylPlayer> createState() => _ModernVinylPlayerState();
+}
+
+class _ModernVinylPlayerState extends State<ModernVinylPlayer> with TickerProviderStateMixin {
+  /// 0.0 = half-peeking lyrics bar at bottom, 1.0 = full-screen scrollable Lyrics sheet.
+  late final AnimationController _lyricsSheet = AnimationController(
+    vsync: this,
+    duration: LayoutPrefs.dur(const Duration(milliseconds: 380)),
+    reverseDuration: LayoutPrefs.dur(const Duration(milliseconds: 320)),
+  );
+
+  /// Horizontal drag offset on the vinyl disc for interactive swipe-to-skip.
+  late final AnimationController _discSwipe = AnimationController.unbounded(vsync: this);
+  bool _discPressed = false;
+
+  @override
+  void dispose() {
+    _lyricsSheet.dispose();
+    _discSwipe.dispose();
+    super.dispose();
+  }
+
+  void _openLyricsSheet() {
+    if (widget.track == null) return;
+    HapticFeedback.selectionClick();
+    _lyricsSheet.animateTo(1.0, curve: Easing.emphasizedDecelerate);
+  }
+
+  void _closeLyricsSheet() {
+    HapticFeedback.selectionClick();
+    _lyricsSheet.animateTo(0.0, curve: Curves.easeOutCubic);
+  }
+
+  void _onLyricsDragUpdate(DragUpdateDetails d, double travel) {
+    if (widget.track == null || travel <= 0) return;
+    _lyricsSheet.value = (_lyricsSheet.value - d.delta.dy / travel).clamp(0.0, 1.0);
+  }
+
+  void _onLyricsDragEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v < -320 || (_lyricsSheet.value > 0.28 && v <= 320)) {
+      _lyricsSheet.animateTo(1.0, curve: Easing.emphasizedDecelerate);
+    } else {
+      _lyricsSheet.animateTo(0.0, curve: Curves.easeOutCubic);
+    }
+  }
+
+  void _onDiscDragUpdate(DragUpdateDetails d) {
+    if (widget.track == null) return;
+    _discSwipe.value = (_discSwipe.value + d.delta.dx * 0.55).clamp(-120.0, 120.0);
+  }
+
+  void _onDiscDragEnd(DragEndDetails d) {
+    final c = PlayerScope.read(context);
+    final v = d.primaryVelocity ?? 0;
+    final dx = _discSwipe.value;
+    if (dx < -54 || v < -420) {
+      HapticFeedback.lightImpact();
+      c.next();
+    } else if (dx > 54 || v > 420) {
+      HapticFeedback.lightImpact();
+      c.previous();
+    }
+    _discSwipe.animateTo(0.0, duration: LayoutPrefs.dur(const Duration(milliseconds: 280)), curve: Curves.easeOutCubic);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final track = widget.track;
+    final accent = widget.accent;
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
     final w = size.width;
@@ -45,6 +115,8 @@ class ModernVinylPlayer extends StatelessWidget {
     final discSize = math.min(w * 1.34, h * 0.68);
     final discLeft = -discSize * 0.34;
     final discTop = pad.top - discSize * 0.08;
+    final collapsedLyricsH = pad.bottom + 52.0;
+    final travel = math.max(120.0, h - collapsedLyricsH);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -58,77 +130,238 @@ class ModernVinylPlayer extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Oversized off-center spinning vinyl disc with large glossy album-art center label.
-          Positioned(
-            left: discLeft,
-            top: discTop,
-            width: discSize,
-            height: discSize,
-            child: VinylDeck(track: track, size: discSize, modern: true),
-          ),
-
-          // Modern minimalist tonearm in the top-right corner reaching onto the outer vinyl groove.
-          Positioned(
-            right: 4,
-            top: pad.top - 4,
-            width: math.min(w * 0.38, 168),
-            height: math.min(h * 0.52, discSize * 0.84),
-            child: const _ModernTonearm(),
-          ),
-
-          // Top-center drag handle.
-          Positioned(
-            top: pad.top + 10,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.of(context).maybePop(),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-                  child: Semantics(
-                    button: true,
-                    label: tr.close,
-                    child: Container(
-                      width: 108,
-                      height: 4.5,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(3),
+          // Main vinyl player stage — subtly scales down & dims as the lyrics sheet morphs open.
+          AnimatedBuilder(
+            animation: _lyricsSheet,
+            builder: (context, child) {
+              final t = _lyricsSheet.value;
+              return Transform.scale(
+                scale: 1.0 - t * 0.06,
+                child: Opacity(opacity: (1.0 - t * 0.65).clamp(0.0, 1.0), child: child),
+              );
+            },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Oversized off-center spinning vinyl disc: tap to play/pause, swipe horizontally to skip tracks.
+                Positioned(
+                  left: discLeft,
+                  top: discTop,
+                  width: discSize,
+                  height: discSize,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTapDown: (_) => setState(() => _discPressed = true),
+                    onTapUp: (_) => setState(() => _discPressed = false),
+                    onTapCancel: () => setState(() => _discPressed = false),
+                    onTap: track == null
+                        ? null
+                        : () {
+                            HapticFeedback.mediumImpact();
+                            PlayerScope.read(context).togglePlay();
+                          },
+                    onHorizontalDragUpdate: _onDiscDragUpdate,
+                    onHorizontalDragEnd: _onDiscDragEnd,
+                    onHorizontalDragCancel: () => _discSwipe.animateTo(
+                      0.0,
+                      duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
+                      curve: Curves.easeOutCubic,
+                    ),
+                    child: AnimatedScale(
+                      scale: _discPressed ? 0.975 : 1.0,
+                      duration: LayoutPrefs.dur(const Duration(milliseconds: 140)),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedBuilder(
+                        animation: _discSwipe,
+                        builder: (context, child) {
+                          final dx = _discSwipe.value;
+                          return Transform.translate(
+                            offset: Offset(dx, 0),
+                            child: Transform.rotate(angle: dx * 0.0018, child: child),
+                          );
+                        },
+                        child: VinylDeck(track: track, size: discSize, modern: true),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
 
-          // Right-edge vertical stack of translucent pill transport controls.
-          Positioned(
-            right: 16,
-            bottom: pad.bottom + 188,
-            child: _VinylRightControls(track: track, accent: accent),
-          ),
+                // Modern minimalist tonearm in the top-right corner reaching onto the outer vinyl groove.
+                Positioned(
+                  right: 4,
+                  top: pad.top - 4,
+                  width: math.min(w * 0.38, 168),
+                  height: math.min(h * 0.52, discSize * 0.84),
+                  child: const _ModernTonearm(),
+                ),
 
-          // Bottom track metadata + playback seek bar directly above the half-peeking lyrics sheet.
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: pad.bottom + 62,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _VinylTrackFooter(track: track),
-                const SizedBox(height: 6),
-                const SeekBar(phonePlayer: true),
+                // Top-center drag handle.
+                Positioned(
+                  top: pad.top + 10,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => Navigator.of(context).maybePop(),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+                        child: Semantics(
+                          button: true,
+                          label: tr.close,
+                          child: Container(
+                            width: 108,
+                            height: 4.5,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Right-edge vertical stack of translucent pill transport controls.
+                Positioned(
+                  right: 16,
+                  bottom: pad.bottom + 188,
+                  child: _VinylRightControls(track: track, accent: accent),
+                ),
+
+                // Bottom track metadata + playback seek bar directly above the half-peeking lyrics sheet.
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: pad.bottom + 62,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _VinylTrackFooter(track: track),
+                      const SizedBox(height: 6),
+                      const SeekBar(phonePlayer: true),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
 
-          // Half-peeking synced lyrics card docked flush to the bottom edge.
-          Positioned(left: 16, right: 16, bottom: 0, child: _VinylLyricsBar(track: track)),
+          // Morphing lyrics sheet: half-peeking bar at rest (t=0), drag up or tap to morph into full scrollable Lyrics (t=1).
+          AnimatedBuilder(
+            animation: _lyricsSheet,
+            builder: (context, _) {
+              final t = _lyricsSheet.value;
+              final inset = 16.0 * (1.0 - t);
+              final sheetHeight = collapsedLyricsH + (h - collapsedLyricsH) * t;
+              final topRadius = 22.0 * (1.0 - t);
+              final bgColor = Color.lerp(
+                Colors.white.withValues(alpha: 0.08),
+                Color.lerp(midTint, const Color(0xFF0E0D12), 0.35)!.withValues(alpha: 0.96),
+                Curves.easeOut.transform(t),
+              )!;
+              final borderAlpha = (0.07 * (1.0 - t)).clamp(0.0, 0.07);
+              return Positioned(
+                left: inset,
+                right: inset,
+                bottom: 0,
+                height: sheetHeight,
+                child: Material(
+                  color: bgColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(topRadius)),
+                    side: borderAlpha > 0.002
+                        ? BorderSide(color: Colors.white.withValues(alpha: borderAlpha))
+                        : BorderSide.none,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Collapsed single-line preview bar (visible when t < 0.35).
+                      if (t < 0.35)
+                        Opacity(
+                          opacity: (1.0 - t / 0.35).clamp(0.0, 1.0),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onVerticalDragUpdate: (d) => _onLyricsDragUpdate(d, travel),
+                            onVerticalDragEnd: _onLyricsDragEnd,
+                            child: _VinylLyricsBar(track: track, onTap: _openLyricsSheet),
+                          ),
+                        ),
+                      // Expanded full-screen scrollable Lyrics view (mounted only while opening/open).
+                      if (t > 0.02 && track != null)
+                        Opacity(
+                          opacity: ((t - 0.15) / 0.65).clamp(0.0, 1.0),
+                          child: Column(
+                            children: [
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onVerticalDragUpdate: (d) => _onLyricsDragUpdate(d, travel),
+                                onVerticalDragEnd: _onLyricsDragEnd,
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(12, pad.top + 8, 12, 6),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 40,
+                                        height: 4,
+                                        margin: const EdgeInsets.only(bottom: 8),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(alpha: 0.35),
+                                          borderRadius: BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                      Row(
+                                        children: [
+                                          IconButton(
+                                            tooltip: tr.close,
+                                            color: Colors.white,
+                                            onPressed: _closeLyricsSheet,
+                                            icon: const AppIcon(Icons.keyboard_arrow_down_rounded),
+                                          ),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  track.title,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: Theme.of(context).textTheme.titleMedium
+                                                      ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                                                ),
+                                                if (track.artist.isNotEmpty)
+                                                  Text(
+                                                    track.artist,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: Theme.of(context).textTheme.bodySmall
+                                                        ?.copyWith(color: Colors.white.withValues(alpha: 0.68)),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                          LyricsExtrasButtons(key: ValueKey(track.id), track: track),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Expanded(child: LyricsView(track: track)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -424,13 +657,21 @@ class _VinylQuickControlsRoute extends PopupRoute<void> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) {
-    final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+  ) => child;
+
+  /// Staggered bottom-to-top bloom morph for item [step] (0 = closest to ⋮, [total]-1 = top).
+  static Widget _morphItem(Animation<double> animation, int step, int total, Widget child) {
+    final start = (step / math.max(1, total) * 0.35).clamp(0.0, 0.5);
+    final end = (start + 0.65).clamp(start + 0.1, 1.0);
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Interval(start, end, curve: Easing.emphasizedDecelerate),
+    );
     return FadeTransition(
       opacity: curved,
       child: SlideTransition(
-        position: curved.drive(Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero)),
-        child: child,
+        position: curved.drive(Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero)),
+        child: ScaleTransition(scale: curved.drive(Tween<double>(begin: 0.72, end: 1.0)), child: child),
       ),
     );
   }
@@ -455,6 +696,64 @@ class _VinylQuickControlsRoute extends PopupRoute<void> {
       if (playerContext.mounted) act();
     }
 
+    final items = <Widget>[
+      _VinylPillButton(
+        key: const ValueKey('vinyl-full-more'),
+        icon: Icons.more_horiz_rounded,
+        tooltip: tr.more,
+        background: pillBg,
+        onTap: track == null ? null : () => closeAnd(() => showPlayerMore(playerContext, closePlayer: true)),
+      ),
+      if (track != null && track!.isRemote && c.ytMusic.canEdit)
+        PlayerLike(
+          track: track!,
+          builder: (context, liked, toggle) => _VinylPillButton(
+            key: const ValueKey('vinyl-like'),
+            icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
+            active: liked,
+            background: liked ? activeBg : pillBg,
+            onTap: toggle,
+          ),
+        ),
+      PlayerSelect<({bool shuffle, bool hasQueue})>(
+        select: (p) => (shuffle: p.shuffle, hasQueue: p.queue.isNotEmpty),
+        builder: (context, s, _) => _VinylPillButton(
+          icon: Icons.shuffle_rounded,
+          tooltip: s.shuffle ? tr.disableShuffle : tr.enableShuffle,
+          active: s.shuffle,
+          background: s.shuffle ? activeBg : pillBg,
+          onTap: s.hasQueue ? c.toggleShuffle : null,
+        ),
+      ),
+      PlayerSelect<({LoopMode loop, bool hasQueue})>(
+        select: (p) => (loop: p.loopMode, hasQueue: p.queue.isNotEmpty),
+        builder: (context, r, _) => _VinylPillButton(
+          icon: r.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+          tooltip: switch (r.loop) {
+            LoopMode.off => tr.enableRepeat,
+            LoopMode.all => tr.enableRepeatOne,
+            LoopMode.one => tr.disableRepeat,
+          },
+          active: r.loop != LoopMode.off,
+          background: r.loop != LoopMode.off ? activeBg : pillBg,
+          onTap: r.hasQueue ? c.cycleLoopMode : null,
+        ),
+      ),
+      _VinylPillButton(
+        icon: Icons.queue_music_rounded,
+        tooltip: tr.queue,
+        background: pillBg,
+        onTap: () => closeAnd(shell.openQueue),
+      ),
+      _VinylPillButton(
+        icon: Icons.volume_up_rounded,
+        tooltip: tr.volume,
+        background: pillBg,
+        onTap: () => closeAnd(() => showVolumePopup(playerContext)),
+      ),
+    ];
+
     return PlayerScope(
       controller: c,
       child: shell.wrap(
@@ -472,69 +771,10 @@ class _VinylQuickControlsRoute extends PopupRoute<void> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _VinylPillButton(
-                          key: const ValueKey('vinyl-full-more'),
-                          icon: Icons.more_horiz_rounded,
-                          tooltip: tr.more,
-                          background: pillBg,
-                          onTap: track == null
-                              ? null
-                              : () => closeAnd(() => showPlayerMore(playerContext, closePlayer: true)),
-                        ),
-                        if (track != null && track!.isRemote && c.ytMusic.canEdit) ...[
-                          const SizedBox(height: 10),
-                          PlayerLike(
-                            track: track!,
-                            builder: (context, liked, toggle) => _VinylPillButton(
-                              key: const ValueKey('vinyl-like'),
-                              icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
-                              active: liked,
-                              background: liked ? activeBg : pillBg,
-                              onTap: toggle,
-                            ),
-                          ),
+                        for (var i = 0; i < items.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          _morphItem(animation, items.length - 1 - i, items.length, items[i]),
                         ],
-                        const SizedBox(height: 10),
-                        PlayerSelect<({bool shuffle, bool hasQueue})>(
-                          select: (p) => (shuffle: p.shuffle, hasQueue: p.queue.isNotEmpty),
-                          builder: (context, s, _) => _VinylPillButton(
-                            icon: Icons.shuffle_rounded,
-                            tooltip: s.shuffle ? tr.disableShuffle : tr.enableShuffle,
-                            active: s.shuffle,
-                            background: s.shuffle ? activeBg : pillBg,
-                            onTap: s.hasQueue ? c.toggleShuffle : null,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        PlayerSelect<({LoopMode loop, bool hasQueue})>(
-                          select: (p) => (loop: p.loopMode, hasQueue: p.queue.isNotEmpty),
-                          builder: (context, r, _) => _VinylPillButton(
-                            icon: r.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                            tooltip: switch (r.loop) {
-                              LoopMode.off => tr.enableRepeat,
-                              LoopMode.all => tr.enableRepeatOne,
-                              LoopMode.one => tr.disableRepeat,
-                            },
-                            active: r.loop != LoopMode.off,
-                            background: r.loop != LoopMode.off ? activeBg : pillBg,
-                            onTap: r.hasQueue ? c.cycleLoopMode : null,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        _VinylPillButton(
-                          icon: Icons.queue_music_rounded,
-                          tooltip: tr.queue,
-                          background: pillBg,
-                          onTap: () => closeAnd(shell.openQueue),
-                        ),
-                        const SizedBox(height: 10),
-                        _VinylPillButton(
-                          icon: Icons.volume_up_rounded,
-                          tooltip: tr.volume,
-                          background: pillBg,
-                          onTap: () => closeAnd(() => showVolumePopup(playerContext)),
-                        ),
                       ],
                     ),
                   ),
@@ -567,17 +807,25 @@ class _VinylPillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
+    final radius = BorderRadius.circular(active ? 15 : 23);
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: background ?? Colors.white.withValues(alpha: active ? 0.22 : 0.12),
-        shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: 60,
-            height: 46,
+      child: AnimatedContainer(
+        duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+        curve: Curves.easeOutCubic,
+        width: 60,
+        height: 46,
+        decoration: BoxDecoration(
+          color: background ?? Colors.white.withValues(alpha: active ? 0.22 : 0.12),
+          borderRadius: radius,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
             child: Center(
               child: AppIcon(icon, size: 24, color: Colors.white.withValues(alpha: enabled ? 0.94 : 0.35)),
             ),
@@ -664,11 +912,12 @@ class _VinylTrackFooter extends StatelessWidget {
   }
 }
 
-/// Bottom rounded translucent bar displaying the current synced lyric line; tapping opens Lyrics.
+/// Bottom single-line synced lyric preview inside the morphing lyrics sheet.
 class _VinylLyricsBar extends StatefulWidget {
-  const _VinylLyricsBar({required this.track});
+  const _VinylLyricsBar({required this.track, required this.onTap});
 
   final Track? track;
+  final VoidCallback onTap;
 
   @override
   State<_VinylLyricsBar> createState() => _VinylLyricsBarState();
@@ -727,34 +976,26 @@ class _VinylLyricsBarState extends State<_VinylLyricsBar> {
     final c = PlayerScope.read(context);
     final text = Theme.of(context).textTheme;
     final bottomPad = MediaQuery.paddingOf(context).bottom;
-    return Material(
-      color: Colors.white.withValues(alpha: 0.08),
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const ValueKey('vinyl-lyrics-bar'),
-        onTap: widget.track != null ? () => ShellScope.of(context).openLyrics() : null,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(18, 12, 18, bottomPad + 6),
-          child: StreamBuilder<Duration>(
-            stream: c.lyricsPosition(),
-            initialData: c.player.position,
-            builder: (context, snap) {
-              final line = _lineAt(snap.data ?? Duration.zero);
-              return Text(
-                line != null && line.isNotEmpty ? line : tr.lyrics,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleMedium?.copyWith(
-                  color: Colors.white.withValues(alpha: line != null && line.isNotEmpty ? 0.92 : 0.5),
-                  fontWeight: FontWeight.w700,
-                ),
-              );
-            },
-          ),
+    return InkWell(
+      key: const ValueKey('vinyl-lyrics-bar'),
+      onTap: widget.track != null ? widget.onTap : null,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(18, 12, 18, bottomPad + 6),
+        child: StreamBuilder<Duration>(
+          stream: c.lyricsPosition(),
+          initialData: c.player.position,
+          builder: (context, snap) {
+            final line = _lineAt(snap.data ?? Duration.zero);
+            return Text(
+              line != null && line.isNotEmpty ? line : tr.lyrics,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleMedium?.copyWith(
+                color: Colors.white.withValues(alpha: line != null && line.isNotEmpty ? 0.92 : 0.5),
+                fontWeight: FontWeight.w700,
+              ),
+            );
+          },
         ),
       ),
     );

@@ -1656,13 +1656,20 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) {
-    final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+  ) => child;
+
+  static Widget _morphItem(Animation<double> animation, int step, int total, Widget child) {
+    final start = (step / math.max(1, total) * 0.35).clamp(0.0, 0.5);
+    final end = (start + 0.65).clamp(start + 0.1, 1.0);
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Interval(start, end, curve: Easing.emphasizedDecelerate),
+    );
     return FadeTransition(
       opacity: curved,
       child: SlideTransition(
-        position: curved.drive(Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero)),
-        child: child,
+        position: curved.drive(Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero)),
+        child: ScaleTransition(scale: curved.drive(Tween<double>(begin: 0.72, end: 1.0)), child: child),
       ),
     );
   }
@@ -1687,6 +1694,63 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
       if (playerContext.mounted) act();
     }
 
+    final items = <Widget>[
+      _ArcPillButton(
+        key: const ValueKey('crescent-full-more'),
+        icon: Icons.more_horiz_rounded,
+        tooltip: tr.more,
+        background: pillBg,
+        onTap: track == null ? null : () => closeAnd(() => showPlayerMore(playerContext, closePlayer: true)),
+      ),
+      if (track != null && track!.isRemote && c.ytMusic.canEdit)
+        PlayerLike(
+          track: track!,
+          builder: (context, liked, toggle) => _ArcPillButton(
+            icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
+            highlighted: liked,
+            background: liked ? activeBg : pillBg,
+            onTap: toggle,
+          ),
+        ),
+      PlayerSelect<({bool shuffle, bool hasQueue})>(
+        select: (p) => (shuffle: p.shuffle, hasQueue: p.queue.isNotEmpty),
+        builder: (context, s, _) => _ArcPillButton(
+          icon: Icons.shuffle_rounded,
+          tooltip: s.shuffle ? tr.disableShuffle : tr.enableShuffle,
+          highlighted: s.shuffle,
+          background: s.shuffle ? activeBg : pillBg,
+          onTap: s.hasQueue ? c.toggleShuffle : null,
+        ),
+      ),
+      PlayerSelect<({LoopMode loop, bool hasQueue})>(
+        select: (p) => (loop: p.loopMode, hasQueue: p.queue.isNotEmpty),
+        builder: (context, r, _) => _ArcPillButton(
+          icon: r.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+          tooltip: switch (r.loop) {
+            LoopMode.off => tr.enableRepeat,
+            LoopMode.all => tr.enableRepeatOne,
+            LoopMode.one => tr.disableRepeat,
+          },
+          highlighted: r.loop != LoopMode.off,
+          background: r.loop != LoopMode.off ? activeBg : pillBg,
+          onTap: r.hasQueue ? c.cycleLoopMode : null,
+        ),
+      ),
+      _ArcPillButton(
+        icon: Icons.queue_music_rounded,
+        tooltip: tr.queue,
+        background: pillBg,
+        onTap: () => closeAnd(shell.openQueue),
+      ),
+      _ArcPillButton(
+        icon: Icons.volume_up_rounded,
+        tooltip: tr.volume,
+        background: pillBg,
+        onTap: () => closeAnd(() => showVolumePopup(playerContext)),
+      ),
+    ];
+
     return PlayerScope(
       controller: c,
       child: shell.wrap(
@@ -1704,68 +1768,10 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _ArcPillButton(
-                          key: const ValueKey('crescent-full-more'),
-                          icon: Icons.more_horiz_rounded,
-                          tooltip: tr.more,
-                          background: pillBg,
-                          onTap: track == null
-                              ? null
-                              : () => closeAnd(() => showPlayerMore(playerContext, closePlayer: true)),
-                        ),
-                        if (track != null && track!.isRemote && c.ytMusic.canEdit) ...[
-                          const SizedBox(height: 10),
-                          PlayerLike(
-                            track: track!,
-                            builder: (context, liked, toggle) => _ArcPillButton(
-                              icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              tooltip: liked ? tr.removeFromLiked : tr.addToLiked,
-                              highlighted: liked,
-                              background: liked ? activeBg : pillBg,
-                              onTap: toggle,
-                            ),
-                          ),
+                        for (var i = 0; i < items.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          _morphItem(animation, items.length - 1 - i, items.length, items[i]),
                         ],
-                        const SizedBox(height: 10),
-                        PlayerSelect<({bool shuffle, bool hasQueue})>(
-                          select: (p) => (shuffle: p.shuffle, hasQueue: p.queue.isNotEmpty),
-                          builder: (context, s, _) => _ArcPillButton(
-                            icon: Icons.shuffle_rounded,
-                            tooltip: s.shuffle ? tr.disableShuffle : tr.enableShuffle,
-                            highlighted: s.shuffle,
-                            background: s.shuffle ? activeBg : pillBg,
-                            onTap: s.hasQueue ? c.toggleShuffle : null,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        PlayerSelect<({LoopMode loop, bool hasQueue})>(
-                          select: (p) => (loop: p.loopMode, hasQueue: p.queue.isNotEmpty),
-                          builder: (context, r, _) => _ArcPillButton(
-                            icon: r.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                            tooltip: switch (r.loop) {
-                              LoopMode.off => tr.enableRepeat,
-                              LoopMode.all => tr.enableRepeatOne,
-                              LoopMode.one => tr.disableRepeat,
-                            },
-                            highlighted: r.loop != LoopMode.off,
-                            background: r.loop != LoopMode.off ? activeBg : pillBg,
-                            onTap: r.hasQueue ? c.cycleLoopMode : null,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        _ArcPillButton(
-                          icon: Icons.queue_music_rounded,
-                          tooltip: tr.queue,
-                          background: pillBg,
-                          onTap: () => closeAnd(shell.openQueue),
-                        ),
-                        const SizedBox(height: 10),
-                        _ArcPillButton(
-                          icon: Icons.volume_up_rounded,
-                          tooltip: tr.volume,
-                          background: pillBg,
-                          onTap: () => closeAnd(() => showVolumePopup(playerContext)),
-                        ),
                       ],
                     ),
                   ),
@@ -1810,24 +1816,28 @@ class _ArcPillButtonState extends State<_ArcPillButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     final bg = widget.background ?? Colors.white.withValues(alpha: widget.highlighted ? 0.28 : 0.16);
+    final radius = BorderRadius.circular(widget.highlighted ? 14 : 22);
     return Tooltip(
       message: widget.tooltip,
       child: AnimatedScale(
         scale: _pressed ? 0.90 : 1.0,
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOutCubic,
-        child: Material(
-          color: bg,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onHighlightChanged: (v) {
-              if (_pressed != v) setState(() => _pressed = v);
-            },
-            onTap: widget.onTap,
-            child: SizedBox(
-              width: 54,
-              height: 44,
+        child: AnimatedContainer(
+          duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+          curve: Curves.easeOutCubic,
+          width: 54,
+          height: 44,
+          decoration: BoxDecoration(color: bg, borderRadius: radius),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onHighlightChanged: (v) {
+                if (_pressed != v) setState(() => _pressed = v);
+              },
+              onTap: widget.onTap,
               child: Center(
                 child: widget.loading
                     ? const SizedBox.square(
