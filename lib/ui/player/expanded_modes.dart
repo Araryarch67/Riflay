@@ -368,6 +368,7 @@ class _VinylDeckState extends State<VinylDeck> with WidgetsBindingObserver {
         width: side * VinylDeck.armRoom,
         height: side,
         child: Stack(
+          clipBehavior: Clip.none,
           children: [
             Positioned(
               left: 0,
@@ -378,23 +379,17 @@ class _VinylDeckState extends State<VinylDeck> with WidgetsBindingObserver {
                 child: ValueListenableBuilder<double>(
                   valueListenable: _turns,
                   builder: (_, turns, child) => Transform.rotate(angle: turns * 2 * math.pi, child: child),
-                  child: RepaintBoundary(child: _Record(track: widget.track)),
+                  child: RepaintBoundary(child: _Record(track: widget.track, modern: true)),
                 ),
               ),
             ),
-            // The arm, pivoting at its top: on the record while it plays, lifted off beside it paused.
+            // Modern minimalist capsule plinth + straight brushed-silver tonearm on the right.
             Positioned(
-              left: side * 0.86,
+              left: side * 0.84,
               top: side * 0.02,
-              width: side * 0.3,
-              height: side * 0.8,
-              child: AnimatedRotation(
-                turns: playing ? 0.035 : -0.02,
-                alignment: const Alignment(0.28, -0.72),
-                duration: LayoutPrefs.dur(const Duration(milliseconds: 600)),
-                curve: Curves.easeInOutCubic,
-                child: const CustomPaint(painter: _ArmPainter()),
-              ),
+              width: side * 0.36,
+              height: side * 0.84,
+              child: _ModernDeckArm(playing: playing),
             ),
           ],
         ),
@@ -540,257 +535,164 @@ class _GroovesPainter extends CustomPainter {
   bool shouldRepaint(_GroovesPainter old) => old.modern != modern;
 }
 
-/// Realistic machined turntable tonearm: brushed-metal gimbal housing, counterweight barrel,
-/// smooth S-curved chrome tube with cylindrical specular sheen, locking collar, and sculpted
-/// headshell with finger lift & cartridge screws.
-class _ArmPainter extends CustomPainter {
-  const _ArmPainter();
+/// Minimalist vertical capsule plinth with a straight brushed-silver tonearm, dark matte
+/// rectangular headshell, and silver stylus tip — shared with desktop Vinyl mode.
+class _ModernDeckArm extends StatelessWidget {
+  const _ModernDeckArm({required this.playing});
+
+  final bool playing;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final w = constraints.maxWidth;
+      final h = constraints.maxHeight;
+      final plinthW = (w * 0.44).clamp(42.0, 82.0);
+      final plinthH = (plinthW * 1.95).clamp(82.0, 160.0);
+      final pivotX = w - plinthW * 0.52;
+      final pivotY = plinthW * 0.46;
+      final pivotAlign = Alignment((pivotX / w) * 2 - 1, (pivotY / h) * 2 - 1);
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            right: 0,
+            top: 0,
+            width: plinthW,
+            height: plinthH,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFF0D0D11),
+                borderRadius: BorderRadius.circular(plinthW * 0.5),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 20, offset: const Offset(0, 8)),
+                ],
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: AnimatedRotation(
+                turns: playing ? 0.0 : -0.028,
+                alignment: pivotAlign,
+                duration: LayoutPrefs.dur(const Duration(milliseconds: 520)),
+                curve: Curves.easeInOutCubic,
+                child: CustomPaint(painter: _ModernDeckArmPainter(pivot: Offset(pivotX, pivotY))),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class _ModernDeckArmPainter extends CustomPainter {
+  const _ModernDeckArmPainter({required this.pivot});
+
+  final Offset pivot;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final pivot = Offset(w * 0.64, h * 0.14);
-    final collar = Offset(w * 0.30, h * 0.84);
-    final tip = Offset(w * 0.18, h * 0.92);
+    final w = size.width;
+    final h = size.height;
+    final armEnd = Offset(w * 0.28, h * 0.78);
+    final headDir = (armEnd - pivot).direction;
+    final s = (w / 140).clamp(0.65, 1.2);
 
-    // Smooth S-shaped tonearm curve (Technics SL-1200 style).
-    final armPath = Path()
-      ..moveTo(pivot.dx, pivot.dy)
-      ..cubicTo(w * 0.66, h * 0.42, w * 0.64, h * 0.68, collar.dx, collar.dy)
-      ..lineTo(tip.dx, tip.dy);
-
-    // Tangent angle at the headshell tip.
-    final headAngle = (tip - collar).direction;
-
-    // 1. Soft cast shadow for the whole arm + headshell on the deck below.
     canvas.save();
-    canvas.translate(w * 0.035, h * 0.022);
-    canvas.drawPath(
-      armPath,
+    canvas.translate(5 * s, 8 * s);
+    canvas.drawLine(
+      pivot,
+      armEnd,
       Paint()
         ..color = Colors.black.withValues(alpha: 0.42)
-        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9.5 * s
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = w * 0.085
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
-    );
-    canvas.restore();
-
-    // 2. Counterweight barrel extending behind the pivot.
-    canvas.save();
-    canvas.translate(pivot.dx, pivot.dy);
-    canvas.rotate(-0.04);
-    final cwRect = Rect.fromCenter(center: Offset(0, -h * 0.085), width: w * 0.22, height: h * 0.09);
-    // Shadow
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(cwRect.shift(Offset(w * 0.02, h * 0.01)), Radius.circular(w * 0.03)),
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.45)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-    );
-    // Metallic barrel
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(cwRect, Radius.circular(w * 0.03)),
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFF3B3F46), Color(0xFFD6DBE2), Color(0xFF7B828D), Color(0xFF282B30)],
-          stops: [0.0, 0.32, 0.72, 1.0],
-        ).createShader(cwRect),
-    );
-    // Tracking-force indicator ring on counterweight
-    final dialRect = Rect.fromCenter(center: Offset(0, -h * 0.058), width: w * 0.23, height: h * 0.016);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(dialRect, Radius.circular(w * 0.01)),
-      Paint()..color = const Color(0xFF1A1C20),
-    );
-    canvas.restore();
-
-    // 3. Cylindrical S-curved chrome tonearm tube (dark rim -> brushed silver -> crisp specular highlight).
-    canvas.drawPath(
-      armPath,
-      Paint()
-        ..color = const Color(0xFF474C55)
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = w * 0.068,
-    );
-    canvas.drawPath(
-      armPath,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: const [Color(0xFFE5E8EE), Color(0xFFAAB0BA), Color(0xFFECEFF4), Color(0xFF7D838E)],
-          stops: const [0.0, 0.35, 0.65, 1.0],
-        ).createShader(Rect.fromLTWH(0, 0, w, h))
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = w * 0.052,
-    );
-    canvas.save();
-    canvas.translate(-w * 0.008, -h * 0.002);
-    canvas.drawPath(
-      armPath,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.72)
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = w * 0.014,
-    );
-    canvas.restore();
-
-    // 4. Bayonet locking collar where tube meets headshell.
-    canvas.save();
-    canvas.translate(collar.dx, collar.dy);
-    canvas.rotate(headAngle);
-    final collarRect = Rect.fromCenter(center: Offset.zero, width: w * 0.095, height: w * 0.095);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(collarRect, Radius.circular(w * 0.02)),
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF2B2E34), Color(0xFFE3E7EE), Color(0xFF4B505A)],
-        ).createShader(collarRect),
-    );
-    canvas.restore();
-
-    // 5. Sculpted anodized headshell + curved finger-lift + cartridge screws + stylus tip.
-    canvas.save();
-    canvas.translate(tip.dx, tip.dy);
-    canvas.rotate(headAngle);
-
-    final headW = w * 0.31;
-    final headH = w * 0.145;
-    final headRect = Rect.fromCenter(center: Offset.zero, width: headW, height: headH);
-
-    // Curved chrome finger-lift sticking out to the outer side of the headshell.
-    final liftPath = Path()
-      ..moveTo(headW * 0.08, -headH * 0.45)
-      ..quadraticBezierTo(headW * 0.18, -headH * 1.15, headW * 0.48, -headH * 1.08);
-    canvas.drawPath(
-      liftPath,
-      Paint()
-        ..color = const Color(0xFFD5DAE2)
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = w * 0.022,
-    );
-
-    // Headshell drop shadow
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(headRect.shift(Offset(w * 0.015, w * 0.025)), Radius.circular(w * 0.032)),
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.55)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-    );
-
-    // Stylus cartridge tip peeking from front
-    final tipRect = Rect.fromCenter(center: Offset(headW * 0.48, 0), width: headW * 0.16, height: headH * 0.58);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(tipRect, Radius.circular(w * 0.015)),
-      Paint()..color = const Color(0xFFC89B54),
-    );
-
-    // Sculpted matte-graphite headshell body
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(headRect, Radius.circular(w * 0.032)),
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF434750), Color(0xFF23262B), Color(0xFF15171A)],
-          stops: [0.0, 0.55, 1.0],
-        ).createShader(headRect),
-    );
-    // Subtle chamfer highlight along the headshell rim
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(headRect.deflate(0.8), Radius.circular(w * 0.028)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9
-        ..color = Colors.white.withValues(alpha: 0.16),
-    );
-
-    // Two brushed-silver cartridge mounting screws
-    final screwPaint = Paint()..color = const Color(0xFFD5DAE2);
-    canvas.drawCircle(Offset(headW * 0.14, -headH * 0.22), w * 0.015, screwPaint);
-    canvas.drawCircle(Offset(headW * 0.14, headH * 0.22), w * 0.015, screwPaint);
-    canvas.restore();
-
-    // 6. Machined multi-ring gimbal base & bearing pivot.
-    final baseR = w * 0.23;
-    // Outer plinth shadow
-    canvas.drawCircle(
-      pivot + Offset(w * 0.02, h * 0.015),
-      baseR,
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.55)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
     );
-    // Outer brushed-aluminum bevel ring
-    canvas.drawCircle(
+    canvas.restore();
+
+    final tubeRect = Rect.fromPoints(pivot, armEnd).inflate(8 * s);
+    canvas.drawLine(
       pivot,
-      baseR,
+      armEnd,
       Paint()
-        ..shader = const SweepGradient(
-          colors: [
-            Color(0xFF454A54),
-            Color(0xFFE0E4EC),
-            Color(0xFF5D6370),
-            Color(0xFFD0D5DF),
-            Color(0xFF2F333B),
-            Color(0xFF454A54),
-          ],
-        ).createShader(Rect.fromCircle(center: pivot, radius: baseR)),
+        ..shader = const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFF8C929C), Color(0xFFE7EAEE), Color(0xFFB4BAC4), Color(0xFF6B7079)],
+          stops: [0.0, 0.35, 0.72, 1.0],
+        ).createShader(tubeRect)
+        ..strokeWidth = 7.8 * s
+        ..strokeCap = StrokeCap.round,
     );
-    // Recessed dark anodized inner well
-    canvas.drawCircle(
-      pivot,
-      baseR * 0.80,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.25, -0.3),
-          colors: [Color(0xFF343840), Color(0xFF16181C)],
-        ).createShader(Rect.fromCircle(center: pivot, radius: baseR * 0.80)),
-    );
-    // Gimbal bridge yoke across the bearing
-    final yokeRect = Rect.fromCenter(center: pivot, width: baseR * 1.48, height: baseR * 0.44);
+
+    canvas.save();
+    canvas.translate(pivot.dx, pivot.dy);
+    canvas.rotate(headDir - math.pi / 2);
+    final housing = RRect.fromRectAndRadius(Rect.fromLTWH(-20 * s, -14 * s, 40 * s, 22 * s), Radius.circular(6 * s));
     canvas.drawRRect(
-      RRect.fromRectAndRadius(yokeRect, Radius.circular(baseR * 0.18)),
+      housing,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF6B727F), Color(0xFF2E323A), Color(0xFF1A1D22)],
-        ).createShader(yokeRect),
+          colors: [Color(0xFF282930), Color(0xFF14151A)],
+        ).createShader(housing.outerRect),
     );
-    // Left & right gimbal screw heads
-    final pinPaint = Paint()..color = const Color(0xFFD5DAE2);
-    canvas.drawCircle(Offset(pivot.dx - baseR * 0.54, pivot.dy), baseR * 0.11, pinPaint);
-    canvas.drawCircle(Offset(pivot.dx + baseR * 0.54, pivot.dy), baseR * 0.11, pinPaint);
-    // Center polished steel pivot cap
-    canvas.drawCircle(
-      pivot,
-      baseR * 0.34,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.3, -0.35),
-          colors: [Color(0xFFF6F8FB), Color(0xFFB3B9C4), Color(0xFF4B505A)],
-        ).createShader(Rect.fromCircle(center: pivot, radius: baseR * 0.34)),
-    );
-    canvas.drawCircle(
-      pivot,
-      baseR * 0.34,
+    canvas.drawRRect(
+      housing,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = Colors.black.withValues(alpha: 0.45),
+        ..strokeWidth = 0.8
+        ..color = Colors.white.withValues(alpha: 0.1),
     );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(-6.5 * s, 6 * s, 13 * s, 12 * s), Radius.circular(3 * s)),
+      Paint()..color = const Color(0xFF18191F),
+    );
+    canvas.restore();
+
+    canvas.save();
+    canvas.translate(armEnd.dx, armEnd.dy);
+    canvas.rotate(headDir - math.pi / 2 + 0.34);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(-10 * s, -1 * s, 26 * s, 52 * s), Radius.circular(5 * s)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.45)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    canvas.drawLine(
+      Offset(7 * s, 41 * s),
+      Offset(16 * s, 52 * s),
+      Paint()
+        ..color = const Color(0xFFDCE1E8)
+        ..strokeWidth = 2.8 * s
+        ..strokeCap = StrokeCap.round,
+    );
+    final head = RRect.fromRectAndRadius(Rect.fromLTWH(-12 * s, -4 * s, 24 * s, 48 * s), Radius.circular(5 * s));
+    canvas.drawRRect(
+      head,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF27282F), Color(0xFF131418)],
+        ).createShader(head.outerRect),
+    );
+    canvas.drawRRect(
+      head,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = Colors.white.withValues(alpha: 0.1),
+    );
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_ArmPainter old) => false;
+  bool shouldRepaint(_ModernDeckArmPainter old) => old.pivot != pivot;
 }
 
 /// Animated dual-reel retro cassette deck with live track label & metallic shell.

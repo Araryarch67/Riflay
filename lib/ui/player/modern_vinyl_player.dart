@@ -11,8 +11,8 @@ import '../../services/layout_prefs.dart';
 import '../../services/lyrics.dart';
 import '../../services/player_controller.dart';
 import '../shell_scope.dart';
-import '../theme.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/controls.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/signal_path.dart';
 import 'expanded_modes.dart' show VinylDeck;
@@ -107,16 +107,24 @@ class ModernVinylPlayer extends StatelessWidget {
           // Right-edge vertical stack of translucent pill transport controls.
           Positioned(
             right: 16,
-            bottom: pad.bottom + 148,
-            child: _VinylRightControls(track: track),
+            bottom: pad.bottom + 188,
+            child: _VinylRightControls(track: track, accent: accent),
           ),
 
-          // Bottom track metadata directly above the half-peeking lyrics sheet.
+          // Bottom track metadata + playback seek bar directly above the half-peeking lyrics sheet.
           Positioned(
             left: 16,
             right: 16,
-            bottom: pad.bottom + 66,
-            child: _VinylTrackFooter(track: track),
+            bottom: pad.bottom + 62,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _VinylTrackFooter(track: track),
+                const SizedBox(height: 6),
+                const SeekBar(phonePlayer: true),
+              ],
+            ),
           ),
 
           // Half-peeking synced lyrics card docked flush to the bottom edge.
@@ -302,9 +310,10 @@ class _ModernTonearmPainter extends CustomPainter {
 }
 
 class _VinylRightControls extends StatefulWidget {
-  const _VinylRightControls({required this.track});
+  const _VinylRightControls({required this.track, required this.accent});
 
   final Track? track;
+  final Color accent;
 
   @override
   State<_VinylRightControls> createState() => _VinylRightControlsState();
@@ -317,7 +326,9 @@ class _VinylRightControlsState extends State<_VinylRightControls> {
     HapticFeedback.lightImpact();
     final box = _moreKey.currentContext?.findRenderObject() as RenderBox?;
     final anchor = box != null ? (box.localToGlobal(Offset.zero) & box.size) : null;
-    Navigator.of(context).push(_VinylQuickControlsRoute(playerContext: context, track: widget.track, anchor: anchor));
+    Navigator.of(context).push(
+      _VinylQuickControlsRoute(playerContext: context, track: widget.track, accent: widget.accent, anchor: anchor),
+    );
   }
 
   @override
@@ -383,10 +394,16 @@ class _VinylRightControlsState extends State<_VinylRightControls> {
 /// First-stage More popup for Modern Vinyl: stacks Volume, Queue, Repeat, Shuffle, Like,
 /// and the second-stage More pill vertically upward right above the ⋮ button.
 class _VinylQuickControlsRoute extends PopupRoute<void> {
-  _VinylQuickControlsRoute({required this.playerContext, required this.track, required this.anchor});
+  _VinylQuickControlsRoute({
+    required this.playerContext,
+    required this.track,
+    required this.accent,
+    required this.anchor,
+  });
 
   final BuildContext playerContext;
   final Track? track;
+  final Color accent;
   final Rect? anchor;
 
   @override
@@ -422,9 +439,9 @@ class _VinylQuickControlsRoute extends PopupRoute<void> {
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     final c = PlayerScope.read(playerContext);
     final shell = ShellScope.of(playerContext);
-    final colors = AppColors.of(playerContext);
-    final pillBg = Color.lerp(colors.elevated, colors.accent, 0.16)!.withValues(alpha: 0.90);
-    final activeBg = Color.lerp(colors.elevated, colors.accent, 0.42)!.withValues(alpha: 0.96);
+    final stageTone = Color.lerp(accent, const Color(0xFF141318), 0.78)!;
+    final pillBg = Color.lerp(stageTone, Colors.white, 0.14)!.withValues(alpha: 0.90);
+    final activeBg = Color.lerp(stageTone, Colors.white, 0.26)!.withValues(alpha: 0.95);
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
     final a = anchor;

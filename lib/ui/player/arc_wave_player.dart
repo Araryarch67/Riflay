@@ -15,7 +15,6 @@ import '../../services/lyrics_translation.dart';
 import '../../services/player_controller.dart';
 import '../../services/video_mode.dart';
 import '../shell_scope.dart';
-import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/signal_path.dart';
@@ -316,7 +315,7 @@ class _ArcWavePlayerState extends State<ArcWavePlayer> with TickerProviderStateM
               Positioned(
                 right: 18,
                 bottom: pad.bottom + 22,
-                child: _VerticalTransportPills(track: track),
+                child: _VerticalTransportPills(track: track, accent: widget.accent),
               ),
 
               // Top drag handle: it bends into a down arrow as the player is pulled down, and a tap closes it.
@@ -1564,9 +1563,10 @@ class _CrescentFullscreenButton extends StatelessWidget {
 }
 
 class _VerticalTransportPills extends StatelessWidget {
-  const _VerticalTransportPills({required this.track});
+  const _VerticalTransportPills({required this.track, required this.accent});
 
   final Track? track;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
@@ -1588,7 +1588,7 @@ class _VerticalTransportPills extends StatelessWidget {
               key: const ValueKey('crescent-quick-more'),
               icon: Icons.more_vert_rounded,
               tooltip: tr.more,
-              onTap: () => _showCrescentQuickControls(buttonContext, context, track),
+              onTap: () => _showCrescentQuickControls(buttonContext, context, track, accent),
             ),
           ),
           const SizedBox(height: 10),
@@ -1610,11 +1610,17 @@ class _VerticalTransportPills extends StatelessWidget {
   }
 }
 
-void _showCrescentQuickControls(BuildContext buttonContext, BuildContext playerContext, Track? track) {
+void _showCrescentQuickControls(BuildContext buttonContext, BuildContext playerContext, Track? track, Color accent) {
   final box = buttonContext.findRenderObject() as RenderBox?;
   final anchor = box != null && box.hasSize ? (box.localToGlobal(Offset.zero) & box.size) : null;
   Navigator.of(playerContext, rootNavigator: true).push(
-    _CrescentQuickControlsRoute(anchor: anchor, playerContext: playerContext, track: track, barrierLabel: tr.close),
+    _CrescentQuickControlsRoute(
+      anchor: anchor,
+      playerContext: playerContext,
+      track: track,
+      accent: accent,
+      barrierLabel: tr.close,
+    ),
   );
 }
 
@@ -1623,12 +1629,14 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
     required this.anchor,
     required this.playerContext,
     required this.track,
+    required this.accent,
     required this.barrierLabel,
   });
 
   final Rect? anchor;
   final BuildContext playerContext;
   final Track? track;
+  final Color accent;
 
   @override
   final String barrierLabel;
@@ -1663,9 +1671,9 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     final c = PlayerScope.read(playerContext);
     final shell = ShellScope.of(playerContext);
-    final colors = AppColors.of(playerContext);
-    final pillBg = Color.lerp(colors.elevated, colors.accent, 0.16)!.withValues(alpha: 0.90);
-    final activeBg = Color.lerp(colors.elevated, colors.accent, 0.42)!.withValues(alpha: 0.96);
+    final stageTone = Color.lerp(accent, const Color(0xFF141318), 0.78)!;
+    final pillBg = Color.lerp(stageTone, Colors.white, 0.14)!.withValues(alpha: 0.90);
+    final activeBg = Color.lerp(stageTone, Colors.white, 0.26)!.withValues(alpha: 0.95);
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
     final a = anchor;
