@@ -31,8 +31,8 @@ void main() {
         ),
       ),
     );
-    final flames = find.byIcon(Icons.local_fire_department_rounded);
-    expect(flames, findsNWidgets(3), reason: 'body + core for the lit one, body only for the dim one');
+    expect(find.byKey(const ValueKey('streak-flame-lit')), findsOneWidget);
+    expect(find.byKey(const ValueKey('streak-flame-dim')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

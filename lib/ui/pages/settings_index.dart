@@ -1292,6 +1292,14 @@ abstract final class SettingsOptions {
     ),
     SettingsOption('clearCache', .storage, (t) => t.clearCache, find: (t) => t.kwClearCache, available: () => !kIsWeb),
     SettingsOption(
+      'cleanUpData',
+      .storage,
+      (t) => t.cleanUpData,
+      subtitle: (t) => t.cleanUpDataSubtitle,
+      find: (t) => t.kwCleanUpData,
+      available: () => !kIsWeb,
+    ),
+    SettingsOption(
       'deviceProfiles',
       .output,
       (t) => t.deviceProfilesTitle,

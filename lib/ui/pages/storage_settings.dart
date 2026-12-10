@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../platform/features.dart';
+import '../../platform/host.dart';
+import '../../services/clean_up.dart';
 import '../../services/language.dart';
 import '../../services/app_cache.dart';
 import '../../services/merged_download.dart';
 import '../../services/sources/music_sources.dart';
+import '../player_scope.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/controls.dart' show formatBytes;
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
@@ -56,6 +61,7 @@ class _StorageSettingsState extends State<StorageSettings> {
             ),
           ),
         const _ClearCacheTile(),
+        const _CleanUpTile(),
       ],
     ),
   );
@@ -146,4 +152,117 @@ class _ClearCacheTileState extends State<_ClearCacheTile> {
       },
     );
   }
+}
+
+/// Clean up data: Riflay as just installed, signed in or not ([CleanUp]). Closes the app afterwards.
+class _CleanUpTile extends StatefulWidget {
+  const _CleanUpTile();
+
+  @override
+  State<_CleanUpTile> createState() => _CleanUpTileState();
+}
+
+class _CleanUpTileState extends State<_CleanUpTile> {
+  bool _busy = false;
+
+  Future<void> _cleanUp() async {
+    final controller = PlayerScope.read(context);
+    final signOut = await showDialog<bool>(context: context, builder: (_) => const CleanUpDialog());
+    if (signOut == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await CleanUp.run(controller, keepSignIns: !signOut);
+    } catch (e) {
+      debugPrint('Clean up: $e');
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr.couldntCleanUp)));
+      }
+      return;
+    }
+    if (!mounted) return;
+    // As after a restore: every part read its settings at start, and nothing still running may write them back.
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AppDialog(
+        title: tr.cleanUpDone,
+        width: DialogWidth.compact,
+        content: Text(Host.isIOS ? tr.backupRestoredIos : tr.backupRestoredDesktop),
+        actions: [FilledButton(onPressed: Host.isIOS ? null : () => exit(0), child: Text(tr.closeRiflay))],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: const AppIcon(Icons.restart_alt_rounded),
+    title: Text(tr.cleanUpData),
+    subtitle: Text(tr.cleanUpDataSubtitle, style: settingsMuted(context)),
+    trailing: _busy ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)) : null,
+    enabled: !_busy,
+    onTap: _cleanUp,
+  );
+}
+
+/// Asks before [CleanUp]: what goes, whether to sign out too, and a word to type before Clean up can be pressed.
+/// Pops with whether to sign out, or null when cancelled.
+@visibleForTesting
+class CleanUpDialog extends StatefulWidget {
+  const CleanUpDialog({super.key});
+
+  @override
+  State<CleanUpDialog> createState() => _CleanUpDialogState();
+}
+
+class _CleanUpDialogState extends State<CleanUpDialog> {
+  final _typed = TextEditingController();
+  bool _signOut = false;
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  bool get _confirmed => _typed.text.trim().toLowerCase() == tr.cleanUpConfirmWord.toLowerCase();
+
+  @override
+  Widget build(BuildContext context) => AppDialog(
+    title: tr.cleanUpDataQuestion,
+    width: DialogWidth.compact,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(tr.cleanUpDataBody),
+        const SizedBox(height: DialogGap.label),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _signOut,
+          onChanged: (v) => setState(() => _signOut = v ?? false),
+          title: Text(tr.cleanUpSignOut),
+          subtitle: Text(tr.cleanUpSignOutSubtitle, style: settingsMuted(context)),
+        ),
+        const SizedBox(height: DialogGap.label),
+        TextField(
+          controller: _typed,
+          autocorrect: false,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: tr.cleanUpTypeToConfirm(tr.cleanUpConfirmWord),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.cancel)),
+      DestructiveButton(
+        filled: true,
+        onPressed: _confirmed ? () => Navigator.pop(context, _signOut) : null,
+        child: Text(tr.cleanUpAction),
+      ),
+    ],
+  );
 }

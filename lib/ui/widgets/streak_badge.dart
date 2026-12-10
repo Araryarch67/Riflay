@@ -104,13 +104,6 @@ class _StreakFlameState extends State<StreakFlame> with WidgetsBindingObserver {
     });
   }
 
-  /// Stretched up and narrowed by as much (a flame keeps its body), the tip leaning with [sway] from a still base.
-  static Matrix4 _flameMatrix(double stretch, double sway, double size) => Matrix4.identity()
-    ..translateByDouble(size / 2, size, 0, 1)
-    ..multiply(Matrix4.skewX(-0.09 * sway))
-    ..scaleByDouble(1 - stretch * 0.5, 1 + stretch, 1, 1)
-    ..translateByDouble(-size / 2, -size, 0, 1);
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -119,66 +112,198 @@ class _StreakFlameState extends State<StreakFlame> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Widget _flame(List<Color> colors, double size) => ShaderMask(
-    blendMode: BlendMode.srcIn,
-    // The tip is the lightest colour, the base the deepest.
-    shaderCallback: (r) =>
-        LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors).createShader(r),
-    child: AppIcon(Icons.local_fire_department_rounded, size: size, color: Colors.white),
-  );
-
   @override
   Widget build(BuildContext context) {
     final size = widget.size;
     final colors = widget.dim ? [AppColors.textMuted, AppColors.textMuted] : widget.tier.colors;
-    // Each part in its own GPU texture: the motion only moves and fades them, nothing is painted again.
-    final glow = RepaintBoundary(
-      child: SizedBox.square(
-        dimension: size,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: colors[colors.length ~/ 2].withValues(alpha: 0.55), blurRadius: size * 0.8)],
+    Widget frame(
+      ({double stretch, double sway, double glow}) m,
+      ({double stretch, double sway, double glow}) c,
+      double t,
+    ) => SizedBox.square(
+      dimension: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (!widget.dim)
+            Opacity(
+              opacity: (0.68 + 0.32 * m.glow).clamp(0.0, 1.0),
+              child: SizedBox.square(
+                dimension: size,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors[colors.length ~/ 2].withValues(alpha: 0.52),
+                        blurRadius: size * 0.72,
+                        spreadRadius: size * 0.04,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          CustomPaint(
+            key: ValueKey(widget.dim ? 'streak-flame-dim' : 'streak-flame-lit'),
+            size: Size.square(size),
+            painter: _SculptedFlamePainter(
+              colors: colors,
+              dim: widget.dim,
+              stretch: m.stretch,
+              sway: m.sway,
+              coreStretch: c.stretch,
+              coreSway: c.sway,
+              glow: m.glow,
+              phase: t,
+            ),
           ),
-        ),
+        ],
       ),
     );
-    final outer = RepaintBoundary(child: _flame(colors, size));
-    // The hot core: a smaller, paler flame low in the body.
-    final coreSize = size * 0.5;
-    final core = RepaintBoundary(
-      child: _flame([
-        Color.lerp(colors.first, Colors.white, 0.75)!,
-        Color.lerp(colors.first, Colors.white, 0.3)!,
-      ], coreSize),
-    );
-    final coreAt = Offset((size - coreSize) / 2, size - coreSize - size * 0.06);
-    Widget frame(({double stretch, double sway, double glow}) m, ({double stretch, double sway, double glow}) c) =>
-        SizedBox.square(
-          dimension: size,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if (!widget.dim) Opacity(opacity: (0.75 + 0.25 * m.glow).clamp(0.0, 1.0), child: glow),
-              Transform(transform: _flameMatrix(m.stretch, m.sway, size), child: outer),
-              if (!widget.dim)
-                Positioned(
-                  left: coreAt.dx,
-                  top: coreAt.dy,
-                  child: Transform(transform: _flameMatrix(c.stretch * 1.6, c.sway * 0.7, coreSize), child: core),
-                ),
-            ],
-          ),
-        );
     const still = (stretch: 0.0, sway: 0.0, glow: 0.0);
-    if (!widget.flicker || widget.dim) return frame(still, still);
+    if (!widget.flicker || widget.dim) return frame(still, still, 0);
     return RepaintBoundary(
       child: ValueListenableBuilder<double>(
         valueListenable: _t,
-        builder: (context, t, _) => frame(streakFlameMotion(t), streakFlameMotion(t, phase: 1.9)),
+        builder: (context, t, _) => frame(streakFlameMotion(t), streakFlameMotion(t, phase: 1.9), t),
       ),
     );
   }
+}
+
+/// Sculpted multi-layer animated flame sprite: sweeping outer silhouette, independent dancing inner tongue,
+/// bright teardrop heart, and rising ember sparks while flickering.
+class _SculptedFlamePainter extends CustomPainter {
+  const _SculptedFlamePainter({
+    required this.colors,
+    required this.dim,
+    required this.stretch,
+    required this.sway,
+    required this.coreStretch,
+    required this.coreSway,
+    required this.glow,
+    required this.phase,
+  });
+
+  final List<Color> colors;
+  final bool dim;
+  final double stretch;
+  final double sway;
+  final double coreStretch;
+  final double coreSway;
+  final double glow;
+  final double phase;
+
+  Path _flamePath(double w, double h, {required double tipSway, required double tipStretch}) {
+    final tipX = w * (0.50 + tipSway * 0.11);
+    final tipY = h * (0.06 - tipStretch * 0.14).clamp(0.0, 0.22);
+    final sideTipX = w * (0.24 - tipSway * 0.05);
+    final sideTipY = h * (0.37 - tipStretch * 0.08);
+    return Path()
+      // Rounded bottom base center
+      ..moveTo(w * 0.50, h * 0.94)
+      // Right outer belly sweeping up into the main S-curve tip
+      ..cubicTo(w * 0.80, h * 0.94, w * 0.92, h * 0.68, w * 0.80, h * 0.42)
+      ..cubicTo(w * 0.72, h * 0.26, w * 0.58, h * 0.18, tipX, tipY)
+      // Main tip curving smoothly down-left into a graceful inner notch
+      ..cubicTo(w * 0.44, h * 0.20, w * 0.36, h * 0.34, w * 0.39, h * 0.49)
+      // Secondary left lick rising cleanly
+      ..cubicTo(w * 0.33, h * 0.45, w * 0.29, h * 0.41, sideTipX, sideTipY)
+      // Left outer belly curving back into the rounded base
+      ..cubicTo(w * 0.10, h * 0.56, w * 0.15, h * 0.94, w * 0.50, h * 0.94)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final outerPath = _flamePath(w, h, tipSway: sway, tipStretch: stretch);
+
+    if (dim) {
+      canvas.drawPath(outerPath, Paint()..color = colors.first.withValues(alpha: 0.72));
+      return;
+    }
+
+    // 1. Outer sculpted flame body with tier gradient.
+    final outerPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: colors,
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(outerPath, outerPaint);
+
+    // 2. Luminous mid-inner flame tongue dancing on its own phase.
+    final midRect = Rect.fromLTWH(w * 0.22, h * 0.30, w * 0.56, h * 0.64);
+    final midPath = Path()
+      ..moveTo(w * 0.50, h * 0.92)
+      ..cubicTo(w * 0.70, h * 0.92, w * 0.76, h * 0.72, w * 0.67, h * 0.54)
+      ..cubicTo(w * 0.61, h * 0.43, w * 0.55, h * 0.37, w * (0.49 + coreSway * 0.08), h * (0.31 - coreStretch * 0.12))
+      ..cubicTo(w * 0.38, h * 0.44, w * 0.30, h * 0.66, w * 0.34, h * 0.80)
+      ..cubicTo(w * 0.37, h * 0.88, w * 0.42, h * 0.92, w * 0.50, h * 0.92)
+      ..close();
+    final midColors = [
+      Color.lerp(colors.first, Colors.white, 0.58)!,
+      Color.lerp(colors[colors.length ~/ 2], Colors.white, 0.25)!,
+    ];
+    canvas.drawPath(
+      midPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: midColors,
+        ).createShader(midRect),
+    );
+
+    // 3. Hot white-tinted teardrop heart at the lower core.
+    final heartPath = Path()
+      ..moveTo(w * 0.50, h * 0.90)
+      ..cubicTo(w * 0.61, h * 0.90, w * 0.64, h * 0.78, w * 0.57, h * 0.67)
+      ..cubicTo(w * 0.54, h * 0.61, w * 0.51, h * 0.57, w * (0.50 + coreSway * 0.04), h * (0.54 - coreStretch * 0.06))
+      ..cubicTo(w * 0.43, h * 0.63, w * 0.38, h * 0.78, w * 0.42, h * 0.86)
+      ..cubicTo(w * 0.44, h * 0.89, w * 0.47, h * 0.90, w * 0.50, h * 0.90)
+      ..close();
+    canvas.drawPath(
+      heartPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: 0.96), Color.lerp(colors.first, Colors.white, 0.65)!],
+        ).createShader(Rect.fromLTWH(w * 0.36, h * 0.52, w * 0.28, h * 0.38)),
+    );
+
+    // 4. Tiny rising ember sparks when actively flickering.
+    if (phase > 0.01 && size.width >= 22) {
+      for (var i = 0; i < 3; i++) {
+        final life = ((phase * 0.55 + i * 0.33) % 1.0);
+        final alpha = (math.sin(life * math.pi) * 0.9).clamp(0.0, 1.0);
+        if (alpha <= 0.02) continue;
+        final sx = w * (0.34 + i * 0.16) + math.sin(life * math.pi * 2 + i) * w * 0.07;
+        final sy = h * (0.28 - life * 0.34);
+        final sr = (w * (0.036 - life * 0.018)).clamp(0.8, 3.2);
+        canvas.drawCircle(
+          Offset(sx, sy),
+          sr,
+          Paint()..color = Color.lerp(colors.first, Colors.white, 0.65)!.withValues(alpha: alpha),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SculptedFlamePainter old) =>
+      old.dim != dim ||
+      old.stretch != stretch ||
+      old.sway != sway ||
+      old.coreStretch != coreStretch ||
+      old.coreSway != coreSway ||
+      old.glow != glow ||
+      old.phase != phase ||
+      old.colors != colors;
 }
 
 /// The streak on Home: the flame and the number of days; a tap tells more. Nothing while the history is off or
