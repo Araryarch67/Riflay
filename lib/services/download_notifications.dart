@@ -301,29 +301,50 @@ class DownloadNotifications {
     _initializing = false;
   }
 
-  Future<void> _askPermission() async {
-    if (_asked) return;
+  Future<void> _askPermission({bool forceRecheck = false}) async {
+    if (_asked && !forceRecheck) {
+      // On Android, re-sync permission if the user turned notifications back on in system Settings.
+      if (!_allowed && _android) {
+        try {
+          final enabled = await _plugin
+              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+              ?.areNotificationsEnabled();
+          if (enabled == true) _allowed = true;
+        } catch (_) {}
+      }
+      return;
+    }
     _asked = true;
     try {
       bool? granted;
       if (_android) {
-        granted = await _plugin
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-            ?.requestNotificationsPermission();
+        final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+        final already = await android?.areNotificationsEnabled();
+        granted = already == true ? true : await android?.requestNotificationsPermission();
       } else if (_ios) {
         granted = await _plugin
             .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
-            ?.requestPermissions(alert: true, sound: false, badge: false);
+            ?.requestPermissions(alert: true, sound: true, badge: false);
       } else if (!kIsWeb && Host.isMacOS) {
         granted = await _plugin
             .resolvePlatformSpecificImplementation<MacOSFlutterLocalNotificationsPlugin>()
-            ?.requestPermissions(alert: true, sound: false, badge: false);
+            ?.requestPermissions(alert: true, sound: true, badge: false);
       }
-      // Denied: downloads carry on without notifications.
-      if (granted == false) _allowed = false;
+      if (granted != null) _allowed = granted;
     } catch (e) {
       debugPrint('Notification permission: $e');
     }
+  }
+
+  /// Requests OS notification permission once the UI/Activity is ready on Android 13+ / iOS,
+  /// so streak reminders, updates, Wrap, and download notifications can actually appear.
+  static Future<void> ensurePermission() async {
+    final me = _instance;
+    if (me == null) return;
+    if (!(me._android || me._ios)) return;
+    await me._init();
+    if (!me._ready) return;
+    await me._askPermission();
   }
 
   static void Function()? _openDownloads;

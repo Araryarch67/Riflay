@@ -172,6 +172,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         await showDeviceSetup(context);
       }
       if (mounted) await OnboardingGuide.offerOnce(context);
+      if (mounted) unawaited(DownloadNotifications.ensurePermission());
     });
   }
 

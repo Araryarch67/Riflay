@@ -72,6 +72,8 @@ class UpdateNotifier {
             tr.updateReminderTitle,
             channelDescription: tr.updateNoteChannel,
             icon: 'ic_stat_download',
+            importance: Importance.high,
+            priority: Priority.high,
           ),
           iOS: const DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentList: true),
           macOS: const DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentList: true),

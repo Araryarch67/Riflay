@@ -214,6 +214,8 @@ class SystemStreakSink implements StreakNoteSink {
       tr.streakReminder,
       channelDescription: tr.streakReminderChannel,
       icon: 'ic_stat_download',
+      importance: Importance.high,
+      priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
     ),
     iOS: const DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentList: true),

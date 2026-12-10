@@ -119,6 +119,8 @@ class SystemWrapSink implements WrapNoteSink {
       tr.monthlyWrap,
       channelDescription: tr.monthlyWrapChannel,
       icon: 'ic_stat_download',
+      importance: Importance.high,
+      priority: Priority.high,
     ),
     iOS: DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentList: true),
     macOS: DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentList: true),
