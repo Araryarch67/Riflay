@@ -1,7 +1,29 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/layout_prefs.dart';
 import 'app_icon.dart';
+
+/// Persistent live mini-status displayed inside the Dynamic Notch when no transient toast is active
+/// (e.g. active download progress, sleep timer running low, or Listen Together room status).
+class NotchLiveStatus {
+  const NotchLiveStatus({
+    required this.id,
+    required this.icon,
+    required this.label,
+    this.progress,
+    this.onTap,
+  });
+
+  /// Stable key for AnimatedSwitcher identity (e.g. `'download'`, `'sleep'`, `'listen'`).
+  final String id;
+  final IconData icon;
+  final String label;
+
+  /// Optional 0..1 progress rendered as a thin bar along the bottom edge of the notch.
+  final double? progress;
+  final VoidCallback? onTap;
+}
 
 /// A toast that opens the page associated with its message.
 class LinkedToast extends SnackBar {
@@ -94,11 +116,14 @@ class _StandIn extends SnackBar {
 }
 
 /// A Dynamic Notch-style panel anchored flush to the top centre of [child] (melting out of the top bezel/title bar
-/// with concave top ears) that springs down with each toast and morphs smoothly from one message to the next.
+/// with concave top ears) that springs down with each toast or live mini-status and morphs smoothly between them.
 class ToastIsland extends StatefulWidget {
-  const ToastIsland({super.key, required this.child});
+  const ToastIsland({super.key, required this.child, this.liveStatus});
 
   final Widget child;
+
+  /// Optional live mini-status shown in the Dynamic Notch whenever no transient toast is active.
+  final ValueListenable<NotchLiveStatus?>? liveStatus;
 
   @override
   State<ToastIsland> createState() => _ToastIslandState();
@@ -115,8 +140,27 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
 
   /// Kept after the messenger lets go, so the notch still has words while it retracts.
   SnackBar? _toast;
+  bool _toastOpen = false;
+  NotchLiveStatus? _live;
 
   bool get _still => !LayoutPrefs.moves || MediaQuery.disableAnimationsOf(context);
+
+  @override
+  void initState() {
+    super.initState();
+    _live = widget.liveStatus?.value;
+    widget.liveStatus?.addListener(_onLiveChanged);
+  }
+
+  @override
+  void didUpdateWidget(ToastIsland oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.liveStatus, widget.liveStatus)) {
+      oldWidget.liveStatus?.removeListener(_onLiveChanged);
+      widget.liveStatus?.addListener(_onLiveChanged);
+      _onLiveChanged();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -128,10 +172,32 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
     _sync();
   }
 
+  void _onLiveChanged() {
+    if (!mounted) return;
+    final next = widget.liveStatus?.value;
+    if (identical(next, _live)) return;
+    setState(() => _live = next);
+    _updateOpen();
+  }
+
   void _sync() {
     if (!mounted) return;
     final (toast, open) = _messenger!.island.value;
-    if (toast != null && !identical(toast, _toast)) setState(() => _toast = toast);
+    var changed = false;
+    if (toast != null && !identical(toast, _toast)) {
+      _toast = toast;
+      changed = true;
+    }
+    if (open != _toastOpen) {
+      _toastOpen = open;
+      changed = true;
+    }
+    if (changed) setState(() {});
+    _updateOpen();
+  }
+
+  void _updateOpen() {
+    final open = _toastOpen || _live != null;
     if (_still) {
       _open.value = open ? 1 : 0;
     } else if (open) {
@@ -143,6 +209,7 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
 
   @override
   void dispose() {
+    widget.liveStatus?.removeListener(_onLiveChanged);
     _messenger?.island.removeListener(_sync);
     _grow.dispose();
     _open.dispose();
@@ -162,7 +229,7 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
           right: 0,
           child: AnimatedBuilder(
             animation: _open,
-            builder: (context, face) => _open.isDismissed || _toast == null
+            builder: (context, face) => _open.isDismissed || (_toast == null && _live == null)
                 ? const SizedBox.shrink()
                 : Align(alignment: Alignment.topCenter, child: face),
             child: _notch(context, topInset),
@@ -174,13 +241,20 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
 
   Widget _notch(BuildContext context, double topInset) {
     final scheme = Theme.of(context).colorScheme;
-    // Deep notch surface tinted subtly with the app's accent so it blends into the top bezel.
-    final fill = Color.alphaBlend(scheme.primary.withValues(alpha: .14), const Color(0xF809090D));
-    final rim = Color.alphaBlend(scheme.primary.withValues(alpha: .28), Colors.white.withValues(alpha: .10));
-    final tint = Color.lerp(scheme.primary, Colors.white, .45)!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Match the active light/dark theme surface with a subtle primary tint and clean rim.
+    final fill = Color.alphaBlend(
+      scheme.primary.withValues(alpha: isDark ? .12 : .08),
+      scheme.surfaceContainerHigh.withValues(alpha: .97),
+    );
+    final rim = scheme.outlineVariant.withValues(alpha: isDark ? .45 : .65);
+    final tint = scheme.primary;
     const ear = 14.0;
     final bottomRadius = LayoutPrefs.radius(22);
     final move = _still ? Duration.zero : const Duration(milliseconds: 260);
+    final showToast = _toastOpen || (_live == null && _toast != null);
+    final live = showToast ? null : _live;
+    final progress = live?.progress?.clamp(0.0, 1.0);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 480),
       child: AnimatedBuilder(
@@ -191,13 +265,15 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
             earRadius: ear,
             bottomRadius: bottomRadius,
             borderColor: rim.withValues(alpha: (rim.a * t).clamp(0.0, 1.0)),
+            progress: progress,
+            progressColor: tint.withValues(alpha: (t).clamp(0.0, 1.0)),
           );
           return Material(
             color: fill,
             shape: shape,
             clipBehavior: Clip.antiAlias,
-            elevation: 8 * t.clamp(0.0, 1.0),
-            shadowColor: Colors.black,
+            elevation: (isDark ? 8 : 5) * t.clamp(0.0, 1.0),
+            shadowColor: Colors.black.withValues(alpha: isDark ? .65 : .22),
             child: Align(
               alignment: Alignment.topCenter,
               widthFactor: (0.36 + 0.64 * t).clamp(0.36, 1.15),
@@ -208,7 +284,7 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
         },
         child: Padding(
           // Reserve space for the concave ears on left/right and status bar/camera cutout on top.
-          padding: EdgeInsets.fromLTRB(ear, topInset > 0 ? topInset + 2 : 4, ear, 2),
+          padding: EdgeInsets.fromLTRB(ear, topInset > 0 ? topInset + 2 : 4, ear, progress != null ? 4 : 2),
           child: AnimatedSize(
             duration: move,
             curve: Curves.easeOutCubic,
@@ -216,8 +292,40 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
             child: AnimatedSwitcher(
               duration: move,
               layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
-              child: KeyedSubtree(key: ObjectKey(_toast), child: _face(context, tint)),
+              child: live != null
+                  ? KeyedSubtree(key: ValueKey('live:${live.id}'), child: _liveFace(context, live, tint))
+                  : KeyedSubtree(key: ObjectKey(_toast), child: _face(context, tint)),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _liveFace(BuildContext context, NotchLiveStatus status, Color tint) {
+    final theme = Theme.of(context);
+    final fg = theme.colorScheme.onSurface;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: InkWell(
+        onTap: status.onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 5, 16, 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon(status.icon, size: 17, color: tint),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  status.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(color: fg, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -230,12 +338,13 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
     final messenger = ScaffoldMessenger.of(context);
     final linked = toast is LinkedToast ? toast : null;
     final theme = Theme.of(context);
+    final fg = theme.colorScheme.onSurface;
     final buttons = [
       ?toast.action,
       if (toast.showCloseIcon ?? theme.snackBarTheme.showCloseIcon ?? false)
         IconButton(
           icon: const AppIcon(Icons.close_rounded),
-          color: Colors.white70,
+          color: fg.withValues(alpha: .72),
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
           onPressed: () => messenger.hideCurrentSnackBar(),
         ),
@@ -266,9 +375,9 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: DefaultTextStyle.merge(
-                        style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
+                        style: theme.textTheme.bodyMedium?.copyWith(color: fg),
                         child: IconTheme.merge(
-                          data: const IconThemeData(color: Colors.white),
+                          data: IconThemeData(color: fg),
                           child: toast.content,
                         ),
                       ),
@@ -286,13 +395,21 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
 }
 
 /// Top-attached Dynamic Notch silhouette: concave flared ears at the top left/right corners so the toast melts
-/// seamlessly out of the top bezel, and smooth rounded bottom corners.
+/// seamlessly out of the top bezel, smooth rounded bottom corners, and an optional thin bottom progress bar.
 class _DynamicNotchBorder extends ShapeBorder {
-  const _DynamicNotchBorder({required this.earRadius, required this.bottomRadius, required this.borderColor});
+  const _DynamicNotchBorder({
+    required this.earRadius,
+    required this.bottomRadius,
+    required this.borderColor,
+    this.progress,
+    this.progressColor,
+  });
 
   final double earRadius;
   final double bottomRadius;
   final Color borderColor;
+  final double? progress;
+  final Color? progressColor;
 
   @override
   EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
@@ -331,30 +448,61 @@ class _DynamicNotchBorder extends ShapeBorder {
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    if (borderColor.a <= 0 || rect.width <= 0 || rect.height <= 0) return;
+    if (rect.width <= 0 || rect.height <= 0) return;
     final ear = earRadius.clamp(0.0, (rect.width / 4).clamp(0.0, rect.height * 0.5));
     final br = bottomRadius.clamp(0.0, ((rect.width - ear * 2) / 2).clamp(0.0, (rect.height - ear).clamp(0.0, rect.height)));
     final l = rect.left;
     final t = rect.top;
     final r = rect.right;
     final b = rect.bottom;
-    // Stroke only the visible hanging contour (excluding the flat top edge glued to the bezel).
-    final stroke = Path()
-      ..moveTo(r, t + 0.5)
-      ..quadraticBezierTo(r - ear, t + 0.5, r - ear, t + ear)
-      ..lineTo(r - ear, b - br)
-      ..quadraticBezierTo(r - ear, b - 0.5, r - ear - br, b - 0.5)
-      ..lineTo(l + ear + br, b - 0.5)
-      ..quadraticBezierTo(l + ear, b - 0.5, l + ear, b - br)
-      ..lineTo(l + ear, t + ear)
-      ..quadraticBezierTo(l + ear, t + 0.5, l, t + 0.5);
-    canvas.drawPath(
-      stroke,
-      Paint()
-        ..color = borderColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
-    );
+    if (borderColor.a > 0) {
+      // Stroke only the visible hanging contour (excluding the flat top edge glued to the bezel).
+      final stroke = Path()
+        ..moveTo(r, t + 0.5)
+        ..quadraticBezierTo(r - ear, t + 0.5, r - ear, t + ear)
+        ..lineTo(r - ear, b - br)
+        ..quadraticBezierTo(r - ear, b - 0.5, r - ear - br, b - 0.5)
+        ..lineTo(l + ear + br, b - 0.5)
+        ..quadraticBezierTo(l + ear, b - 0.5, l + ear, b - br)
+        ..lineTo(l + ear, t + ear)
+        ..quadraticBezierTo(l + ear, t + 0.5, l, t + 0.5);
+      canvas.drawPath(
+        stroke,
+        Paint()
+          ..color = borderColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.0,
+      );
+    }
+    // Thin progress bar hugging the bottom straight edge of the notch when live progress is active.
+    final p = progress;
+    final pc = progressColor;
+    if (p != null && pc != null && pc.a > 0) {
+      final startX = l + ear + br * 0.55;
+      final endX = r - ear - br * 0.55;
+      if (endX > startX) {
+        final y = b - 1.5;
+        canvas.drawLine(
+          Offset(startX, y),
+          Offset(endX, y),
+          Paint()
+            ..color = pc.withValues(alpha: pc.a * 0.22)
+            ..strokeWidth = 2.5
+            ..strokeCap = StrokeCap.round,
+        );
+        final fillEnd = startX + (endX - startX) * p.clamp(0.0, 1.0);
+        if (fillEnd > startX) {
+          canvas.drawLine(
+            Offset(startX, y),
+            Offset(fillEnd, y),
+            Paint()
+              ..color = pc
+              ..strokeWidth = 2.5
+              ..strokeCap = StrokeCap.round,
+          );
+        }
+      }
+    }
   }
 
   @override
@@ -362,5 +510,7 @@ class _DynamicNotchBorder extends ShapeBorder {
     earRadius: earRadius * t,
     bottomRadius: bottomRadius * t,
     borderColor: borderColor,
+    progress: progress,
+    progressColor: progressColor,
   );
 }

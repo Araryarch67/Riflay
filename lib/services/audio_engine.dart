@@ -911,9 +911,9 @@ class AudioEngine extends ChangeNotifier {
 
   /// The RAM cap for each mpv audio demuxer, including a second player during a crossfade.
   static int get audioCacheBytes => switch (LayoutPrefs.instance.performance) {
-    PerformanceMode.heavy => 32 << 20,
-    PerformanceMode.balanced => 20 << 20,
-    PerformanceMode.lightweight => 10 << 20,
+    PerformanceMode.heavy => 16 << 20,
+    PerformanceMode.balanced => 12 << 20,
+    PerformanceMode.lightweight => 8 << 20,
   };
 
   int _audioCacheBytes = 0;
@@ -2059,10 +2059,10 @@ class AudioEngine extends ChangeNotifier {
       // Seeking back a few seconds stays instant; further back re-reads the file.
       'demuxer-max-bytes': '${JustAudioMediaKit.bufferSize}',
       // Keep enough recent audio for small seeks without reducing forward read-ahead.
-      'demuxer-max-back-bytes': '${2 << 20}',
+      'demuxer-max-back-bytes': '${1 << 20}',
       // Smooth over brief stalls from remote lossless sources such as Monochrome.
       'cache': 'yes',
-      'cache-secs': '30',
+      'cache-secs': '20',
       'cache-pause': 'yes',
       'cache-pause-wait': '2',
       'gapless-audio': gapless ? 'weak' : 'no',

@@ -63,7 +63,14 @@ abstract final class Chords {
 
   static const sheetExtensions = ['cho', 'chordpro', 'crd', 'chopro', 'pro'];
 
+  static const _maxGuesses = 24;
   static final _guesses = <String, Future<List<(double, String)>?>>{};
+
+  static void _trimGuesses() {
+    while (_guesses.length > _maxGuesses) {
+      _guesses.remove(_guesses.keys.first);
+    }
+  }
 
   /// The chords over [lyrics]' lines for [track]; supports local files and streamed songs via [streamInput].
   static Future<ChordSheet?> forTrack(Track track, Lyrics lyrics, {PcmInput? streamInput}) async {

@@ -69,4 +69,36 @@ void main() {
     final notch = tester.getTopLeft(find.ancestor(of: find.text('Notch toast'), matching: find.byType(Material)).first);
     expect(notch.dy, equals(0.0));
   });
+
+  testWidgets('dynamic notch shows live mini-status and yields to transient toasts', (tester) async {
+    final live = ValueNotifier<NotchLiveStatus?>(
+      const NotchLiveStatus(id: 'download', icon: Icons.downloading_rounded, label: 'Downloading · 50%', progress: 0.5),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => GlassToastMessenger(
+          key: key,
+          child: ToastIsland(liveStatus: live, child: child!),
+        ),
+        home: const Scaffold(body: Center(child: Text('Home'))),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Downloading · 50%'), findsOneWidget);
+
+    // A transient toast overrides live status and morphs back once dismissed.
+    key.currentState!.showSnackBar(const SnackBar(content: Text('Queued'), duration: Duration(seconds: 1)));
+    await tester.pumpAndSettle();
+    expect(find.text('Queued'), findsOneWidget);
+    expect(find.text('Downloading · 50%'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Downloading · 50%'), findsOneWidget);
+
+    live.value = null;
+    await tester.pumpAndSettle();
+    expect(find.text('Downloading · 50%'), findsNothing);
+    live.dispose();
+  });
 }

@@ -78,6 +78,13 @@ class _CollectionPageState extends State<CollectionPage> {
   String _query = '';
   List<Track>? _checkedArtistTracks;
   Future<List<Track>>? _offlineVideos;
+  Object? _heroTag;
+
+  @override
+  void initState() {
+    super.initState();
+    _heroTag = CollectionMorph.take();
+  }
 
   void _toggleSearch() => setState(() {
     _searching = !_searching;
@@ -308,6 +315,7 @@ class _CollectionPageState extends State<CollectionPage> {
                   ? CollectionHero(
                       collection: live,
                       actions: heroActions,
+                      heroTag: _heroTag,
                       onRename: shell.compact
                           ? null
                           : (playlistId != null ? (name) => c.renamePlaylist(playlistId, name) : onRename),
@@ -315,6 +323,7 @@ class _CollectionPageState extends State<CollectionPage> {
                   : _Header(
                       collection: live,
                       accent: headerColor,
+                      heroTag: _heroTag,
                       onRename: playlistId != null ? (name) => c.renamePlaylist(playlistId, name) : onRename,
                     ),
             ),
@@ -739,11 +748,12 @@ class _CollectionPageState extends State<CollectionPage> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.collection, required this.accent, this.onRename});
+  const _Header({required this.collection, required this.accent, this.onRename, this.heroTag});
 
   final Collection collection;
   final Color accent;
   final FutureOr<void> Function(String name)? onRename;
+  final Object? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -787,7 +797,7 @@ class _Header extends StatelessWidget {
 
     final art = Stack(
       children: [
-        image,
+        if (heroTag case final tag?) Hero(tag: tag, child: image) else image,
         if (collection.coverKey case final key?)
           Positioned(
             right: 4,

@@ -27,11 +27,12 @@ import 'app_icon.dart';
 /// Play. The page's own buttons ([actions], like a playlist's menu) join the row. On desktop the cover is a
 /// shorter strip and the title can be renamed in place when [onRename] is given.
 class CollectionHero extends StatelessWidget {
-  const CollectionHero({super.key, required this.collection, required this.actions, this.onRename});
+  const CollectionHero({super.key, required this.collection, required this.actions, this.onRename, this.heroTag});
 
   final Collection collection;
   final List<Widget> actions;
   final FutureOr<void> Function(String name)? onRename;
+  final Object? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -75,13 +76,25 @@ class CollectionHero extends StatelessWidget {
                 children: [
                   // The cover is the whole header: sharp at the top, softer below, ending in the page's own colour.
                   // On glass there is no page colour to end in: the picture fades into the glass instead.
-                  FadedCover(
-                    track: collection.cover,
-                    fade: AppColors.glass ? null : fadeTo,
-                    dissolve: AppColors.glass,
-                    blurStart: 0.45,
-                    darken: 0.3,
-                  ),
+                  if (heroTag case final tag?)
+                    Hero(
+                      tag: tag,
+                      child: FadedCover(
+                        track: collection.cover,
+                        fade: AppColors.glass ? null : fadeTo,
+                        dissolve: AppColors.glass,
+                        blurStart: 0.45,
+                        darken: 0.3,
+                      ),
+                    )
+                  else
+                    FadedCover(
+                      track: collection.cover,
+                      fade: AppColors.glass ? null : fadeTo,
+                      dissolve: AppColors.glass,
+                      blurStart: 0.45,
+                      darken: 0.3,
+                    ),
                   if (collection.coverKey case final key?)
                     Positioned(
                       right: 12,

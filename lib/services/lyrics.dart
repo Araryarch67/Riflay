@@ -483,6 +483,27 @@ abstract final class LyricsService {
   /// What [_cache]'s finished looks found, by song: the page shows these at once ([loaded]).
   static final _found = <String, Lyrics>{};
 
+  static const _maxCacheEntries = 40;
+
+  static void _enforceCacheLimit() {
+    while (_cache.length > _maxCacheEntries) {
+      final oldest = _cache.keys.first;
+      _cache.remove(oldest);
+      _found.remove(oldest);
+    }
+  }
+
+  /// Drops cached lyrics except optionally [keepId] under memory pressure or when hidden.
+  static void trimCache({String? keepId}) {
+    if (keepId == null) {
+      _cache.clear();
+      _found.clear();
+      return;
+    }
+    _cache.removeWhere((k, _) => k != keepId);
+    _found.removeWhere((k, _) => k != keepId);
+  }
+
   /// Forget what was found for [track], so the next look reads its lyrics again.
   static void forget(Track track) {
     _cache.remove(track.id);
@@ -498,6 +519,7 @@ abstract final class LyricsService {
   static void remember(Track track, Lyrics lyrics) {
     _cache[track.id] = Future.value(lyrics);
     _found[track.id] = lyrics;
+    _enforceCacheLimit();
   }
 
   static Lyrics? loaded(Track track) => _cache.containsKey(track.id) ? _found[track.id] : null;

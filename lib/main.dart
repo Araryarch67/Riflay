@@ -40,8 +40,10 @@ import 'services/media_session/player_binding.dart';
 import 'services/metadata.dart';
 import 'services/legacy_data.dart';
 import 'services/download_notifications.dart';
+import 'services/listen_together/listen_together.dart';
 import 'services/play_history.dart';
 import 'services/scrobbler.dart';
+import 'services/sleep_timer.dart';
 import 'services/player_controller.dart';
 import 'services/engine_end.dart';
 import 'services/memory_trim.dart';
@@ -375,6 +377,11 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     Language.instance.addListener(_relanguage);
     widget.controller.addListener(_syncTint);
     _syncTint();
+    _listenTogether = ListenTogether.of(widget.controller);
+    widget.controller.youtube.addListener(_syncLiveNotch);
+    widget.controller.sleep.addListener(_syncLiveNotch);
+    _listenTogether.addListener(_syncLiveNotch);
+    _syncLiveNotch();
     VideoMode.instance.qualityChanged.addListener(_videoQuality);
     LockScreenLyrics.locked.addListener(_lockScreen);
     MemoryTrim.schedule();
@@ -427,6 +434,10 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     _layout.removeListener(_onLayoutChanged);
     Language.instance.removeListener(_relanguage);
     widget.controller.removeListener(_syncTint);
+    widget.controller.youtube.removeListener(_syncLiveNotch);
+    widget.controller.sleep.removeListener(_syncLiveNotch);
+    _listenTogether.removeListener(_syncLiveNotch);
+    _liveNotch.dispose();
     VideoMode.instance.qualityChanged.removeListener(_videoQuality);
     MemoryTrim.currentTrack = null;
     super.dispose();
@@ -483,6 +494,66 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     }
 
     (context as Element).visitChildren(rebuild);
+  }
+
+  final _liveNotch = ValueNotifier<NotchLiveStatus?>(null);
+  late final ListenTogether _listenTogether;
+
+  void _syncLiveNotch() {
+    final yt = widget.controller.youtube;
+    final activeDownloads = yt.activeCount;
+    if (activeDownloads > 0) {
+      final p = (yt.activeProgress ?? 0).clamp(0.0, 1.0);
+      final pct = (p * 100).round();
+      final activeJob = yt.jobs.where((j) => j.isActive).firstOrNull;
+      final label = activeDownloads == 1 && activeJob != null
+          ? '${activeJob.title} · $pct%'
+          : 'Downloading $activeDownloads tracks · $pct%';
+      _liveNotch.value = NotchLiveStatus(
+        id: 'download',
+        icon: Icons.downloading_rounded,
+        label: label,
+        progress: p,
+      );
+      return;
+    }
+
+    final sleep = widget.controller.sleep;
+    if (sleep.active) {
+      final rem = sleep.remaining;
+      if (sleep.mode == SleepMode.endOfSong) {
+        _liveNotch.value = NotchLiveStatus(
+          id: 'sleep',
+          icon: Icons.bedtime_rounded,
+          label: sleep.songsLeft <= 1 ? 'Sleep after this song' : 'Sleep after ${sleep.songsLeft} songs',
+        );
+        return;
+      }
+      if (rem != null && rem <= const Duration(minutes: 5)) {
+        final mins = rem.inMinutes;
+        final secs = (rem.inSeconds % 60).toString().padLeft(2, '0');
+        _liveNotch.value = NotchLiveStatus(
+          id: 'sleep',
+          icon: Icons.bedtime_rounded,
+          label: 'Sleep in $mins:$secs',
+          progress: (rem.inSeconds / 300.0).clamp(0.0, 1.0),
+        );
+        return;
+      }
+    }
+
+    if (_listenTogether.role != ListenRole.none) {
+      final count = _listenTogether.listeners.length;
+      final roleLabel = _listenTogether.role == ListenRole.host ? 'Hosting' : 'Listening together';
+      _liveNotch.value = NotchLiveStatus(
+        id: 'listen',
+        icon: Icons.groups_rounded,
+        label: count > 1 ? '$roleLabel · $count' : roleLabel,
+      );
+      return;
+    }
+
+    _liveNotch.value = null;
   }
 
   String? _tintTrack;
@@ -608,7 +679,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
             ),
             child: TickerMode(
               enabled: _animate,
-              child: ToastIsland(child: child!),
+              child: ToastIsland(liveStatus: _liveNotch, child: child!),
             ),
           );
           // The title bar sits above every route (including full-screen ones like Now Playing).

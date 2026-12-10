@@ -24,20 +24,20 @@ void main() {
       return true;
     });
     await RenderingMemory.configure();
-    expect(PaintingBinding.instance.imageCache.maximumSizeBytes, 14 << 20);
+    expect(PaintingBinding.instance.imageCache.maximumSizeBytes, 10 << 20);
     if (!Host.isLinux && !Host.isWindows) {
       expect(calls, isEmpty);
       return;
     }
     expect(calls, hasLength(1));
     expect(calls.single.method, 'Skia.setResourceCacheMaxBytes');
-    expect(calls.single.arguments, 32 << 20);
+    expect(calls.single.arguments, 20 << 20);
   });
 
   test('renderers without the Skia channel still start normally', () async {
     messenger.setMockMethodCallHandler(SystemChannels.skia, (_) async => throw MissingPluginException());
     await RenderingMemory.configure();
-    expect(PaintingBinding.instance.imageCache.maximumSizeBytes, 14 << 20);
+    expect(PaintingBinding.instance.imageCache.maximumSizeBytes, 10 << 20);
   });
 
   test('decoded and individual image budgets follow the performance mode', () async {
@@ -52,9 +52,9 @@ void main() {
             ),
     };
     expect(budgets, {
-      PerformanceMode.lightweight: (6 << 20, 512, 12 << 20),
-      PerformanceMode.balanced: (14 << 20, 1024, 32 << 20),
-      PerformanceMode.heavy: (24 << 20, 1536, 56 << 20),
+      PerformanceMode.lightweight: (5 << 20, 512, 10 << 20),
+      PerformanceMode.balanced: (10 << 20, 768, 20 << 20),
+      PerformanceMode.heavy: (16 << 20, 1024, 32 << 20),
     });
   });
 }

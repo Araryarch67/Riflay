@@ -11,6 +11,7 @@ import '../platform/native_calls.dart';
 import '../ui/player/player_styles_page.dart';
 import '../ui/widgets/faded_cover.dart';
 import '../ui/widgets/marquee_text.dart';
+import 'lyrics.dart';
 import 'metadata.dart';
 import 'rendering_memory.dart';
 
@@ -47,10 +48,8 @@ abstract final class MemoryTrim {
   static bool _pagedOut = false;
 
   static void _trim({bool workingSet = false}) {
-    // A visible Windows player is actively using its textures, glyphs and
-    // decoder buffers even without mouse input. Compacting/paging it out then
-    // faults those pages straight back in on the next video/lyric frame.
-    if (Host.isWindows && !_hidden) return;
+    // On a visible Windows player, compact native heaps without emptying the working set so active
+    // textures/glyphs never page-fault while freed heap pages still return to the OS.
     if (workingSet && Host.isLinux) {
       if (_pagedOut) {
         workingSet = false;
@@ -58,7 +57,7 @@ abstract final class MemoryTrim {
         _pagedOut = true;
       }
     }
-    final pageOut = workingSet && !_software;
+    final pageOut = workingSet && !_software && (!Host.isWindows || _hidden);
     inBackground(() => trimProcessMemory(workingSet: pageOut)).ignore();
   }
 
@@ -162,22 +161,25 @@ abstract final class MemoryTrim {
         return;
       }
       await RenderingMemory.release();
-      if (Host.isAndroid || Host.isIOS) {
-        FadedCover.evictCache();
-        PlayerStylesPage.evictCache();
-        Metadata.trimMemory(keep: currentTrack?.call());
-      }
+      final keep = currentTrack?.call();
+      FadedCover.evictCache();
+      PlayerStylesPage.evictCache();
+      Metadata.trimMemory(keep: keep);
+      MarqueeText.releaseCache();
+      LyricsService.trimCache(keepId: keep?.id);
       if (_available) _trim(workingSet: _pagesOut);
     });
   }
 
   /// Drops evictable image, cover, and text-measurement caches on OS memory pressure.
   static void pressure({Track? keep}) {
+    final active = keep ?? currentTrack?.call();
     PaintingBinding.instance.imageCache.clear();
     FadedCover.evictCache();
     PlayerStylesPage.evictCache();
-    Metadata.trimMemory(keep: keep ?? currentTrack?.call());
+    Metadata.trimMemory(keep: active);
     MarqueeText.releaseCache();
+    LyricsService.trimCache(keepId: active?.id);
     if (_available) {
       inBackground(() => trimProcessMemory(workingSet: false)).ignore();
     }

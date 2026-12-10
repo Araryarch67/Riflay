@@ -10,21 +10,21 @@ import 'layout_prefs.dart';
 abstract final class RenderingMemory {
   /// Decoded covers that are kept after leaving the screen.
   static int get decodedImageBytes => switch (LayoutPrefs.instance.performance) {
-    PerformanceMode.heavy => 24 << 20,
-    PerformanceMode.balanced => 14 << 20,
-    PerformanceMode.lightweight => 6 << 20,
+    PerformanceMode.heavy => 16 << 20,
+    PerformanceMode.balanced => 10 << 20,
+    PerformanceMode.lightweight => 5 << 20,
   };
-  static const maxImageCount = 40;
+  static const maxImageCount = 32;
   static int get gpuCacheBytes => switch (LayoutPrefs.instance.performance) {
-    PerformanceMode.heavy => 56 << 20,
-    PerformanceMode.balanced => 32 << 20,
-    PerformanceMode.lightweight => 12 << 20,
+    PerformanceMode.heavy => 32 << 20,
+    PerformanceMode.balanced => 20 << 20,
+    PerformanceMode.lightweight => 10 << 20,
   };
 
   /// Bounds each visible cover too. Flutter's image cache only limits evictable images.
   static int get artworkSide => switch (LayoutPrefs.instance.performance) {
-    PerformanceMode.heavy => 1536,
-    PerformanceMode.balanced => 1024,
+    PerformanceMode.heavy => 1024,
+    PerformanceMode.balanced => 768,
     PerformanceMode.lightweight => 512,
   };
 

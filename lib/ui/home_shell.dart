@@ -14,7 +14,7 @@ import '../models/track.dart';
 import '../services/download_notifications.dart';
 import 'widgets/glass_toast.dart';
 import '../services/gate_hooks.dart';
-import 'pages/youtube_music_page.dart' show likedCollection, openRemotePlaylist;
+import 'pages/youtube_music_page.dart' show RemoteCollectionPage, likedCollection, openRemotePlaylist;
 import 'widgets/track_row.dart' show openArtist;
 import '../services/player_presets.dart';
 import '../services/layout_prefs.dart';
@@ -542,16 +542,47 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     ),
   );
 
-  static Route<void> _route(Widget page, {String? location, bool firstFrame = false}) => PageRouteBuilder(
-    // The page rides along so Forward can rebuild it after Back.
-    settings: RouteSettings(name: location, arguments: page),
-    transitionDuration: LayoutPrefs.pageDuration(),
-    reverseTransitionDuration: LayoutPrefs.pageDuration(reverse: true),
-    // The first page of the app waits for the window's frame to be drawn, then fills in.
-    pageBuilder: (_, _, _) => firstFrame ? FirstFrameGate(child: page) : page,
-    transitionsBuilder: (context, anim, secondary, child) =>
-        LayoutPrefs.pageTransition(context, anim, secondary, child),
-  );
+  static Route<void> _route(Widget page, {String? location, bool firstFrame = false}) {
+    final isCollection = page is CollectionPage || page is RemoteCollectionPage;
+    return PageRouteBuilder(
+      // The page rides along so Forward can rebuild it after Back.
+      settings: RouteSettings(name: location, arguments: page),
+      transitionDuration: isCollection && LayoutPrefs.moves
+          ? LayoutPrefs.dur(const Duration(milliseconds: 340))
+          : LayoutPrefs.pageDuration(),
+      reverseTransitionDuration: isCollection && LayoutPrefs.moves
+          ? LayoutPrefs.dur(const Duration(milliseconds: 260))
+          : LayoutPrefs.pageDuration(reverse: true),
+      // The first page of the app waits for the window's frame to be drawn, then fills in.
+      pageBuilder: (_, _, _) => firstFrame ? FirstFrameGate(child: page) : page,
+      transitionsBuilder: (context, anim, secondary, child) {
+        if (isCollection && LayoutPrefs.moves) {
+          final curved = CurvedAnimation(
+            parent: anim,
+            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+            reverseCurve: Curves.easeInCubic,
+          );
+          return AnimatedBuilder(
+            animation: curved,
+            child: child,
+            builder: (context, body) {
+              final p = curved.value.clamp(0.0, 1.0);
+              if (p >= 0.999) return body!;
+              return Transform.translate(
+                offset: Offset(0, (1.0 - p) * 16.0),
+                child: Transform.scale(
+                  scale: 0.95 + 0.05 * p,
+                  alignment: Alignment.topCenter,
+                  child: Opacity(opacity: p, child: body),
+                ),
+              );
+            },
+          );
+        }
+        return LayoutPrefs.pageTransition(context, anim, secondary, child);
+      },
+    );
+  }
 
   void _selectTab(PhoneTab tab, {bool recordHistory = true}) {
     _lastExitBack = null;

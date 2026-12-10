@@ -94,13 +94,25 @@ void _trimWindows(bool workingSet) {
     final setWorkingSet = k.lookupFunction<Int32 Function(IntPtr, IntPtr, IntPtr), int Function(int, int, int)>(
       'SetProcessWorkingSetSize',
     );
-    final getProcessHeap = k.lookupFunction<IntPtr Function(), int Function()>('GetProcessHeap');
+    final getProcessHeaps = k.lookupFunction<Uint32 Function(Uint32, Pointer<IntPtr>), int Function(int, Pointer<IntPtr>)>(
+      'GetProcessHeaps',
+    );
     final heapCompact = k.lookupFunction<IntPtr Function(IntPtr, Uint32), int Function(int, int)>('HeapCompact');
 
-    // Compacting walks the heap and touches its pages: first, or the pages just emptied fault straight back in.
-    final heap = getProcessHeap();
-    if (heap != 0) {
-      heapCompact(heap, 0);
+    // Compact every native heap in the process (default heap + UCRT/mpv/ANGLE heaps) before optionally
+    // trimming the working set so freed pages return cleanly to Windows.
+    final count = getProcessHeaps(0, nullptr);
+    if (count > 0) {
+      final heaps = calloc<IntPtr>(count);
+      try {
+        final got = getProcessHeaps(count, heaps);
+        for (var i = 0; i < got && i < count; i++) {
+          final h = heaps[i];
+          if (h != 0) heapCompact(h, 0);
+        }
+      } finally {
+        calloc.free(heaps);
+      }
     }
     if (workingSet) setWorkingSet(getCurrentProcess(), -1, -1);
   } catch (_) {}

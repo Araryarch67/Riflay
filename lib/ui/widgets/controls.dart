@@ -1056,6 +1056,28 @@ class VolumeSlider extends StatelessWidget {
 }
 
 /// Square (or round, for artists) card used in horizontal shelves and grids.
+/// Coordinates one-shot Hero tags between a tapped [MediaCard] and the destination [CollectionPage]
+/// so the exact tapped card morphs into the collection header without ever colliding on duplicate albums.
+abstract final class CollectionMorph {
+  static Object? _pendingTag;
+  static DateTime? _armedAt;
+
+  static void arm(Object tag) {
+    _pendingTag = tag;
+    _armedAt = DateTime.now();
+  }
+
+  static Object? take() {
+    final tag = _pendingTag;
+    final at = _armedAt;
+    _pendingTag = null;
+    _armedAt = null;
+    if (tag == null || at == null) return null;
+    if (DateTime.now().difference(at) > const Duration(milliseconds: 600)) return null;
+    return tag;
+  }
+}
+
 class MediaCard extends StatefulWidget implements ColorFreeSelf {
   const MediaCard({
     super.key,
@@ -1088,6 +1110,7 @@ class MediaCard extends StatefulWidget implements ColorFreeSelf {
 }
 
 class _MediaCardState extends State<MediaCard> {
+  final Object _heroTag = UniqueKey();
   bool _hover = false;
   bool _pressed = false;
 
@@ -1154,7 +1177,10 @@ class _MediaCardState extends State<MediaCard> {
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
-              onTap: () => widget.onTap(),
+              onTap: () {
+                if (LayoutPrefs.moves) CollectionMorph.arm(_heroTag);
+                widget.onTap();
+              },
               onHighlightChanged: (v) {
                 if (_pressed != v) {
                   setState(() {
@@ -1176,23 +1202,25 @@ class _MediaCardState extends State<MediaCard> {
                       child: Stack(
                         children: [
                           Positioned.fill(
-                            child: AnimatedContainer(
-                              // A new container when the shape flips: a box can't tween into a circle (asserts).
-                              key: ValueKey(widget.circle),
-                              duration: LayoutPrefs.dur(const Duration(milliseconds: 280)),
-                              curve: expoOut,
-                              decoration: BoxDecoration(
-                                shape: widget.circle ? BoxShape.circle : BoxShape.rectangle,
-                                borderRadius: widget.circle ? null : LayoutPrefs.corner(8),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Color(_hover ? 0x8A000000 : 0x5A000000),
-                                    blurRadius: _hover ? 32 : 20,
-                                    offset: Offset(0, _hover ? 10 : 4),
-                                  ),
-                                ],
-                              ),
-                              child: widget.circle
+                            child: Hero(
+                              tag: _heroTag,
+                              child: AnimatedContainer(
+                                // A new container when the shape flips: a box can't tween into a circle (asserts).
+                                key: ValueKey(widget.circle),
+                                duration: LayoutPrefs.dur(const Duration(milliseconds: 280)),
+                                curve: expoOut,
+                                decoration: BoxDecoration(
+                                  shape: widget.circle ? BoxShape.circle : BoxShape.rectangle,
+                                  borderRadius: widget.circle ? null : LayoutPrefs.corner(8),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Color(_hover ? 0x8A000000 : 0x5A000000),
+                                      blurRadius: _hover ? 32 : 20,
+                                      offset: Offset(0, _hover ? 10 : 4),
+                                    ),
+                                  ],
+                                ),
+                                child: widget.circle
                                   ? ClipPath(
                                       clipper: const _ArtistFlowerClipper(),
                                       child: AnimatedScale(
@@ -1219,6 +1247,7 @@ class _MediaCardState extends State<MediaCard> {
                                         ),
                                       ),
                                     ),
+                              ),
                             ),
                           ),
                           if (widget.onPlay != null)
