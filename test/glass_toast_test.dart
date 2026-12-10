@@ -61,4 +61,12 @@ void main() {
     expect(restored, isTrue);
     expect(find.text('Removed'), findsNothing);
   });
+
+  testWidgets('dynamic notch anchors flush to the top edge', (tester) async {
+    await app(tester);
+    key.currentState!.showSnackBar(const SnackBar(content: Text('Notch toast')));
+    await tester.pumpAndSettle();
+    final notch = tester.getTopLeft(find.ancestor(of: find.text('Notch toast'), matching: find.byType(Material)).first);
+    expect(notch.dy, equals(0.0));
+  });
 }

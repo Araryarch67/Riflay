@@ -93,8 +93,8 @@ class _StandIn extends SnackBar {
   }
 }
 
-/// A Dynamic Island-style pill hanging from the top centre of [child] (under the desktop title bar, below the
-/// status bar/notch on phones) that springs open with each toast and morphs from one message to the next.
+/// A Dynamic Notch-style panel anchored flush to the top centre of [child] (melting out of the top bezel/title bar
+/// with concave top ears) that springs down with each toast and morphs smoothly from one message to the next.
 class ToastIsland extends StatefulWidget {
   const ToastIsland({super.key, required this.child});
 
@@ -107,13 +107,13 @@ class ToastIsland extends StatefulWidget {
 class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStateMixin {
   late final _open = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
+    duration: const Duration(milliseconds: 480),
     reverseDuration: const Duration(milliseconds: 220),
   );
   late final _grow = CurvedAnimation(parent: _open, curve: Curves.easeOutBack, reverseCurve: Curves.easeInCubic);
   _GlassToastMessengerState? _messenger;
 
-  /// Kept after the messenger lets go, so the pill still has words while it closes.
+  /// Kept after the messenger lets go, so the notch still has words while it retracts.
   SnackBar? _toast;
 
   bool get _still => !LayoutPrefs.moves || MediaQuery.disableAnimationsOf(context);
@@ -151,63 +151,73 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top + 8;
+    final topInset = MediaQuery.paddingOf(context).top;
     return Stack(
       fit: StackFit.expand,
       children: [
         widget.child,
         Positioned(
-          top: top,
-          left: 12,
-          right: 12,
+          top: 0,
+          left: 0,
+          right: 0,
           child: AnimatedBuilder(
             animation: _open,
             builder: (context, face) => _open.isDismissed || _toast == null
                 ? const SizedBox.shrink()
                 : Align(alignment: Alignment.topCenter, child: face),
-            child: _pill(context),
+            child: _notch(context, topInset),
           ),
         ),
       ],
     );
   }
 
-  Widget _pill(BuildContext context) {
+  Widget _notch(BuildContext context, double topInset) {
     final scheme = Theme.of(context).colorScheme;
-    // Dark whatever the theme, like the hardware it borrows from, tinted with the app's accent.
-    final fill = Color.alphaBlend(scheme.primary.withValues(alpha: .16), const Color(0xF20B0B0F));
+    // Deep notch surface tinted subtly with the app's accent so it blends into the top bezel.
+    final fill = Color.alphaBlend(scheme.primary.withValues(alpha: .14), const Color(0xF809090D));
+    final rim = Color.alphaBlend(scheme.primary.withValues(alpha: .28), Colors.white.withValues(alpha: .10));
     final tint = Color.lerp(scheme.primary, Colors.white, .45)!;
-    final radius = BorderRadius.circular(LayoutPrefs.radius(24));
-    final move = _still ? Duration.zero : const Duration(milliseconds: 280);
+    const ear = 14.0;
+    final bottomRadius = LayoutPrefs.radius(22);
+    final move = _still ? Duration.zero : const Duration(milliseconds: 260);
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 460),
+      constraints: const BoxConstraints(maxWidth: 480),
       child: AnimatedBuilder(
         animation: _grow,
         builder: (context, face) {
           final t = _grow.value;
+          final shape = _DynamicNotchBorder(
+            earRadius: ear,
+            bottomRadius: bottomRadius,
+            borderColor: rim.withValues(alpha: (rim.a * t).clamp(0.0, 1.0)),
+          );
           return Material(
             color: fill,
-            borderRadius: radius,
+            shape: shape,
             clipBehavior: Clip.antiAlias,
-            elevation: 6 * t.clamp(0.0, 1.0),
+            elevation: 8 * t.clamp(0.0, 1.0),
             shadowColor: Colors.black,
             child: Align(
               alignment: Alignment.topCenter,
-              // easeOutBack overshoots past 1: the pill bulges a little before settling, like a spring.
-              widthFactor: (0.3 + 0.7 * t).clamp(0.3, 1.2),
-              heightFactor: t.clamp(0.0, 1.2),
-              child: Opacity(opacity: ((t - 0.35) / 0.65).clamp(0.0, 1.0), child: face),
+              widthFactor: (0.36 + 0.64 * t).clamp(0.36, 1.15),
+              heightFactor: t.clamp(0.0, 1.12),
+              child: Opacity(opacity: ((t - 0.30) / 0.70).clamp(0.0, 1.0), child: face),
             ),
           );
         },
-        child: AnimatedSize(
-          duration: move,
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: AnimatedSwitcher(
+        child: Padding(
+          // Reserve space for the concave ears on left/right and status bar/camera cutout on top.
+          padding: EdgeInsets.fromLTRB(ear, topInset > 0 ? topInset + 2 : 4, ear, 2),
+          child: AnimatedSize(
             duration: move,
-            layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
-            child: KeyedSubtree(key: ObjectKey(_toast), child: _face(context, tint)),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: move,
+              layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
+              child: KeyedSubtree(key: ObjectKey(_toast), child: _face(context, tint)),
+            ),
           ),
         ),
       ),
@@ -273,4 +283,84 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
       ),
     );
   }
+}
+
+/// Top-attached Dynamic Notch silhouette: concave flared ears at the top left/right corners so the toast melts
+/// seamlessly out of the top bezel, and smooth rounded bottom corners.
+class _DynamicNotchBorder extends ShapeBorder {
+  const _DynamicNotchBorder({required this.earRadius, required this.bottomRadius, required this.borderColor});
+
+  final double earRadius;
+  final double bottomRadius;
+  final Color borderColor;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  Path _notchPath(Rect rect) {
+    final w = rect.width;
+    final h = rect.height;
+    if (w <= 0 || h <= 0) return Path();
+    final ear = earRadius.clamp(0.0, (w / 4).clamp(0.0, h * 0.5));
+    final br = bottomRadius.clamp(0.0, ((w - ear * 2) / 2).clamp(0.0, (h - ear).clamp(0.0, h)));
+    final l = rect.left;
+    final t = rect.top;
+    final r = rect.right;
+    final b = rect.bottom;
+
+    return Path()
+      ..moveTo(l, t)
+      ..lineTo(r, t)
+      // Right concave ear melting down into the right vertical wall.
+      ..quadraticBezierTo(r - ear, t, r - ear, t + ear)
+      ..lineTo(r - ear, b - br)
+      ..quadraticBezierTo(r - ear, b, r - ear - br, b)
+      ..lineTo(l + ear + br, b)
+      ..quadraticBezierTo(l + ear, b, l + ear, b - br)
+      ..lineTo(l + ear, t + ear)
+      // Left concave ear melting back up to the top bezel.
+      ..quadraticBezierTo(l + ear, t, l, t)
+      ..close();
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => _notchPath(rect);
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _notchPath(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (borderColor.a <= 0 || rect.width <= 0 || rect.height <= 0) return;
+    final ear = earRadius.clamp(0.0, (rect.width / 4).clamp(0.0, rect.height * 0.5));
+    final br = bottomRadius.clamp(0.0, ((rect.width - ear * 2) / 2).clamp(0.0, (rect.height - ear).clamp(0.0, rect.height)));
+    final l = rect.left;
+    final t = rect.top;
+    final r = rect.right;
+    final b = rect.bottom;
+    // Stroke only the visible hanging contour (excluding the flat top edge glued to the bezel).
+    final stroke = Path()
+      ..moveTo(r, t + 0.5)
+      ..quadraticBezierTo(r - ear, t + 0.5, r - ear, t + ear)
+      ..lineTo(r - ear, b - br)
+      ..quadraticBezierTo(r - ear, b - 0.5, r - ear - br, b - 0.5)
+      ..lineTo(l + ear + br, b - 0.5)
+      ..quadraticBezierTo(l + ear, b - 0.5, l + ear, b - br)
+      ..lineTo(l + ear, t + ear)
+      ..quadraticBezierTo(l + ear, t + 0.5, l, t + 0.5);
+    canvas.drawPath(
+      stroke,
+      Paint()
+        ..color = borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+  }
+
+  @override
+  ShapeBorder scale(double t) => _DynamicNotchBorder(
+    earRadius: earRadius * t,
+    bottomRadius: bottomRadius * t,
+    borderColor: borderColor,
+  );
 }
