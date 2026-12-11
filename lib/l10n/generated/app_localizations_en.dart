@@ -9202,6 +9202,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get musicAlarmCurrentQueue => 'Current queue';
 
   @override
+  String get musicAlarmSummary => 'Wake up to your music, even with the app in the background';
+
+  @override
+  String get musicAlarmRepeat => 'Repeat';
+
+  @override
+  String get musicAlarmRepeatOnce => 'Rings once, then turns itself off';
+
+  @override
+  String get musicAlarmRepeatDays => 'Rings on the days picked';
+
+  @override
+  String get musicAlarmSound => 'What plays';
+
+  @override
+  String get musicAlarmSong => 'A song';
+
+  @override
+  String get musicAlarmPickSong => 'Pick a song';
+
+  @override
+  String get musicAlarmStop => 'Stop';
+
+  @override
+  String musicAlarmSnooze(int minutes) {
+    return 'Snooze $minutes min';
+  }
+
+  @override
+  String musicAlarmRinging(String time) {
+    return 'Alarm $time · tap to stop';
+  }
+
+  @override
+  String musicAlarmNext(String when) {
+    return 'Next: $when';
+  }
+
+  @override
+  String get musicAlarmTest => 'Try it now';
+
+  @override
+  String get musicAlarmClosedHint =>
+      'If Riflay was closed, the alarm rings from its notification. Allow display over other apps to start the music straight away.';
+
+  @override
   String get floatingLyricsTitle => 'Floating mini-lyrics';
 
   @override

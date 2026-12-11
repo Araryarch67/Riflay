@@ -22,6 +22,7 @@ import '../shell_scope.dart';
 import '../widgets/title_bar.dart' show hasNativeWindow;
 import 'android_auto_settings_page.dart';
 import 'connect_page.dart';
+import 'music_alarm_page.dart';
 import 'settings_page.dart';
 
 /// Words in one language: a getter of [AppLocalizations], so the index can read every language, not only the one
@@ -52,11 +53,12 @@ enum SettingsPlace {
   power(null),
   connect(null),
   androidAuto(null),
+  musicAlarm(null),
   about(null);
 
   const SettingsPlace(this.topic);
 
-  /// The section this is, or null for Performance & power, Connect, Android Auto and About.
+  /// The section this is, or null for Performance & power, Connect, Android Auto, Music alarm and About.
   final SettingsTopic? topic;
 
   bool get available => topic?.available ?? (this != power || !Host.isWeb);
@@ -65,6 +67,7 @@ enum SettingsPlace {
     power => tr.settingsPower,
     connect => tr.connectTitle,
     androidAuto => tr.androidAutoTitle,
+    musicAlarm => tr.musicAlarmTitle,
     about => tr.about,
     _ => topic!.label,
   };
@@ -76,6 +79,7 @@ enum SettingsPlace {
     power => Locations.settingsTopic('power'),
     connect => Locations.settingsTopic('connect'),
     androidAuto => Locations.settingsTopic('android-auto'),
+    musicAlarm => Locations.settingsTopic('music-alarm'),
     about => Locations.settingsTopic('about'),
     _ => topic!.location,
   };
@@ -84,6 +88,7 @@ enum SettingsPlace {
     power => const SettingsPowerPage(),
     connect => const ConnectPage(),
     androidAuto => const AndroidAutoSettingsPage(),
+    musicAlarm => const MusicAlarmPage(),
     about => const SettingsAboutPage(),
     _ => SettingsTopicPage(section: topic!),
   };
@@ -1342,6 +1347,20 @@ abstract final class SettingsOptions {
       (t) => t.autoSyncTitle,
       subtitle: (t) => t.autoSyncSubtitle,
       available: () => Features.backup,
+    ),
+    SettingsOption(
+      'musicAlarm',
+      .musicAlarm,
+      (t) => t.musicAlarmTitle,
+      subtitle: (t) => t.musicAlarmSummary,
+      find: (t) => '${t.musicAlarmRepeat}, ${t.musicAlarmSound}, alarm, wake, bangun',
+    ),
+    SettingsOption(
+      'musicAlarmRepeat',
+      .musicAlarm,
+      (t) => t.musicAlarmRepeat,
+      subtitle: (t) => t.musicAlarmRepeatDays,
+      find: (t) => '${t.musicAlarmTitle}, ${t.musicAlarmRepeatOnce}',
     ),
     SettingsOption(
       'androidAuto',

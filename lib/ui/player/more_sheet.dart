@@ -16,7 +16,7 @@ import '../pages/car_mode_page.dart';
 import '../pages/equalizer_page.dart';
 import '../pages/floating_lyrics_page.dart';
 import '../pages/listen_together_page.dart';
-import '../pages/music_alarm_page.dart';
+import '../pages/settings_index.dart' show SettingsPlace;
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/about_music_card.dart';
@@ -104,7 +104,11 @@ class PlayerMoreSheet extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
       child: Text(
         title.toUpperCase(),
-        style: text.labelSmall?.copyWith(letterSpacing: 1.1, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+        style: text.labelSmall?.copyWith(
+          letterSpacing: 1.1,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
+        ),
       ),
     );
 
@@ -144,10 +148,7 @@ class PlayerMoreSheet extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: text.labelSmall?.copyWith(
-                      fontSize: 10,
-                      color: fg.withValues(alpha: 0.72),
-                    ),
+                    style: text.labelSmall?.copyWith(fontSize: 10, color: fg.withValues(alpha: 0.72)),
                   ),
                 ],
               ],
@@ -390,7 +391,7 @@ class PlayerMoreSheet extends StatelessWidget {
 
     // Listening modes & device actions in a grouped M3 list card.
     final listenRows = <Widget>[
-      cardRow(Icons.alarm_rounded, tr.musicAlarmTitle, then(showMusicAlarmSheet)),
+      cardRow(Icons.alarm_rounded, tr.musicAlarmTitle, page(() => SettingsPlace.musicAlarm.open(shell))),
       if (Features.casting)
         ListenableBuilder(
           listenable: c.cast,
@@ -412,8 +413,7 @@ class PlayerMoreSheet extends StatelessWidget {
           then((host) => openListenTogether(host, closePlayer: closePlayer)),
         ),
       cardRow(Icons.directions_car_rounded, tr.carModeTitle, then(openCarMode)),
-      if (Features.miniPlayer)
-        cardRow(Icons.subtitles_outlined, tr.floatingLyricsTitle, then(openFloatingLyrics)),
+      if (Features.miniPlayer) cardRow(Icons.subtitles_outlined, tr.floatingLyricsTitle, then(openFloatingLyrics)),
       if (track.isRemote && Features.saveToDevice)
         cardRow(Icons.save_alt_rounded, tr.saveToDevice, then((host) => TrackMenuButton.saveToDevice(host, track))),
     ];
@@ -488,14 +488,8 @@ class PlayerMoreSheet extends StatelessWidget {
                 );
               },
             ),
-            if (soundRows.isNotEmpty) ...[
-              sectionLabel(tr.sectionSound),
-              groupedCard(soundRows),
-            ],
-            if (listenRows.isNotEmpty) ...[
-              sectionLabel(tr.sectionListen),
-              groupedCard(listenRows),
-            ],
+            if (soundRows.isNotEmpty) ...[sectionLabel(tr.sectionSound), groupedCard(soundRows)],
+            if (listenRows.isNotEmpty) ...[sectionLabel(tr.sectionListen), groupedCard(listenRows)],
             if (track.isRemote && Features.downloads)
               ListenableBuilder(
                 listenable: c.youtube,

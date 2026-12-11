@@ -461,6 +461,7 @@ class _SearchResults extends StatelessWidget {
                   SettingsPlace.power => Icons.battery_saver_outlined,
                   SettingsPlace.connect => Icons.devices_rounded,
                   SettingsPlace.androidAuto => Icons.directions_car_rounded,
+                  SettingsPlace.musicAlarm => Icons.alarm_rounded,
                   _ => Icons.info_outline_rounded,
                 },
             title: o.title(tr),
@@ -641,6 +642,16 @@ class _SettingsGroups extends StatelessWidget {
                     compact: true,
                     onTap: () =>
                         shell.open(const AndroidAutoSettingsPage(), location: Locations.settingsTopic('android-auto')),
+                  ),
+                  VisualSettingCard(
+                    title: tr.musicAlarmTitle,
+                    subtitle: tr.musicAlarmSummary,
+                    status: '',
+                    art: VisualCardArt.playback,
+                    icon: Icons.alarm_rounded,
+                    tone: VisualCardTone.primary,
+                    compact: true,
+                    onTap: () => SettingsPlace.musicAlarm.open(shell),
                   ),
                   if (hasKeyboardShortcuts)
                     VisualSettingCard(
@@ -1383,7 +1394,10 @@ class _DiscordLink extends StatelessWidget {
         }, style: settingsMuted(context)),
         trailing: switch (state) {
           DiscordLinkState.unavailable => null,
-          DiscordLinkState.connecting => const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+          DiscordLinkState.connecting => const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
           _ when linked => OutlinedButton(onPressed: link.disconnect, child: Text(tr.discordDisconnect)),
           _ => FilledButton(onPressed: link.connect, child: Text(tr.discordConnect)),
         },

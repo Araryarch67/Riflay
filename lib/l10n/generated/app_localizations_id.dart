@@ -9136,6 +9136,52 @@ class AppLocalizationsId extends AppLocalizations {
   String get musicAlarmCurrentQueue => 'Antrean saat ini';
 
   @override
+  String get musicAlarmSummary => 'Bangun dengan musikmu, walau app di background';
+
+  @override
+  String get musicAlarmRepeat => 'Ulangi';
+
+  @override
+  String get musicAlarmRepeatOnce => 'Berbunyi sekali, lalu mati sendiri';
+
+  @override
+  String get musicAlarmRepeatDays => 'Berbunyi di hari yang dipilih';
+
+  @override
+  String get musicAlarmSound => 'Musik alarm';
+
+  @override
+  String get musicAlarmSong => 'Satu lagu';
+
+  @override
+  String get musicAlarmPickSong => 'Pilih lagu';
+
+  @override
+  String get musicAlarmStop => 'Matikan';
+
+  @override
+  String musicAlarmSnooze(int minutes) {
+    return 'Tunda $minutes menit';
+  }
+
+  @override
+  String musicAlarmRinging(String time) {
+    return 'Alarm $time · ketuk untuk mematikan';
+  }
+
+  @override
+  String musicAlarmNext(String when) {
+    return 'Berikutnya: $when';
+  }
+
+  @override
+  String get musicAlarmTest => 'Coba sekarang';
+
+  @override
+  String get musicAlarmClosedHint =>
+      'Kalau Riflay sedang tertutup, alarm berbunyi lewat notifikasinya. Izinkan tampil di atas aplikasi lain supaya musik langsung diputar.';
+
+  @override
   String get floatingLyricsTitle => 'Lirik melayang mini';
 
   @override

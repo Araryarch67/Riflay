@@ -8938,6 +8938,51 @@ class AppLocalizationsJa extends AppLocalizations {
   String get musicAlarmCurrentQueue => '現在のキュー';
 
   @override
+  String get musicAlarmSummary => 'アプリがバックグラウンドでも、好きな音楽で目覚める';
+
+  @override
+  String get musicAlarmRepeat => '繰り返し';
+
+  @override
+  String get musicAlarmRepeatOnce => '一度鳴ったら自動でオフ';
+
+  @override
+  String get musicAlarmRepeatDays => '選んだ曜日に鳴る';
+
+  @override
+  String get musicAlarmSound => 'アラームの音楽';
+
+  @override
+  String get musicAlarmSong => '1曲';
+
+  @override
+  String get musicAlarmPickSong => '曲を選ぶ';
+
+  @override
+  String get musicAlarmStop => '停止';
+
+  @override
+  String musicAlarmSnooze(int minutes) {
+    return '$minutes分スヌーズ';
+  }
+
+  @override
+  String musicAlarmRinging(String time) {
+    return 'アラーム $time・タップで停止';
+  }
+
+  @override
+  String musicAlarmNext(String when) {
+    return '次回: $when';
+  }
+
+  @override
+  String get musicAlarmTest => '今すぐ試す';
+
+  @override
+  String get musicAlarmClosedHint => 'Riflay が閉じている場合は通知からアラームが鳴ります。他のアプリの上に表示を許可すると、すぐに音楽が流れます。';
+
+  @override
   String get floatingLyricsTitle => 'フローティングミニ歌詞';
 
   @override

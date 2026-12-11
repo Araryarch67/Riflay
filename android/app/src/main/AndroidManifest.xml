@@ -18,9 +18,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Lyrics over the lock screen: the app comes up over it from the background (LockScreenLyrics.kt). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-    <!-- The streak reminder and the Wrap notice are set ahead of time; a restart has to set them again. Inexact
-         alarms only, so no exact-alarm permission. -->
+    <!-- The streak reminder and the Wrap notice are set ahead of time; a restart has to set them again (so does the
+         Music alarm). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- The Music alarm rings on the minute through Doze, as an alarm clock does (MusicAlarm.kt): Android 13+ grants
+         USE_EXACT_ALARM to alarm clocks; 12 asks SCHEDULE_EXACT_ALARM. Its full-screen notification wakes the screen. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <!-- Downloads keep going with the screen off: a data-sync foreground service (Android 14 needs the type permission). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <!-- One-tap "let Riflay keep playing with the screen off" (Settings > Playback > Power). -->
@@ -252,6 +257,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+        <!-- The Music alarm going off, its notification's Stop and Snooze, and setting it again after a restart. -->
+        <receiver android:name=".MusicAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
         </receiver>
         <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"

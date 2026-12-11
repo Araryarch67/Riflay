@@ -16515,6 +16515,84 @@ abstract class AppLocalizations {
   /// **'Current queue'**
   String get musicAlarmCurrentQueue;
 
+  /// No description provided for @musicAlarmSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake up to your music, even with the app in the background'**
+  String get musicAlarmSummary;
+
+  /// No description provided for @musicAlarmRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get musicAlarmRepeat;
+
+  /// No description provided for @musicAlarmRepeatOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings once, then turns itself off'**
+  String get musicAlarmRepeatOnce;
+
+  /// No description provided for @musicAlarmRepeatDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings on the days picked'**
+  String get musicAlarmRepeatDays;
+
+  /// No description provided for @musicAlarmSound.
+  ///
+  /// In en, this message translates to:
+  /// **'What plays'**
+  String get musicAlarmSound;
+
+  /// No description provided for @musicAlarmSong.
+  ///
+  /// In en, this message translates to:
+  /// **'A song'**
+  String get musicAlarmSong;
+
+  /// No description provided for @musicAlarmPickSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a song'**
+  String get musicAlarmPickSong;
+
+  /// No description provided for @musicAlarmStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get musicAlarmStop;
+
+  /// No description provided for @musicAlarmSnooze.
+  ///
+  /// In en, this message translates to:
+  /// **'Snooze {minutes} min'**
+  String musicAlarmSnooze(int minutes);
+
+  /// No description provided for @musicAlarmRinging.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm {time} · tap to stop'**
+  String musicAlarmRinging(String time);
+
+  /// No description provided for @musicAlarmNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {when}'**
+  String musicAlarmNext(String when);
+
+  /// No description provided for @musicAlarmTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Try it now'**
+  String get musicAlarmTest;
+
+  /// No description provided for @musicAlarmClosedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If Riflay was closed, the alarm rings from its notification. Allow display over other apps to start the music straight away.'**
+  String get musicAlarmClosedHint;
+
   /// No description provided for @floatingLyricsTitle.
   ///
   /// In en, this message translates to:

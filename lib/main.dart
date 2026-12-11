@@ -66,6 +66,7 @@ import 'ui/theme.dart';
 import 'ui/widgets/cover_backdrop.dart';
 import 'ui/widgets/grain_overlay.dart';
 import 'ui/widgets/island_player.dart';
+import 'services/music_alarm.dart';
 import 'ui/widgets/marquee_text.dart';
 import 'ui/widgets/playing_motion.dart';
 import 'ui/widgets/over_video.dart';
@@ -382,6 +383,10 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     widget.controller.youtube.addListener(_syncLiveNotch);
     widget.controller.sleep.addListener(_syncLiveNotch);
     _listenTogether.addListener(_syncLiveNotch);
+    // The Music alarm rings from now on, whether or not its page is ever opened.
+    MusicAlarm.instance
+      ..attach(widget.controller)
+      ..addListener(_syncLiveNotch);
     _syncLiveNotch();
     VideoMode.instance.qualityChanged.addListener(_videoQuality);
     LockScreenLyrics.locked.addListener(_lockScreen);
@@ -438,6 +443,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     widget.controller.youtube.removeListener(_syncLiveNotch);
     widget.controller.sleep.removeListener(_syncLiveNotch);
     _listenTogether.removeListener(_syncLiveNotch);
+    MusicAlarm.instance.removeListener(_syncLiveNotch);
     _liveNotch.dispose();
     VideoMode.instance.qualityChanged.removeListener(_videoQuality);
     MemoryTrim.currentTrack = null;
@@ -501,6 +507,16 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
   late final ListenTogether _listenTogether;
 
   void _syncLiveNotch() {
+    final alarm = MusicAlarm.instance;
+    if (alarm.ringing) {
+      _liveNotch.value = NotchLiveStatus(
+        id: 'alarm',
+        icon: Icons.alarm_rounded,
+        label: tr.musicAlarmRinging(alarm.config.formattedTime()),
+        onTap: alarm.stop,
+      );
+      return;
+    }
     final yt = widget.controller.youtube;
     final activeDownloads = yt.activeCount;
     if (activeDownloads > 0) {

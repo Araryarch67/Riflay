@@ -77,6 +77,8 @@ class MainActivity : AudioServiceActivity() {
         EngineEnd.attach(applicationContext, flutterEngine)
         appUpdater = AppUpdater(this, flutterEngine.dartExecutor.binaryMessenger)
         lockScreenLyrics = LockScreenLyrics(this, flutterEngine.dartExecutor.binaryMessenger)
+        // The Music alarm: kept with the engine, which plays on in the background (MusicAlarm.kt).
+        MusicAlarmHost.attach(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         // The home-screen player: Dart sends it the song (not disposed with the activity, as the music isn't).
         PlayerWidget.attach(applicationContext, flutterEngine)
         // Share: Android's own share sheet (messaging apps, Nearby Share…) with the song's name and link.
