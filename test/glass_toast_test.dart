@@ -62,13 +62,32 @@ void main() {
     expect(find.text('Removed'), findsNothing);
   });
 
-  testWidgets('dynamic notch anchors flush to the top edge', (tester) async {
+  testWidgets('on a computer the dynamic notch anchors flush to the top edge', (tester) async {
     await app(tester);
     key.currentState!.showSnackBar(const SnackBar(content: Text('Notch toast')));
     await tester.pumpAndSettle();
     final notch = tester.getTopLeft(find.ancestor(of: find.text('Notch toast'), matching: find.byType(Material)).first);
     expect(notch.dy, equals(0.0));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('on a phone it is a black island floating in from the top and the sides, words in white', (tester) async {
+    await app(tester);
+    key.currentState!.showSnackBar(const SnackBar(content: Text('Island toast')));
+    await tester.pumpAndSettle();
+    final island = find.ancestor(of: find.text('Island toast'), matching: find.byType(Material)).first;
+    expect(tester.widget<Material>(island).color, Colors.black);
+    final box = tester.getRect(island);
+    expect(box.top, greaterThan(0));
+    expect(box.left, greaterThan(0));
+    expect(
+      tester
+          .widget<RichText>(find.descendant(of: find.text('Island toast'), matching: find.byType(RichText)))
+          .text
+          .style
+          ?.color,
+      Colors.white,
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('dynamic notch shows live mini-status and yields to transient toasts', (tester) async {
     final live = ValueNotifier<NotchLiveStatus?>(

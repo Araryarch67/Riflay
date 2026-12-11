@@ -158,11 +158,16 @@ class _GrainPainter extends CustomPainter {
       ..filterQuality = FilterQuality.none;
     final screen = Offset.zero & size;
     if (holes.rects.isEmpty) return canvas.drawRect(screen, paint);
-    // Covers stay clean: clip out each cover rectangle on the canvas instead of
-    // allocating and combining Path objects on the CPU every frame.
+    // Covers stay clean: clip out each cover rectangle on the canvas; a cover under a curved clip (Crescent's arc)
+    // is cut to that curve too, so the page below the curve keeps its grain.
     canvas.save();
-    for (final r in holes.rects) {
-      canvas.clipRect(r, clipOp: ui.ClipOp.difference);
+    for (var i = 0; i < holes.rects.length; i++) {
+      final shape = holes.shapeAt(i);
+      if (shape == null) {
+        canvas.clipRect(holes.rects[i], clipOp: ui.ClipOp.difference);
+      } else {
+        canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect(screen), shape));
+      }
     }
     canvas.drawRect(screen, paint);
     canvas.restore();
@@ -179,6 +184,10 @@ class GrainFree extends SingleChildRenderObjectWidget {
   /// The covers' rectangles on screen, and what tells they moved (kept up only while something listens).
   @visibleForTesting
   static List<Rect> get holes => _GrainHoles.instance.rects;
+
+  /// Each hole's outline when a curved clip cuts it (null: just its rectangle in [holes]).
+  @visibleForTesting
+  static List<Path?> get holeShapes => [for (var i = 0; i < holes.length; i++) _GrainHoles.instance.shapeAt(i)];
 
   @visibleForTesting
   static Listenable get moved => _GrainHoles.instance;
@@ -221,27 +230,43 @@ class _GrainHoles extends ChangeNotifier {
   final boxes = <_RenderGrainFree>{};
   List<Rect> rects = const [];
 
+  /// For each of [rects], the nearest curved clip ([ClipPath]) above that cover with its top-left on screen, or null.
+  List<(RenderClipPath, Offset)?> shapes = const [];
+
+  /// Hole [i] cut to its curved clip, on screen; null when it has none.
+  Path? shapeAt(int i) {
+    final (clip, origin) = shapes[i] ?? (null, Offset.zero);
+    final curve = clip?.clipper?.getClip(clip.size).shift(origin);
+    return curve == null ? null : Path.combine(PathOperation.intersect, Path()..addRect(rects[i]), curve);
+  }
+
   void _check() {
     if (!hasListeners) return;
     final now = [
       for (final b in boxes)
         if (b.onstage && b.attached && b.hasSize && !b.size.isEmpty) ?_onScreen(b),
     ];
-    if (listEquals(now, rects)) return;
-    rects = now;
+    final nowRects = [for (final h in now) h.$1];
+    final nowShapes = [for (final h in now) h.$2];
+    if (listEquals(nowRects, rects) && listEquals(nowShapes, shapes)) return;
+    rects = nowRects;
+    shapes = nowShapes;
     notifyListeners();
   }
 
   /// The part of [box] actually painted: null when an ancestor doesn't paint it (another tab of an
-  /// IndexedStack, Offstage), else its rectangle cut to the scroll views and clips around it.
-  static Rect? _onScreen(RenderBox box) {
+  /// IndexedStack, Offstage), else its rectangle cut to the scroll views and clips around it, and the curved clip
+  /// above it (only translated, as Crescent's is) whose path cuts it further.
+  static (Rect, (RenderClipPath, Offset)?)? _onScreen(RenderBox box) {
     // Check visibility up the tree first so hidden/offstage boxes bail out with zero Matrix4 allocations.
     List<(RenderObject, Rect)>? clips;
+    RenderClipPath? curve;
     RenderObject child = box;
     for (var parent = box.parent; parent != null; child = parent, parent = parent.parent) {
       if (!parent.paintsChild(child) || (parent is RenderIndexedStack && !_shown(parent, child))) return null;
       final clip = parent.describeApproximatePaintClip(child);
       if (clip != null) (clips ??= []).add((parent, clip));
+      if (curve == null && parent is RenderClipPath && parent.clipper != null) curve = parent;
     }
     var rect = MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
     if (clips != null) {
@@ -250,7 +275,7 @@ class _GrainHoles extends ChangeNotifier {
         if (rect.width <= 0 || rect.height <= 0) return null;
       }
     }
-    return rect;
+    return (rect, curve == null ? null : (curve, MatrixUtils.transformPoint(curve.getTransformTo(null), Offset.zero)));
   }
 
   // RenderIndexedStack doesn't answer paintsChild for its hidden children.

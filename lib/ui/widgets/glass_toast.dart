@@ -7,13 +7,7 @@ import 'app_icon.dart';
 /// Persistent live mini-status displayed inside the Dynamic Notch when no transient toast is active
 /// (e.g. active download progress, sleep timer running low, or Listen Together room status).
 class NotchLiveStatus {
-  const NotchLiveStatus({
-    required this.id,
-    required this.icon,
-    required this.label,
-    this.progress,
-    this.onTap,
-  });
+  const NotchLiveStatus({required this.id, required this.icon, required this.label, this.progress, this.onTap});
 
   /// Stable key for AnimatedSwitcher identity (e.g. `'download'`, `'sleep'`, `'listen'`).
   final String id;
@@ -117,6 +111,7 @@ class _StandIn extends SnackBar {
 
 /// A Dynamic Notch-style panel anchored flush to the top centre of [child] (melting out of the top bezel/title bar
 /// with concave top ears) that springs down with each toast or live mini-status and morphs smoothly between them.
+/// On a phone it is a black island floating around the front camera instead.
 class ToastIsland extends StatefulWidget {
   const ToastIsland({super.key, required this.child, this.liveStatus});
 
@@ -248,13 +243,29 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
       scheme.surfaceContainerHigh.withValues(alpha: .97),
     );
     final rim = scheme.outlineVariant.withValues(alpha: isDark ? .45 : .65);
-    final tint = scheme.primary;
+    final phone = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+    // The phone's island is black in either theme: its words are white, its accent the light tone.
+    final tint = phone && !isDark ? scheme.inversePrimary : scheme.primary;
+    final fg = phone ? Colors.white : scheme.onSurface;
     const ear = 14.0;
     final bottomRadius = LayoutPrefs.radius(22);
     final move = _still ? Duration.zero : const Duration(milliseconds: 260);
     final showToast = _toastOpen || (_live == null && _toast != null);
     final live = showToast ? null : _live;
     final progress = live?.progress?.clamp(0.0, 1.0);
+    final content = AnimatedSize(
+      duration: move,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: move,
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
+        child: live != null
+            ? KeyedSubtree(key: ValueKey('live:${live.id}'), child: _liveFace(context, live, tint, fg))
+            : KeyedSubtree(key: ObjectKey(_toast), child: _face(context, tint, fg)),
+      ),
+    );
+    if (phone) return _island(topInset, content, progress, tint, isDark);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 480),
       child: AnimatedBuilder(
@@ -285,26 +296,74 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
         child: Padding(
           // Reserve space for the concave ears on left/right and status bar/camera cutout on top.
           padding: EdgeInsets.fromLTRB(ear, topInset > 0 ? topInset + 2 : 4, ear, progress != null ? 4 : 2),
-          child: AnimatedSize(
-            duration: move,
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: AnimatedSwitcher(
-              duration: move,
-              layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
-              child: live != null
-                  ? KeyedSubtree(key: ValueKey('live:${live.id}'), child: _liveFace(context, live, tint))
-                  : KeyedSubtree(key: ObjectKey(_toast), child: _face(context, tint)),
-            ),
+          child: content,
+        ),
+      ),
+    );
+  }
+
+  /// On a phone: an island floating around the front camera, black and rounded all round, a little in from the
+  /// screen's edges. Its top band lies over the status bar (the punch-hole sits in it), the words under it. It
+  /// springs out of a camera-sized pill, and a live status's progress runs along its foot.
+  Widget _island(double topInset, Widget content, double? progress, Color tint, bool isDark) {
+    final top = ((topInset - 30) / 2).clamp(6.0, 24.0);
+    final band = (topInset - top).clamp(4.0, 60.0);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(10, top, 10, 0),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: AnimatedBuilder(
+          animation: _grow,
+          builder: (context, face) {
+            final t = _grow.value;
+            return Opacity(
+              opacity: (t / 0.2).clamp(0.0, 1.0),
+              child: Material(
+                color: Colors.black,
+                // A hairline so it still has an edge on a black page.
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  side: BorderSide(color: Colors.white.withValues(alpha: isDark ? .10 : 0)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                elevation: 6 * t.clamp(0.0, 1.0),
+                shadowColor: Colors.black.withValues(alpha: .5),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  widthFactor: (0.3 + 0.7 * t).clamp(0.3, 1.08),
+                  heightFactor: (0.4 + 0.6 * t).clamp(0.4, 1.08),
+                  child: Opacity(opacity: ((t - 0.35) / 0.65).clamp(0.0, 1.0), child: face),
+                ),
+              ),
+            );
+          },
+          child: Stack(
+            children: [
+              Padding(padding: EdgeInsets.fromLTRB(8, band, 8, progress != null ? 10 : 6), child: content),
+              if (progress != null)
+                Positioned(
+                  left: 22,
+                  right: 22,
+                  bottom: 6,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 3,
+                      color: tint,
+                      backgroundColor: tint.withValues(alpha: .22),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _liveFace(BuildContext context, NotchLiveStatus status, Color tint) {
+  Widget _liveFace(BuildContext context, NotchLiveStatus status, Color tint, Color fg) {
     final theme = Theme.of(context);
-    final fg = theme.colorScheme.onSurface;
     return Semantics(
       container: true,
       liveRegion: true,
@@ -332,13 +391,12 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
     );
   }
 
-  Widget _face(BuildContext context, Color tint) {
+  Widget _face(BuildContext context, Color tint, Color fg) {
     final toast = _toast;
     if (toast == null) return const SizedBox.shrink();
     final messenger = ScaffoldMessenger.of(context);
     final linked = toast is LinkedToast ? toast : null;
     final theme = Theme.of(context);
-    final fg = theme.colorScheme.onSurface;
     final buttons = [
       ?toast.action,
       if (toast.showCloseIcon ?? theme.snackBarTheme.showCloseIcon ?? false)
@@ -370,7 +428,10 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (linked?.icon case final icon?) ...[AppIcon(icon, size: 20, color: tint), const SizedBox(width: 10)],
+                  if (linked?.icon case final icon?) ...[
+                    AppIcon(icon, size: 20, color: tint),
+                    const SizedBox(width: 10),
+                  ],
                   Flexible(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -450,7 +511,10 @@ class _DynamicNotchBorder extends ShapeBorder {
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
     if (rect.width <= 0 || rect.height <= 0) return;
     final ear = earRadius.clamp(0.0, (rect.width / 4).clamp(0.0, rect.height * 0.5));
-    final br = bottomRadius.clamp(0.0, ((rect.width - ear * 2) / 2).clamp(0.0, (rect.height - ear).clamp(0.0, rect.height)));
+    final br = bottomRadius.clamp(
+      0.0,
+      ((rect.width - ear * 2) / 2).clamp(0.0, (rect.height - ear).clamp(0.0, rect.height)),
+    );
     final l = rect.left;
     final t = rect.top;
     final r = rect.right;

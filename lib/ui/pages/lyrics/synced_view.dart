@@ -221,6 +221,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
     Chords.easy.removeListener(_chordsArrived);
     _sub?.cancel();
     _showBack.dispose();
+    _browsing.dispose();
     _at.dispose();
     _scroll.dispose();
     super.dispose();
@@ -236,6 +237,9 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
 
   /// The current line is out of view while not following: shows the button.
   final _showBack = ValueNotifier<bool>(false);
+
+  /// Scrolled by hand: kinetic blur steps aside so every line reads.
+  final _browsing = ValueNotifier<bool>(false);
 
   void _scrollToCurrent({bool animate = true}) {
     final ctx = _current < 0 ? null : _keys[_current].currentContext;
@@ -283,6 +287,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
 
   void _pauseFollowing() {
     _following = false;
+    _browsing.value = true;
     _checkVisible();
   }
 
@@ -385,6 +390,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
 
   void _resume() {
     _following = true;
+    _browsing.value = false;
     _showBack.value = false;
     _scrollToCurrent();
   }
@@ -488,6 +494,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                               key: _keys[i],
                               index: i,
                               at: _at,
+                              browsing: _browsing,
                               line: lines[i],
                               nextLineTime: i + 1 < lines.length ? lines[i + 1].time : null,
                               extra: extraFor(i),
@@ -500,6 +507,7 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                               trusted: _trusted,
                               onTap: () {
                                 _following = true;
+                                _browsing.value = false;
                                 _showBack.value = false;
                                 widget.onSeek(lines[i].time);
                                 if (i == _current) _scrollToCurrent();
@@ -576,7 +584,11 @@ class _LineSlot extends StatefulWidget {
     this.onHold,
     this.playing,
     this.fade = 1,
+    this.browsing,
   });
+
+  /// Full view only: true while scrolled by hand, which drops the kinetic blur.
+  final ValueListenable<bool>? browsing;
 
   final int index;
   final ValueListenable<bool>? playing;
@@ -603,10 +615,10 @@ class _LineSlot extends StatefulWidget {
 class _LineSlotState extends State<_LineSlot> {
   late _LinePlace _place = _placeAt(widget.at.value);
 
-  /// Kinetic motion: this line's distance from the one being sung, -2 to 2 (0 when off).
+  /// Kinetic motion: this line's distance from the one being sung, -4 to 4 (0 when off).
   late int _near = _nearAt(widget.at.value);
 
-  int _nearAt(int at) => LayoutPrefs.instance.kineticLyrics ? (widget.index - at).clamp(-2, 2) : 0;
+  int _nearAt(int at) => LayoutPrefs.instance.kineticLyrics ? (widget.index - at).clamp(-4, 4) : 0;
 
   _LinePlace _placeAt(int at) => widget.index == at
       ? _LinePlace.current
@@ -755,7 +767,14 @@ class _LineSlotState extends State<_LineSlot> {
       onTap: widget.onTap,
       onHold: widget.onHold,
     );
-    return kinetic ? _KineticVeil(near: _near, child: out) : out;
+    if (!kinetic) return out;
+    final browsing = widget.browsing;
+    if (browsing == null) return _KineticVeil(near: _near, child: out);
+    return ValueListenableBuilder<bool>(
+      valueListenable: browsing,
+      builder: (context, sharp, child) => _KineticVeil(near: _near, sharp: sharp, child: child!),
+      child: out,
+    );
   }
 }
 
@@ -772,14 +791,16 @@ class _VeilTween extends Tween<_Veil> {
   );
 }
 
-/// Kinetic motion around one line, by its distance [near] from the one being sung: the next line waits faint, blurred
-/// and a little lower; the line just sung blurs and fades out upward as the new one rises in and sharpens. Only those
-/// two lines blur (and only with full motion), so the rest of the song costs an opacity and an offset. Reduced motion
-/// fades only; Lightweight has motion off, so it jumps.
+/// Kinetic motion around one line, by its distance [near] from the one being sung: the further a line is, the more it
+/// blurs (full motion only), so the sung line is the one sharp line and the song falls off softly around it; lines
+/// beyond the fourth share the deepest blur, and off-screen ones are culled by the engine. The line just sung fades
+/// out upward as the new one rises in and sharpens. [sharp] (scrolled by hand) drops the blur. Reduced motion fades
+/// only; Lightweight has motion off, so it jumps.
 class _KineticVeil extends StatelessWidget {
-  const _KineticVeil({required this.near, required this.child});
+  const _KineticVeil({required this.near, required this.child, this.sharp = false});
 
   final int near;
+  final bool sharp;
   final Widget child;
 
   @override
@@ -787,7 +808,7 @@ class _KineticVeil extends StatelessWidget {
     final moving = LayoutPrefs.moves;
     final _Veil target = (
       opacity: near == 0 ? 1.0 : (near > 0 ? 0.8 : 0.55),
-      blur: moving && near.abs() == 1 ? (near > 0 ? 2.0 : 3.0) : 0.0,
+      blur: moving && !sharp && near != 0 ? 1.0 + near.abs() : 0.0,
       dy: moving ? near.sign * 12.0 : 0.0,
     );
     return TweenAnimationBuilder<_Veil>(

@@ -32,7 +32,9 @@ void main() {
     expect(GrainFree.holes, isEmpty);
   });
 
-  testWidgets('a hidden or scrolled-off cover leaves no hole, a half-visible one only its visible part', (tester) async {
+  testWidgets('a hidden or scrolled-off cover leaves no hole, a half-visible one only its visible part', (
+    tester,
+  ) async {
     void moved() {}
     GrainFree.moved.addListener(moved);
     addTearDown(() => GrainFree.moved.removeListener(moved));
@@ -61,4 +63,48 @@ void main() {
     await tester.pump();
     expect(GrainFree.holes, [const Rect.fromLTWH(25, 100, 50, 30)]);
   });
+
+  testWidgets('a cover under a curved clip leaves a hole cut to that curve, so the page below it keeps its grain', (
+    tester,
+  ) async {
+    void moved() {}
+    GrainFree.moved.addListener(moved);
+    addTearDown(() => GrainFree.moved.removeListener(moved));
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 10,
+              top: 20,
+              width: 100,
+              height: 100,
+              child: ClipPath(
+                clipper: _TopLeftHalf(),
+                child: const GrainFree(child: SizedBox.expand()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(GrainFree.holes, [const Rect.fromLTWH(10, 20, 100, 100)]);
+    final shape = GrainFree.holeShapes.single!;
+    expect(shape.contains(const Offset(20, 30)), isTrue, reason: 'above the curve: the cover');
+    expect(shape.contains(const Offset(100, 110)), isFalse, reason: 'below the curve: the page, with grain');
+  });
+}
+
+/// The triangle above the diagonal from bottom-left to top-right.
+class _TopLeftHalf extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => Path()
+    ..lineTo(size.width, 0)
+    ..lineTo(0, size.height)
+    ..close();
+
+  @override
+  bool shouldReclip(_TopLeftHalf oldClipper) => false;
 }

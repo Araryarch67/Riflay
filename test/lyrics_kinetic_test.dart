@@ -82,6 +82,12 @@ void main() {
 
   int blurred() => find.byType(ImageFiltered).evaluate().length;
 
+  // ImageFilter keeps its sigma private; its description carries it.
+  double sigma(WidgetTester tester, String line) {
+    final f = tester.widget<ImageFiltered>(find.ancestor(of: find.text(line), matching: find.byType(ImageFiltered)));
+    return double.parse(RegExp(r'\d+(?:\.\d+)?').firstMatch(f.imageFilter.toString())!.group(0)!);
+  }
+
   testWidgets('word-timed lyrics light up word by word, the sung word bigger', (tester) async {
     await pump(tester, _words(), start: const Duration(milliseconds: 1500));
     expect(find.byKey(const ValueKey('kinetic-words')), findsOneWidget);
@@ -96,10 +102,10 @@ void main() {
   testWidgets('line-timed lyrics get the line transitions only: no word fill, even estimated', (tester) async {
     await pump(tester, _lines(), start: const Duration(seconds: 6));
     expect(find.byType(KaraokeLine), findsNothing);
-    // Only the line just sung and the next one blur, not the rest of the song.
-    expect(find.ancestor(of: find.text('Line 0'), matching: find.byType(ImageFiltered)), findsOneWidget);
-    expect(find.ancestor(of: find.text('Line 2'), matching: find.byType(ImageFiltered)), findsOneWidget);
-    expect(blurred(), 2);
+    // Every line but the sung one blurs, deeper the further it is.
+    expect(find.ancestor(of: find.text('Line 1'), matching: find.byType(ImageFiltered)), findsNothing);
+    expect(blurred(), 5);
+    expect(sigma(tester, 'Line 4'), greaterThan(sigma(tester, 'Line 2')));
 
     now = const Duration(seconds: 11);
     ticks.add(now);
@@ -111,9 +117,14 @@ void main() {
     );
     expect(leaving.opacity, inExclusiveRange(0.55, 1));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.ancestor(of: find.text('Line 1'), matching: find.byType(ImageFiltered)), findsOneWidget);
-    expect(find.ancestor(of: find.text('Line 3'), matching: find.byType(ImageFiltered)), findsOneWidget);
-    expect(blurred(), 2);
+    expect(find.ancestor(of: find.text('Line 2'), matching: find.byType(ImageFiltered)), findsNothing);
+    expect(blurred(), 5);
+
+    // Scrolled by hand: the blur steps aside so every line reads.
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -40));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(blurred(), 0);
   });
 
   testWidgets('reduced motion fades only: no blur, no growth', (tester) async {
@@ -123,7 +134,9 @@ void main() {
     expect(wordColor(tester, 'Hello '), AppColors.textPrimary);
     expect(wordScale(tester, 'big '), wordScale(tester, 'world'));
     expect(blurred(), 0);
-    final next = tester.widget<Opacity>(find.ancestor(of: find.text('Next line'), matching: find.byType(Opacity)).first);
+    final next = tester.widget<Opacity>(
+      find.ancestor(of: find.text('Next line'), matching: find.byType(Opacity)).first,
+    );
     expect(next.opacity, lessThan(1));
   });
 
