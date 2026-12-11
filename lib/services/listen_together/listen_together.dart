@@ -10,6 +10,7 @@ import 'guess_game.dart';
 import 'internet.dart';
 import 'lan.dart';
 import 'protocol.dart';
+import 'public_rooms.dart';
 import 'transport.dart';
 import '../language.dart';
 
@@ -404,8 +405,7 @@ class ListenTogether extends ChangeNotifier {
       final ytPlaylists = online.playlists.take(10).toList();
       if (ytPlaylists.isNotEmpty) {
         final fetched = await Future.wait([
-          for (final pl in ytPlaylists)
-            player.ytMusic.playlistTracks(pl.id).catchError((_) => const <Track>[]),
+          for (final pl in ytPlaylists) player.ytMusic.playlistTracks(pl.id).catchError((_) => const <Track>[]),
         ]);
         for (final list in fetched) {
           addAll(list);
@@ -438,8 +438,7 @@ class ListenTogether extends ChangeNotifier {
         : 4;
     final chosen = seeds.take(seedCount).toList();
     final results = await Future.wait([
-      for (final q in chosen)
-        player.ytMusic.searchSongs(q).catchError((_) => const <Track>[]),
+      for (final q in chosen) player.ytMusic.searchSongs(q).catchError((_) => const <Track>[]),
     ]);
     final seen = <String>{};
     final out = <SharedTrack>[];
@@ -564,10 +563,9 @@ class ListenTogether extends ChangeNotifier {
     if (_answerMode == GuessAnswerMode.multipleChoice) {
       final rng = Random.secure();
       final secretKey = normalizeGuessTitle(_currentSecret!.title);
-      final distractors = _game.catalog
-          .where((c) => normalizeGuessTitle(c.title) != secretKey && c.title != '???')
-          .toList()
-        ..shuffle(rng);
+      final distractors =
+          _game.catalog.where((c) => normalizeGuessTitle(c.title) != secretKey && c.title != '???').toList()
+            ..shuffle(rng);
       final opts = <({String title, String artist})>[
         (title: _currentSecret!.title, artist: _currentSecret!.artist),
         ...distractors.take(3),
@@ -911,6 +909,49 @@ class ListenTogether extends ChangeNotifier {
 
   // Host side.
   ListenHostTransport? _transport;
+
+  /// Host over the internet: the room shows in Public rooms, for anyone with Riflay to see and join with its code.
+  bool get isPublic => _public;
+  bool _public = false;
+  String? _listingKey;
+
+  /// Lists the room in Public rooms, or takes it off (at once: the entry on the broker is emptied).
+  void setPublic(bool on) {
+    if (_public == on) return;
+    _public = on;
+    _syncListing(force: true);
+    notifyListeners();
+  }
+
+  /// Keeps the room's public entry up to date: published again when its name, song or number of guests changes
+  /// (the transport also repeats it with every presence, so it never goes stale).
+  void _syncListing({bool force = false}) {
+    final t = _transport;
+    if (t is! InternetHostTransport) return;
+    if (!_public || _role != ListenRole.host) {
+      _listingKey = null;
+      if (t.listing != null) {
+        t.listing = null;
+        t.announceListing();
+      }
+      return;
+    }
+    final track = player.currentTrack;
+    final key = '$_hostName|${track?.id}|${_listeners.length}';
+    t.listing = () => PublicRoom(
+      code: t.rawCode,
+      name: _hostName ?? '',
+      title: player.currentTrack?.title ?? '',
+      artist: player.currentTrack?.artist ?? '',
+      listeners: _listeners.length,
+      at: DateTime.now(),
+    ).encode();
+    if (force || key != _listingKey) {
+      _listingKey = key;
+      t.announceListing();
+    }
+  }
+
   final _peers = <ListenPeer, String?>{}; // name once the Hello arrived
   final _chatSenders = <ListenPeer, String>{};
   Timer? _broadcastSoon;
@@ -950,7 +991,7 @@ class ListenTogether extends ChangeNotifier {
     if (!_events.isClosed) _events.add(text);
   }
 
-  Future<void> host({required ListenMode mode, required String name}) async {
+  Future<void> host({required ListenMode mode, required String name, bool public = false}) async {
     if (_role != ListenRole.none || _busy) return;
     _busy = true;
     _problem = null;
@@ -994,6 +1035,8 @@ class ListenTogether extends ChangeNotifier {
     _subs.add(p.positionDiscontinuityStream.listen((_) => _broadcastSoonDebounced()));
     _tick?.cancel();
     _tick = Timer.periodic(const Duration(seconds: 5), (_) => _broadcastState());
+    _public = public && mode == ListenMode.internet;
+    _syncListing(force: true);
     notifyListeners();
   }
 
@@ -1171,6 +1214,7 @@ class ListenTogether extends ChangeNotifier {
   }
 
   void _broadcastState() {
+    _syncListing();
     if (_role != ListenRole.host || _peers.isEmpty || _game.active) return;
     final text = _currentState().encode();
     for (final e in _peers.entries) {
@@ -1473,6 +1517,8 @@ class ListenTogether extends ChangeNotifier {
     _chatSenders.clear();
     final transport = _transport, conn = _conn;
     _transport = null;
+    _public = false;
+    _listingKey = null;
     _conn = null;
     _pending = null;
     _welcome = null;

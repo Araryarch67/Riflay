@@ -4335,6 +4335,27 @@ class AppLocalizationsId extends AppLocalizations {
   String get hosting => 'Jadi host';
 
   @override
+  String get publicRooms => 'Room publik';
+
+  @override
+  String get publicRoomsHint => 'Room yang dibuka untuk semua orang, dari mana saja. Ketuk untuk ikut mendengarkan.';
+
+  @override
+  String get lookingForPublicRooms => 'Mencari room publik…';
+
+  @override
+  String get noPublicRooms => 'Belum ada room publik. Mulai sesi Di mana saja lalu nyalakan Room publik.';
+
+  @override
+  String get publicRoomsUnreachable => 'Room publik tidak bisa dijangkau sekarang.';
+
+  @override
+  String get publicRoom => 'Room publik';
+
+  @override
+  String get publicRoomSubtitle => 'Semua pengguna Riflay bisa melihat room ini, namamu dan lagunya, lalu bergabung';
+
+  @override
   String listeningCount(int count) {
     return '$count mendengarkan';
   }

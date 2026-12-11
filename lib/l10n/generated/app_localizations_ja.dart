@@ -4244,6 +4244,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hosting => 'ホスト中';
 
   @override
+  String get publicRooms => '公開ルーム';
+
+  @override
+  String get publicRoomsHint => 'どこかの誰かがみんなに開いたルーム。タップして一緒に聴けます。';
+
+  @override
+  String get lookingForPublicRooms => '公開ルームを探しています…';
+
+  @override
+  String get noPublicRooms => 'いま公開ルームはありません。「どこでも」でセッションを始めて、公開ルームをオンにしましょう。';
+
+  @override
+  String get publicRoomsUnreachable => 'いま公開ルームに接続できません。';
+
+  @override
+  String get publicRoom => '公開ルーム';
+
+  @override
+  String get publicRoomSubtitle => 'Riflay を使う誰もがこのルーム、あなたの名前と曲を見て、参加できます';
+
+  @override
   String listeningCount(int count) {
     return '$count人が聴いてる';
   }

@@ -46,6 +46,9 @@ const internetBrokers = [
   InternetBroker('broker.hivemq.com', 8883, wssPort: 8884),
 ];
 
+/// Where public rooms are listed (public_rooms.dart): `<prefix>/<room>`.
+const publicListingPrefix = 'riflay/pub1';
+
 /// Characters in a session code for the internet.
 const internetCodeLength = 10;
 
@@ -440,12 +443,16 @@ class InternetHostTransport implements ListenHostTransport {
     if (link == null) throw const InternetUnreachable();
     _attachHostLink(link);
     // Re-publish retained presence shortly after room creation so guests joining immediately always see it.
-    unawaited(Future<void>.delayed(const Duration(milliseconds: 1500), () {
-      if (!_stopped) _announce();
-    }));
-    unawaited(Future<void>.delayed(const Duration(seconds: 4), () {
-      if (!_stopped) _announce();
-    }));
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 1500), () {
+        if (!_stopped) _announce();
+      }),
+    );
+    unawaited(
+      Future<void>.delayed(const Duration(seconds: 4), () {
+        if (!_stopped) _announce();
+      }),
+    );
     _presence?.cancel();
     _presence = Timer.periodic(internetPresenceEvery, (_) => _announce());
   }
@@ -508,6 +515,26 @@ class InternetHostTransport implements ListenHostTransport {
   void _announce() {
     final keys = _keys!;
     _link?.publish(keys.presenceTopic, InternetCrypto.encrypt(keys.key, keys.presenceTopic, 'open'), retain: true);
+    announceListing();
+  }
+
+  /// The room's public entry (public_rooms.dart), or null for a private room. Asked on every announcement.
+  Uint8List? Function()? listing;
+  String? _listedTopic;
+
+  /// Publishes the public entry now (and with every presence), or takes it down once [listing] is gone. The broker keeps it (retained), so whoever opens the list sees the room at once.
+  void announceListing() {
+    final code = _code, link = _link;
+    if (code == null || link == null || _stopped) return;
+    final entry = listing?.call();
+    final topic = '$publicListingPrefix/${_keys!.room}';
+    if (entry == null) {
+      if (_listedTopic != null) link.publish(_listedTopic!, Uint8List(0), retain: true);
+      _listedTopic = null;
+      return;
+    }
+    link.publish(topic, entry, retain: true);
+    _listedTopic = topic;
   }
 
   void _onMessage((String, Uint8List) event) {
@@ -556,6 +583,7 @@ class InternetHostTransport implements ListenHostTransport {
     _presence?.cancel();
     final keys = _keys, link = _link;
     if (keys != null) link?.publish(keys.presenceTopic, Uint8List(0), retain: true);
+    if (_listedTopic case final topic?) link?.publish(topic, Uint8List(0), retain: true);
     await _sub?.cancel();
     for (final p in _open.values.toList()) {
       unawaited(p.close());
@@ -653,9 +681,7 @@ class InternetGuestConnection implements ListenGuestConnection {
     final broker = brokerForCode(code);
     if (broker == null) throw const InternetRoomNotFound();
     final keys = InternetRoomKeys.of(code);
-    final perAttempt = Duration(
-      milliseconds: (timeout.inMilliseconds / maxAttempts).round().clamp(4000, 12000),
-    );
+    final perAttempt = Duration(milliseconds: (timeout.inMilliseconds / maxAttempts).round().clamp(4000, 12000));
     Object? lastError;
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       try {

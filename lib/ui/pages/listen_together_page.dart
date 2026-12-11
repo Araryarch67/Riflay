@@ -9,6 +9,7 @@ import '../../platform/host.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/listen_together/listen_together.dart';
 import '../../services/listen_together/protocol.dart';
+import '../../services/listen_together/public_rooms.dart';
 import '../../services/listen_together/transport.dart';
 import '../../services/listen_together/windows_firewall.dart';
 import '../../services/player_controller.dart';
@@ -110,6 +111,9 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   List<FoundSession> _nearby = const [];
   ListenTogether? _session;
 
+  /// The public rooms, listened for while idle.
+  PublicRoomBrowser? _rooms;
+
   @override
   void initState() {
     super.initState();
@@ -151,7 +155,15 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
 
   /// Nearby sessions are searched only while idle.
   void _followSession() {
-    final idle = _session!.role == ListenRole.none && Features.listenOnLan;
+    final free = _session!.role == ListenRole.none;
+    if (free && _rooms == null) {
+      _rooms = PublicRoomBrowser();
+      unawaited(_rooms!.start());
+    } else if (!free && _rooms != null) {
+      _rooms!.dispose();
+      _rooms = null;
+    }
+    final idle = free && Features.listenOnLan;
     if (idle && _search == null) {
       _search = _session!.findNearby().listen((found) {
         if (mounted) setState(() => _nearby = found);
@@ -167,6 +179,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   void dispose() {
     _session?.removeListener(_followSession);
     _search?.cancel();
+    _rooms?.dispose();
     _name.dispose();
     _nameFocus.dispose();
     _code.dispose();
@@ -385,7 +398,11 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
               const SizedBox(height: 16),
               SegmentedButton<ListenMode>(
                 segments: [
-                  ButtonSegment(value: ListenMode.wifi, icon: const AppIcon(Icons.wifi_rounded), label: Text(tr.sameWifi)),
+                  ButtonSegment(
+                    value: ListenMode.wifi,
+                    icon: const AppIcon(Icons.wifi_rounded),
+                    label: Text(tr.sameWifi),
+                  ),
                   ButtonSegment(
                     value: ListenMode.internet,
                     icon: const AppIcon(Icons.public_rounded),
@@ -479,7 +496,70 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
             ),
           ],
         ),
+        _publicRooms(context),
       ],
+    );
+  }
+
+  /// Rooms anyone opened to everyone, live: tap one to join it.
+  Widget _publicRooms(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant);
+    final browser = _rooms;
+    if (browser == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: browser,
+      builder: (context, _) {
+        final rooms = browser.rooms;
+        return _card(
+          context,
+          title: tr.publicRooms,
+          trailing: rooms.isEmpty ? null : _count(context, rooms.length),
+          children: [
+            Text(tr.publicRoomsHint, style: muted),
+            const SizedBox(height: 8),
+            if (browser.loading)
+              Row(
+                children: [
+                  const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(tr.lookingForPublicRooms, style: muted)),
+                ],
+              )
+            else if (browser.unreachable)
+              Text(tr.publicRoomsUnreachable, style: muted)
+            else if (rooms.isEmpty)
+              Text(tr.noPublicRooms, style: muted)
+            else
+              for (final r in rooms.take(30))
+                ListTile(
+                  key: ValueKey('public-room-${r.code}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    backgroundColor: cs.primaryContainer,
+                    foregroundColor: cs.onPrimaryContainer,
+                    child: const AppIcon(Icons.headphones_rounded),
+                  ),
+                  title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    [if (r.title.isNotEmpty) r.title, if (r.artist.isNotEmpty) r.artist].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const AppIcon(Icons.group_rounded, size: 16),
+                      const SizedBox(width: 4),
+                      Text('${r.listeners}', style: muted),
+                    ],
+                  ),
+                  enabled: !_busy,
+                  onTap: () => _join(r.code),
+                ),
+          ],
+        );
+      },
     );
   }
 
@@ -580,6 +660,15 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
         _card(
           context,
           children: [
+            if (internet)
+              SwitchListTile(
+                key: const ValueKey('public-room-switch'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr.publicRoom),
+                subtitle: Text(tr.publicRoomSubtitle),
+                value: s.isPublic,
+                onChanged: s.setPublic,
+              ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(tr.letFriendsAdd),

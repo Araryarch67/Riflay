@@ -2119,6 +2119,13 @@
   },
   "aFriend": "a friend",
   "hosting": "Hosting",
+  "publicRooms": "Public rooms",
+  "publicRoomsHint": "Rooms people anywhere opened to everyone. Tap one to listen along.",
+  "lookingForPublicRooms": "Looking for public rooms…",
+  "noPublicRooms": "No public rooms right now. Start a session Anywhere and switch on Public room.",
+  "publicRoomsUnreachable": "Can't reach the public rooms right now.",
+  "publicRoom": "Public room",
+  "publicRoomSubtitle": "Anyone with Riflay sees this room, your name and the song, and can join",
   "listeningCount": "{count} listening",
   "@listeningCount": {
     "placeholders": {

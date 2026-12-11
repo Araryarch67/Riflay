@@ -8001,6 +8001,48 @@ abstract class AppLocalizations {
   /// **'Hosting'**
   String get hosting;
 
+  /// No description provided for @publicRooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Public rooms'**
+  String get publicRooms;
+
+  /// No description provided for @publicRoomsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Rooms people anywhere opened to everyone. Tap one to listen along.'**
+  String get publicRoomsHint;
+
+  /// No description provided for @lookingForPublicRooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for public rooms…'**
+  String get lookingForPublicRooms;
+
+  /// No description provided for @noPublicRooms.
+  ///
+  /// In en, this message translates to:
+  /// **'No public rooms right now. Start a session Anywhere and switch on Public room.'**
+  String get noPublicRooms;
+
+  /// No description provided for @publicRoomsUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the public rooms right now.'**
+  String get publicRoomsUnreachable;
+
+  /// No description provided for @publicRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Public room'**
+  String get publicRoom;
+
+  /// No description provided for @publicRoomSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with Riflay sees this room, your name and the song, and can join'**
+  String get publicRoomSubtitle;
+
   /// No description provided for @listeningCount.
   ///
   /// In en, this message translates to:

@@ -1,0 +1,178 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
+
+import 'internet.dart';
+
+/// Where public rooms are listed, on every broker: `riflay/pub1/<room>`, one retained entry per room.
+const publicRoomsPrefix = publicListingPrefix;
+
+/// An entry older than this is a room that went without saying goodbye (the host's app killed): not shown.
+const publicRoomStale = Duration(minutes: 3);
+
+/// At most this many rooms are kept: a public broker is anyone's to write to.
+const publicRoomsMax = 100;
+
+/// A Listen together room its host chose to show to everyone: anyone with Riflay can see it and join with its code.
+///
+/// Unlike everything else in a room, an entry is plain JSON (it is meant to be read by strangers), and it carries
+/// the join code. A public broker is anyone's to write to, so [parse] trusts nothing in it: lengths are capped,
+/// the code must point at the broker it was found on, and an entry from the future or long ago is dropped.
+@immutable
+class PublicRoom {
+  const PublicRoom({
+    required this.code,
+    required this.name,
+    required this.title,
+    required this.artist,
+    required this.listeners,
+    required this.at,
+  });
+
+  /// The 10-character internet code, without the hyphen.
+  final String code;
+
+  /// What the host calls the room (their name by default).
+  final String name;
+
+  /// The song playing in it, if any.
+  final String title;
+  final String artist;
+
+  /// Guests in the room now.
+  final int listeners;
+  final DateTime at;
+
+  static const maxText = 60;
+
+  static String topicFor(String code) => '$publicRoomsPrefix/${InternetRoomKeys.of(code).room}';
+
+  Uint8List encode() => Uint8List.fromList(
+    utf8.encode(
+      jsonEncode({
+        'v': 1,
+        'c': code,
+        'n': _clean(name),
+        't': _clean(title),
+        'a': _clean(artist),
+        'l': listeners,
+        'ts': at.millisecondsSinceEpoch,
+      }),
+    ),
+  );
+
+  /// An entry read from [broker]'s list, or null when it isn't a fresh, well-formed one of ours.
+  static PublicRoom? parse(String topic, Uint8List bytes, InternetBroker broker, DateTime now) {
+    if (bytes.isEmpty || bytes.length > 2048) return null;
+    try {
+      final j = jsonDecode(utf8.decode(bytes));
+      if (j is! Map || j['v'] != 1) return null;
+      final code = j['c'], ts = j['ts'], l = j['l'];
+      if (code is! String || ts is! int || l is! int) return null;
+      if (!identical(brokerForCode(code), broker) || topic != topicFor(code)) return null;
+      final at = DateTime.fromMillisecondsSinceEpoch(ts);
+      if (now.difference(at) > publicRoomStale || at.difference(now) > internetMaxSkew) return null;
+      final name = _clean(j['n']);
+      if (name.isEmpty) return null;
+      return PublicRoom(
+        code: code,
+        name: name,
+        title: _clean(j['t']),
+        artist: _clean(j['a']),
+        listeners: l.clamp(0, 99),
+        at: at,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// One line of at most [maxText] characters, without control characters.
+  static String _clean(Object? s) {
+    if (s is! String) return '';
+    final one = s
+        .replaceAll(RegExp(r'[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]'), ' ')
+        .trim();
+    final chars = one.characters;
+    return chars.length > maxText ? chars.take(maxText).toString() : one;
+  }
+}
+
+/// The public rooms on every broker, live while something listens (the Public rooms page).
+class PublicRoomBrowser extends ChangeNotifier {
+  PublicRoomBrowser({@visibleForTesting this.open = InternetLink.open});
+
+  final Future<InternetLink> Function(InternetBroker broker, {String? will, Duration timeout}) open;
+
+  final _rooms = <String, PublicRoom>{};
+  final _links = <InternetLink>[];
+  Timer? _prune;
+  var _started = false;
+  var _closed = false;
+
+  /// Still connecting to the brokers.
+  bool loading = true;
+
+  /// No broker could be reached.
+  bool unreachable = false;
+
+  /// The rooms, the fullest first.
+  List<PublicRoom> get rooms {
+    final now = DateTime.now();
+    return _rooms.values.where((r) => now.difference(r.at) <= publicRoomStale).toList()
+      ..sort((a, b) => b.listeners != a.listeners ? b.listeners - a.listeners : b.at.compareTo(a.at));
+  }
+
+  Future<void> start() async {
+    if (_started) return;
+    _started = true;
+    await Future.wait([for (final b in internetBrokers) _listen(b)]);
+    if (_closed) return;
+    loading = false;
+    unreachable = _links.isEmpty;
+    _prune = Timer.periodic(const Duration(seconds: 30), (_) => notifyListeners());
+    notifyListeners();
+  }
+
+  Future<void> _listen(InternetBroker broker) async {
+    try {
+      final link = await open(broker, timeout: const Duration(seconds: 8));
+      if (_closed) return unawaited(link.close());
+      _links.add(link);
+      link.messages.stream.listen((m) => heard(broker, m.$1, m.$2));
+      link.subscribe('$publicRoomsPrefix/+');
+    } catch (e) {
+      debugPrint('Public rooms: ${broker.host}: $e');
+    }
+  }
+
+  /// One entry from [broker]: added, refreshed, or (empty, its host stopped) taken away.
+  @visibleForTesting
+  void heard(InternetBroker broker, String topic, Uint8List bytes) {
+    if (_closed) return;
+    if (bytes.isEmpty) {
+      if (_rooms.values.any((r) => PublicRoom.topicFor(r.code) == topic)) {
+        _rooms.removeWhere((_, r) => PublicRoom.topicFor(r.code) == topic);
+        notifyListeners();
+      }
+      return;
+    }
+    final room = PublicRoom.parse(topic, bytes, broker, DateTime.now());
+    if (room == null) return;
+    if (!_rooms.containsKey(room.code) && _rooms.length >= publicRoomsMax) return;
+    _rooms[room.code] = room;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _prune?.cancel();
+    for (final l in _links) {
+      unawaited(l.close());
+    }
+    super.dispose();
+  }
+}

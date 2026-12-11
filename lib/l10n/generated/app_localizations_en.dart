@@ -4347,6 +4347,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hosting => 'Hosting';
 
   @override
+  String get publicRooms => 'Public rooms';
+
+  @override
+  String get publicRoomsHint => 'Rooms people anywhere opened to everyone. Tap one to listen along.';
+
+  @override
+  String get lookingForPublicRooms => 'Looking for public rooms…';
+
+  @override
+  String get noPublicRooms => 'No public rooms right now. Start a session Anywhere and switch on Public room.';
+
+  @override
+  String get publicRoomsUnreachable => 'Can\'t reach the public rooms right now.';
+
+  @override
+  String get publicRoom => 'Public room';
+
+  @override
+  String get publicRoomSubtitle => 'Anyone with Riflay sees this room, your name and the song, and can join';
+
+  @override
   String listeningCount(int count) {
     return '$count listening';
   }

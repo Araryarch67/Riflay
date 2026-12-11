@@ -231,10 +231,71 @@ String normalizeGuessTitle(String raw) {
 }
 
 const _guessStopWords = <String>{
-  'a', 'an', 'the', 'to', 'of', 'in', 'on', 'at', 'by', 'is', 'it', 'my', 'me', 'we', 'be', 'do', 'so', 'up',
-  'or', 'as', 'if', 'no', 'go', 'he', 'us', 'am', 'and', 'for', 'you', 'are', 'not', 'but', 'all', 'its', 'was',
-  'di', 'ke', 'ku', 'mu', 'ya', 'si', 'ni', 'wa', 'de', 'ga', 'wo', 'ft', 'feat', 'vs', 'dan', 'aku', 'kau',
-  'yang', 'itu', 'ini', 'tak', 'gak', 'official', 'video', 'audio', 'lyric', 'lyrics', 'mv', 'ver', 'version',
+  'a',
+  'an',
+  'the',
+  'to',
+  'of',
+  'in',
+  'on',
+  'at',
+  'by',
+  'is',
+  'it',
+  'my',
+  'me',
+  'we',
+  'be',
+  'do',
+  'so',
+  'up',
+  'or',
+  'as',
+  'if',
+  'no',
+  'go',
+  'he',
+  'us',
+  'am',
+  'and',
+  'for',
+  'you',
+  'are',
+  'not',
+  'but',
+  'all',
+  'its',
+  'was',
+  'di',
+  'ke',
+  'ku',
+  'mu',
+  'ya',
+  'si',
+  'ni',
+  'wa',
+  'de',
+  'ga',
+  'wo',
+  'ft',
+  'feat',
+  'vs',
+  'dan',
+  'aku',
+  'kau',
+  'yang',
+  'itu',
+  'ini',
+  'tak',
+  'gak',
+  'official',
+  'video',
+  'audio',
+  'lyric',
+  'lyrics',
+  'mv',
+  'ver',
+  'version',
 };
 
 bool _isCjkOrNonLatin(String s) => s.runes.any((r) => r > 0x024F);
@@ -268,7 +329,10 @@ bool matchesSongTitle(String guess, String actualTitle) {
   // Fallback: if the title only consists of short/stop words (e.g. "You & Me"), allow matching any title word >= 2 chars.
   final targets = validTitleWords.isNotEmpty
       ? validTitleWords
-      : [for (final w in titleWords) if (w.length >= 2) w];
+      : [
+          for (final w in titleWords)
+            if (w.length >= 2) w,
+        ];
 
   for (final gw in guessWords) {
     final isValidGuessWord =
