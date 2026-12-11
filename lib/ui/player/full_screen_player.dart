@@ -172,6 +172,7 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
   Widget _screen(BuildContext context, Track? track, Track? next, String? from) {
     final text = Theme.of(context).textTheme;
     return AccentBuilder(
+      morph: true,
       track: track,
       builder: (context, accent) => CallbackShortcuts(
         // 1-7 pick the mode, as the mode menu lists them.

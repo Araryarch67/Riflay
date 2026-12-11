@@ -325,22 +325,37 @@ class _CoverImageState extends State<_CoverImage> {
 
 /// Rebuilds with the cover-art colour of [track] (falls back to a hashed hue).
 class AccentBuilder extends StatelessWidget {
-  const AccentBuilder({super.key, required this.track, required this.builder});
+  const AccentBuilder({super.key, required this.track, required this.builder, this.morph = false});
 
   final Track? track;
   final Widget Function(BuildContext context, Color accent) builder;
 
+  /// The players: from one song's colour to the next over [morphTime], not at a cut.
+  final bool morph;
+
+  static const morphTime = Duration(milliseconds: 700);
+
   @override
   Widget build(BuildContext context) {
     final t = track;
-    if (t == null) return builder(context, AppColors.elevated);
+    if (t == null) return _build(context, AppColors.elevated);
     final look = Appearance.instance;
-    if (!look.coverColors && look.theme != ThemeChoice.dynamic) return builder(context, AppColors.panel);
+    if (!look.coverColors && look.theme != ThemeChoice.dynamic) return _build(context, AppColors.panel);
     final cached = Metadata.cachedAccent(t);
-    if (cached != null) return builder(context, cached);
+    if (cached != null) return _build(context, cached);
     return FutureBuilder<Color>(
       future: Metadata.accent(t),
-      builder: (context, snap) => builder(context, snap.data ?? Metadata.fallbackAccent),
+      builder: (context, snap) => _build(context, snap.data ?? Metadata.fallbackAccent),
+    );
+  }
+
+  Widget _build(BuildContext context, Color accent) {
+    if (!morph || !LayoutPrefs.moves) return builder(context, accent);
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: accent),
+      duration: morphTime,
+      curve: Curves.easeInOutCubic,
+      builder: (context, c, _) => builder(context, c ?? accent),
     );
   }
 }
@@ -1221,32 +1236,32 @@ class _MediaCardState extends State<MediaCard> {
                                   ],
                                 ),
                                 child: widget.circle
-                                  ? ClipPath(
-                                      clipper: const _ArtistFlowerClipper(),
-                                      child: AnimatedScale(
-                                        scale: _hover && moves ? 1.05 : 1.0,
-                                        duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
-                                        curve: expoOut,
-                                        child: ScrollParallax(
-                                          maxShift: 10,
-                                          scale: 1.12,
-                                          child: Artwork(track: widget.track, radius: 8, circle: true),
+                                    ? ClipPath(
+                                        clipper: const _ArtistFlowerClipper(),
+                                        child: AnimatedScale(
+                                          scale: _hover && moves ? 1.05 : 1.0,
+                                          duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
+                                          curve: expoOut,
+                                          child: ScrollParallax(
+                                            maxShift: 10,
+                                            scale: 1.12,
+                                            child: Artwork(track: widget.track, radius: 8, circle: true),
+                                          ),
+                                        ),
+                                      )
+                                    : ClipRRect(
+                                        borderRadius: LayoutPrefs.corner(8),
+                                        child: AnimatedScale(
+                                          scale: _hover && moves ? 1.05 : 1.0,
+                                          duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
+                                          curve: expoOut,
+                                          child: ScrollParallax(
+                                            maxShift: 10,
+                                            scale: 1.12,
+                                            child: Artwork(track: widget.track, radius: 8, circle: false),
+                                          ),
                                         ),
                                       ),
-                                    )
-                                  : ClipRRect(
-                                      borderRadius: LayoutPrefs.corner(8),
-                                      child: AnimatedScale(
-                                        scale: _hover && moves ? 1.05 : 1.0,
-                                        duration: LayoutPrefs.dur(const Duration(milliseconds: 240)),
-                                        curve: expoOut,
-                                        child: ScrollParallax(
-                                          maxShift: 10,
-                                          scale: 1.12,
-                                          child: Artwork(track: widget.track, radius: 8, circle: false),
-                                        ),
-                                      ),
-                                    ),
                               ),
                             ),
                           ),

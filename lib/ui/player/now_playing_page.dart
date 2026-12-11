@@ -106,6 +106,7 @@ class NowPlayingPage extends StatelessWidget {
     final coverPage = LayoutPrefs.instance.playerCover == PlayerCover.background && track != null && !sideways;
     final colors = AppColors.of(context);
     return AccentBuilder(
+      morph: true,
       track: track,
       builder: (context, accent) => PlayerGlassBackdrop(
         color: look == NowPlayingBackground.black

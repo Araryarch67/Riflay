@@ -78,6 +78,7 @@ class LyricsPage extends StatelessWidget {
         !fullScreen && !LayoutPrefs.lightweight && prefs.desktopLyricsBackground == LyricsBackground.blurredCover;
     final coverPage = track != null && (fullScreen ? prefs.playerCover == PlayerCover.background : desktopCover);
     return AccentBuilder(
+      morph: true,
       track: track,
       builder: (context, accent) => _behind(
         coverPage ? track : null,
