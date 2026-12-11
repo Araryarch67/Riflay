@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
 
+import '../../platform/host.dart';
 import 'internet.dart';
 
 /// Where public rooms are listed, on every broker: `riflay/pub1/<room>`, one retained entry per room.
@@ -102,7 +103,11 @@ class PublicRoom {
 
 /// The public rooms on every broker, live while something listens (the Public rooms page).
 class PublicRoomBrowser extends ChangeNotifier {
-  PublicRoomBrowser({@visibleForTesting this.open = InternetLink.open});
+  PublicRoomBrowser({@visibleForTesting this.open = InternetLink.open, @visibleForTesting bool? network})
+    : network = network ?? !Host.environment.containsKey('FLUTTER_TEST');
+
+  /// Off in tests unless asked for, as the app's other network checks: a page opened there stays off the brokers.
+  final bool network;
 
   final Future<InternetLink> Function(InternetBroker broker, {String? will, Duration timeout}) open;
 
@@ -128,6 +133,10 @@ class PublicRoomBrowser extends ChangeNotifier {
   Future<void> start() async {
     if (_started) return;
     _started = true;
+    if (!network) {
+      loading = false;
+      return notifyListeners();
+    }
     await Future.wait([for (final b in internetBrokers) _listen(b)]);
     if (_closed) return;
     loading = false;
