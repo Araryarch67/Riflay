@@ -127,6 +127,21 @@ void main() {
     expect(blurred(), 0);
   });
 
+  testWidgets('a seek pulls focus: the lines blur, then sharpen back, the sung one first', (tester) async {
+    await pump(tester, _lines(), start: const Duration(seconds: 6));
+    expect(find.ancestor(of: find.text('Line 1'), matching: find.byType(ImageFiltered)), findsNothing);
+
+    now = const Duration(seconds: 21); // Line 4, three lines on
+    ticks.add(now);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(find.ancestor(of: find.text('Line 4'), matching: find.byType(ImageFiltered)), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.ancestor(of: find.text('Line 4'), matching: find.byType(ImageFiltered)), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(blurred(), 5);
+  });
+
   testWidgets('reduced motion fades only: no blur, no growth', (tester) async {
     LayoutPrefs.instance.motion = Motion.reduced;
     await pump(tester, _words(), start: const Duration(milliseconds: 1500));

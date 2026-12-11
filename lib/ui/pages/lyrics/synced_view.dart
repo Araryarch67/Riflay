@@ -620,6 +620,11 @@ class _LineSlotState extends State<_LineSlot> {
 
   int _nearAt(int at) => LayoutPrefs.instance.kineticLyrics ? (widget.index - at).clamp(-4, 4) : 0;
 
+  /// The line sung when this slot last looked, and how many times the song jumped (a seek, more than a line) since:
+  /// each jump pulls focus again ([_KineticVeil.refocus]).
+  late int _lastAt = widget.at.value;
+  int _refocus = 0;
+
   _LinePlace _placeAt(int at) => widget.index == at
       ? _LinePlace.current
       : widget.index < at
@@ -650,12 +655,16 @@ class _LineSlotState extends State<_LineSlot> {
   }
 
   void _moved() {
-    final place = _placeAt(widget.at.value);
-    final near = _nearAt(widget.at.value);
+    final at = widget.at.value;
+    final jumped = (at - _lastAt).abs() > 1;
+    _lastAt = at;
+    final place = _placeAt(at);
+    final near = _nearAt(at);
     if (place != _place || near != _near) {
       setState(() {
         _place = place;
         _near = near;
+        if (jumped) _refocus++;
       });
     }
   }
@@ -769,10 +778,10 @@ class _LineSlotState extends State<_LineSlot> {
     );
     if (!kinetic) return out;
     final browsing = widget.browsing;
-    if (browsing == null) return _KineticVeil(near: _near, child: out);
+    if (browsing == null) return _KineticVeil(near: _near, refocus: _refocus, child: out);
     return ValueListenableBuilder<bool>(
       valueListenable: browsing,
-      builder: (context, sharp, child) => _KineticVeil(near: _near, sharp: sharp, child: child!),
+      builder: (context, sharp, child) => _KineticVeil(near: _near, sharp: sharp, refocus: _refocus, child: child!),
       child: out,
     );
   }
@@ -781,7 +790,7 @@ class _LineSlotState extends State<_LineSlot> {
 typedef _Veil = ({double opacity, double blur, double dy});
 
 class _VeilTween extends Tween<_Veil> {
-  _VeilTween({super.end});
+  _VeilTween({super.begin, super.end});
 
   @override
   _Veil lerp(double t) => (
@@ -797,10 +806,13 @@ class _VeilTween extends Tween<_Veil> {
 /// out upward as the new one rises in and sharpens. [sharp] (scrolled by hand) drops the blur. Reduced motion fades
 /// only; Lightweight has motion off, so it jumps.
 class _KineticVeil extends StatelessWidget {
-  const _KineticVeil({required this.near, required this.child, this.sharp = false});
+  const _KineticVeil({required this.near, required this.child, this.sharp = false, this.refocus = 0});
 
   final int near;
   final bool sharp;
+
+  /// Bumped on each seek: the lines start fully blurred and sharpen back, the nearest first, like a focus pull.
+  final int refocus;
   final Widget child;
 
   @override
@@ -811,9 +823,12 @@ class _KineticVeil extends StatelessWidget {
       blur: moving && !sharp && near != 0 ? 1.0 + near.abs() : 0.0,
       dy: moving ? near.sign * 12.0 : 0.0,
     );
+    final focusing = refocus > 0 && moving && !sharp;
     return TweenAnimationBuilder<_Veil>(
-      tween: _VeilTween(end: target),
-      duration: _lineChange(460),
+      // A new key restarts the tween from the blurred start below.
+      key: ValueKey(refocus),
+      tween: _VeilTween(begin: focusing ? (opacity: target.opacity, blur: 6.0, dy: 0.0) : null, end: target),
+      duration: _lineChange(focusing ? 460 + 90 * near.abs() : 460),
       curve: Curves.easeOutCubic,
       builder: (context, v, child) => kineticVeil(child!, opacity: v.opacity, blur: v.blur, dy: v.dy),
       child: child,
