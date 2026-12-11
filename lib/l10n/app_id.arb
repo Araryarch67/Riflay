@@ -1840,6 +1840,7 @@
   "eqHeadroom": "Headroom {db} dB, jadi band yang dinaikkan tidak pernah pecah.",
   "eqHeadroomAuto": "Otomatis",
   "eqHeadroomNone": "0 dB, tanpa headroom. Tetap aktif meski EQ nonaktif.",
+  "eqHeadroomAutoLocked": "Headroom sedang Auto. Matikan Auto untuk mengaturnya manual.",
   "eqAutoHeadroomOn": "Otomatis turunkan preamp saat band EQ dinaikkan",
   "eqAutoHeadroomOff": "Nonaktif: tetap 0 dB kecuali diatur di atas",
   "changeFrequency": "Ubah frekuensi dan lebar",

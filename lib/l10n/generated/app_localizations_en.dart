@@ -6144,6 +6144,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eqHeadroomNone => '0 dB, no headroom. Works even with the equalizer off.';
 
   @override
+  String get eqHeadroomAutoLocked => 'Headroom is on Auto. Turn Auto off to set it by hand.';
+
+  @override
   String get eqAutoHeadroomOn => 'Lowers the preamp when equalizer bands are boosted';
 
   @override

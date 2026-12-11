@@ -1140,7 +1140,8 @@ class AudioEngine extends ChangeNotifier {
       buffer = BufferSize.values.asNameMap()[j['buffer']] ?? buffer;
       eqEnabled = j['eqEnabled'] as bool? ?? eqEnabled;
       autoHeadroom = j['autoHeadroom'] as bool? ?? false;
-      preampOverride = (j['preampOverride'] as num?)?.toDouble().clamp(-20.0, 0.0);
+      // Auto and a hand-set value never stand together (older saves could hold both): Auto wins, as switching it on does.
+      preampOverride = autoHeadroom ? null : (j['preampOverride'] as num?)?.toDouble().clamp(-20.0, 0.0);
       eqPreset = j['eqPreset'] as String? ?? eqPreset;
       eqProfile = j['eqProfile'] as String?;
       final b = j['bands'] as List?;

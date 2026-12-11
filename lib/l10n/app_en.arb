@@ -3257,6 +3257,7 @@
   },
   "eqHeadroomAuto": "Auto",
   "eqHeadroomNone": "0 dB, no headroom. Works even with the equalizer off.",
+  "eqHeadroomAutoLocked": "Headroom is on Auto. Turn Auto off to set it by hand.",
   "eqAutoHeadroomOn": "Lowers the preamp when equalizer bands are boosted",
   "eqAutoHeadroomOff": "Off: stays at 0 dB unless set above",
   "changeFrequency": "Change frequency and width",

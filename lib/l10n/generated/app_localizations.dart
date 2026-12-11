@@ -11085,6 +11085,12 @@ abstract class AppLocalizations {
   /// **'0 dB, no headroom. Works even with the equalizer off.'**
   String get eqHeadroomNone;
 
+  /// No description provided for @eqHeadroomAutoLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Headroom is on Auto. Turn Auto off to set it by hand.'**
+  String get eqHeadroomAutoLocked;
+
   /// No description provided for @eqAutoHeadroomOn.
   ///
   /// In en, this message translates to:

@@ -720,6 +720,7 @@ FILE "album.wav" WAVE
       final auto = a.preamp;
       expect(auto, lessThan(-5));
 
+      await a.setAutoHeadroom(false);
       await a.setPreampOverride(-12);
       expect(a.preamp, -12);
       expect(a.filterChain, contains('volume=-12.00dB'));
@@ -728,11 +729,24 @@ FILE "album.wav" WAVE
 
       final b = AudioEngine();
       await b.load();
-      expect(b.autoHeadroom, isTrue);
+      expect(b.autoHeadroom, isFalse);
       expect(b.preampOverride, -12);
 
-      await b.setPreampOverride(null);
+      await b.setAutoHeadroom(true);
+      expect(b.preampOverride, isNull, reason: 'Auto takes the value over');
       expect(b.preamp, closeTo(-AudioEngine.peakGain(b.bands), 1e-9));
+    });
+
+    test('an old save holding both Auto and a hand-set value loads as Auto', () async {
+      SharedPreferences.setMockInitialValues({});
+      final a = AudioEngine();
+      await a.applyPreset('Pop');
+      await a.setAutoHeadroom(true);
+      await a.setPreampOverride(-12); // only reachable through an older build's slider
+      final b = AudioEngine();
+      await b.load();
+      expect(b.autoHeadroom, isTrue);
+      expect(b.preampOverride, isNull);
     });
 
     test('applies even on a flat EQ curve when EQ is enabled', () async {

@@ -6094,6 +6094,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get eqHeadroomNone => '0 dB, tanpa headroom. Tetap aktif meski EQ nonaktif.';
 
   @override
+  String get eqHeadroomAutoLocked => 'Headroom sedang Auto. Matikan Auto untuk mengaturnya manual.';
+
+  @override
   String get eqAutoHeadroomOn => 'Otomatis turunkan preamp saat band EQ dinaikkan';
 
   @override

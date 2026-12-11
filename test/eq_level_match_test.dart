@@ -77,4 +77,27 @@ void main() {
     // The engine's debounced chain sync.
     await tester.pump(const Duration(seconds: 2));
   });
+
+  testWidgets('with Auto headroom the slider stays put and a touch says why', (tester) async {
+    final c = PlayerController();
+    final audio = c.audio
+      ..eqEnabled = true
+      ..autoHeadroom = true
+      ..bands = _bass;
+    await tester.pumpWidget(
+      PlayerScope(
+        controller: c,
+        child: const MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: EqualizerPanel())),
+        ),
+      ),
+    );
+    final slider = find.descendant(of: find.byKey(const ValueKey('eq-headroom-locked')), matching: find.byType(Slider));
+    await tester.ensureVisible(slider);
+    await tester.drag(slider, const Offset(-200, 0));
+    await tester.pump();
+    expect(audio.preampOverride, isNull);
+    expect(find.text('Headroom is on Auto. Turn Auto off to set it by hand.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+  });
 }

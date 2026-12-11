@@ -190,13 +190,25 @@ class EqualizerPanel extends StatelessWidget {
                     children: [
                       // The value lives in one place, the slider's box; under it what it means, and a way back to
                       // the automatic value once it was set by hand.
-                      SliderRow(
-                        label: tr.fxEqHeadroom,
-                        value: audio.preamp.clamp(-20.0, 0.0),
-                        min: -20,
-                        max: 0,
-                        unit: 'dB',
-                        onChanged: (v) => audio.setPreampOverride((v * 2).roundToDouble() / 2),
+                      // Auto owns the value: the slider only shows it, and a touch says why it won't move.
+                      GestureDetector(
+                        key: const ValueKey('eq-headroom-locked'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: audio.autoHeadroom ? () => _autoLocked(context) : null,
+                        onHorizontalDragStart: audio.autoHeadroom ? (_) => _autoLocked(context) : null,
+                        child: IgnorePointer(
+                          ignoring: audio.autoHeadroom,
+                          child: SliderRow(
+                            label: tr.fxEqHeadroom,
+                            value: audio.preamp.clamp(-20.0, 0.0),
+                            min: -20,
+                            max: 0,
+                            unit: 'dB',
+                            onChanged: audio.autoHeadroom
+                                ? null
+                                : (v) => audio.setPreampOverride((v * 2).roundToDouble() / 2),
+                          ),
+                        ),
                       ),
                       Row(
                         children: [
@@ -374,3 +386,7 @@ class _BandSlider extends StatelessWidget {
     if (ok == true) await audio.setBand(index, band.copyWith(frequency: f.roundToDouble(), gain: g, q: q));
   }
 }
+
+/// The headroom slider was touched while Auto sets it: say so (a new toast replaces the last, so taps don't pile up).
+void _autoLocked(BuildContext context) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr.eqHeadroomAutoLocked)));

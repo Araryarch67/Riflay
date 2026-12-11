@@ -1833,6 +1833,7 @@
   "eqHeadroom": "ヘッドルーム {db} dB。上げた帯域でも音割れしない。",
   "eqHeadroomAuto": "自動",
   "eqHeadroomNone": "0 dB、ヘッドルームなし。イコライザーがオフでも有効。",
+  "eqHeadroomAutoLocked": "ヘッドルームは自動です。手動で設定するには自動をオフにしてください。",
   "eqAutoHeadroomOn": "イコライザーの帯域を上げるとプリアンプを自動で下げる",
   "eqAutoHeadroomOff": "オフ：上で設定しない限り 0 dB のまま",
   "changeFrequency": "周波数と幅を変える",
