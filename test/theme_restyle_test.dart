@@ -186,10 +186,12 @@ void main() {
 
     await a.setTheme(ThemeChoice.nord);
     final nord = appThemeNow();
+    // Nord as it shows: on a light system its accent is deepened to read on the light page.
+    final nordAccent = a.palette.accent;
     expect(nord, isNot(same(first)));
     await a.setTheme(ThemeChoice.dynamic);
     expect(appThemeNow(), same(first), reason: 'a palette that comes back is not built again');
-    expect(nord.colorScheme.primary, ThemeChoice.nord.palette.accent);
+    expect(nord.colorScheme.primary, nordAccent);
     expect(first.textTheme.bodyMedium?.fontFamily, 'Space Grotesk', reason: 'the bundled typeface, not a download');
     await a.reset();
   });

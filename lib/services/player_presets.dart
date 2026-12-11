@@ -271,6 +271,7 @@ class PlayerPreset {
     lyrics: LyricsLayout.bottomCard,
     badge: QualityBadgePlace.timeRow,
     volumeSlider: VolumeSliderShape.pill,
+    mini: MiniPlayerStyle.plain,
     tabBar: TabBarStyle.glass,
     glassControls: true,
     // Glass previous and next beside the solid play pill.

@@ -58,10 +58,18 @@ void main() {
   testWidgets('Mode picker switches brightness and is hidden for Custom', (tester) async {
     await open(tester);
     expect(find.text('Mode'), findsOneWidget);
-    await tester.tap(find.text('Dark').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Light').last);
-    await tester.pumpAndSettle();
+    // A menu: its choices show once it is opened.
+    final picker = find.byType(OptionPicker<ThemeBrightness>);
+    Future<void> pick(String label) async {
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('Dark');
+    expect(look.brightness, ThemeBrightness.dark);
+    await pick('Light');
     expect(look.brightness, ThemeBrightness.light);
 
     await look.setTheme(ThemeChoice.custom);
