@@ -298,4 +298,134 @@ void main() {
     final downloaded = await updates.download(release, (_) {});
     expect(File(downloaded).readAsBytesSync(), payload);
   });
+
+  test('IDM-style auto-resume continues from last byte via HTTP Range 206 after mid-stream drop', () async {
+    final payload = List<int>.generate(10, (i) => i + 1);
+    final folder = Directory.systemTemp.createTempSync('riflay-resume-auto-');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final seenRanges = <String?>[];
+    var calls = 0;
+
+    final client = MockClient.streaming((request, _) async {
+      seenRanges.add(request.headers['Range']);
+      calls++;
+      if (calls == 1) {
+        // Drop connection halfway after 4 bytes.
+        Stream<List<int>> broken() async* {
+          yield payload.sublist(0, 4);
+          throw const SocketException('Connection reset by peer');
+        }
+
+        return http.StreamedResponse(broken(), 200, contentLength: payload.length);
+      }
+      // Second attempt resumes from byte 4 with HTTP 206 Partial Content.
+      final rest = payload.sublist(4);
+      return http.StreamedResponse(
+        Stream.value(rest),
+        206,
+        contentLength: rest.length,
+        headers: {'content-range': 'bytes 4-${payload.length - 1}/${payload.length}'},
+      );
+    });
+
+    final updates = AppUpdates(
+      android: true,
+      client: client,
+      cacheDirectory: () async => folder,
+      retryDelay: (_) async {},
+    )..installedVersion = '1.9.9';
+    addTearDown(updates.dispose);
+
+    final release = AppRelease.parse(releaseJson(data: payload));
+    final progress = <double>[];
+    final path = await updates.download(release, progress.add);
+    expect(File(path).readAsBytesSync(), payload);
+    expect(seenRanges, [null, 'bytes=4-']);
+    expect(progress.first, closeTo(0.4, 0.001));
+    expect(progress.last, 1.0);
+    expect(File('$path.part').existsSync(), isFalse);
+    expect(File('$path.part.sha').existsSync(), isFalse);
+  });
+
+  test('keeps partial download on disk after failure so manual retry resumes from saved offset', () async {
+    final payload = List<int>.generate(12, (i) => i + 10);
+    final folder = Directory.systemTemp.createTempSync('riflay-resume-manual-');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    var online = false;
+    var firstRun = true;
+    final seenRanges = <String?>[];
+
+    final client = MockClient.streaming((request, _) async {
+      seenRanges.add(request.headers['Range']);
+      if (firstRun) {
+        firstRun = false;
+        Stream<List<int>> partialDrop() async* {
+          yield payload.sublist(0, 5);
+          throw const SocketException('Network unreachable');
+        }
+
+        return http.StreamedResponse(partialDrop(), 200, contentLength: payload.length);
+      }
+      if (!online) {
+        throw const SocketException('Still offline');
+      }
+      final rest = payload.sublist(5);
+      return http.StreamedResponse(
+        Stream.value(rest),
+        206,
+        contentLength: rest.length,
+        headers: {'content-range': 'bytes 5-${payload.length - 1}/${payload.length}'},
+      );
+    });
+
+    final updates = AppUpdates(
+      android: true,
+      client: client,
+      cacheDirectory: () async => folder,
+      retryDelay: (_) async {},
+    )..installedVersion = '1.9.9';
+    addTearDown(updates.dispose);
+
+    final release = AppRelease.parse(releaseJson(data: payload));
+    await expectLater(updates.download(release, (_) {}), throwsA(isA<SocketException>()));
+    final partFile = File('${folder.path}/app-updates/riflay-1.10.0.apk.part');
+    expect(partFile.existsSync(), isTrue);
+    expect(partFile.lengthSync(), 5);
+
+    // User reconnects and retries: resumes straight from byte 5.
+    online = true;
+    final progress = <double>[];
+    final path = await updates.download(release, progress.add);
+    expect(File(path).readAsBytesSync(), payload);
+    expect(seenRanges.last, 'bytes=5-');
+    expect(progress.first, closeTo(5 / 12, 0.001));
+    expect(progress.last, 1.0);
+  });
+
+  test('rebuilt release with a different SHA-256 discards stale partial and starts fresh', () async {
+    final oldPayload = [1, 2, 3, 4, 5, 6];
+    final newPayload = [9, 8, 7, 6, 5, 4];
+    final folder = Directory.systemTemp.createTempSync('riflay-resume-stale-');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final updatesDir = Directory('${folder.path}/app-updates')..createSync(recursive: true);
+    File('${updatesDir.path}/riflay-1.10.0.apk.part').writeAsBytesSync(oldPayload.sublist(0, 3));
+    File('${updatesDir.path}/riflay-1.10.0.apk.part.sha').writeAsStringSync(sha256.convert(oldPayload).toString());
+
+    String? receivedRange;
+    final updates = AppUpdates(
+      android: true,
+      cacheDirectory: () async => folder,
+      retryDelay: (_) async {},
+      client: MockClient((request) async {
+        receivedRange = request.headers['Range'];
+        return http.Response.bytes(newPayload, 200);
+      }),
+    )..installedVersion = '1.9.9';
+    addTearDown(updates.dispose);
+
+    final release = AppRelease.parse(releaseJson(data: newPayload));
+    final path = await updates.download(release, (_) {});
+    expect(receivedRange, isNull);
+    expect(File(path).readAsBytesSync(), newPayload);
+  });
 }

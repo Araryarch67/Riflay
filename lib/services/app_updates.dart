@@ -199,19 +199,23 @@ class AppUpdates {
     @visibleForTesting Future<String?> Function()? findWindowsInstall,
     @visibleForTesting Future<void> Function(String, String)? launchWindowsSetup,
     @visibleForTesting Future<void> Function()? quitWindows,
+    @visibleForTesting Future<void> Function(Duration)? retryDelay,
   }) : _client = client ?? http.Client(),
        android = android ?? Host.isAndroid,
        _findWindowsInstall = findWindowsInstall ?? WindowsSetup.installedDirectory,
        _launchWindowsSetup = launchWindowsSetup ?? WindowsSetup.install,
        _quitWindows = quitWindows ?? SystemTray.quitForUpdate,
-       _cacheDirectory = cacheDirectory ?? getTemporaryDirectory;
+       _cacheDirectory = cacheDirectory ?? getTemporaryDirectory,
+       _retryDelay = retryDelay ?? Future<void>.delayed;
 
   static const _channel = MethodChannel('riflay/updates');
+  static const _maxAutoResumeAttempts = 3;
   final http.Client _client;
   final Future<Directory> Function() _cacheDirectory;
   final Future<String?> Function() _findWindowsInstall;
   final Future<void> Function(String, String) _launchWindowsSetup;
   final Future<void> Function() _quitWindows;
+  final Future<void> Function(Duration) _retryDelay;
   final bool android;
   String? _windowsDirectory;
   ({String path, UpdateAsset asset})? _verifiedSetup;
@@ -342,7 +346,7 @@ class AppUpdates {
       if (!folder.existsSync()) return 0;
       await for (final file in folder.list()) {
         final name = p.basename(file.path);
-        final pattern = android ? r'\.apk(?:\.part)?$' : r'\.exe(?:\.part)?$';
+        final pattern = android ? r'\.apk(?:\.part(?:\.sha)?)?$' : r'\.exe(?:\.part(?:\.sha)?)?$';
         if (file is File && RegExp('^riflay-[0-9]+\\.[0-9]+\\.[0-9]+$pattern').hasMatch(name)) {
           try {
             await file.delete();
@@ -375,42 +379,184 @@ class AppUpdates {
     }
     final target = File(p.join(folder.path, 'riflay-${release.version}.${android ? 'apk' : 'exe'}'));
     final partial = File('${target.path}.part');
+    final partialMeta = File('${partial.path}.sha');
     _activeDownloads++;
     try {
-      // Never hand the installer an old, unfinished or unchecked download.
-      final response = await _client.send(http.Request('GET', asset.url)).timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200 || (response.contentLength != null && response.contentLength != asset.bytes)) {
+      // Discard any stale partial from a different build/digest or corrupted size.
+      var existing = 0;
+      if (partial.existsSync()) {
+        final savedDigest = partialMeta.existsSync() ? (await partialMeta.readAsString()).trim() : null;
+        final len = await partial.length();
+        if (savedDigest == asset.sha256Digest && len > 0 && len <= asset.bytes) {
+          existing = len;
+        } else {
+          await _deleteQuietly(partial);
+          await _deleteQuietly(partialMeta);
+        }
+      } else if (partialMeta.existsSync()) {
+        await _deleteQuietly(partialMeta);
+      }
+
+      if (existing > 0) {
+        progress(existing / asset.bytes);
+      }
+
+      // IDM-style resumable download: continue from the last verified byte via HTTP Range and automatically
+      // retry transient network/stream interruptions without losing already-downloaded bytes.
+      var received = existing;
+      var attempt = 0;
+      while (received < asset.bytes) {
+        try {
+          received = await _downloadSegment(
+            asset: asset,
+            partial: partial,
+            partialMeta: partialMeta,
+            offset: received,
+            progress: progress,
+          );
+          if (received < asset.bytes) {
+            throw const _TransientDownloadError('Incomplete update stream');
+          }
+        } on _TransientDownloadError {
+          // Keep partial + .sha on disk so auto-retry (or a later manual retry) resumes from the last byte.
+          received = partial.existsSync() ? await partial.length() : 0;
+          if (attempt >= _maxAutoResumeAttempts) {
+            throw const FormatException('Incomplete update');
+          }
+          attempt++;
+          await _retryDelay(Duration(seconds: 1 << (attempt - 1)));
+        } on SocketException {
+          received = partial.existsSync() ? await partial.length() : 0;
+          if (attempt >= _maxAutoResumeAttempts) rethrow;
+          attempt++;
+          await _retryDelay(Duration(seconds: 1 << (attempt - 1)));
+        } on HttpException {
+          received = partial.existsSync() ? await partial.length() : 0;
+          if (attempt >= _maxAutoResumeAttempts) rethrow;
+          attempt++;
+          await _retryDelay(Duration(seconds: 1 << (attempt - 1)));
+        } on http.ClientException {
+          received = partial.existsSync() ? await partial.length() : 0;
+          if (attempt >= _maxAutoResumeAttempts) rethrow;
+          attempt++;
+          await _retryDelay(Duration(seconds: 1 << (attempt - 1)));
+        } on TimeoutException {
+          received = partial.existsSync() ? await partial.length() : 0;
+          if (attempt >= _maxAutoResumeAttempts) rethrow;
+          attempt++;
+          await _retryDelay(Duration(seconds: 1 << (attempt - 1)));
+        }
+      }
+
+      final digest = await sha256.bind(partial.openRead()).first;
+      if (digest.toString() != asset.sha256Digest) {
+        await _deleteQuietly(partial);
+        await _deleteQuietly(partialMeta);
+        throw const FormatException('Update checksum mismatch');
+      }
+      await partial.rename(target.path);
+      await _deleteQuietly(partialMeta);
+      if (android) {
+        _verifiedAndroidDigest = asset.sha256Digest;
+      } else {
+        _verifiedSetup = (path: target.path, asset: asset);
+      }
+      return target.path;
+    } finally {
+      _activeDownloads--;
+    }
+  }
+
+  /// Downloads from [offset] (using `Range: bytes=<offset>-` when `offset > 0`), appending to [partial].
+  /// Returns total bytes now saved in [partial].
+  Future<int> _downloadSegment({
+    required UpdateAsset asset,
+    required File partial,
+    required File partialMeta,
+    required int offset,
+    required void Function(double) progress,
+  }) async {
+    final request = http.Request('GET', asset.url)..headers['User-Agent'] = 'Riflay/$appVersion';
+    if (offset > 0) {
+      request.headers['Range'] = 'bytes=$offset-';
+    }
+    final response = await _client.send(request).timeout(const Duration(seconds: 20));
+
+    var startOffset = offset;
+    if (offset > 0 && response.statusCode == 206) {
+      final rangeHeader = response.headers['content-range'];
+      final expectedRemaining = asset.bytes - offset;
+      final validRange = rangeHeader == null
+          ? (response.contentLength == null || response.contentLength == expectedRemaining)
+          : _matchesContentRange(rangeHeader, offset, asset.bytes);
+      if (!validRange) {
+        await response.stream.listen((_) {}).cancel();
+        await _deleteQuietly(partial);
+        await _deleteQuietly(partialMeta);
+        throw const FormatException('Unexpected update range');
+      }
+    } else if (response.statusCode == 200) {
+      if (response.contentLength != null && response.contentLength != asset.bytes) {
         await response.stream.listen((_) {}).cancel();
         throw const FormatException('Unexpected update size');
       }
-      final sink = partial.openWrite();
-      var closed = false;
-      var received = 0;
-      try {
-        await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
-          received += chunk.length;
-          if (received > asset.bytes) throw const FormatException('Update exceeds its advertised size');
-          sink.add(chunk);
-          progress(received / asset.bytes);
+      // Server ignored Range and sent full content: restart cleanly from byte 0.
+      startOffset = 0;
+    } else if (offset > 0 && response.statusCode == 416) {
+      await response.stream.listen((_) {}).cancel();
+      await _deleteQuietly(partial);
+      await _deleteQuietly(partialMeta);
+      return 0;
+    } else {
+      await response.stream.listen((_) {}).cancel();
+      throw const FormatException('Unexpected update size');
+    }
+
+    await partialMeta.writeAsString(asset.sha256Digest);
+    final sink = partial.openWrite(mode: startOffset > 0 ? FileMode.append : FileMode.write);
+    var closed = false;
+    var received = startOffset;
+    try {
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
+        received += chunk.length;
+        if (received > asset.bytes) {
+          await sink.close();
+          closed = true;
+          await _deleteQuietly(partial);
+          await _deleteQuietly(partialMeta);
+          throw const FormatException('Update exceeds its advertised size');
         }
-        await sink.close();
-        closed = true;
-        if (received != asset.bytes) throw const FormatException('Incomplete update');
-        final digest = await sha256.bind(partial.openRead()).first;
-        if (digest.toString() != asset.sha256Digest) throw const FormatException('Update checksum mismatch');
-        await partial.rename(target.path);
-        if (android) {
-          _verifiedAndroidDigest = asset.sha256Digest;
-        } else {
-          _verifiedSetup = (path: target.path, asset: asset);
-        }
-        return target.path;
-      } finally {
-        if (!closed) await sink.close();
-        if (partial.existsSync()) await partial.delete();
+        sink.add(chunk);
+        progress(received / asset.bytes);
       }
+      await sink.flush();
+      await sink.close();
+      closed = true;
+      return received;
     } finally {
-      _activeDownloads--;
+      if (!closed) {
+        try {
+          await sink.flush();
+        } catch (_) {}
+        await sink.close();
+      }
+    }
+  }
+
+  static bool _matchesContentRange(String header, int offset, int total) {
+    final m = RegExp(r'^bytes\s+(\d+)-(\d+)/(\d+|\*)$', caseSensitive: false).firstMatch(header.trim());
+    if (m == null) return false;
+    final start = int.tryParse(m.group(1)!);
+    final end = int.tryParse(m.group(2)!);
+    final size = m.group(3) == '*' ? total : int.tryParse(m.group(3)!);
+    return start == offset && end == total - 1 && size == total;
+  }
+
+  static Future<void> _deleteQuietly(File file) async {
+    try {
+      if (file.existsSync()) await file.delete();
+    } on FileSystemException {
+      // Ignore concurrent cleanup races.
     }
   }
 
@@ -441,4 +587,12 @@ class AppUpdates {
   }
 
   void dispose() => _client.close();
+}
+
+class _TransientDownloadError implements Exception {
+  const _TransientDownloadError(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
 }
