@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -113,12 +115,21 @@ class _StandIn extends SnackBar {
 /// with concave top ears) that springs down with each toast or live mini-status and morphs smoothly between them.
 /// On a phone it is a black island floating around the front camera instead.
 class ToastIsland extends StatefulWidget {
-  const ToastIsland({super.key, required this.child, this.liveStatus});
+  const ToastIsland({super.key, required this.child, this.liveStatus, this.expanded, this.canExpand});
 
   final Widget child;
 
   /// Optional live mini-status shown in the Dynamic Notch whenever no transient toast is active.
   final ValueListenable<NotchLiveStatus?>? liveStatus;
+
+  /// Phones only: what a long press on the island (or around the camera while it is hidden) opens it into, given a
+  /// callback that keeps it open a while longer. It closes on a swipe up, a new toast, or [expandedFor] untouched.
+  final Widget Function(BuildContext context, VoidCallback keepOpen)? expanded;
+
+  /// Whether [expanded] has anything to show now.
+  final bool Function(BuildContext context)? canExpand;
+
+  static const expandedFor = Duration(seconds: 8);
 
   @override
   State<ToastIsland> createState() => _ToastIslandState();
@@ -137,6 +148,46 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
   SnackBar? _toast;
   bool _toastOpen = false;
   NotchLiveStatus? _live;
+
+  /// Opened into [ToastIsland.expanded]; kept true while it retracts, so the face doesn't change on the way out.
+  bool _expanded = false;
+  Timer? _collapse;
+
+  static bool get _phone =>
+      defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+
+  bool get _canExpand => _phone && widget.expanded != null && (widget.canExpand?.call(context) ?? true);
+
+  void _expand() {
+    if (!_canExpand) return;
+    if (!_expanded) setState(() => _expanded = true);
+    _keepOpen();
+    _updateOpen();
+  }
+
+  void _keepOpen() {
+    _collapse?.cancel();
+    _collapse = Timer(ToastIsland.expandedFor, _shrink);
+  }
+
+  void _shrink() {
+    _collapse?.cancel();
+    if (!mounted || !_expanded) return;
+    if (_toastOpen || _live != null) {
+      setState(() => _expanded = false);
+      return;
+    }
+    void done() {
+      if (mounted) setState(() => _expanded = false);
+    }
+
+    if (_still) {
+      _open.value = 0;
+      done();
+    } else {
+      _open.reverse().whenComplete(done);
+    }
+  }
 
   bool get _still => !LayoutPrefs.moves || MediaQuery.disableAnimationsOf(context);
 
@@ -182,6 +233,9 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
     if (toast != null && !identical(toast, _toast)) {
       _toast = toast;
       changed = true;
+      // A new toast takes the island's place from the player.
+      _collapse?.cancel();
+      _expanded = false;
     }
     if (open != _toastOpen) {
       _toastOpen = open;
@@ -192,7 +246,7 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
   }
 
   void _updateOpen() {
-    final open = _toastOpen || _live != null;
+    final open = _toastOpen || _live != null || _expanded;
     if (_still) {
       _open.value = open ? 1 : 0;
     } else if (open) {
@@ -206,6 +260,7 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
   void dispose() {
     widget.liveStatus?.removeListener(_onLiveChanged);
     _messenger?.island.removeListener(_sync);
+    _collapse?.cancel();
     _grow.dispose();
     _open.dispose();
     super.dispose();
@@ -218,13 +273,29 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
       fit: StackFit.expand,
       children: [
         widget.child,
+        // Around the camera: a long press opens the island's player while the island is hidden. Taps pass through.
+        if (_phone && widget.expanded != null)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: topInset > 0 ? topInset : 24,
+            child: Center(
+              child: GestureDetector(
+                key: const ValueKey('island-camera-zone'),
+                behavior: HitTestBehavior.translucent,
+                onLongPress: _expand,
+                child: const SizedBox(width: 140, height: double.infinity),
+              ),
+            ),
+          ),
         Positioned(
           top: 0,
           left: 0,
           right: 0,
           child: AnimatedBuilder(
             animation: _open,
-            builder: (context, face) => _open.isDismissed || (_toast == null && _live == null)
+            builder: (context, face) => _open.isDismissed || (_toast == null && _live == null && !_expanded)
                 ? const SizedBox.shrink()
                 : Align(alignment: Alignment.topCenter, child: face),
             child: _notch(context, topInset),
@@ -250,8 +321,10 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
     const ear = 14.0;
     final bottomRadius = LayoutPrefs.radius(22);
     final move = _still ? Duration.zero : const Duration(milliseconds: 260);
-    final showToast = _toastOpen || (_live == null && _toast != null);
-    final live = showToast ? null : _live;
+    // Opened on purpose, it covers the toast on screen; a toast that comes after closes it ([_sync]).
+    final showExpanded = _expanded && widget.expanded != null;
+    final showToast = !showExpanded && (_toastOpen || (_live == null && _toast != null));
+    final live = showToast || showExpanded ? null : _live;
     final progress = live?.progress?.clamp(0.0, 1.0);
     final content = AnimatedSize(
       duration: move,
@@ -260,7 +333,9 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
       child: AnimatedSwitcher(
         duration: move,
         layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, ?current]),
-        child: live != null
+        child: showExpanded
+            ? KeyedSubtree(key: const ValueKey('expanded'), child: widget.expanded!(context, _keepOpen))
+            : live != null
             ? KeyedSubtree(key: ValueKey('live:${live.id}'), child: _liveFace(context, live, tint, fg))
             : KeyedSubtree(key: ObjectKey(_toast), child: _face(context, tint, fg)),
       ),
@@ -318,21 +393,30 @@ class _ToastIslandState extends State<ToastIsland> with SingleTickerProviderStat
             final t = _grow.value;
             return Opacity(
               opacity: (t / 0.2).clamp(0.0, 1.0),
-              child: Material(
-                color: Colors.black,
-                // A hairline so it still has an edge on a black page.
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  side: BorderSide(color: Colors.white.withValues(alpha: isDark ? .10 : 0)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                elevation: 6 * t.clamp(0.0, 1.0),
-                shadowColor: Colors.black.withValues(alpha: .5),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  widthFactor: (0.3 + 0.7 * t).clamp(0.3, 1.08),
-                  heightFactor: (0.4 + 0.6 * t).clamp(0.4, 1.08),
-                  child: Opacity(opacity: ((t - 0.35) / 0.65).clamp(0.0, 1.0), child: face),
+              child: GestureDetector(
+                // A long press opens the island into its player; a swipe up closes it again.
+                onLongPress: widget.expanded == null ? null : _expand,
+                onVerticalDragEnd: _expanded
+                    ? (d) {
+                        if ((d.primaryVelocity ?? 0) < -100) _shrink();
+                      }
+                    : null,
+                child: Material(
+                  color: Colors.black,
+                  // A hairline so it still has an edge on a black page.
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(28),
+                    side: BorderSide(color: Colors.white.withValues(alpha: isDark ? .10 : 0)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  elevation: 6 * t.clamp(0.0, 1.0),
+                  shadowColor: Colors.black.withValues(alpha: .5),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    widthFactor: (0.3 + 0.7 * t).clamp(0.3, 1.08),
+                    heightFactor: (0.4 + 0.6 * t).clamp(0.4, 1.08),
+                    child: Opacity(opacity: ((t - 0.35) / 0.65).clamp(0.0, 1.0), child: face),
+                  ),
                 ),
               ),
             );

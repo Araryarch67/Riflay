@@ -120,4 +120,64 @@ void main() {
     expect(find.text('Downloading · 50%'), findsNothing);
     live.dispose();
   });
+
+  group('phone island player', () {
+    Future<void> phone(WidgetTester tester) => tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => GlassToastMessenger(
+          key: key,
+          child: ToastIsland(
+            expanded: (context, keepOpen) => TextButton(onPressed: keepOpen, child: const Text('Island player')),
+            child: child!,
+          ),
+        ),
+        home: const Scaffold(body: Center(child: Text('Home'))),
+      ),
+    );
+
+    testWidgets('a long press around the camera opens it, and it closes by itself after a while', (tester) async {
+      await phone(tester);
+      expect(find.text('Island player'), findsNothing);
+      await tester.longPress(find.byKey(const ValueKey('island-camera-zone')));
+      await tester.pumpAndSettle();
+      expect(find.text('Island player'), findsOneWidget);
+
+      // Using it keeps it open.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.tap(find.text('Island player'));
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.text('Island player'), findsOneWidget);
+
+      await tester.pump(ToastIsland.expandedFor);
+      await tester.pumpAndSettle();
+      expect(find.text('Island player'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('a long press on a toast opens it; a swipe up closes it; a new toast takes its place', (tester) async {
+      await phone(tester);
+      key.currentState!.showSnackBar(const SnackBar(content: Text('Liked')));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Liked'));
+      await tester.pumpAndSettle();
+      expect(find.text('Island player'), findsOneWidget);
+
+      await tester.fling(find.text('Island player'), const Offset(0, -80), 800);
+      await tester.pumpAndSettle();
+      expect(find.text('Island player'), findsNothing);
+      // The toast, still within its time, is back on the island.
+      expect(find.text('Liked'), findsOneWidget);
+
+      await tester.longPress(find.text('Liked'));
+      await tester.pumpAndSettle();
+      key.currentState!.showSnackBar(const SnackBar(content: Text('Queued')));
+      await tester.pumpAndSettle();
+      expect(find.text('Queued'), findsOneWidget);
+      expect(find.text('Island player'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('computers have neither', (tester) async {
+      await phone(tester);
+      expect(find.byKey(const ValueKey('island-camera-zone')), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  });
 }

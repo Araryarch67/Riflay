@@ -65,6 +65,7 @@ import 'platform/features.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/cover_backdrop.dart';
 import 'ui/widgets/grain_overlay.dart';
+import 'ui/widgets/island_player.dart';
 import 'ui/widgets/marquee_text.dart';
 import 'ui/widgets/playing_motion.dart';
 import 'ui/widgets/over_video.dart';
@@ -509,12 +510,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
       final label = activeDownloads == 1 && activeJob != null
           ? '${activeJob.title} · $pct%'
           : 'Downloading $activeDownloads tracks · $pct%';
-      _liveNotch.value = NotchLiveStatus(
-        id: 'download',
-        icon: Icons.downloading_rounded,
-        label: label,
-        progress: p,
-      );
+      _liveNotch.value = NotchLiveStatus(id: 'download', icon: Icons.downloading_rounded, label: label, progress: p);
       return;
     }
 
@@ -679,7 +675,12 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
             ),
             child: TickerMode(
               enabled: _animate,
-              child: ToastIsland(liveStatus: _liveNotch, child: child!),
+              child: ToastIsland(
+                liveStatus: _liveNotch,
+                expanded: (context, keepOpen) => IslandPlayer(onUsed: keepOpen),
+                canExpand: IslandPlayer.available,
+                child: child!,
+              ),
             ),
           );
           // The title bar sits above every route (including full-screen ones like Now Playing).
