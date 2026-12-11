@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../theme.dart';
 import 'startup_splash.dart';
 import 'title_bar.dart' show hasNativeWindow;
 
@@ -127,10 +128,12 @@ class _GrainOverlayState extends State<GrainOverlay> with WindowListener {
         if (tile == null) return const SizedBox.shrink();
         final isLight = Theme.of(context).brightness == Brightness.light;
         final strength = (widget.opacity ?? (isLight ? 0.018 : 0.026)) * (_maximized ? 0.5 : 1);
+        // A hint of the song's colour in the specks, so the film belongs to the page under it.
+        final tint = Color.lerp(Colors.white, AppColors.accent, 0.35)!;
         return IgnorePointer(
           child: RepaintBoundary(
             child: CustomPaint(
-              painter: _GrainPainter(tile: tile, opacity: strength, holes: _GrainHoles.instance),
+              painter: _GrainPainter(tile: tile, opacity: strength, tint: tint, holes: _GrainHoles.instance),
               size: Size.infinite,
             ),
           ),
@@ -141,10 +144,14 @@ class _GrainOverlayState extends State<GrainOverlay> with WindowListener {
 }
 
 class _GrainPainter extends CustomPainter {
-  _GrainPainter({required this.tile, required this.opacity, required this.holes}) : super(repaint: holes);
+  _GrainPainter({required this.tile, required this.opacity, required this.tint, required this.holes})
+    : super(repaint: holes);
 
   final ui.Image tile;
   final double opacity;
+
+  /// The specks' colour: the tile is white, so modulating by this tints it on the GPU.
+  final Color tint;
   final _GrainHoles holes;
 
   @override
@@ -155,6 +162,7 @@ class _GrainPainter extends CustomPainter {
     final paint = Paint()
       ..shader = ImageShader(tile, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage)
       ..color = Color.fromRGBO(255, 255, 255, effectiveOpacity)
+      ..colorFilter = ColorFilter.mode(tint, BlendMode.modulate)
       ..filterQuality = FilterQuality.none;
     final screen = Offset.zero & size;
     if (holes.rects.isEmpty) return canvas.drawRect(screen, paint);
@@ -174,7 +182,8 @@ class _GrainPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _GrainPainter oldDelegate) => tile != oldDelegate.tile || opacity != oldDelegate.opacity;
+  bool shouldRepaint(covariant _GrainPainter oldDelegate) =>
+      tile != oldDelegate.tile || opacity != oldDelegate.opacity || tint != oldDelegate.tint;
 }
 
 /// A cover with no grain over it: [GrainOverlay] leaves its rectangle out.
