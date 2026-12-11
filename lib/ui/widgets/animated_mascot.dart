@@ -90,9 +90,9 @@ class AnimatedMascotState extends State<AnimatedMascot> with SingleTickerProvide
   }
 
   @override
-  void didUpdateWidget(AnimatedMascot old) {
-    super.didUpdateWidget(old);
-    if (old.mood != widget.mood || old.autoBlink != widget.autoBlink) {
+  void didUpdateWidget(AnimatedMascot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.mood != widget.mood || oldWidget.autoBlink != widget.autoBlink) {
       _syncBlink();
     }
   }

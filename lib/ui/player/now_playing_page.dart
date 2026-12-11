@@ -38,6 +38,9 @@ import '../widgets/app_icon.dart';
 /// The name of Now Playing's route, so a page above it can tell whether it is underneath.
 const nowPlayingRouteName = 'now-playing';
 
+/// The phone player is on screen: the island then leaves the sung line to it.
+final phonePlayerOpen = ValueNotifier<bool>(false);
+
 /// Full-screen player on phones. Swipe down or tap the chevron to close.
 ///
 /// On its face: the cover (or the video), title and artist, like, the

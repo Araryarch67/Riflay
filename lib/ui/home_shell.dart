@@ -1138,6 +1138,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       ),
     );
     _pushPhoneRoute(route);
+    phonePlayerOpen.value = true;
+    route.popped.whenComplete(() => phonePlayerOpen.value = false);
   }
 
   Widget _desktopNavigator() => Navigator(

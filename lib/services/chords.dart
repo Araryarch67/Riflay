@@ -66,6 +66,7 @@ abstract final class Chords {
   static const _maxGuesses = 24;
   static final _guesses = <String, Future<List<(double, String)>?>>{};
 
+  /// The oldest guesses go past [_maxGuesses] (the map keeps insertion order): one per song opened added up.
   static void _trimGuesses() {
     while (_guesses.length > _maxGuesses) {
       _guesses.remove(_guesses.keys.first);
@@ -83,7 +84,9 @@ abstract final class Chords {
     }
     final path = AudioAnalysis.fileOf(track);
     if (path != null && AudioAnalysis.supported) {
-      final guess = await (_guesses[path] ??= _guessFile(path, track.duration));
+      final pending = _guesses[path] ??= _guessFile(path, track.duration);
+      _trimGuesses();
+      final guess = await pending;
       if (guess == null) {
         _guesses.remove(path);
         return null;
@@ -92,7 +95,9 @@ abstract final class Chords {
     }
     if (streamInput != null && (MpvPcm.supported || (streamInput.path != null && FfmpegPcm.supported))) {
       final key = 'stream:${track.id}';
-      final guess = await (_guesses[key] ??= _guessStream(track.id, streamInput, track.duration));
+      final pending = _guesses[key] ??= _guessStream(track.id, streamInput, track.duration);
+      _trimGuesses();
+      final guess = await pending;
       if (guess == null) {
         _guesses.remove(key);
         return null;

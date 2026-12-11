@@ -440,6 +440,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sleepTimer => 'スリープタイマー';
 
   @override
+  String get notchSleepAfterSong => 'この曲のあとで停止';
+
+  @override
+  String notchSleepAfterSongs(int count) {
+    return '$count曲のあとで停止';
+  }
+
+  @override
+  String notchSleepIn(String time) {
+    return '$time後に停止';
+  }
+
+  @override
   String get playOnDevice => 'ほかのデバイスで再生';
 
   @override

@@ -9,7 +9,6 @@ import '../../services/play_history.dart';
 import '../../services/ui_beat.dart';
 import '../theme.dart';
 import 'frosted.dart';
-import 'app_icon.dart';
 
 /// How long the flame flickers each time it comes on screen, easing in and settling back at the end.
 const _flameMs = 8400;

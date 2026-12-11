@@ -67,6 +67,8 @@ import 'ui/widgets/cover_backdrop.dart';
 import 'ui/widgets/grain_overlay.dart';
 import 'ui/widgets/island_player.dart';
 import 'services/music_alarm.dart';
+import 'services/media_session.dart';
+import 'ui/player/now_playing_page.dart' show phonePlayerOpen;
 import 'ui/widgets/marquee_text.dart';
 import 'ui/widgets/playing_motion.dart';
 import 'ui/widgets/over_video.dart';
@@ -383,6 +385,9 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     widget.controller.youtube.addListener(_syncLiveNotch);
     widget.controller.sleep.addListener(_syncLiveNotch);
     _listenTogether.addListener(_syncLiveNotch);
+    MediaSession.lyricLine.addListener(_syncLiveNotch);
+    phonePlayerOpen.addListener(_syncLiveNotch);
+    widget.controller.addListener(_playingChanged);
     // The Music alarm rings from now on, whether or not its page is ever opened.
     MusicAlarm.instance
       ..attach(widget.controller)
@@ -443,6 +448,9 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     widget.controller.youtube.removeListener(_syncLiveNotch);
     widget.controller.sleep.removeListener(_syncLiveNotch);
     _listenTogether.removeListener(_syncLiveNotch);
+    MediaSession.lyricLine.removeListener(_syncLiveNotch);
+    phonePlayerOpen.removeListener(_syncLiveNotch);
+    widget.controller.removeListener(_playingChanged);
     MusicAlarm.instance.removeListener(_syncLiveNotch);
     _liveNotch.dispose();
     VideoMode.instance.qualityChanged.removeListener(_videoQuality);
@@ -525,7 +533,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
       final activeJob = yt.jobs.where((j) => j.isActive).firstOrNull;
       final label = activeDownloads == 1 && activeJob != null
           ? '${activeJob.title} · $pct%'
-          : 'Downloading $activeDownloads tracks · $pct%';
+          : '${tr.downloadingSongsNote(activeDownloads)} · $pct%';
       _liveNotch.value = NotchLiveStatus(id: 'download', icon: Icons.downloading_rounded, label: label, progress: p);
       return;
     }
@@ -537,7 +545,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
         _liveNotch.value = NotchLiveStatus(
           id: 'sleep',
           icon: Icons.bedtime_rounded,
-          label: sleep.songsLeft <= 1 ? 'Sleep after this song' : 'Sleep after ${sleep.songsLeft} songs',
+          label: sleep.songsLeft <= 1 ? tr.notchSleepAfterSong : tr.notchSleepAfterSongs(sleep.songsLeft),
         );
         return;
       }
@@ -547,7 +555,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
         _liveNotch.value = NotchLiveStatus(
           id: 'sleep',
           icon: Icons.bedtime_rounded,
-          label: 'Sleep in $mins:$secs',
+          label: tr.notchSleepIn('$mins:$secs'),
           progress: (rem.inSeconds / 300.0).clamp(0.0, 1.0),
         );
         return;
@@ -556,7 +564,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
 
     if (_listenTogether.role != ListenRole.none) {
       final count = _listenTogether.listeners.length;
-      final roleLabel = _listenTogether.role == ListenRole.host ? 'Hosting' : 'Listening together';
+      final roleLabel = _listenTogether.role == ListenRole.host ? tr.hosting : tr.discordListeningTogether;
       _liveNotch.value = NotchLiveStatus(
         id: 'listen',
         icon: Icons.groups_rounded,
@@ -565,7 +573,25 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
       return;
     }
 
+    // Least of all, the line being sung, on a phone's island while the player isn't on screen. Each line its own
+    // id, so the island cross-fades from one to the next.
+    final line = MediaSession.lyricLine.value;
+    if (line != null && _wasPlaying && !phonePlayerOpen.value && (Host.isAndroid || Host.isIOS)) {
+      _liveNotch.value = NotchLiveStatus(id: 'lyric:$line', icon: Icons.lyrics_rounded, label: line);
+      return;
+    }
+
     _liveNotch.value = null;
+  }
+
+  bool _wasPlaying = false;
+
+  /// Pausing hides the sung line from the island; only the play state matters here, not every tick.
+  void _playingChanged() {
+    final playing = widget.controller.isPlaying;
+    if (playing == _wasPlaying) return;
+    _wasPlaying = playing;
+    _syncLiveNotch();
   }
 
   String? _tintTrack;

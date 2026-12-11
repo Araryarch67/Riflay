@@ -945,6 +945,24 @@ abstract class AppLocalizations {
   /// **'Sleep timer'**
   String get sleepTimer;
 
+  /// No description provided for @notchSleepAfterSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep after this song'**
+  String get notchSleepAfterSong;
+
+  /// No description provided for @notchSleepAfterSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep after {count} songs'**
+  String notchSleepAfterSongs(int count);
+
+  /// No description provided for @notchSleepIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep in {time}'**
+  String notchSleepIn(String time);
+
   /// No description provided for @playOnDevice.
   ///
   /// In en, this message translates to:

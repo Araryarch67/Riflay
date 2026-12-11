@@ -144,6 +144,11 @@
   "downloading": "Downloading…",
   "sectionListen": "Listen",
   "sleepTimer": "Sleep timer",
+  "notchSleepAfterSong": "Sleep after this song",
+  "notchSleepAfterSongs": "Sleep after {count} songs",
+  "@notchSleepAfterSongs": {"placeholders": {"count": {"type": "int"}}},
+  "notchSleepIn": "Sleep in {time}",
+  "@notchSleepIn": {"placeholders": {"time": {"type": "String"}}},
   "playOnDevice": "Play on a device",
   "playingOn": "Playing on {device}",
   "@playingOn": {

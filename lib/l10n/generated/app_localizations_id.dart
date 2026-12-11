@@ -445,6 +445,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get sleepTimer => 'Timer tidur';
 
   @override
+  String get notchSleepAfterSong => 'Berhenti setelah lagu ini';
+
+  @override
+  String notchSleepAfterSongs(int count) {
+    return 'Berhenti setelah $count lagu';
+  }
+
+  @override
+  String notchSleepIn(String time) {
+    return 'Berhenti dalam $time';
+  }
+
+  @override
   String get playOnDevice => 'Putar di perangkat lain';
 
   @override
