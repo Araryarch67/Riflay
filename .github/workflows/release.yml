@@ -71,6 +71,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # The plugins and libraries Gradle resolved last time: a release then asks Maven Central for little or nothing,
+      # so its 429s (they failed the Android build of 2.2.2+236) can't stop the APK. Restored from the closest key when
+      # the build files changed.
+      - name: Gradle dependencies from the cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-9
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'pubspec.lock') }}
+          restore-keys: gradle-${{ runner.os }}-
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
