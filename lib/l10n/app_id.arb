@@ -2767,6 +2767,7 @@
   "musicAlarmSong": "Satu lagu",
   "musicAlarmPickSong": "Pilih lagu",
   "musicAlarmStop": "Matikan",
+  "musicAlarmSlideToStop": "Geser untuk mematikan",
   "musicAlarmSnooze": "Tunda {minutes} menit",
   "musicAlarmRinging": "Alarm {time} · ketuk untuk mematikan",
   "musicAlarmNext": "Berikutnya: {when}",

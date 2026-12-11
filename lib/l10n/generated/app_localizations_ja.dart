@@ -8975,6 +8975,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get musicAlarmStop => '停止';
 
   @override
+  String get musicAlarmSlideToStop => 'スライドして停止';
+
+  @override
   String musicAlarmSnooze(int minutes) {
     return '$minutes分スヌーズ';
   }

@@ -4585,6 +4585,7 @@
   "musicAlarmSong": "A song",
   "musicAlarmPickSong": "Pick a song",
   "musicAlarmStop": "Stop",
+  "musicAlarmSlideToStop": "Slide to stop",
   "musicAlarmSnooze": "Snooze {minutes} min",
   "@musicAlarmSnooze": {"placeholders": {"minutes": {"type": "int"}}},
   "musicAlarmRinging": "Alarm {time} · tap to stop",

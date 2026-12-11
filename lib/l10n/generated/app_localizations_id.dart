@@ -9173,6 +9173,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get musicAlarmStop => 'Matikan';
 
   @override
+  String get musicAlarmSlideToStop => 'Geser untuk mematikan';
+
+  @override
   String musicAlarmSnooze(int minutes) {
     return 'Tunda $minutes menit';
   }

@@ -16581,6 +16581,12 @@ abstract class AppLocalizations {
   /// **'Stop'**
   String get musicAlarmStop;
 
+  /// No description provided for @musicAlarmSlideToStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to stop'**
+  String get musicAlarmSlideToStop;
+
   /// No description provided for @musicAlarmSnooze.
   ///
   /// In en, this message translates to:

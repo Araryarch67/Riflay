@@ -9239,6 +9239,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get musicAlarmStop => 'Stop';
 
   @override
+  String get musicAlarmSlideToStop => 'Slide to stop';
+
+  @override
   String musicAlarmSnooze(int minutes) {
     return 'Snooze $minutes min';
   }

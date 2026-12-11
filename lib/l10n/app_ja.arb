@@ -2760,6 +2760,7 @@
   "musicAlarmSong": "1曲",
   "musicAlarmPickSong": "曲を選ぶ",
   "musicAlarmStop": "停止",
+  "musicAlarmSlideToStop": "スライドして停止",
   "musicAlarmSnooze": "{minutes}分スヌーズ",
   "musicAlarmRinging": "アラーム {time}・タップで停止",
   "musicAlarmNext": "次回: {when}",

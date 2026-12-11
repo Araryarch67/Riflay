@@ -294,6 +294,11 @@ class MusicAlarm extends ChangeNotifier {
     }
   }
 
+  /// Android: the app's window over the lock screen, the screen turned on, while the wake screen is up.
+  void showOverLock(bool on) {
+    if (_usesNative) _native.invokeMethod<void>('overLock', {'on': on}).ignore();
+  }
+
   /// Stops the ringing: the music pauses and the alarm notification goes.
   Future<void> stop({bool fromNotification = false}) async {
     _fadeTimer?.cancel();

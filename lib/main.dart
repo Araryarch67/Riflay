@@ -22,6 +22,7 @@ import 'platform/network.dart';
 import 'platform/host.dart';
 import 'services/lock_screen_lyrics.dart';
 import 'ui/widgets/ui_zoom.dart';
+import 'ui/pages/alarm_wake_page.dart';
 import 'ui/pages/lock_screen_lyrics_page.dart';
 import 'services/device_setup.dart';
 import 'services/app_updates.dart';
@@ -350,6 +351,25 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     }
   }
 
+  /// The wake screen over everything while the Music alarm rings; stopping or snoozing takes it away.
+  Route<void>? _alarmRoute;
+  void _alarmScreen() {
+    final nav = _navigator.currentState;
+    if (MusicAlarm.instance.ringing) {
+      if (_alarmRoute != null || nav == null) return;
+      final route = _alarmRoute = PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => const AlarmWakePage(),
+        transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
+      );
+      nav.push(route).whenComplete(() {
+        if (identical(_alarmRoute, route)) _alarmRoute = null;
+      });
+    } else if (_alarmRoute case final route?) {
+      _alarmRoute = null;
+      if (route.isActive) nav?.removeRoute(route);
+    }
+  }
+
   /// The music video moved to another height to keep up with the connection: said once, briefly.
   void _videoQuality() {
     final change = VideoMode.instance.qualityChanged.value;
@@ -391,7 +411,8 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     // The Music alarm rings from now on, whether or not its page is ever opened.
     MusicAlarm.instance
       ..attach(widget.controller)
-      ..addListener(_syncLiveNotch);
+      ..addListener(_syncLiveNotch)
+      ..addListener(_alarmScreen);
     _syncLiveNotch();
     VideoMode.instance.qualityChanged.addListener(_videoQuality);
     LockScreenLyrics.locked.addListener(_lockScreen);
@@ -451,7 +472,9 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     MediaSession.lyricLine.removeListener(_syncLiveNotch);
     phonePlayerOpen.removeListener(_syncLiveNotch);
     widget.controller.removeListener(_playingChanged);
-    MusicAlarm.instance.removeListener(_syncLiveNotch);
+    MusicAlarm.instance
+      ..removeListener(_syncLiveNotch)
+      ..removeListener(_alarmScreen);
     _liveNotch.dispose();
     VideoMode.instance.qualityChanged.removeListener(_videoQuality);
     MemoryTrim.currentTrack = null;

@@ -1,5 +1,6 @@
 package dev.riflay.riflay
 
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -12,6 +13,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.WindowManager
+import java.lang.ref.WeakReference
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -40,8 +43,12 @@ object MusicAlarmHost {
     /** A ring that came while Dart wasn't there, for it to take when it starts. */
     private var pendingLaunch: String? = null
 
-    fun attach(context: Context, messenger: BinaryMessenger) {
-        val app = context.applicationContext
+    /** The app's window, for the wake screen to show over the lock screen and turn the screen on. */
+    private var activity = WeakReference<Activity>(null)
+
+    fun attach(activity: Activity, messenger: BinaryMessenger) {
+        this.activity = WeakReference(activity)
+        val app = activity.applicationContext
         channel = MethodChannel(messenger, "riflay/alarm").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -71,6 +78,10 @@ object MusicAlarmHost {
                         snooze(app)
                         result.success(null)
                     }
+                    "overLock" -> {
+                        overLock(call.argument<Boolean>("on") == true)
+                        result.success(null)
+                    }
                     "launchAction" -> {
                         result.success(pendingLaunch)
                         pendingLaunch = null
@@ -78,6 +89,18 @@ object MusicAlarmHost {
                     else -> result.notImplemented()
                 }
             }
+        }
+    }
+
+    private fun overLock(on: Boolean) {
+        val a = activity.get() ?: return
+        if (Build.VERSION.SDK_INT >= 27) {
+            a.setShowWhenLocked(on)
+            a.setTurnScreenOn(on)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (on) a.window.addFlags(flags) else a.window.clearFlags(flags)
         }
     }
 
