@@ -5973,6 +5973,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get eqAutoHeadroomOff => 'オフ：上で設定しない限り 0 dB のまま';
 
   @override
+  String get eqHeadroomLimiter => 'リミッター（大きめ）';
+
+  @override
+  String get eqHeadroomLimiterHint => '下げ幅を半分にし、ピークはリミッターで抑えるので、イコライザーを大きな音のまま歪ませません';
+
+  @override
   String get changeFrequency => '周波数と幅を変える';
 
   @override

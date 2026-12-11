@@ -6153,6 +6153,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eqAutoHeadroomOff => 'Off: stays at 0 dB unless set above';
 
   @override
+  String get eqHeadroomLimiter => 'Limiter (louder)';
+
+  @override
+  String get eqHeadroomLimiterHint =>
+      'Lowers half as much and catches the peaks with a limiter, so the equalizer stays loud without clipping';
+
+  @override
   String get changeFrequency => 'Change frequency and width';
 
   @override

@@ -3260,6 +3260,8 @@
   "eqHeadroomAutoLocked": "Headroom is on Auto. Turn Auto off to set it by hand.",
   "eqAutoHeadroomOn": "Lowers the preamp when equalizer bands are boosted",
   "eqAutoHeadroomOff": "Off: stays at 0 dB unless set above",
+  "eqHeadroomLimiter": "Limiter (louder)",
+  "eqHeadroomLimiterHint": "Lowers half as much and catches the peaks with a limiter, so the equalizer stays loud without clipping",
   "changeFrequency": "Change frequency and width",
   "bandNumber": "Band {number}",
   "@bandNumber": {

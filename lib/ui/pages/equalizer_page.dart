@@ -232,6 +232,14 @@ class EqualizerPanel extends StatelessWidget {
                   value: audio.autoHeadroom,
                   onChanged: audio.setAutoHeadroom,
                 ),
+                if (AudioEngine.hasOutputChoice)
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    title: Text(tr.eqHeadroomLimiter),
+                    subtitle: Text(tr.eqHeadroomLimiterHint, style: muted),
+                    value: audio.headroomLimiter,
+                    onChanged: audio.autoHeadroom ? audio.setHeadroomLimiter : null,
+                  ),
               ],
             ),
           ),

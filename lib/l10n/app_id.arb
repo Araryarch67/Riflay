@@ -1843,6 +1843,8 @@
   "eqHeadroomAutoLocked": "Headroom sedang Auto. Matikan Auto untuk mengaturnya manual.",
   "eqAutoHeadroomOn": "Otomatis turunkan preamp saat band EQ dinaikkan",
   "eqAutoHeadroomOff": "Nonaktif: tetap 0 dB kecuali diatur di atas",
+  "eqHeadroomLimiter": "Limiter (lebih keras)",
+  "eqHeadroomLimiterHint": "Turun setengahnya saja, puncaknya ditangkap limiter, jadi EQ tetap keras tanpa pecah",
   "changeFrequency": "Ubah frekuensi dan lebar",
   "bandNumber": "Band {number}",
   "defaultLabel": "Bawaan",

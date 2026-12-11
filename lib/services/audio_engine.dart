@@ -1140,6 +1140,7 @@ class AudioEngine extends ChangeNotifier {
       buffer = BufferSize.values.asNameMap()[j['buffer']] ?? buffer;
       eqEnabled = j['eqEnabled'] as bool? ?? eqEnabled;
       autoHeadroom = j['autoHeadroom'] as bool? ?? false;
+      headroomLimiter = j['headroomLimiter'] as bool? ?? false;
       // Auto and a hand-set value never stand together (older saves could hold both): Auto wins, as switching it on does.
       preampOverride = autoHeadroom ? null : (j['preampOverride'] as num?)?.toDouble().clamp(-20.0, 0.0);
       eqPreset = j['eqPreset'] as String? ?? eqPreset;
@@ -1244,6 +1245,7 @@ class AudioEngine extends ChangeNotifier {
       'buffer': buffer.name,
       'eqEnabled': eqEnabled,
       'autoHeadroom': autoHeadroom,
+      'headroomLimiter': headroomLimiter,
       'preampOverride': preampOverride,
       'eqPreset': eqPreset,
       'eqProfile': eqProfile,
@@ -1694,10 +1696,20 @@ class AudioEngine extends ChangeNotifier {
       _peakOf = bands;
       _peak = peakGain(bands);
     }
-    return _peak > 0 ? -_peak : 0;
+    if (_peak <= 0) return 0;
+    // With the limiter, half the boost is room enough: it catches the peaks that still reach full scale.
+    return headroomLimiterActive ? -_peak / 2 : -_peak;
   }
 
   double? preampOverride;
+
+  /// Auto headroom's louder way: lower by half the boost and let a limiter at the end catch what still peaks.
+  /// Only where mpv has alimiter, as the clip guard (not Android's libmpv, tool/build_libmpv_android.sh).
+  bool headroomLimiter = false;
+
+  bool get headroomLimiterActive => headroomLimiter && autoHeadroom && hasOutputChoice && !bitPerfect;
+
+  Future<void> setHeadroomLimiter(bool v) => _set(() => headroomLimiter = v);
 
   Future<void> setAutoHeadroom(bool v) => _set(() {
     autoHeadroom = v;
@@ -1839,7 +1851,7 @@ class AudioEngine extends ChangeNotifier {
       // last milliseconds at the end (gapless); `level=0`, or it would raise everything to the limit.
       if (truePeakLimiterActive)
         _truePeakChain
-      else if (clipGuardActive)
+      else if (clipGuardActive || headroomLimiterActive)
         '@limiter:lavfi=[alimiter=limit=1:level=0:latency=1]',
       if (visualizerActive) _currentVisualizerFilter,
       // Float output for mpv's volume (lossless: the system mixer works in float anyway).

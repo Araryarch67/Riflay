@@ -11103,6 +11103,18 @@ abstract class AppLocalizations {
   /// **'Off: stays at 0 dB unless set above'**
   String get eqAutoHeadroomOff;
 
+  /// No description provided for @eqHeadroomLimiter.
+  ///
+  /// In en, this message translates to:
+  /// **'Limiter (louder)'**
+  String get eqHeadroomLimiter;
+
+  /// No description provided for @eqHeadroomLimiterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowers half as much and catches the peaks with a limiter, so the equalizer stays loud without clipping'**
+  String get eqHeadroomLimiterHint;
+
   /// No description provided for @changeFrequency.
   ///
   /// In en, this message translates to:

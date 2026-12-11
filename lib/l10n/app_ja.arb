@@ -1836,6 +1836,8 @@
   "eqHeadroomAutoLocked": "ヘッドルームは自動です。手動で設定するには自動をオフにしてください。",
   "eqAutoHeadroomOn": "イコライザーの帯域を上げるとプリアンプを自動で下げる",
   "eqAutoHeadroomOff": "オフ：上で設定しない限り 0 dB のまま",
+  "eqHeadroomLimiter": "リミッター（大きめ）",
+  "eqHeadroomLimiterHint": "下げ幅を半分にし、ピークはリミッターで抑えるので、イコライザーを大きな音のまま歪ませません",
   "changeFrequency": "周波数と幅を変える",
   "bandNumber": "バンド {number}",
   "defaultLabel": "デフォルト",

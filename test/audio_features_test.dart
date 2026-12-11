@@ -737,6 +737,28 @@ FILE "album.wav" WAVE
       expect(b.preamp, closeTo(-AudioEngine.peakGain(b.bands), 1e-9));
     });
 
+    test('the limiter halves Auto\'s cut, keeps a limiter last, and only works with Auto', () async {
+      final a = AudioEngine();
+      await a.applyPreset('Pop');
+      await a.setHeadroomLimiter(true);
+      expect(a.headroomLimiterActive, isFalse, reason: 'needs Auto');
+      expect(a.preamp, 0);
+
+      await a.setAutoHeadroom(true);
+      final full = -AudioEngine.peakGain(a.bands);
+      if (AudioEngine.hasOutputChoice) {
+        expect(a.headroomLimiterActive, isTrue);
+        expect(a.preamp, closeTo(full / 2, 1e-9));
+        expect(a.filterChain, contains('@limiter:lavfi=[alimiter'));
+      } else {
+        expect(a.preamp, closeTo(full, 1e-9), reason: "no alimiter in a phone's libmpv");
+      }
+
+      final b = AudioEngine();
+      await b.load();
+      expect(b.headroomLimiter, isTrue);
+    });
+
     test('an old save holding both Auto and a hand-set value loads as Auto', () async {
       SharedPreferences.setMockInitialValues({});
       final a = AudioEngine();

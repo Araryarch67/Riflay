@@ -6103,6 +6103,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get eqAutoHeadroomOff => 'Nonaktif: tetap 0 dB kecuali diatur di atas';
 
   @override
+  String get eqHeadroomLimiter => 'Limiter (lebih keras)';
+
+  @override
+  String get eqHeadroomLimiterHint =>
+      'Turun setengahnya saja, puncaknya ditangkap limiter, jadi EQ tetap keras tanpa pecah';
+
+  @override
   String get changeFrequency => 'Ubah frekuensi dan lebar';
 
   @override
