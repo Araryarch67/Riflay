@@ -2757,6 +2757,12 @@ abstract class AppLocalizations {
   /// **'Share lyrics'**
   String get shareLyrics;
 
+  /// No description provided for @shareMoment.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this moment'**
+  String get shareMoment;
+
   /// No description provided for @lyricCardPick.
   ///
   /// In en, this message translates to:

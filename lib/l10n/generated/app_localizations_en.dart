@@ -1447,6 +1447,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareLyrics => 'Share lyrics';
 
   @override
+  String get shareMoment => 'Share this moment';
+
+  @override
   String lyricCardPick(int count) {
     return 'Pick up to $count lines for the card';
   }

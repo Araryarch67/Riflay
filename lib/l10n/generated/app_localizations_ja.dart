@@ -1425,6 +1425,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareLyrics => '歌詞をシェア';
 
   @override
+  String get shareMoment => 'この瞬間をシェア';
+
+  @override
   String lyricCardPick(int count) {
     return 'カードに載せる行を $count 行まで選んでね';
   }

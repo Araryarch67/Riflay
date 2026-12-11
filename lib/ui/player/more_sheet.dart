@@ -15,6 +15,8 @@ import '../cast_picker.dart';
 import '../pages/car_mode_page.dart';
 import '../pages/equalizer_page.dart';
 import '../pages/floating_lyrics_page.dart';
+import '../pages/wrap_page.dart' show showLyricCard;
+import '../../services/lyrics.dart';
 import '../pages/listen_together_page.dart';
 import '../pages/settings_index.dart' show SettingsPlace;
 import '../shell_scope.dart';
@@ -414,6 +416,7 @@ class PlayerMoreSheet extends StatelessWidget {
         ),
       cardRow(Icons.directions_car_rounded, tr.carModeTitle, then(openCarMode)),
       if (Features.miniPlayer) cardRow(Icons.subtitles_outlined, tr.floatingLyricsTitle, then(openFloatingLyrics)),
+      cardRow(Icons.auto_awesome_rounded, tr.shareMoment, then((host) => shareLyricMoment(host, track))),
       if (track.isRemote && Features.saveToDevice)
         cardRow(Icons.save_alt_rounded, tr.saveToDevice, then((host) => TrackMenuButton.saveToDevice(host, track))),
     ];
@@ -533,5 +536,31 @@ class PlayerMoreSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The card maker on [track]'s lyrics with the line being sung picked: a card, or (synced lyrics) a short video of the
+/// lines lighting up over the song, to share.
+Future<void> shareLyricMoment(BuildContext host, Track track) async {
+  final c = PlayerScope.read(host);
+  final messenger = ScaffoldMessenger.of(host);
+  try {
+    final l = await LyricsService.forTrack(track);
+    if (!host.mounted) return;
+    if (l.lines.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(tr.noLyricsFound)));
+      return;
+    }
+    final shift = LyricsTiming.of(track).value;
+    await showLyricCard(
+      host,
+      track: track,
+      lines: [for (final line in l.lines) line.text],
+      initial: l.synced ? l.lineAt(c.position - shift).clamp(0, l.lines.length - 1) : 0,
+      timed: l.synced ? l.lines : null,
+      shift: shift,
+    );
+  } catch (_) {
+    messenger.showSnackBar(SnackBar(content: Text(tr.noLyricsFound)));
   }
 }

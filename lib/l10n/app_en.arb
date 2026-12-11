@@ -657,6 +657,7 @@
   "discordListeningTogether": "Listening together",
   "discordViewingStats": "Viewing music stats",
   "shareLyrics": "Share lyrics",
+  "shareMoment": "Share this moment",
   "lyricCardPick": "Pick up to {count} lines for the card",
   "@lyricCardPick": {"placeholders": {"count": {"type": "int"}}},
   "lyricCardStyle": "Style",

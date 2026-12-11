@@ -445,6 +445,7 @@
   "discordListeningTogether": "一緒に聴く",
   "discordViewingStats": "音楽の統計を表示中",
   "shareLyrics": "歌詞をシェア",
+  "shareMoment": "この瞬間をシェア",
   "lyricCardPick": "カードに載せる行を {count} 行まで選んでね",
   "lyricCardStyle": "スタイル",
   "lyricCardSize": "サイズ",
