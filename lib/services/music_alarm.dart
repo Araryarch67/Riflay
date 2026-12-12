@@ -7,7 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:timezone/timezone.dart' as tz;
+
 import '../platform/host.dart';
+import 'download_notifications.dart';
 import 'language.dart';
 import 'player_controller.dart';
 
@@ -134,6 +137,21 @@ class MusicAlarm extends ChangeNotifier {
   static const _prefsKey = 'alarm.music.v2';
   static const _oldPrefsKey = 'alarm.music.v1';
   static const _lastKey = 'alarm.music.last';
+
+  /// When the rings were last handed to the system's notifications (iPhone, Mac): a one-off due since then rang
+  /// with the app closed.
+  static const _armedKey = 'alarm.music.armedAt';
+
+  /// iPhone and Mac: the app may be closed at the alarm's time, so each ring is also a scheduled notification, its
+  /// tap opening the app to play the music. Ids from here up.
+  static const _noteBase = 7400;
+
+  /// At most this many: iOS keeps 64 pending notifications for the whole app.
+  static const _noteMax = 24;
+
+  @visibleForTesting
+  static bool? debugNotes;
+  static bool get _usesNotes => debugNotes ?? (!kIsWeb && (Host.isIOS || Host.isMacOS));
   static const snoozeMinutes = 9;
 
   /// How long before a ring Android says it's coming, with a way to skip it (awake already).
@@ -212,6 +230,7 @@ class MusicAlarm extends ChangeNotifier {
         if (a == 'fire') unawaited(_fire());
       }, onError: (Object e) => debugPrint('MusicAlarm.launchAction: $e'));
     }
+    if (_usesNotes) DownloadNotifications.registerRingAlarm(() => unawaited(fromNote()));
     unawaited(load());
   }
 
@@ -231,10 +250,71 @@ class MusicAlarm extends ChangeNotifier {
       debugPrint('MusicAlarm: failed to load alarms: $e');
     }
     _lastId = prefs.getString(_lastKey);
+    await _rangWhileClosed(prefs, DateTime.now());
     _arm();
     notifyListeners();
     // A ring skipped from its heads-up while the app was closed.
     await _applySkips();
+  }
+
+  /// A one-off whose time came while the app was closed (its notification rang) is done: off, not ringing tomorrow.
+  Future<void> _rangWhileClosed(SharedPreferences prefs, DateTime now) async {
+    if (!_usesNotes) return;
+    final ms = prefs.getInt(_armedKey);
+    if (ms == null) return;
+    final armed = DateTime.fromMillisecondsSinceEpoch(ms);
+    final done = [
+      for (final a in _alarms)
+        if (a.enabled && !a.repeats && a.nextTrigger(armed).isBefore(now)) a.copyWith(enabled: false),
+    ];
+    if (done.isEmpty) return;
+    _alarms = _sorted([for (final a in _alarms) done.where((d) => d.id == a.id).firstOrNull ?? a]);
+    await prefs.setString(_prefsKey, jsonEncode([for (final a in _alarms) a.toJson()]));
+  }
+
+  /// A tap on an alarm's notification: the music, if an alarm's time is now or just passed. A tap hours later only
+  /// opens the app.
+  Future<void> fromNote() async {
+    await load();
+    final now = DateTime.now();
+    final due = _alarms.any(
+      (a) => !a.nextTrigger(now.subtract(const Duration(minutes: 30))).isAfter(now.add(const Duration(seconds: 30))),
+    );
+    if (due) await _fire();
+  }
+
+  /// The next rings as notifications (iPhone, Mac), the old ones gone.
+  Future<void> _scheduleNotes(List<(MusicAlarmConfig, DateTime)> rings) async {
+    try {
+      final plugin = await DownloadNotifications.sharedPlugin();
+      if (plugin == null) return;
+      for (var i = 0; i < _noteMax; i++) {
+        await plugin.cancel(id: _noteBase + i);
+      }
+      // In front, the app rings itself: the notification only sounds when it's away.
+      const darwin = DarwinNotificationDetails(
+        presentAlert: false,
+        presentBanner: false,
+        presentList: true,
+        presentSound: false,
+        interruptionLevel: InterruptionLevel.timeSensitive,
+      );
+      for (final (i, (a, at)) in rings.take(_noteMax).indexed) {
+        await plugin.zonedSchedule(
+          id: _noteBase + i,
+          scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+          title: [a.formattedTime(), if (a.label.isNotEmpty) a.label].join(' · '),
+          body: _soundName(a),
+          notificationDetails: const NotificationDetails(iOS: darwin, macOS: darwin),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: musicAlarmPayload,
+        );
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_armedKey, DateTime.now().millisecondsSinceEpoch);
+    } catch (e) {
+      debugPrint('MusicAlarm notifications not scheduled: $e');
+    }
   }
 
   /// A one-off whose ring was skipped from the heads-up is done, as if it had rung: off. (A repeating one rings on
@@ -359,6 +439,7 @@ class MusicAlarm extends ChangeNotifier {
       }).ignore();
       return;
     }
+    if (_usesNotes) unawaited(_scheduleNotes(_rings(now)));
     final next = _next(now);
     if (next == null) return;
     // The wall clock, looked at every few seconds: one long timer doesn't count the time the computer slept, and

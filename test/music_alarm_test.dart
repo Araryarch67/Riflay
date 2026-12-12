@@ -158,4 +158,40 @@ void main() {
     expect((back.id, back.label, back.trackId), ('x', 'Gym', 'song-1'));
     expect(back.weekdays, {1, 3});
   });
+
+  group('iPhone and Mac (the system\'s notifications)', () {
+    setUp(() {
+      MusicAlarm.debugNative = false;
+      MusicAlarm.debugNotes = true;
+    });
+    tearDown(() => MusicAlarm.debugNotes = null);
+
+    test('a one-off whose time came while the app was closed is off, not ringing tomorrow', () async {
+      final n = DateTime.now();
+      final past = n.subtract(const Duration(hours: 1));
+      SharedPreferences.setMockInitialValues({
+        'alarm.music.v2':
+            '[{"id":"once","on":true,"h":${past.hour},"m":${past.minute},"days":[]},'
+            '{"id":"daily","on":true,"h":${past.hour},"m":${past.minute}}]',
+        'alarm.music.armedAt': n.subtract(const Duration(hours: 2)).millisecondsSinceEpoch,
+      });
+      final alarm = MusicAlarm.instance..attach(PlayerController());
+      await alarm.load();
+      expect(alarm.byId('once')!.enabled, isFalse);
+      expect(alarm.byId('daily')!.enabled, isTrue, reason: 'a repeating one rings again on its next day');
+    });
+
+    test('a tap on its notification rings only near an alarm\'s time', () async {
+      final alarm = MusicAlarm.instance..attach(PlayerController());
+      await alarm.load();
+      final later = DateTime.now().add(const Duration(hours: 3));
+      await alarm.save(alarm0(id: 'later', hour: later.hour, minute: later.minute));
+      await alarm.fromNote();
+      expect(alarm.ringing, isFalse, reason: 'hours away: the tap only opens the app');
+      await alarm.save(dueNow());
+      await alarm.fromNote();
+      expect(alarm.ringing, isTrue);
+      await alarm.stop();
+    });
+  });
 }

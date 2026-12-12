@@ -220,6 +220,9 @@ void _backgroundResponse(NotificationResponse response) {
 /// Download progress in the system's notifications, with Cancel and Retry; on
 /// Android a foreground service keeps the downloads going with the screen off,
 /// on iOS a background task asks for a little more running time.
+/// What a tap on a music alarm's notification carries.
+const musicAlarmPayload = 'alarm';
+
 class DownloadNotifications {
   DownloadNotifications._(this._importer);
 
@@ -383,6 +386,19 @@ class DownloadNotifications {
   /// Shows the update popup for the release the update notification told about.
   static void Function()? openUpdate;
 
+  static void Function()? _ringAlarm;
+  static bool _alarmWhenReady = false;
+
+  /// The music alarm says how to ring for a tap on its notification (iPhone, Mac: the app was closed when it came).
+  /// A tap that started the app, before the alarm was ready, is answered now.
+  static void registerRingAlarm(void Function()? ring) {
+    _ringAlarm = ring;
+    if (ring != null && _alarmWhenReady) {
+      _alarmWhenReady = false;
+      ring();
+    }
+  }
+
   /// The notification plugin, started and permitted, for the app's other notifications (the monthly Wrap). Null
   /// where notifications are unavailable or were refused.
   static Future<FlutterLocalNotificationsPlugin?> sharedPlugin() async {
@@ -406,6 +422,15 @@ class DownloadNotifications {
     }
     if (payload == 'streak') {
       bringAppToFront?.call().catchError((Object _) {});
+      return;
+    }
+    if (payload == musicAlarmPayload) {
+      bringAppToFront?.call().catchError((Object _) {});
+      if (_ringAlarm case final ring?) {
+        ring();
+      } else {
+        _alarmWhenReady = true;
+      }
       return;
     }
     if (payload == 'update') {
@@ -438,6 +463,8 @@ class DownloadNotifications {
     _presentInApp = null;
     bringAppToFront = null;
     openUpdate = null;
+    _ringAlarm = null;
+    _alarmWhenReady = false;
   }
 
   void _tapped(NotificationResponse r) => handleTap(actionId: r.actionId, payload: r.payload, importer: _importer);
