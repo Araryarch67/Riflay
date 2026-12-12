@@ -1312,7 +1312,15 @@ class _TabButton extends StatelessWidget {
     excludeSemantics: true,
     child: Tooltip(
       message: info.label,
-      child: InkResponse(onTap: onTap, radius: 32, child: child),
+      // The light kept to the tab's own round shape: loose, Material's sparkle grows to about twice the radius and
+      // the bar's tab row (inset from the bar's ends) cut it flat on the first and last tab.
+      child: InkResponse(
+        onTap: onTap,
+        containedInkWell: true,
+        highlightShape: BoxShape.rectangle,
+        customBorder: const StadiumBorder(),
+        child: child,
+      ),
     ),
   );
 }
