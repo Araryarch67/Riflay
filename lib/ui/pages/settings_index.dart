@@ -1367,14 +1367,7 @@ abstract final class SettingsOptions {
       .musicAlarm,
       (t) => t.musicAlarmTitle,
       subtitle: (t) => t.musicAlarmSummary,
-      find: (t) => '${t.musicAlarmRepeat}, ${t.musicAlarmSound}, alarm, wake, bangun',
-    ),
-    SettingsOption(
-      'musicAlarmRepeat',
-      .musicAlarm,
-      (t) => t.musicAlarmRepeat,
-      subtitle: (t) => t.musicAlarmRepeatDays,
-      find: (t) => '${t.musicAlarmTitle}, ${t.musicAlarmRepeatOnce}',
+      find: (t) => '${t.musicAlarmRepeat}, ${t.musicAlarmSound}, ${t.musicAlarmAdd}, alarm, wake, bangun',
     ),
     SettingsOption(
       'androidAuto',

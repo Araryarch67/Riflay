@@ -4633,6 +4633,23 @@
   "@musicAlarmNext": {"placeholders": {"when": {"type": "String"}}},
   "musicAlarmTest": "Try it now",
   "musicAlarmClosedHint": "If Riflay was closed, the alarm rings from its notification. Allow display over other apps to start the music straight away.",
+  "musicAlarmSoon": "Alarm in {minutes} minutes",
+  "@musicAlarmSoon": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "musicAlarmSkip": "Skip",
+  "musicAlarmAdd": "Add alarm",
+  "musicAlarmLabel": "Label",
+  "musicAlarmDelete": "Delete alarm",
+  "musicAlarmEmpty": "No alarms yet. Add one to wake up to your music.",
+  "musicAlarmEveryDay": "Every day",
+  "musicAlarmOnce": "Once",
+  "musicAlarmEdit": "Edit alarm",
+  "musicAlarmHeadsUpHint": "On Android, a notification 10 minutes before each alarm lets you skip it if you are already up.",
   "floatingLyricsTitle": "Floating mini-lyrics",
   "floatingLyricsPin": "Keep on top",
   "settingsGroupGeneral": "General",

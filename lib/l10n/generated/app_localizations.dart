@@ -16767,6 +16767,66 @@ abstract class AppLocalizations {
   /// **'If Riflay was closed, the alarm rings from its notification. Allow display over other apps to start the music straight away.'**
   String get musicAlarmClosedHint;
 
+  /// No description provided for @musicAlarmSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm in {minutes} minutes'**
+  String musicAlarmSoon(int minutes);
+
+  /// No description provided for @musicAlarmSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get musicAlarmSkip;
+
+  /// No description provided for @musicAlarmAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add alarm'**
+  String get musicAlarmAdd;
+
+  /// No description provided for @musicAlarmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get musicAlarmLabel;
+
+  /// No description provided for @musicAlarmDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete alarm'**
+  String get musicAlarmDelete;
+
+  /// No description provided for @musicAlarmEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No alarms yet. Add one to wake up to your music.'**
+  String get musicAlarmEmpty;
+
+  /// No description provided for @musicAlarmEveryDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Every day'**
+  String get musicAlarmEveryDay;
+
+  /// No description provided for @musicAlarmOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Once'**
+  String get musicAlarmOnce;
+
+  /// No description provided for @musicAlarmEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit alarm'**
+  String get musicAlarmEdit;
+
+  /// No description provided for @musicAlarmHeadsUpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On Android, a notification 10 minutes before each alarm lets you skip it if you are already up.'**
+  String get musicAlarmHeadsUpHint;
+
   /// No description provided for @floatingLyricsTitle.
   ///
   /// In en, this message translates to:

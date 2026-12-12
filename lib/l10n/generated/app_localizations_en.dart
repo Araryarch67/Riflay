@@ -9344,6 +9344,39 @@ class AppLocalizationsEn extends AppLocalizations {
       'If Riflay was closed, the alarm rings from its notification. Allow display over other apps to start the music straight away.';
 
   @override
+  String musicAlarmSoon(int minutes) {
+    return 'Alarm in $minutes minutes';
+  }
+
+  @override
+  String get musicAlarmSkip => 'Skip';
+
+  @override
+  String get musicAlarmAdd => 'Add alarm';
+
+  @override
+  String get musicAlarmLabel => 'Label';
+
+  @override
+  String get musicAlarmDelete => 'Delete alarm';
+
+  @override
+  String get musicAlarmEmpty => 'No alarms yet. Add one to wake up to your music.';
+
+  @override
+  String get musicAlarmEveryDay => 'Every day';
+
+  @override
+  String get musicAlarmOnce => 'Once';
+
+  @override
+  String get musicAlarmEdit => 'Edit alarm';
+
+  @override
+  String get musicAlarmHeadsUpHint =>
+      'On Android, a notification 10 minutes before each alarm lets you skip it if you are already up.';
+
+  @override
   String get floatingLyricsTitle => 'Floating mini-lyrics';
 
   @override

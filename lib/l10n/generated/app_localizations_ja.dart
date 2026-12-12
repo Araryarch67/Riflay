@@ -9078,6 +9078,38 @@ class AppLocalizationsJa extends AppLocalizations {
   String get musicAlarmClosedHint => 'Riflay が閉じている場合は通知からアラームが鳴ります。他のアプリの上に表示を許可すると、すぐに音楽が流れます。';
 
   @override
+  String musicAlarmSoon(int minutes) {
+    return '$minutes分後にアラーム';
+  }
+
+  @override
+  String get musicAlarmSkip => 'スキップ';
+
+  @override
+  String get musicAlarmAdd => 'アラームを追加';
+
+  @override
+  String get musicAlarmLabel => 'ラベル';
+
+  @override
+  String get musicAlarmDelete => 'アラームを削除';
+
+  @override
+  String get musicAlarmEmpty => 'アラームはまだありません。追加して音楽で目覚めましょう。';
+
+  @override
+  String get musicAlarmEveryDay => '毎日';
+
+  @override
+  String get musicAlarmOnce => '1回のみ';
+
+  @override
+  String get musicAlarmEdit => 'アラームを編集';
+
+  @override
+  String get musicAlarmHeadsUpHint => 'Android では各アラームの10分前に通知が出て、もう起きていればスキップできます。';
+
+  @override
   String get floatingLyricsTitle => 'フローティングミニ歌詞';
 
   @override

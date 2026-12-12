@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -10,10 +11,12 @@ import '../platform/host.dart';
 import 'language.dart';
 import 'player_controller.dart';
 
-/// Persisted settings for the wake-up Music Alarm (gentle fade-in playback at a scheduled time).
+/// One wake-up Music Alarm: when it rings, on which days (or once), what plays and how it fades in.
 @immutable
 class MusicAlarmConfig {
   const MusicAlarmConfig({
+    this.id = '',
+    this.label = '',
     this.enabled = false,
     this.hour = 7,
     this.minute = 0,
@@ -23,6 +26,10 @@ class MusicAlarmConfig {
     this.trackId,
   });
 
+  final String id;
+
+  /// The owner's name for it ("Gym"), or empty.
+  final String label;
   final bool enabled;
   final int hour;
   final int minute;
@@ -38,6 +45,8 @@ class MusicAlarmConfig {
   bool get repeats => weekdays.isNotEmpty;
 
   MusicAlarmConfig copyWith({
+    String? id,
+    String? label,
     bool? enabled,
     int? hour,
     int? minute,
@@ -48,6 +57,8 @@ class MusicAlarmConfig {
     bool clearPlaylist = false,
     bool clearTrack = false,
   }) => MusicAlarmConfig(
+    id: id ?? this.id,
+    label: label ?? this.label,
     enabled: enabled ?? this.enabled,
     hour: hour ?? this.hour,
     minute: minute ?? this.minute,
@@ -74,6 +85,8 @@ class MusicAlarmConfig {
   String formattedTime() => '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
   Map<String, dynamic> toJson() => {
+    'id': id,
+    if (label.isNotEmpty) 'label': label,
     'on': enabled,
     'h': hour,
     'm': minute,
@@ -86,7 +99,10 @@ class MusicAlarmConfig {
   static MusicAlarmConfig fromJson(Object? raw) {
     if (raw is! Map) return const MusicAlarmConfig();
     final days = raw['days'];
+    final label = raw['label'];
     return MusicAlarmConfig(
+      id: raw['id'] as String? ?? '',
+      label: label is String ? label : '',
       enabled: raw['on'] == true,
       hour: ((raw['h'] as num?)?.toInt() ?? 7).clamp(0, 23),
       minute: ((raw['m'] as num?)?.toInt() ?? 0).clamp(0, 59),
@@ -103,21 +119,31 @@ class MusicAlarmConfig {
   }
 }
 
-/// The wake-up Music Alarm: Riflay's music at a set time, fading in, with a way to stop or snooze it.
+/// The wake-up Music Alarms: Riflay's music at set times, fading in, with a way to stop or snooze it. As many as the
+/// owner likes, each with its own time, days, music and switch, as a clock app's.
 ///
-/// On Android the system rings it (android/.../MusicAlarm.kt): an alarm-clock alarm that survives Doze, the app in
-/// the background or closed, and a restart, with an alarm notification carrying Stop and Snooze. Elsewhere a timer
-/// in the running app rings it, and the island says it is ringing ([ringing]).
+/// On Android the system rings them (android/.../MusicAlarm.kt): it is handed the rings of the next two weeks and
+/// sets the soonest as an alarm-clock alarm, which survives Doze, the app in the background or closed, and a
+/// restart, and sets the next one itself once it rang. Elsewhere a timer in the running app rings them, and the
+/// island says one is ringing ([ringing]).
 class MusicAlarm extends ChangeNotifier {
   MusicAlarm._();
 
   static final instance = MusicAlarm._();
 
-  static const _prefsKey = 'alarm.music.v1';
+  static const _prefsKey = 'alarm.music.v2';
+  static const _oldPrefsKey = 'alarm.music.v1';
+  static const _lastKey = 'alarm.music.last';
   static const snoozeMinutes = 9;
+
+  /// How long before a ring Android says it's coming, with a way to skip it (awake already).
+  static const headsUpMinutes = 10;
   static const _native = MethodChannel('riflay/alarm');
 
-  MusicAlarmConfig _config = const MusicAlarmConfig();
+  /// How far ahead Android is handed rings: long enough to outlast the app not being opened for a while.
+  static const _ahead = Duration(days: 14);
+
+  List<MusicAlarmConfig> _alarms = const [];
   Timer? _timer;
   Timer? _fadeTimer;
   PlayerController? _player;
@@ -125,18 +151,46 @@ class MusicAlarm extends ChangeNotifier {
   bool _ringing = false;
   DateTime? _rangAt;
 
+  /// The alarm that rang last: what a snooze rings again, and what the island and wake screen name.
+  String? _lastId;
+
   /// Android rings through the system; tests can turn it off.
   @visibleForTesting
   static bool? debugNative;
   static bool get _usesNative => debugNative ?? (!kIsWeb && Host.isAndroid);
 
-  MusicAlarmConfig get config => _config;
-  DateTime? get nextFire => _config.enabled ? _config.nextTrigger(DateTime.now()) : null;
+  /// Every alarm, earliest in the day first.
+  List<MusicAlarmConfig> get alarms => _alarms;
+
+  MusicAlarmConfig? byId(String id) => _alarms.where((a) => a.id == id).firstOrNull;
+
+  /// The alarm ringing now, or that rang last.
+  MusicAlarmConfig? get ringingAlarm => _lastId == null ? null : byId(_lastId!);
+
+  /// When the next alarm rings, if any is on.
+  DateTime? get nextFire => _next(DateTime.now())?.$2;
 
   /// Playing as an alarm now, until stopped or snoozed.
   bool get ringing => _ringing;
 
-  /// Once at startup, with the app's player: from then on the alarm rings without its page ever opening.
+  (MusicAlarmConfig, DateTime)? _next(DateTime now) {
+    (MusicAlarmConfig, DateTime)? best;
+    for (final a in _alarms) {
+      if (!a.enabled) continue;
+      final at = a.nextTrigger(now);
+      if (best == null || at.isBefore(best.$2)) best = (a, at);
+    }
+    return best;
+  }
+
+  /// A new alarm, off until saved; its time the next whole hour.
+  MusicAlarmConfig create() {
+    final r = Random.secure();
+    final id = [for (var i = 0; i < 10; i++) r.nextInt(36).toRadixString(36)].join();
+    return MusicAlarmConfig(id: id, hour: (DateTime.now().hour + 1) % 24);
+  }
+
+  /// Once at startup, with the app's player: from then on the alarms ring without their page ever opening.
   void attach(PlayerController player) {
     if (identical(_player, player)) return;
     _player = player;
@@ -149,6 +203,8 @@ class MusicAlarm extends ChangeNotifier {
             await stop(fromNotification: true);
           case 'snooze':
             await snooze(fromNotification: true);
+          case 'skip':
+            await _applySkips();
         }
       });
       // A ring that came while the app was closed (its notification, or the alarm starting the app).
@@ -163,26 +219,72 @@ class MusicAlarm extends ChangeNotifier {
 
   Future<void> _read() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefsKey);
-    if (raw != null) {
-      try {
-        _config = MusicAlarmConfig.fromJson(jsonDecode(raw));
-      } catch (e) {
-        debugPrint('MusicAlarm: failed to load config: $e');
+    try {
+      final raw = prefs.getString(_prefsKey);
+      if (raw != null) {
+        _alarms = _sorted([for (final a in jsonDecode(raw) as List) MusicAlarmConfig.fromJson(a)]);
+      } else if (prefs.getString(_oldPrefsKey) case final old?) {
+        // The one alarm there was before there could be several.
+        _alarms = [MusicAlarmConfig.fromJson(jsonDecode(old)).copyWith(id: create().id)];
       }
+    } catch (e) {
+      debugPrint('MusicAlarm: failed to load alarms: $e');
     }
+    _lastId = prefs.getString(_lastKey);
     _arm();
     notifyListeners();
+    // A ring skipped from its heads-up while the app was closed.
+    await _applySkips();
   }
 
-  Future<void> update(MusicAlarmConfig next) async {
-    final turningOn = next.enabled && !_config.enabled;
-    _config = next;
-    if (turningOn) unawaited(_askNotifications());
+  /// A one-off whose ring was skipped from the heads-up is done, as if it had rung: off. (A repeating one rings on
+  /// its next day; Android left the skipped ring out itself.)
+  Future<void> _applySkips() async {
+    if (!_usesNative) return;
+    final List<Object?> skipped;
+    try {
+      skipped = await _native.invokeMethod<List<Object?>>('skipped') ?? const [];
+    } catch (e) {
+      return debugPrint('MusicAlarm.skipped: $e');
+    }
+    for (final ms in skipped.whereType<int>()) {
+      final t = DateTime.fromMillisecondsSinceEpoch(ms);
+      for (final a in List.of(_alarms)) {
+        if (a.enabled && !a.repeats && a.nextTrigger(t.subtract(const Duration(minutes: 1))) == t) {
+          await save(a.copyWith(enabled: false));
+        }
+      }
+    }
+  }
+
+  static List<MusicAlarmConfig> _sorted(List<MusicAlarmConfig> list) =>
+      list..sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute));
+
+  /// Adds [alarm], or replaces the one with its id.
+  Future<void> save(MusicAlarmConfig alarm) async {
+    final was = byId(alarm.id);
+    if (alarm.enabled && was?.enabled != true) unawaited(_askNotifications());
+    _alarms = _sorted([
+      for (final a in _alarms)
+        if (a.id != alarm.id) a,
+      alarm,
+    ]);
+    await _changed();
+  }
+
+  Future<void> remove(String id) async {
+    _alarms = [
+      for (final a in _alarms)
+        if (a.id != id) a,
+    ];
+    await _changed();
+  }
+
+  Future<void> _changed() async {
     _arm();
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, jsonEncode(next.toJson()));
+    await prefs.setString(_prefsKey, jsonEncode([for (final a in _alarms) a.toJson()]));
   }
 
   /// Android 13+: the alarm's Stop and Snooze live in a notification, which needs the permission.
@@ -197,67 +299,118 @@ class MusicAlarm extends ChangeNotifier {
     }
   }
 
-  /// What plays, in words, for the notification.
-  String _soundName() {
+  /// What [a] plays, in words, for the notification.
+  String _soundName(MusicAlarmConfig a) {
     final c = _player;
     if (c == null) return '';
-    if (_config.trackId case final id?) {
+    if (a.trackId case final id?) {
       final t = c.library.where((t) => t.id == id).firstOrNull;
       if (t != null) return '${t.title} · ${t.artist}';
     }
-    if (_config.playlistId case final id?) {
+    if (a.playlistId case final id?) {
       final pl = c.playlists.where((p) => p.id == id).firstOrNull;
       if (pl != null) return pl.name;
     }
     return tr.musicAlarmCurrentQueue;
   }
 
+  /// Every ring of every alarm that's on, from [now] to [_ahead] later, soonest first.
+  List<(MusicAlarmConfig, DateTime)> _rings(DateTime now) {
+    final until = now.add(_ahead);
+    final rings = <(MusicAlarmConfig, DateTime)>[];
+    for (final a in _alarms) {
+      if (!a.enabled) continue;
+      var at = a.nextTrigger(now);
+      while (!at.isAfter(until)) {
+        rings.add((a, at));
+        if (!a.repeats) break;
+        at = a.nextTrigger(at);
+      }
+    }
+    return rings..sort((x, y) => x.$2.compareTo(y.$2));
+  }
+
   void _arm() {
     _timer?.cancel();
     _timer = null;
     if (_player == null) return;
+    final now = DateTime.now();
     if (_usesNative) {
-      if (!_config.enabled) {
+      final rings = _rings(now).take(64).toList();
+      if (rings.isEmpty) {
         _native.invokeMethod<void>('cancel').ignore();
         return;
       }
+      String body(MusicAlarmConfig a) =>
+          [a.formattedTime(), if (a.label.isNotEmpty) a.label, _soundName(a)].join(' · ');
       _native.invokeMethod<void>('schedule', {
-        'at': _config.nextTrigger(DateTime.now()).millisecondsSinceEpoch,
+        'at': rings.first.$2.millisecondsSinceEpoch,
+        'body': body(rings.first.$1),
+        // The rest for Android to set one after another itself, should the app not be opened in between.
+        'times': [for (final r in rings) r.$2.millisecondsSinceEpoch],
+        'bodies': [for (final r in rings) body(r.$1)],
         'title': tr.musicAlarmTitle,
-        'body': '${_config.formattedTime()} · ${_soundName()}',
         'stop': tr.musicAlarmStop,
         'snooze': tr.musicAlarmSnooze(snoozeMinutes),
         'snoozeMinutes': snoozeMinutes,
+        'soonTitle': tr.musicAlarmSoon(headsUpMinutes),
+        'skip': tr.musicAlarmSkip,
+        'soonMinutes': headsUpMinutes,
       }).ignore();
       return;
     }
-    if (!_config.enabled) return;
-    final delay = _config.nextTrigger(DateTime.now()).difference(DateTime.now());
-    _timer = Timer(delay, _fire);
+    final next = _next(now);
+    if (next == null) return;
+    // The wall clock, looked at every few seconds: one long timer doesn't count the time the computer slept, and
+    // rang that much late.
+    final at = next.$2;
+    _timer = Timer.periodic(const Duration(seconds: 5), (t) {
+      if (DateTime.now().isBefore(at)) return;
+      t.cancel();
+      // Asleep through it by more than a few minutes: too late to wake anyone, the next one is set instead.
+      DateTime.now().difference(at) > const Duration(minutes: 5) ? _arm() : _fire();
+    });
   }
 
-  /// Rings now ("Try it now" too). Android only calls it for an alarm it set, a snooze included, so it doesn't ask
-  /// whether the alarm is still on: a one-off turns itself off on its first ring and may still be snoozed.
-  Future<void> ring() => _fire(test: true);
+  /// The alarm whose time just came (within a few minutes, a late ring included), or else the one that rang last
+  /// (a snooze), or else the first.
+  MusicAlarmConfig? _due(DateTime now) {
+    (MusicAlarmConfig, DateTime)? best;
+    for (final a in _alarms) {
+      if (!a.enabled) continue;
+      final at = a.nextTrigger(now.subtract(const Duration(minutes: 5)));
+      if (at.isAfter(now.add(const Duration(seconds: 30)))) continue;
+      if (best == null || at.isAfter(best.$2)) best = (a, at);
+    }
+    return best?.$1 ?? ringingAlarm ?? _alarms.firstOrNull;
+  }
 
-  Future<void> _fire({bool test = false}) async {
+  /// Rings [id] now ("Try it now"), or the alarm whose time it is.
+  Future<void> ring([String? id]) => _fire(id: id, test: true);
+
+  Future<void> _fire({String? id, bool test = false}) async {
     final c = _player;
     if (c == null) return;
     // The same ring twice (the alarm and the app's own start): once. A ring left on (paused from the player
     // instead of stopped) doesn't keep the next one from ringing.
     final now = DateTime.now();
     if (_ringing && _rangAt != null && now.difference(_rangAt!) < const Duration(minutes: 1)) return;
+    final alarm = (id == null ? null : byId(id)) ?? _due(now) ?? const MusicAlarmConfig();
     _ringing = true;
     _rangAt = now;
+    _lastId = alarm.id.isEmpty ? null : alarm.id;
     notifyListeners();
+    if (_lastId case final last?) {
+      unawaited(SharedPreferences.getInstance().then((p) => p.setString(_lastKey, last)));
+    }
     try {
       final targetVol = c.volume.clamp(0.2, 1.0);
-      final fadeSecs = _config.fadeInSeconds;
+      final fadeSecs = alarm.fadeInSeconds;
       if (fadeSecs > 0 && c.canSetVolume) {
         await c.setVolume(0.05);
       }
-      final trackId = _config.trackId;
-      final plId = _config.playlistId;
+      final trackId = alarm.trackId;
+      final plId = alarm.playlistId;
       final song = trackId == null ? -1 : c.library.indexWhere((t) => t.id == trackId);
       final pl = plId == null ? null : c.playlists.where((p) => p.id == plId).firstOrNull;
       if (song >= 0) {
@@ -287,8 +440,9 @@ class MusicAlarm extends ChangeNotifier {
       debugPrint('MusicAlarm._fire: $e');
     }
     if (test) return;
-    if (!_config.repeats && _config.enabled) {
-      await update(_config.copyWith(enabled: false));
+    // A one-off turns itself off once it rang (it may still be snoozed).
+    if (!alarm.repeats && alarm.enabled && byId(alarm.id) != null) {
+      await save(alarm.copyWith(enabled: false));
     } else {
       _arm();
     }
@@ -310,15 +464,16 @@ class MusicAlarm extends ChangeNotifier {
     if (_usesNative && !fromNotification) _native.invokeMethod<void>('dismiss').ignore();
   }
 
-  /// Stops it for [snoozeMinutes], then it rings again.
+  /// Stops it for [snoozeMinutes], then the same alarm rings again.
   Future<void> snooze({bool fromNotification = false}) async {
     await stop(fromNotification: true);
     if (_usesNative) {
       if (!fromNotification) _native.invokeMethod<void>('snooze').ignore();
     } else {
+      final id = _lastId;
       _timer?.cancel();
       _timer = Timer(const Duration(minutes: snoozeMinutes), () {
-        _fire().whenComplete(_arm);
+        _fire(id: id).whenComplete(_arm);
       });
     }
   }
@@ -330,6 +485,7 @@ class MusicAlarm extends ChangeNotifier {
     _loading = null;
     _ringing = false;
     _player = null;
-    _config = const MusicAlarmConfig();
+    _alarms = const [];
+    _lastId = null;
   }
 }

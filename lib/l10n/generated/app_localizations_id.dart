@@ -9278,6 +9278,39 @@ class AppLocalizationsId extends AppLocalizations {
       'Kalau Riflay sedang tertutup, alarm berbunyi lewat notifikasinya. Izinkan tampil di atas aplikasi lain supaya musik langsung diputar.';
 
   @override
+  String musicAlarmSoon(int minutes) {
+    return 'Alarm dalam $minutes menit';
+  }
+
+  @override
+  String get musicAlarmSkip => 'Lewati';
+
+  @override
+  String get musicAlarmAdd => 'Tambah alarm';
+
+  @override
+  String get musicAlarmLabel => 'Label';
+
+  @override
+  String get musicAlarmDelete => 'Hapus alarm';
+
+  @override
+  String get musicAlarmEmpty => 'Belum ada alarm. Tambahkan satu untuk bangun dengan musikmu.';
+
+  @override
+  String get musicAlarmEveryDay => 'Setiap hari';
+
+  @override
+  String get musicAlarmOnce => 'Sekali';
+
+  @override
+  String get musicAlarmEdit => 'Edit alarm';
+
+  @override
+  String get musicAlarmHeadsUpHint =>
+      'Di Android, notifikasi 10 menit sebelum tiap alarm membiarkanmu melewatinya kalau sudah bangun.';
+
+  @override
   String get floatingLyricsTitle => 'Lirik melayang mini';
 
   @override

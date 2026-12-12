@@ -549,7 +549,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
       _liveNotch.value = NotchLiveStatus(
         id: 'alarm',
         icon: Icons.alarm_rounded,
-        label: tr.musicAlarmRinging(alarm.config.formattedTime()),
+        label: tr.musicAlarmRinging(alarm.ringingAlarm?.formattedTime() ?? ''),
         onTap: alarm.stop,
       );
       return;

@@ -5,6 +5,7 @@ import '../../platform/host.dart';
 import '../../services/language.dart';
 import '../../services/music_alarm.dart';
 import '../../services/player_controller.dart';
+import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/frosted.dart';
 import '../widgets/page_scaffold.dart';
@@ -13,13 +14,13 @@ import 'sound_settings.dart' show SettingsCard, SettingsSection, settingsMuted;
 /// What the alarm plays.
 enum _Sound { queue, playlist, song }
 
-/// Settings › Music alarm: when it rings, on which days (or once), what plays, and how it fades in.
+/// Settings › Music alarm: every alarm, each with its own switch, like a clock app's. A tap edits one; Add alarm
+/// asks for a time and adds it, on.
 class MusicAlarmPage extends StatelessWidget {
   const MusicAlarmPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final c = PlayerScope.read(context);
     final alarm = MusicAlarm.instance;
     final text = Theme.of(context).textTheme;
     final muted = settingsMuted(context);
@@ -34,8 +35,142 @@ class MusicAlarmPage extends StatelessWidget {
             child: ListenableBuilder(
               listenable: alarm,
               builder: (context, _) {
-                final cfg = alarm.config;
                 final next = alarm.nextFire;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      next == null
+                          ? tr.musicAlarmSummary
+                          : tr.musicAlarmNext(
+                              '${material.formatMediumDate(next)} ${TimeOfDay.fromDateTime(next).format(context)}',
+                            ),
+                      style: muted,
+                    ),
+                    const SizedBox(height: 12),
+                    if (alarm.alarms.isEmpty)
+                      SettingsCard(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Text(tr.musicAlarmEmpty, style: muted),
+                          ),
+                        ],
+                      ),
+                    for (final a in alarm.alarms)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: SettingsCard(
+                          children: [
+                            ListTile(
+                              key: ValueKey('music-alarm-${a.id}'),
+                              contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                              title: Text(
+                                a.formattedTime(),
+                                style: text.headlineMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                  color: a.enabled ? null : muted?.color,
+                                ),
+                              ),
+                              subtitle: Text(
+                                [if (a.label.isNotEmpty) a.label, _days(a, material)].join(' · '),
+                                style: muted,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: Switch(
+                                key: ValueKey('music-alarm-switch-${a.id}'),
+                                value: a.enabled,
+                                onChanged: (v) => alarm.save(a.copyWith(enabled: v)),
+                              ),
+                              onTap: () => _edit(context, a.id),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      key: const ValueKey('music-alarm-add'),
+                      onPressed: () async {
+                        final fresh = alarm.create();
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay(hour: fresh.hour, minute: fresh.minute),
+                        );
+                        if (picked != null) {
+                          await alarm.save(fresh.copyWith(hour: picked.hour, minute: picked.minute, enabled: true));
+                        }
+                      },
+                      icon: const Icon(Icons.add_alarm_rounded),
+                      label: Text(tr.musicAlarmAdd),
+                    ),
+                    if (alarm.ringing) ...[
+                      const SizedBox(height: 8),
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('music-alarm-stop'),
+                        onPressed: alarm.stop,
+                        icon: const Icon(Icons.alarm_off_rounded),
+                        label: Text(tr.musicAlarmStop),
+                      ),
+                    ],
+                    if (Host.isAndroid) ...[
+                      const SizedBox(height: 12),
+                      Text(tr.musicAlarmHeadsUpHint, style: muted),
+                      const SizedBox(height: 8),
+                      Text(tr.musicAlarmClosedHint, style: muted),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// "Every day", "Once", or the days' short names, Monday first.
+  static String _days(MusicAlarmConfig a, MaterialLocalizations m) {
+    if (!a.repeats) return tr.musicAlarmOnce;
+    if (a.weekdays.length == 7) return tr.musicAlarmEveryDay;
+    return [
+      for (var d = 1; d <= 7; d++)
+        if (a.weekdays.contains(d)) m.narrowWeekdays[d % 7],
+    ].join(' ');
+  }
+
+  static void _edit(BuildContext context, String id) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => ShellScope.of(context).wrap(_AlarmEditor(id: id))));
+}
+
+/// One alarm: its switch and time, a label, the days it repeats on, what plays and how it fades in.
+class _AlarmEditor extends StatelessWidget {
+  const _AlarmEditor({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PlayerScope.read(context);
+    final alarm = MusicAlarm.instance;
+    final text = Theme.of(context).textTheme;
+    final muted = settingsMuted(context);
+    final material = MaterialLocalizations.of(context);
+
+    return PageScaffold(
+      title: tr.musicAlarmEdit,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          sliver: SliverToBoxAdapter(
+            child: ListenableBuilder(
+              listenable: alarm,
+              builder: (context, _) {
+                final cfg = alarm.byId(id);
+                if (cfg == null) return const SizedBox.shrink();
+                final next = cfg.enabled ? cfg.nextTrigger(DateTime.now()) : null;
                 final song = cfg.trackId == null ? null : c.library.where((t) => t.id == cfg.trackId).firstOrNull;
                 final sound = song != null
                     ? _Sound.song
@@ -50,7 +185,7 @@ class MusicAlarmPage extends StatelessWidget {
                         SwitchListTile(
                           key: const ValueKey('music-alarm-on'),
                           title: Text(
-                            tr.musicAlarmTitle,
+                            cfg.label.isEmpty ? tr.musicAlarmTitle : cfg.label,
                             style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                           ),
                           subtitle: Text(
@@ -60,7 +195,7 @@ class MusicAlarmPage extends StatelessWidget {
                             style: muted,
                           ),
                           value: cfg.enabled,
-                          onChanged: (v) => alarm.update(cfg.copyWith(enabled: v)),
+                          onChanged: (v) => alarm.save(cfg.copyWith(enabled: v)),
                         ),
                         Center(
                           child: InkWell(
@@ -72,8 +207,12 @@ class MusicAlarmPage extends StatelessWidget {
                                 initialTime: TimeOfDay(hour: cfg.hour, minute: cfg.minute),
                               );
                               if (picked != null) {
-                                await alarm.update(
-                                  alarm.config.copyWith(hour: picked.hour, minute: picked.minute, enabled: true),
+                                await alarm.save(
+                                  (alarm.byId(id) ?? cfg).copyWith(
+                                    hour: picked.hour,
+                                    minute: picked.minute,
+                                    enabled: true,
+                                  ),
                                 );
                               }
                             },
@@ -89,7 +228,20 @@ class MusicAlarmPage extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: TextFormField(
+                            key: const ValueKey('music-alarm-label'),
+                            initialValue: cfg.label,
+                            maxLength: 30,
+                            decoration: InputDecoration(
+                              labelText: tr.musicAlarmLabel,
+                              border: const OutlineInputBorder(),
+                              counterText: '',
+                            ),
+                            onChanged: (v) => alarm.save((alarm.byId(id) ?? cfg).copyWith(label: v.trim())),
+                          ),
+                        ),
                       ],
                     ),
                     SettingsSection(
@@ -105,7 +257,7 @@ class MusicAlarmPage extends StatelessWidget {
                             ),
                             value: cfg.repeats,
                             onChanged: (on) =>
-                                alarm.update(cfg.copyWith(weekdays: on ? const {1, 2, 3, 4, 5, 6, 7} : const {})),
+                                alarm.save(cfg.copyWith(weekdays: on ? const {1, 2, 3, 4, 5, 6, 7} : const {})),
                           ),
                           if (cfg.repeats)
                             Padding(
@@ -125,7 +277,7 @@ class MusicAlarmPage extends StatelessWidget {
                                       onSelected: (on) {
                                         final days = {...cfg.weekdays};
                                         on ? days.add(day) : days.remove(day);
-                                        alarm.update(cfg.copyWith(weekdays: days));
+                                        alarm.save(cfg.copyWith(weekdays: days));
                                       },
                                     ),
                                 ],
@@ -152,14 +304,12 @@ class MusicAlarmPage extends StatelessWidget {
                               onSelectionChanged: (picked) async {
                                 switch (picked.single) {
                                   case _Sound.queue:
-                                    await alarm.update(cfg.copyWith(clearPlaylist: true, clearTrack: true));
+                                    await alarm.save(cfg.copyWith(clearPlaylist: true, clearTrack: true));
                                   case _Sound.playlist:
-                                    await alarm.update(
-                                      cfg.copyWith(playlistId: c.playlists.first.id, clearTrack: true),
-                                    );
+                                    await alarm.save(cfg.copyWith(playlistId: c.playlists.first.id, clearTrack: true));
                                   case _Sound.song:
                                     final t = await _pickSong(context, c);
-                                    if (t != null) await alarm.update(cfg.copyWith(trackId: t.id, clearPlaylist: true));
+                                    if (t != null) await alarm.save(cfg.copyWith(trackId: t.id, clearPlaylist: true));
                                 }
                               },
                             ),
@@ -176,7 +326,7 @@ class MusicAlarmPage extends StatelessWidget {
                                 items: [
                                   for (final pl in c.playlists) DropdownMenuItem(value: pl.id, child: Text(pl.name)),
                                 ],
-                                onChanged: (id) => alarm.update(cfg.copyWith(playlistId: id, clearTrack: true)),
+                                onChanged: (id) => alarm.save(cfg.copyWith(playlistId: id, clearTrack: true)),
                               ),
                             ),
                           if (sound == _Sound.song && song != null)
@@ -186,7 +336,7 @@ class MusicAlarmPage extends StatelessWidget {
                               trailing: TextButton(
                                 onPressed: () async {
                                   final t = await _pickSong(context, c);
-                                  if (t != null) await alarm.update(alarm.config.copyWith(trackId: t.id));
+                                  if (t != null) await alarm.save((alarm.byId(id) ?? cfg).copyWith(trackId: t.id));
                                 },
                                 child: Text(tr.musicAlarmPickSong),
                               ),
@@ -205,7 +355,7 @@ class MusicAlarmPage extends StatelessWidget {
                             min: 0,
                             max: 60,
                             divisions: 12,
-                            onChanged: (v) => alarm.update(cfg.copyWith(fadeInSeconds: v.round())),
+                            onChanged: (v) => alarm.save(cfg.copyWith(fadeInSeconds: v.round())),
                           ),
                         ],
                       ),
@@ -221,11 +371,21 @@ class MusicAlarmPage extends StatelessWidget {
                     else
                       OutlinedButton.icon(
                         key: const ValueKey('music-alarm-test'),
-                        onPressed: alarm.ring,
+                        onPressed: () => alarm.ring(id),
                         icon: const Icon(Icons.play_arrow_rounded),
                         label: Text(tr.musicAlarmTest),
                       ),
-                    if (Host.isAndroid) ...[const SizedBox(height: 12), Text(tr.musicAlarmClosedHint, style: muted)],
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      key: const ValueKey('music-alarm-delete'),
+                      style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        alarm.remove(id);
+                      },
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: Text(tr.musicAlarmDelete),
+                    ),
                   ],
                 );
               },
