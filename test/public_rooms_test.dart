@@ -78,9 +78,11 @@ void main() {
   test('the list adds rooms, refreshes them, and drops one whose host stopped', () {
     final browser = PublicRoomBrowser();
     addTearDown(browser.dispose);
-    browser.heard(broker, topic, room(listeners: 1).encode());
+    // Kept on the broker since a minute ago: maybe a host long gone.
+    final kept = DateTime.now().subtract(const Duration(minutes: 1));
+    browser.heard(broker, topic, room(listeners: 1, at: kept).encode());
     final other = newInternetCode(0);
-    browser.heard(broker, PublicRoom.topicFor(other), room(c: other, name: 'Budi', listeners: 5).encode());
+    browser.heard(broker, PublicRoom.topicFor(other), room(c: other, name: 'Budi', listeners: 5, at: kept).encode());
     expect(browser.rooms, isEmpty, reason: 'shown only once its host answers');
     answers(browser, code);
     answers(browser, other);
@@ -135,5 +137,12 @@ void main() {
       now,
     )!;
     expect((r.capacity, r.ask, r.full), (0, false, false));
+  });
+
+  test('an entry just written is its host answering, with no presence needed (a broker that keeps none)', () {
+    final browser = PublicRoomBrowser();
+    addTearDown(browser.dispose);
+    browser.heard(broker, topic, room().encode());
+    expect(browser.rooms.single.code, code);
   });
 }

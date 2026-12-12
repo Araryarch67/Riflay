@@ -13,6 +13,10 @@ const publicRoomsPrefix = publicListingPrefix;
 /// An entry older than this is a room that went without saying goodbye (the host's app killed): not shown.
 const publicRoomStale = Duration(minutes: 3);
 
+/// An entry this new is its host's own word that it's there, whatever its presence says (a broker that keeps no
+/// retained messages never shows that).
+const publicRoomFresh = Duration(seconds: 20);
+
 /// At most this many rooms are kept: a public broker is anyone's to write to.
 const publicRoomsMax = 100;
 
@@ -174,6 +178,8 @@ class PublicRoomBrowser extends ChangeNotifier {
       _linkOf[broker] = link;
       link.messages.stream.listen((m) => heard(broker, m.$1, m.$2));
       link.subscribe('$publicRoomsPrefix/+');
+      // Who's there: every public host answers with a fresh entry (a broker may keep no retained ones).
+      link.publish(publicQueryTopic, Uint8List.fromList(const [1]));
     } catch (e) {
       debugPrint('Public rooms: ${broker.host}: $e');
     }
@@ -211,6 +217,8 @@ class PublicRoomBrowser extends ChangeNotifier {
       _presence[p] = room.code;
       _linkOf[broker]?.subscribe(p);
     }
+    // Just written (an answer to the list's question, or the host's minute): its host is there.
+    if (DateTime.now().difference(room.at) < publicRoomFresh) _alive.add(room.code);
     _rooms[room.code] = room;
     notifyListeners();
   }

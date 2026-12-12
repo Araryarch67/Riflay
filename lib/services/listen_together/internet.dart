@@ -32,22 +32,32 @@ import 'transport.dart';
 
 /// A public broker with TLS, on its MQTT [port] and (for the web build) as a secure WebSocket on [wssPort].
 class InternetBroker {
-  const InternetBroker(this.host, this.port, {required this.wssPort});
+  const InternetBroker(this.host, this.port, {required this.wssPort, this.keepsRetained = true});
 
   final String host;
   final int port;
   final int wssPort;
+
+  /// Whether the broker hands a new subscriber the last retained message. Rooms are found without it (a guest
+  /// knocks, the list asks), but a Riflay from before that finds only rooms on a broker that keeps them.
+  final bool keepsRetained;
 }
 
 /// The index of a broker is part of every session code, so only ever append to this list. Checked against the
 /// real brokers; test.mosquitto.org (8886) reset every connection when this was written, so it isn't here.
 const internetBrokers = [
-  InternetBroker('broker.emqx.io', 8883, wssPort: 8084),
+  // shortcut: broker.emqx.io stopped handing out retained messages (December 2026); hosts go to it only when the
+  // others are down. Recheck it before letting rooms open there first again.
+  InternetBroker('broker.emqx.io', 8883, wssPort: 8084, keepsRetained: false),
   InternetBroker('broker.hivemq.com', 8883, wssPort: 8884),
 ];
 
 /// Where public rooms are listed (public_rooms.dart): `<prefix>/<room>`.
 const publicListingPrefix = 'riflay/pub1';
+
+/// Where the public rooms list asks "who's there?": every public host answers with its entry, on brokers that keep
+/// no retained messages too.
+const publicQueryTopic = 'riflay/pubq1';
 
 /// Characters in a session code for the internet.
 const internetCodeLength = 10;
@@ -178,6 +188,9 @@ class InternetRoomKeys {
   /// `<base>/<suffix>`: Riflay Connect lays out its own topics under the same room prefix.
   String topic(String suffix) => '$_base/$suffix';
   String get presenceTopic => '$_base/p';
+
+  /// A guest about to join knocks here; the host answers with its presence.
+  String get knockTopic => '$_base/k';
   String toGuestTopic(String peerId) => '$_base/t/$peerId';
   String fromGuestTopic(String peerId) => '$_base/g/$peerId';
   String get fromGuestsFilter => '$_base/g/+';
@@ -392,9 +405,13 @@ class _InternetPeer implements ListenPeer {
 
 /// The host side over the internet, with transparent broker auto-reconnect and state resync.
 class InternetHostTransport implements ListenHostTransport {
-  InternetHostTransport({this.maxGuests = 16, Random? random}) : _random = random ?? Random.secure();
+  InternetHostTransport({this.maxGuests = 16, Random? random, @visibleForTesting this.onlyBroker})
+    : _random = random ?? Random.secure();
 
   final int maxGuests;
+
+  /// The index of the one broker to host on, for a check against it.
+  final int? onlyBroker;
   final Random _random;
 
   final _peers = StreamController<ListenPeer>.broadcast();
@@ -425,7 +442,14 @@ class InternetHostTransport implements ListenHostTransport {
 
   @override
   Future<void> start() async {
-    final order = List<int>.generate(internetBrokers.length, (i) => i)..shuffle(_random);
+    final order = onlyBroker != null
+        ? [onlyBroker!]
+        : (List<int>.generate(internetBrokers.length, (i) => i)..shuffle(_random));
+    // A broker that keeps retained messages first: a guest on an older Riflay can find the room there.
+    mergeSort(
+      order,
+      compare: (a, b) => (internetBrokers[a].keepsRetained ? 0 : 1) - (internetBrokers[b].keepsRetained ? 0 : 1),
+    );
     for (final index in order) {
       final code = newInternetCode(index, _random);
       final keys = InternetRoomKeys.of(code);
@@ -461,6 +485,8 @@ class InternetHostTransport implements ListenHostTransport {
     _sub?.cancel();
     _sub = link.messages.stream.listen(_onMessage);
     link.subscribe(_keys!.fromGuestsFilter);
+    link.subscribe(_keys!.knockTopic);
+    link.subscribe(publicQueryTopic);
     _announce();
     // Flush any state messages queued while reconnecting.
     for (final entry in _pendingPerPeer.entries.toList()) {
@@ -537,8 +563,28 @@ class InternetHostTransport implements ListenHostTransport {
     _listedTopic = topic;
   }
 
+  DateTime? _answeredAt;
+
+  /// Presence (and the public entry) again, at once, for someone who just arrived: a broker that keeps no retained
+  /// message never shows them the last one. At most every two seconds, whoever asks.
+  void _answer() {
+    final now = DateTime.now();
+    if (_answeredAt != null && now.difference(_answeredAt!) < const Duration(seconds: 2)) return;
+    _answeredAt = now;
+    _announce();
+  }
+
   void _onMessage((String, Uint8List) event) {
     final keys = _keys!;
+    if (event.$1 == keys.knockTopic) {
+      // Only someone with the code can make the host answer.
+      if (InternetCrypto.decrypt(keys.key, event.$1, event.$2)?.message == 'knock') _answer();
+      return;
+    }
+    if (event.$1 == publicQueryTopic) {
+      if (listing != null) _answer();
+      return;
+    }
     final id = keys.guestOf(event.$1);
     if (id == null || event.$2.isEmpty) return;
     final payload = InternetCrypto.decrypt(keys.key, event.$1, event.$2, replayGuard: _replayGuard);
@@ -726,13 +772,20 @@ class InternetGuestConnection implements ListenGuestConnection {
     });
     link.subscribe(keys.toGuestTopic(peerId));
     link.subscribe(keys.presenceTopic);
+    // Knock, and again until the host answers: its retained presence may never come (a broker that keeps none).
+    void knock() => link.publish(keys.knockTopic, InternetCrypto.encrypt(keys.key, keys.knockTopic, 'knock'));
+    knock();
+    final knocking = Timer.periodic(const Duration(milliseconds: 1500), (_) => knock());
+    unawaited(present.future.whenComplete(knocking.cancel));
     try {
       await Future.any([present.future, link.down.then((_) => throw const InternetUnreachable())]).timeout(timeout);
     } on TimeoutException {
+      knocking.cancel();
       await sub.cancel();
       await link.close();
       throw const InternetRoomNotFound();
     } catch (_) {
+      knocking.cancel();
       await sub.cancel();
       await link.close();
       rethrow;
