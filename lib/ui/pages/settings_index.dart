@@ -788,6 +788,13 @@ abstract final class SettingsOptions {
     ),
     SettingsOption('hidePhoneNavLabels', .layout, (t) => t.hidePhoneNavLabels, available: () => Features.phoneLayout),
     SettingsOption(
+      'notchLyrics',
+      .layout,
+      (t) => t.notchLyrics,
+      subtitle: (t) => t.notchLyricsSubtitle,
+      available: () => Features.phoneLayout,
+    ),
+    SettingsOption(
       'keepPhoneNavOpen',
       .layout,
       (t) => t.keepPhoneNavOpen,

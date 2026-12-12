@@ -2535,6 +2535,8 @@
   "playlistLibraryOrder": "Urutan pustaka",
   "playlistCustomOrder": "Urutan kustom",
   "hidePhoneNavLabels": "Sembunyikan label navigasi bawah",
+  "notchLyrics": "Lirik di island",
+  "notchLyricsSubtitle": "Baris lirik yang sedang dinyanyikan, di atas layar saat player ditutup",
   "removeSelectedTracksBody": "Hapus {count} lagu terpilih dari playlist ini?",
   "editPlaylists": "Edit playlist",
   "pinTrack": "Sematkan lagu",

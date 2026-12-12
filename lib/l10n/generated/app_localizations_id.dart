@@ -8429,6 +8429,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get hidePhoneNavLabels => 'Sembunyikan label navigasi bawah';
 
   @override
+  String get notchLyrics => 'Lirik di island';
+
+  @override
+  String get notchLyricsSubtitle => 'Baris lirik yang sedang dinyanyikan, di atas layar saat player ditutup';
+
+  @override
   String removeSelectedTracksBody(int count) {
     return 'Hapus $count lagu terpilih dari playlist ini?';
   }

@@ -406,6 +406,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     widget.controller.sleep.addListener(_syncLiveNotch);
     _listenTogether.addListener(_syncLiveNotch);
     MediaSession.lyricLine.addListener(_syncLiveNotch);
+    LayoutPrefs.instance.addListener(_syncLiveNotch);
     phonePlayerOpen.addListener(_syncLiveNotch);
     widget.controller.addListener(_playingChanged);
     // The Music alarm rings from now on, whether or not its page is ever opened.
@@ -470,6 +471,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     widget.controller.sleep.removeListener(_syncLiveNotch);
     _listenTogether.removeListener(_syncLiveNotch);
     MediaSession.lyricLine.removeListener(_syncLiveNotch);
+    LayoutPrefs.instance.removeListener(_syncLiveNotch);
     phonePlayerOpen.removeListener(_syncLiveNotch);
     widget.controller.removeListener(_playingChanged);
     MusicAlarm.instance
@@ -599,7 +601,11 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     // Least of all, the line being sung, on a phone's island while the player isn't on screen. Each line its own
     // id, so the island cross-fades from one to the next.
     final line = MediaSession.lyricLine.value;
-    if (line != null && _wasPlaying && !phonePlayerOpen.value && (Host.isAndroid || Host.isIOS)) {
+    if (line != null &&
+        LayoutPrefs.instance.notchLyrics &&
+        _wasPlaying &&
+        !phonePlayerOpen.value &&
+        (Host.isAndroid || Host.isIOS)) {
       _liveNotch.value = NotchLiveStatus(id: 'lyric:$line', icon: Icons.lyrics_rounded, label: line);
       return;
     }

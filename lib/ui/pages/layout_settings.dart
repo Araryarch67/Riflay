@@ -42,7 +42,10 @@ class NowPlayingSettings extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (showPresetsSection) ...[
-            _Header(tr.presets, hint: 'Pisahkan gaya Media Player (Now Playing) dengan preset tampilan seluruh aplikasi'),
+            _Header(
+              tr.presets,
+              hint: 'Pisahkan gaya Media Player (Now Playing) dengan preset tampilan seluruh aplikasi',
+            ),
             SettingsCard(
               children: [
                 ListTile(
@@ -56,9 +59,9 @@ class NowPlayingSettings extends StatelessWidget {
                     style: muted,
                   ),
                   trailing: const AppIcon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 0))),
+                  onTap: () =>
+                      Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 0))),
                 ),
                 ListTile(
                   leading: const AppIcon(Icons.auto_awesome_mosaic_rounded),
@@ -68,9 +71,9 @@ class NowPlayingSettings extends StatelessWidget {
                     style: muted,
                   ),
                   trailing: const AppIcon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 1))),
+                  onTap: () =>
+                      Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => const PlayerPresetsPage(initialTab: 1))),
                 ),
               ],
             ),
@@ -635,6 +638,14 @@ class LayoutSettings extends StatelessWidget {
                   title: Text(tr.hidePhoneNavLabels),
                   value: p.hidePhoneNavLabels,
                   onChanged: p.setHidePhoneNavLabels,
+                ),
+              if (Features.phoneLayout)
+                SwitchListTile(
+                  secondary: const AppIcon(Icons.lyrics_outlined),
+                  title: Text(tr.notchLyrics),
+                  subtitle: Text(tr.notchLyricsSubtitle, style: muted),
+                  value: p.notchLyrics,
+                  onChanged: p.setNotchLyrics,
                 ),
               if (Features.phoneLayout && p.tabBar == TabBarStyle.glass)
                 SwitchListTile(

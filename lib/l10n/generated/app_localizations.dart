@@ -15201,6 +15201,18 @@ abstract class AppLocalizations {
   /// **'Hide bottom navigation labels'**
   String get hidePhoneNavLabels;
 
+  /// No description provided for @notchLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics on the island'**
+  String get notchLyrics;
+
+  /// No description provided for @notchLyricsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The line being sung, at the top of the screen while the player is closed'**
+  String get notchLyricsSubtitle;
+
   /// No description provided for @removeSelectedTracksBody.
   ///
   /// In en, this message translates to:

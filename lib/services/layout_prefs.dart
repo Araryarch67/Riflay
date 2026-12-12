@@ -880,6 +880,10 @@ class LayoutPrefs extends ChangeNotifier {
   TabBarStyle tabBar = TabBarStyle.glass;
   bool keepPhoneNavOpen = false;
   bool hidePhoneNavLabels = false;
+
+  /// The line being sung, on a phone's island while the player is closed. Off by default: it changes every few
+  /// seconds, at the top of every screen.
+  bool notchLyrics = false;
   DesktopBarStyle desktopBar = DesktopBarStyle.classic;
   DesktopMiniStyle desktopMini = DesktopMiniStyle.window;
 
@@ -1179,6 +1183,7 @@ class LayoutPrefs extends ChangeNotifier {
     tabBar = TabBarStyle.legacy[j['tabBar']] ?? pick(TabBarStyle.values, 'tabBar', d.tabBar);
     keepPhoneNavOpen = j['keepPhoneNavOpen'] as bool? ?? d.keepPhoneNavOpen;
     hidePhoneNavLabels = j['hidePhoneNavLabels'] as bool? ?? d.hidePhoneNavLabels;
+    notchLyrics = j['notchLyrics'] as bool? ?? d.notchLyrics;
     // The floating looks are gone: Floating became Classic, Capsule (a one-row floating dock) Compact.
     desktopBar = switch (j['desktopBar']) {
       'floating' => DesktopBarStyle.classic,
@@ -1304,6 +1309,7 @@ class LayoutPrefs extends ChangeNotifier {
     'tabBar': tabBar.name,
     'keepPhoneNavOpen': keepPhoneNavOpen,
     'hidePhoneNavLabels': hidePhoneNavLabels,
+    'notchLyrics': notchLyrics,
     'desktopBar': desktopBar.name,
     'desktopMini': desktopMini.name,
     'miniLyrics': miniLyrics,
@@ -1442,6 +1448,7 @@ class LayoutPrefs extends ChangeNotifier {
   Future<void> setMiniShuffleRepeat(bool v) => _set(() => miniShuffleRepeat = v);
   Future<void> setMiniQuality(bool v) => _set(() => miniQuality = v);
   Future<void> setHidePhoneNavLabels(bool value) => _set(() => hidePhoneNavLabels = value);
+  Future<void> setNotchLyrics(bool value) => _set(() => notchLyrics = value);
   Future<void> setKeepPhoneNavOpen(bool value) => _set(() => keepPhoneNavOpen = value);
 
   /// [v] with its own mini player ([TabBarStyle.mini]); the Mini player setting can change that one after.

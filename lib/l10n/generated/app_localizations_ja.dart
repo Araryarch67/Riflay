@@ -8241,6 +8241,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get hidePhoneNavLabels => '下部ナビゲーションのラベルを隠す';
 
   @override
+  String get notchLyrics => 'アイランドに歌詞';
+
+  @override
+  String get notchLyricsSubtitle => 'プレーヤーを閉じている間、歌っている行を画面上部に表示';
+
+  @override
   String removeSelectedTracksBody(int count) {
     return '選択した$count曲をこのプレイリストから削除しますか？';
   }

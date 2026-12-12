@@ -8490,6 +8490,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hidePhoneNavLabels => 'Hide bottom navigation labels';
 
   @override
+  String get notchLyrics => 'Lyrics on the island';
+
+  @override
+  String get notchLyricsSubtitle => 'The line being sung, at the top of the screen while the player is closed';
+
+  @override
   String removeSelectedTracksBody(int count) {
     return 'Remove $count selected songs from this playlist?';
   }
