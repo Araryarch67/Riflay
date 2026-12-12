@@ -47,6 +47,9 @@ class FakeRenderer {
   Duration? trackDuration;
   int volume = 30;
   Uint8List? fetched;
+
+  /// The last song's fetch, done when [fetched] holds all of it.
+  Future<void> fetching = Future.value();
   String? fetchedType;
   bool down = false;
 
@@ -120,7 +123,9 @@ class FakeRenderer {
       case 'SetAVTransportURI':
         state = 'STOPPED';
         position = Duration.zero;
-        await _fetch(Uri.parse(a['CurrentURI']!));
+        // Answered at once and fetched after, as a TV does: a conversion slower than the app's request timeout (a
+        // busy machine) doesn't fail the load.
+        fetching = _fetch(Uri.parse(a['CurrentURI']!));
       case 'Play':
         state = 'PLAYING';
       case 'Pause':

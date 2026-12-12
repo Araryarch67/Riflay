@@ -167,6 +167,7 @@ void main() {
         ),
         from: const Duration(seconds: 30),
       );
+      await tv.fetching;
       expect(tv.fetched, file.readAsBytesSync());
       expect(tv.fetchedType, 'audio/flac');
       expect(tv.ranges.length, greaterThan(1), reason: 'served in ranges');
@@ -208,6 +209,7 @@ void main() {
     test('a stream (YouTube) is proxied with ranges', () async {
       final bytes = Uint8List.fromList(List.generate(150000, (i) => i % 251));
       await cast.load(CastItem(key: 'yt', media: (_) => CastStream(_BytesSource(bytes), 'audio/mp4'), title: 'Song'));
+      await tv.fetching;
       expect(tv.fetched, bytes);
       expect(tv.fetchedType, 'audio/mp4');
     });
@@ -227,8 +229,10 @@ void main() {
         duration: const Duration(seconds: 4),
       );
       await cast.load(item);
+      await tv.fetching;
       expect(tv.ranges, [null], reason: 'not byte-seekable');
       Future<Duration> length() async {
+        await tv.fetching;
         final f = File('${dir.path}/got.flac')..writeAsBytesSync(tv.fetched!);
         final probe = await Process.run('ffprobe', [
           '-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', f.path, //
@@ -266,6 +270,7 @@ void main() {
           duration: const Duration(seconds: 3),
         ),
       );
+      await tv.fetching;
       final f = File('${dir.path}/bytes.flac')..writeAsBytesSync(tv.fetched!);
       final probe = await Process.run('ffprobe', [
         '-v',
