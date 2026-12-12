@@ -377,7 +377,7 @@ class Waiting extends ListenMessage {
 class Bye extends ListenMessage {
   const Bye({this.reason});
 
-  static const declined = 'declined', full = 'full';
+  static const declined = 'declined', full = 'full', removed = 'removed';
 
   final String? reason;
 

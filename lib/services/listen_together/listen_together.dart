@@ -955,6 +955,22 @@ class ListenTogether extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Host: names turned away for the rest of the session.
+  final _blocked = <String>{};
+
+  /// Host: takes [name] out of the room ("Remove"), and with [block] keeps them out for the session.
+  // shortcut: a block goes by name, a guest renamed gets back in; a stable device id in Hello would hold, if needed.
+  void remove(String name, {bool block = false}) {
+    if (_role != ListenRole.host) return;
+    if (block) _blocked.add(name.toLowerCase());
+    final peer = _peers.entries.where((e) => e.value == name).firstOrNull?.key;
+    if (peer == null) return;
+    _peers[peer] = null;
+    _refuse(peer, Bye.removed);
+    _emit(tr.nameLeft(name));
+    _sendGuests();
+  }
+
   void decline(ListenPeer peer) {
     if (_knocking.remove(peer) == null) return;
     _refuse(peer, Bye.declined);
@@ -1150,6 +1166,7 @@ class ListenTogether extends ChangeNotifier {
         if (_peers[peer] != null || _knocking.containsKey(peer)) return;
         final clean = name.trim().isEmpty ? tr.someone : name.trim();
         final short = clean.length > 30 ? clean.substring(0, 30) : clean;
+        if (_blocked.contains(short.toLowerCase())) return _refuse(peer, Bye.declined);
         if (_full) return _refuse(peer, Bye.full);
         if (!_askToJoin) return _welcomeGuest(peer, short, guestId);
         // A crowd at the door is someone flooding it: past ten, the door is shut.
@@ -1458,6 +1475,10 @@ class ListenTogether extends ChangeNotifier {
         }
       case Bye(:final reason) when _welcome?.isCompleted == false:
         _welcome!.completeError(_JoinRefused(reason));
+      case Bye(reason: Bye.removed):
+        _emit(tr.removedFromRoom);
+        _setProblem(tr.removedFromRoom);
+        unawaited(_teardown());
       case Bye():
         final host = _hostName ?? tr.theHostCap;
         _emit(tr.hostEndedSession(host));
@@ -1625,6 +1646,7 @@ class ListenTogether extends ChangeNotifier {
     _public = false;
     _listingKey = null;
     _knocking.clear();
+    _blocked.clear();
     _askToJoin = false;
     _capacity = null;
     _conn = null;

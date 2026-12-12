@@ -2,10 +2,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:riflay/services/listen_together/internet.dart';
 import 'package:riflay/services/listen_together/public_rooms.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   final broker = internetBrokers[0];
   final code = newInternetCode(0);
   final topic = PublicRoom.topicFor(code);
@@ -144,5 +148,18 @@ void main() {
     addTearDown(browser.dispose);
     browser.heard(broker, topic, room().encode());
     expect(browser.rooms.single.code, code);
+  });
+
+  test('a hidden room stays off the list, and so does its host\'s next room', () async {
+    final browser = PublicRoomBrowser();
+    addTearDown(browser.dispose);
+    browser.heard(broker, topic, room().encode());
+    await browser.hide(browser.rooms.single);
+    expect(browser.rooms, isEmpty);
+    final next = newInternetCode(0);
+    browser.heard(broker, PublicRoom.topicFor(next), room(c: next).encode());
+    expect(browser.rooms, isEmpty, reason: 'the same host name, a new code');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('listen.hiddenRooms'), contains(code));
   });
 }

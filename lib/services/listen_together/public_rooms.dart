@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../platform/host.dart';
 import 'internet.dart';
@@ -151,13 +152,38 @@ class PublicRoomBrowser extends ChangeNotifier {
   /// The rooms, the fullest first.
   List<PublicRoom> get rooms {
     final now = DateTime.now();
-    return _rooms.values.where((r) => _alive.contains(r.code) && now.difference(r.at) <= publicRoomStale).toList()
+    return _rooms.values
+        .where((r) => _alive.contains(r.code) && now.difference(r.at) <= publicRoomStale && !_isHidden(r))
+        .toList()
       ..sort((a, b) => b.listeners != a.listeners ? b.listeners - a.listeners : b.at.compareTo(a.at));
+  }
+
+  static const _hiddenKey = 'listen.hiddenRooms';
+
+  /// Rooms the owner hid, by code and by their host's name (a room opened again gets a new code), kept on the
+  /// device: a public list is anyone's to put a name on.
+  final _hidden = <String>{};
+
+  bool _isHidden(PublicRoom r) => _hidden.contains(r.code) || _hidden.contains('name:${r.name.toLowerCase()}');
+
+  /// Takes [room] off this device's list, now and next time.
+  Future<void> hide(PublicRoom room) async {
+    _hidden.addAll([room.code, 'name:${room.name.toLowerCase()}']);
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // The newest 200: an old troll's name needn't be kept for ever.
+      final kept = _hidden.toList();
+      await prefs.setStringList(_hiddenKey, kept.sublist((kept.length - 200).clamp(0, kept.length)));
+    } catch (_) {}
   }
 
   Future<void> start() async {
     if (_started) return;
     _started = true;
+    try {
+      _hidden.addAll((await SharedPreferences.getInstance()).getStringList(_hiddenKey) ?? const []);
+    } catch (_) {}
     if (!network) {
       loading = false;
       return notifyListeners();

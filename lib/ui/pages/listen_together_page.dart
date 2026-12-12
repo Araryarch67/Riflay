@@ -343,7 +343,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   }
 
   /// A person in the room: their initial in a tonal circle, and a Host badge on the host.
-  Widget _person(BuildContext context, String name, {bool host = false}) {
+  Widget _person(BuildContext context, String name, {bool host = false, ListenTogether? hostOf}) {
     final cs = Theme.of(context).colorScheme;
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -362,7 +362,19 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
               textColor: cs.onPrimary,
               padding: const EdgeInsets.symmetric(horizontal: 8),
             )
-          : null,
+          : hostOf == null
+          ? null
+          // The host's say over who stays: out now, or out for the rest of the session.
+          : PopupMenuButton<bool>(
+              key: ValueKey('guest-menu-$name'),
+              tooltip: tr.moreOptions,
+              icon: const AppIcon(Icons.more_vert_rounded),
+              onSelected: (block) => hostOf.remove(name, block: block),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: false, child: Text(tr.removeFromRoom)),
+                PopupMenuItem(value: true, child: Text(tr.blockFromRoom)),
+              ],
+            ),
     );
   }
 
@@ -588,11 +600,29 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                         ),
                   enabled: !_busy && !r.full,
                   onTap: () => _join(r.code),
+                  onLongPress: () => _hideRoom(context, browser, r),
                 ),
           ],
         );
       },
     );
+  }
+
+  /// A long press on a public room: hide it (a name nobody should have to see), on this device.
+  Future<void> _hideRoom(BuildContext context, PublicRoomBrowser browser, PublicRoom r) async {
+    final hide = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListTile(
+          leading: const AppIcon(Icons.visibility_off_outlined),
+          title: Text(tr.hideRoom),
+          subtitle: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          onTap: () => Navigator.of(context).pop(true),
+        ),
+      ),
+    );
+    if (hide == true) await browser.hide(r);
   }
 
   Widget _hosting(BuildContext context, ListenTogether s) {
@@ -707,7 +737,7 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
             if (s.listeners.isEmpty)
               Text(tr.nobodyJoined, style: muted)
             else
-              for (final name in s.listeners) _person(context, name),
+              for (final name in s.listeners) _person(context, name, hostOf: s),
           ],
         ),
         _card(

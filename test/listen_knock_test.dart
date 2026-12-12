@@ -152,4 +152,36 @@ void main() {
     await expectLater(joining, throwsA(isA<ListenException>()));
     expect(p.playing, isTrue);
   });
+
+  test('the host removes a guest, and a blocked one can\'t come back this session', () async {
+    final (s, t) = await hosting();
+    final ana = knock(t, 'Ana');
+    knock(t, 'Budi');
+    expect(s.listeners, ['Ana', 'Budi']);
+
+    s.remove('Ana');
+    expect((ana.sent.last as Bye).reason, Bye.removed);
+    expect(s.listeners, ['Budi']);
+    final back = knock(t, 'Ana');
+    expect(back.sent.whereType<Welcome>(), hasLength(1), reason: 'removed, not blocked: may come back');
+
+    s.remove('Budi', block: true);
+    final again = knock(t, 'budi');
+    expect((again.sent.single as Bye).reason, Bye.declined, reason: 'blocked by name, any case');
+    expect(s.listeners, ['Ana']);
+  });
+
+  test('a removed guest hears it in words and is out of the room', () async {
+    final guest = PlayingPlayer();
+    final conn = KnockGuest(const Welcome(hostName: 'Host', guests: ['Ana'], suggestionsAllowed: false));
+    final g = ListenTogether(guest, guestConnection: (_, _) async => conn);
+    final joining = g.join(code: 'K7Q2XM', name: 'Ana');
+    await conn.hello.future;
+    conn.answerNow();
+    await joining;
+    conn.frames.add(const Bye(reason: Bye.removed).encode());
+    await Future<void>.delayed(Duration.zero);
+    expect(g.role, ListenRole.none);
+    expect(g.problem, tr.removedFromRoom);
+  });
 }
