@@ -411,7 +411,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     widget.controller.addListener(_playingChanged);
     // The Music alarm rings from now on, whether or not its page is ever opened.
     MusicAlarm.instance
-      ..attach(widget.controller)
+      ..attach(widget.controller, ready: widget.startup)
       ..addListener(_syncLiveNotch)
       ..addListener(_alarmScreen);
     _syncLiveNotch();

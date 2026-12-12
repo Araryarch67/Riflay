@@ -233,7 +233,11 @@ class DownloadNotifications {
   static void attach(YoutubeImporter importer) {
     if (_instance != null || kIsWeb) return;
     _instance = DownloadNotifications._(importer).._start();
+    // The shell asked before the notifications were set up (the library still being read): asked now.
+    if (_askWhenAttached) unawaited(ensurePermission());
   }
+
+  static bool _askWhenAttached = false;
 
   static const _channelId = 'downloads';
   static const _group = 'riflay.downloads';
@@ -343,7 +347,11 @@ class DownloadNotifications {
   /// so streak reminders, updates, Wrap, and download notifications can actually appear.
   static Future<void> ensurePermission() async {
     final me = _instance;
-    if (me == null) return;
+    if (me == null) {
+      _askWhenAttached = true;
+      return;
+    }
+    _askWhenAttached = false;
     if (!(me._android || me._ios)) return;
     await me._init();
     if (!me._ready) return;

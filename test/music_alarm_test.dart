@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/services/music_alarm.dart';
@@ -126,6 +128,17 @@ void main() {
   test('Android: a ring that came while the app was closed plays once the app is up', () async {
     launch = 'fire';
     final alarm = MusicAlarm.instance..attach(PlayerController());
+    await settle();
+    expect(alarm.ringing, isTrue);
+  });
+
+  test('a ring that started the app waits for the library, or it had nothing to play', () async {
+    launch = 'fire';
+    final library = Completer<void>();
+    final alarm = MusicAlarm.instance..attach(PlayerController(), ready: library.future);
+    await settle();
+    expect(alarm.ringing, isFalse, reason: 'the library is still being read');
+    library.complete();
     await settle();
     expect(alarm.ringing, isTrue);
   });

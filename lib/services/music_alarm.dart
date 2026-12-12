@@ -209,9 +209,13 @@ class MusicAlarm extends ChangeNotifier {
   }
 
   /// Once at startup, with the app's player: from then on the alarms ring without their page ever opening.
-  void attach(PlayerController player) {
+  ///
+  /// [ready] is the library being read: an alarm that started the app waits for it (and for the alarms), or it
+  /// had nothing to play and rang in silence.
+  void attach(PlayerController player, {Future<void>? ready}) {
     if (identical(_player, player)) return;
     _player = player;
+    _libraryReady = ready;
     if (_usesNative) {
       _native.setMethodCallHandler((call) async {
         switch (call.method) {
@@ -469,9 +473,15 @@ class MusicAlarm extends ChangeNotifier {
   /// Rings [id] now ("Try it now"), or the alarm whose time it is.
   Future<void> ring([String? id]) => _fire(id: id, test: true);
 
+  Future<void>? _libraryReady;
+
   Future<void> _fire({String? id, bool test = false}) async {
     final c = _player;
     if (c == null) return;
+    await load();
+    try {
+      await _libraryReady;
+    } catch (_) {}
     // The same ring twice (the alarm and the app's own start): once. A ring left on (paused from the player
     // instead of stopped) doesn't keep the next one from ringing.
     final now = DateTime.now();
@@ -566,6 +576,7 @@ class MusicAlarm extends ChangeNotifier {
     _loading = null;
     _ringing = false;
     _player = null;
+    _libraryReady = null;
     _alarms = const [];
     _lastId = null;
   }
