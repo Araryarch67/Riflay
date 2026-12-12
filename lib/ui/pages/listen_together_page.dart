@@ -24,6 +24,7 @@ import '../../services/language.dart';
 import '../../services/web_invites.dart';
 import '../widgets/invite_paste.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/menus.dart';
 
 /// Opens the Listen together page. From the phone's full-screen player the player closes first,
 /// so the page is not hidden underneath it.
@@ -105,6 +106,9 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   final _code = TextEditingController();
   bool _busy = false;
   String? _error;
+
+  /// The code being joined, for a spinner on its row.
+  String? _joining;
   ListenMode _mode = Features.listenOnLan ? ListenMode.wifi : ListenMode.internet;
 
   StreamSubscription<List<FoundSession>>? _search;
@@ -229,7 +233,10 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
   }
 
   Future<void> _join(String code) async {
-    if (_hasName()) await _run(() => _session!.join(code: code, name: _who));
+    if (!_hasName()) return;
+    setState(() => _joining = code);
+    await _run(() => _session!.join(code: code, name: _who));
+    if (mounted) setState(() => _joining = null);
   }
 
   @override
@@ -373,6 +380,21 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_session!.awaitingHost)
+          _card(
+            context,
+            color: cs.secondaryContainer,
+            children: [
+              Row(
+                children: [
+                  const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(tr.waitingToBeLetIn, style: text.bodyLarge)),
+                  TextButton(onPressed: _session!.cancelJoin, child: Text(tr.cancel)),
+                ],
+              ),
+            ],
+          ),
         _card(
           context,
           title: tr.startSession,
@@ -546,15 +568,25 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const AppIcon(Icons.group_rounded, size: 16),
-                      const SizedBox(width: 4),
-                      Text('${r.listeners}', style: muted),
-                    ],
-                  ),
-                  enabled: !_busy,
+                  trailing: _joining == r.code
+                      ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (r.full)
+                              Text(tr.roomFullShort, style: muted)
+                            else if (r.ask)
+                              Tooltip(
+                                message: tr.askFirstShort,
+                                child: AppIcon(Icons.lock_outline_rounded, size: 16, color: cs.onSurfaceVariant),
+                              ),
+                            const SizedBox(width: 8),
+                            const AppIcon(Icons.group_rounded, size: 16),
+                            const SizedBox(width: 4),
+                            Text(r.capacity > 0 ? '${r.listeners}/${r.capacity}' : '${r.listeners}', style: muted),
+                          ],
+                        ),
+                  enabled: !_busy && !r.full,
                   onTap: () => _join(r.code),
                 ),
           ],
@@ -646,6 +678,27 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
             ),
           ],
         ),
+        if (s.knocking.isNotEmpty)
+          _card(
+            context,
+            color: cs.tertiaryContainer,
+            children: [
+              for (final k in s.knocking.entries)
+                ListTile(
+                  key: ValueKey('knock-${k.value}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr.nameWantsToJoin(k.value), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(onPressed: () => s.decline(k.key), child: Text(tr.decline)),
+                      const SizedBox(width: 4),
+                      FilledButton(onPressed: () => s.admit(k.key), child: Text(tr.letIn)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         _card(
           context,
           title: tr.listening,
@@ -669,6 +722,27 @@ class _ListenTogetherPageState extends State<ListenTogetherPage> {
                 value: s.isPublic,
                 onChanged: s.setPublic,
               ),
+            SwitchListTile(
+              key: const ValueKey('ask-to-join-switch'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr.askToJoin),
+              subtitle: Text(tr.askToJoinSubtitle),
+              value: s.askToJoin,
+              onChanged: s.setAskToJoin,
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr.roomLimit),
+              trailing: OptionPicker<int>(
+                key: const ValueKey('room-limit'),
+                value: s.capacity ?? 0,
+                options: [
+                  (0, tr.noLimit),
+                  for (final n in const [2, 4, 8, 12]) (n, tr.guestsLimit(n)),
+                ],
+                onChanged: (n) => s.setCapacity(n == 0 ? null : n),
+              ),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(tr.letFriendsAdd),

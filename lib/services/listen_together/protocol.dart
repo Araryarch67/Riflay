@@ -161,6 +161,7 @@ sealed class ListenMessage {
           _ => null,
         },
         'bye' => Bye(reason: json['reason'] as String?),
+        'waiting' => const Waiting(),
         _ => null,
       };
     } on TypeError {
@@ -360,9 +361,23 @@ class Guests extends ListenMessage {
   Map<String, dynamic> body() => {'guests': names};
 }
 
+/// Host → a guest whose [Hello] waits for the host to let them in (a room that asks first).
+class Waiting extends ListenMessage {
+  const Waiting();
+
+  @override
+  String get type => 'waiting';
+
+  @override
+  Map<String, dynamic> body() => const {};
+}
+
 /// Either way: leaving. From the host it ends the session for everyone.
+/// Before a [Welcome], [reason] says why the guest wasn't let in: [Bye.declined] or [Bye.full].
 class Bye extends ListenMessage {
   const Bye({this.reason});
+
+  static const declined = 'declined', full = 'full';
 
   final String? reason;
 

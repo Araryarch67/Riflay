@@ -4368,6 +4368,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get publicRoomSubtitle => 'Anyone with Riflay sees this room, your name and the song, and can join';
 
   @override
+  String get askToJoin => 'Ask before letting people in';
+
+  @override
+  String get askToJoinSubtitle => 'You let each person in yourself';
+
+  @override
+  String get roomLimit => 'Room limit';
+
+  @override
+  String get noLimit => 'No limit';
+
+  @override
+  String guestsLimit(int count) {
+    return '$count people';
+  }
+
+  @override
+  String nameWantsToJoin(String name) {
+    return '$name wants to join';
+  }
+
+  @override
+  String get letIn => 'Let in';
+
+  @override
+  String get decline => 'Decline';
+
+  @override
+  String get waitingToBeLetIn => 'Waiting for the host to let you in…';
+
+  @override
+  String get joinDeclined => 'The host didn\'t let you in.';
+
+  @override
+  String get roomFull => 'This room is full.';
+
+  @override
+  String get roomFullShort => 'Full';
+
+  @override
+  String get askFirstShort => 'Asks first';
+
+  @override
   String listeningCount(int count) {
     return '$count listening';
   }

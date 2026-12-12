@@ -4265,6 +4265,49 @@ class AppLocalizationsJa extends AppLocalizations {
   String get publicRoomSubtitle => 'Riflay を使う誰もがこのルーム、あなたの名前と曲を見て、参加できます';
 
   @override
+  String get askToJoin => '参加前に承認する';
+
+  @override
+  String get askToJoinSubtitle => '一人ずつあなたが承認します';
+
+  @override
+  String get roomLimit => '人数制限';
+
+  @override
+  String get noLimit => '制限なし';
+
+  @override
+  String guestsLimit(int count) {
+    return '$count人';
+  }
+
+  @override
+  String nameWantsToJoin(String name) {
+    return '$nameさんが参加を希望しています';
+  }
+
+  @override
+  String get letIn => '許可';
+
+  @override
+  String get decline => '拒否';
+
+  @override
+  String get waitingToBeLetIn => 'ホストの承認を待っています…';
+
+  @override
+  String get joinDeclined => 'ホストに参加を断られました。';
+
+  @override
+  String get roomFull => 'このルームは満員です。';
+
+  @override
+  String get roomFullShort => '満員';
+
+  @override
+  String get askFirstShort => '承認制';
+
+  @override
   String listeningCount(int count) {
     return '$count人が聴いてる';
   }

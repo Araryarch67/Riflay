@@ -915,6 +915,58 @@ class ListenTogether extends ChangeNotifier {
   bool _public = false;
   String? _listingKey;
 
+  /// Host: a guest waits for [admit] before joining.
+  bool get askToJoin => _askToJoin;
+  var _askToJoin = false;
+
+  /// Host: at most this many guests at once; null for no limit.
+  int? get capacity => _capacity;
+  int? _capacity;
+
+  /// Host: who waits to be let in, oldest first.
+  Map<ListenPeer, String> get knocking => {for (final e in _knocking.entries) e.key: e.value.name};
+  final _knocking = <ListenPeer, ({String name, String guestId})>{};
+
+  /// How long a guest waits at the door before giving up (the host stops waiting a little later).
+  static const knockWait = Duration(minutes: 2);
+
+  bool get _full => _capacity != null && _guestNames.length >= _capacity!;
+
+  void setAskToJoin(bool on) {
+    if (_role != ListenRole.host || on == _askToJoin) return;
+    _askToJoin = on;
+    // Turning it off lets in whoever was waiting, as if they had come now.
+    if (!on) knocking.keys.forEach(admit);
+    _syncListing(force: true);
+    notifyListeners();
+  }
+
+  void setCapacity(int? guests) {
+    if (_role != ListenRole.host || guests == _capacity) return;
+    _capacity = guests;
+    _syncListing(force: true);
+    notifyListeners();
+  }
+
+  void admit(ListenPeer peer) {
+    final k = _knocking.remove(peer);
+    if (k == null) return;
+    _full ? _refuse(peer, Bye.full) : _welcomeGuest(peer, k.name, k.guestId);
+    notifyListeners();
+  }
+
+  void decline(ListenPeer peer) {
+    if (_knocking.remove(peer) == null) return;
+    _refuse(peer, Bye.declined);
+    notifyListeners();
+  }
+
+  /// Tells a guest why they can't come in, then hangs up (a moment later, so the reason gets there first).
+  void _refuse(ListenPeer peer, String reason) {
+    peer.send(Bye(reason: reason).encode());
+    Timer(const Duration(seconds: 1), () => _drop(peer));
+  }
+
   /// Lists the room in Public rooms, or takes it off (at once: the entry on the broker is emptied).
   void setPublic(bool on) {
     if (_public == on) return;
@@ -937,13 +989,15 @@ class ListenTogether extends ChangeNotifier {
       return;
     }
     final track = player.currentTrack;
-    final key = '$_hostName|${track?.id}|${_listeners.length}';
+    final key = '$_hostName|${track?.id}|${_listeners.length}|$_capacity|$_askToJoin';
     t.listing = () => PublicRoom(
       code: t.rawCode,
       name: _hostName ?? '',
       title: player.currentTrack?.title ?? '',
       artist: player.currentTrack?.artist ?? '',
       listeners: _listeners.length,
+      capacity: _capacity ?? 0,
+      ask: _askToJoin,
       at: DateTime.now(),
     ).encode();
     if (force || key != _listingKey) {
@@ -966,6 +1020,16 @@ class ListenTogether extends ChangeNotifier {
   Timer? _foreignCheck;
   var _nearEnd = false;
   Completer<Welcome>? _welcome;
+  Completer<void>? _knock;
+
+  /// Guest: the host was asked and hasn't let us in yet.
+  bool get awaitingHost => _awaitingHost;
+  var _awaitingHost = false;
+
+  /// Guest: stops waiting to be let in.
+  void cancelJoin() {
+    if (_welcome?.isCompleted == false) _welcome!.completeError(const _JoinCancelled());
+  }
 
   String _guestId = '';
 
@@ -1051,7 +1115,7 @@ class ListenTogether extends ChangeNotifier {
     _peers[peer] = null;
     // A connection that never says who it is is dropped.
     Timer(const Duration(seconds: 10), () {
-      if (_peers.containsKey(peer) && _peers[peer] == null) _drop(peer);
+      if (_peers.containsKey(peer) && _peers[peer] == null && !_knocking.containsKey(peer)) _drop(peer);
     });
     peer.incoming.listen(
       (text) => _onGuestMessage(peer, text),
@@ -1066,6 +1130,7 @@ class ListenTogether extends ChangeNotifier {
   }
 
   void _dropped(ListenPeer peer) {
+    if (_knocking.remove(peer) != null) notifyListeners();
     if (!_peers.containsKey(peer)) return;
     final name = _peers.remove(peer);
     _chatSenders.remove(peer);
@@ -1082,25 +1147,18 @@ class ListenTogether extends ChangeNotifier {
     final message = ListenMessage.decode(text);
     switch (message) {
       case Hello(:final name, :final guestId):
-        if (_peers[peer] != null) return;
+        if (_peers[peer] != null || _knocking.containsKey(peer)) return;
         final clean = name.trim().isEmpty ? tr.someone : name.trim();
-        _peers[peer] = clean.length > 30 ? clean.substring(0, 30) : clean;
-        _chatSenders[peer] = 'guest:$guestId';
-        peer.send(
-          Welcome(
-            hostName: _ownName!,
-            guests: _guestNames,
-            suggestionsAllowed: _suggestionsAllowed,
-            seekingAllowed: _seekingAllowed,
-          ).encode(),
-        );
-        if (!_game.active) peer.send(_currentState().encode());
-        for (final message in _chat.skip(_chat.length > 50 ? _chat.length - 50 : 0)) {
-          peer.send(message.encode());
-        }
-        if (_game.active) peer.send(GameStateMsg(_game.toJson()).encode());
-        _emit('${_peers[peer]} joined');
-        _sendGuests();
+        final short = clean.length > 30 ? clean.substring(0, 30) : clean;
+        if (_full) return _refuse(peer, Bye.full);
+        if (!_askToJoin) return _welcomeGuest(peer, short, guestId);
+        // A crowd at the door is someone flooding it: past ten, the door is shut.
+        if (_knocking.length >= 10) return _refuse(peer, Bye.full);
+        _knocking[peer] = (name: short, guestId: guestId);
+        peer.send(const Waiting().encode());
+        Timer(knockWait + const Duration(seconds: 5), () => decline(peer));
+        _emit(tr.nameWantsToJoin(short));
+        notifyListeners();
       case Ping():
         if (_peers.containsKey(peer)) peer.send(Pong(pingAtMs: message.atMs, hostAtMs: _now()).encode());
       case Suggest(:final track):
@@ -1131,6 +1189,27 @@ class ListenTogether extends ChangeNotifier {
         _drop(peer);
       default:
     }
+  }
+
+  /// Lets a guest in: they get the room as it is now, the last of the chat, and everyone hears they came.
+  void _welcomeGuest(ListenPeer peer, String name, String guestId) {
+    _peers[peer] = name;
+    _chatSenders[peer] = 'guest:$guestId';
+    peer.send(
+      Welcome(
+        hostName: _ownName!,
+        guests: _guestNames,
+        suggestionsAllowed: _suggestionsAllowed,
+        seekingAllowed: _seekingAllowed,
+      ).encode(),
+    );
+    if (!_game.active) peer.send(_currentState().encode());
+    for (final message in _chat.skip(_chat.length > 50 ? _chat.length - 50 : 0)) {
+      peer.send(message.encode());
+    }
+    if (_game.active) peer.send(GameStateMsg(_game.toJson()).encode());
+    _emit('$name joined');
+    _sendGuests();
   }
 
   void _sendGuests() {
@@ -1242,13 +1321,16 @@ class ListenTogether extends ChangeNotifier {
     } on InternetException catch (e) {
       debugPrint('Listen together: can\'t join: $e');
       _busy = false;
+      _emit(e.message);
       _fail(e.message);
     } catch (e) {
       debugPrint('Listen together: can\'t join: $e');
       _busy = false;
+      _emit(tr.sessionNotFound);
       _fail(tr.sessionNotFound);
     }
     final welcome = _welcome = Completer<Welcome>();
+    final knock = _knock = Completer<void>();
     _conn = conn;
     _ownName = name;
     _code = over == ListenMode.internet ? formatInternetCode(normalized!) : normalizeLanCode(code);
@@ -1267,8 +1349,11 @@ class ListenTogether extends ChangeNotifier {
     _guestId = _randomId();
     conn.send(Hello(name: name, guestId: _guestId).encode());
     try {
-      final w = await welcome.future.timeout(const Duration(seconds: 8));
+      // A room that asks first says so at once ([Waiting]); then the host has [knockWait] to let us in.
+      final first = await Future.any<Object?>([welcome.future, knock.future]).timeout(const Duration(seconds: 8));
+      final w = first is Welcome ? first : await welcome.future.timeout(knockWait);
       _busy = false;
+      _awaitingHost = false;
       if (_conn != conn) return; // closed meanwhile
       _role = ListenRole.guest;
       player.holdAutoplay = true;
@@ -1287,9 +1372,18 @@ class ListenTogether extends ChangeNotifier {
     } catch (e) {
       debugPrint('Listen together: no welcome: $e');
       _busy = false;
+      _awaitingHost = false;
       if (_conn == conn) {
+        if (e is! _JoinRefused) conn.send(const Bye().encode());
         await _teardown();
-        _fail(tr.sessionNotAnswering);
+        if (e is _JoinCancelled) return;
+        final text = switch (e) {
+          _JoinRefused(reason: Bye.full) => tr.roomFull,
+          _JoinRefused(reason: Bye.declined) => tr.joinDeclined,
+          _ => tr.sessionNotAnswering,
+        };
+        _emit(text);
+        _fail(text);
       }
     }
   }
@@ -1356,6 +1450,14 @@ class ListenTogether extends ChangeNotifier {
           _gameClipTimer?.cancel();
           if (player.isPlaying) unawaited(player.pause());
         }
+      case Waiting():
+        if (_knock?.isCompleted == false) {
+          _knock!.complete();
+          _awaitingHost = true;
+          notifyListeners();
+        }
+      case Bye(:final reason) when _welcome?.isCompleted == false:
+        _welcome!.completeError(_JoinRefused(reason));
       case Bye():
         final host = _hostName ?? tr.theHostCap;
         _emit(tr.hostEndedSession(host));
@@ -1519,9 +1621,14 @@ class ListenTogether extends ChangeNotifier {
     _transport = null;
     _public = false;
     _listingKey = null;
+    _knocking.clear();
+    _askToJoin = false;
+    _capacity = null;
     _conn = null;
     _pending = null;
     _welcome = null;
+    _knock = null;
+    _awaitingHost = false;
     _code = null;
     _joinLink = null;
     _hostName = null;
@@ -1566,4 +1673,14 @@ class TasteMatchSummary {
   final List<String> sharedArtists;
   final List<SharedTrack> sharedSongs;
   final List<Track> blendTracks;
+}
+
+/// The host said no, or the room is full ([Bye.reason]).
+class _JoinRefused {
+  const _JoinRefused(this.reason);
+  final String? reason;
+}
+
+class _JoinCancelled {
+  const _JoinCancelled();
 }

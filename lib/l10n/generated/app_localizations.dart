@@ -8043,6 +8043,84 @@ abstract class AppLocalizations {
   /// **'Anyone with Riflay sees this room, your name and the song, and can join'**
   String get publicRoomSubtitle;
 
+  /// No description provided for @askToJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask before letting people in'**
+  String get askToJoin;
+
+  /// No description provided for @askToJoinSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You let each person in yourself'**
+  String get askToJoinSubtitle;
+
+  /// No description provided for @roomLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Room limit'**
+  String get roomLimit;
+
+  /// No description provided for @noLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get noLimit;
+
+  /// No description provided for @guestsLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} people'**
+  String guestsLimit(int count);
+
+  /// No description provided for @nameWantsToJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wants to join'**
+  String nameWantsToJoin(String name);
+
+  /// No description provided for @letIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Let in'**
+  String get letIn;
+
+  /// No description provided for @decline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get decline;
+
+  /// No description provided for @waitingToBeLetIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the host to let you in…'**
+  String get waitingToBeLetIn;
+
+  /// No description provided for @joinDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'The host didn\'t let you in.'**
+  String get joinDeclined;
+
+  /// No description provided for @roomFull.
+  ///
+  /// In en, this message translates to:
+  /// **'This room is full.'**
+  String get roomFull;
+
+  /// No description provided for @roomFullShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get roomFullShort;
+
+  /// No description provided for @askFirstShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks first'**
+  String get askFirstShort;
+
   /// No description provided for @listeningCount.
   ///
   /// In en, this message translates to:

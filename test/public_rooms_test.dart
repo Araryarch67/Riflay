@@ -21,6 +21,12 @@ void main() {
 
   Uint8List raw(Map<String, Object?> j) => Uint8List.fromList(utf8.encode(jsonEncode(j)));
 
+  /// The room's host answers on its presence topic, as a live host's retained 'open' does.
+  void answers(PublicRoomBrowser b, String c) {
+    final t = InternetRoomKeys.of(c).presenceTopic;
+    b.heard(broker, t, InternetCrypto.encrypt(InternetRoomKeys.of(c).key, t, 'open'));
+  }
+
   test('an entry comes back as it went out', () {
     final back = PublicRoom.parse(topic, room().encode(), broker, DateTime.now())!;
     expect((back.code, back.name, back.title, back.artist, back.listeners), (code, 'Ayu', 'Song', 'Band', 2));
@@ -52,12 +58,20 @@ void main() {
     expect(PublicRoom.parse(topic, room(name: '   ').encode(), broker, now), isNull, reason: 'a room needs a name');
     final long = PublicRoom.parse(
       topic,
-      raw({'v': 1, 'c': code, 'n': 'A‮${'x' * 300}', 't': 1, 'a': null, 'l': 9999, 'ts': now.millisecondsSinceEpoch}),
+      raw({
+        'v': 1,
+        'c': code,
+        'n': 'A\u202E${'x' * 300}',
+        't': 1,
+        'a': null,
+        'l': 9999,
+        'ts': now.millisecondsSinceEpoch,
+      }),
       broker,
       now,
     )!;
     expect(long.name.length, PublicRoom.maxText);
-    expect(long.name.contains('‮'), isFalse, reason: 'no text-direction tricks');
+    expect(long.name.contains('\u202E'), isFalse, reason: 'no text-direction tricks');
     expect((long.title, long.artist, long.listeners), ('', '', 99));
   });
 
@@ -67,6 +81,9 @@ void main() {
     browser.heard(broker, topic, room(listeners: 1).encode());
     final other = newInternetCode(0);
     browser.heard(broker, PublicRoom.topicFor(other), room(c: other, name: 'Budi', listeners: 5).encode());
+    expect(browser.rooms, isEmpty, reason: 'shown only once its host answers');
+    answers(browser, code);
+    answers(browser, other);
     expect(browser.rooms.map((r) => r.name), ['Budi', 'Ayu'], reason: 'the fullest first');
 
     browser.heard(broker, topic, room(listeners: 7).encode());
@@ -82,7 +99,41 @@ void main() {
     for (var i = 0; i < publicRoomsMax + 20; i++) {
       final c = newInternetCode(0);
       browser.heard(broker, PublicRoom.topicFor(c), room(c: c).encode());
+      answers(browser, c);
     }
     expect(browser.rooms, hasLength(publicRoomsMax));
+  });
+
+  test('a room whose host is gone drops off, and its limits come along', () {
+    final browser = PublicRoomBrowser();
+    addTearDown(browser.dispose);
+    final entry = PublicRoom(
+      code: code,
+      name: 'Ayu',
+      title: '',
+      artist: '',
+      listeners: 4,
+      capacity: 4,
+      ask: true,
+      at: DateTime.now(),
+    );
+    browser.heard(broker, topic, entry.encode());
+    answers(browser, code);
+    final r = browser.rooms.single;
+    expect((r.capacity, r.ask, r.full), (4, true, true));
+    // The host's app was killed: the broker empties its presence (its last will).
+    browser.heard(broker, InternetRoomKeys.of(code).presenceTopic, Uint8List(0));
+    expect(browser.rooms, isEmpty);
+  });
+
+  test('an entry from an older Riflay, without limits, still parses', () {
+    final now = DateTime.now();
+    final r = PublicRoom.parse(
+      topic,
+      raw({'v': 1, 'c': code, 'n': 'Ayu', 't': '', 'a': '', 'l': 2, 'ts': now.millisecondsSinceEpoch}),
+      broker,
+      now,
+    )!;
+    expect((r.capacity, r.ask, r.full), (0, false, false));
   });
 }

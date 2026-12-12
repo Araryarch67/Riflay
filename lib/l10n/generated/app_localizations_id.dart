@@ -4356,6 +4356,49 @@ class AppLocalizationsId extends AppLocalizations {
   String get publicRoomSubtitle => 'Semua pengguna Riflay bisa melihat room ini, namamu dan lagunya, lalu bergabung';
 
   @override
+  String get askToJoin => 'Minta izin sebelum orang masuk';
+
+  @override
+  String get askToJoinSubtitle => 'Kamu yang mengizinkan tiap orang masuk';
+
+  @override
+  String get roomLimit => 'Batas room';
+
+  @override
+  String get noLimit => 'Tanpa batas';
+
+  @override
+  String guestsLimit(int count) {
+    return '$count orang';
+  }
+
+  @override
+  String nameWantsToJoin(String name) {
+    return '$name ingin bergabung';
+  }
+
+  @override
+  String get letIn => 'Izinkan';
+
+  @override
+  String get decline => 'Tolak';
+
+  @override
+  String get waitingToBeLetIn => 'Menunggu host mengizinkanmu masuk…';
+
+  @override
+  String get joinDeclined => 'Host tidak mengizinkanmu masuk.';
+
+  @override
+  String get roomFull => 'Room ini sudah penuh.';
+
+  @override
+  String get roomFullShort => 'Penuh';
+
+  @override
+  String get askFirstShort => 'Perlu izin';
+
+  @override
   String listeningCount(int count) {
     return '$count mendengarkan';
   }

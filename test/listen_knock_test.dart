@@ -1,0 +1,113 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:riflay/services/language.dart';
+import 'package:riflay/services/listen_together/listen_together.dart';
+import 'package:riflay/services/listen_together/protocol.dart';
+import 'package:riflay/services/listen_together/transport.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'listen_permissions_test.dart' show TestHost, TestPeer, TestPlayer;
+
+/// A host that asks first: answers a Hello with Waiting, then with what [answer] says.
+class KnockGuest implements ListenGuestConnection {
+  KnockGuest(this.answer);
+  final ListenMessage answer;
+  final frames = StreamController<String>.broadcast(sync: true);
+  final hello = Completer<void>();
+  @override
+  Stream<String> get incoming => frames.stream;
+  @override
+  void send(String message) {
+    if (ListenMessage.decode(message) is Hello && !hello.isCompleted) {
+      frames.add(const Waiting().encode());
+      hello.complete();
+    }
+  }
+
+  void answerNow() => frames.add(answer.encode());
+
+  @override
+  Future<void> close() => frames.close();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Future<(ListenTogether, TestHost)> hosting() async {
+    final transport = TestHost();
+    final session = ListenTogether(TestPlayer(), hostTransport: (_, _) => transport);
+    await session.host(mode: ListenMode.wifi, name: 'Host');
+    addTearDown(session.leave);
+    return (session, transport);
+  }
+
+  TestPeer knock(TestHost t, String name) {
+    final peer = TestPeer();
+    t.connections.add(peer);
+    peer.frames.add(Hello(name: name, guestId: name).encode());
+    return peer;
+  }
+
+  test('a room that asks first keeps a guest at the door until the host lets them in', () async {
+    final (s, t) = await hosting();
+    s.setAskToJoin(true);
+    final ana = knock(t, 'Ana');
+    expect(ana.sent.single, isA<Waiting>());
+    expect(s.knocking.values, ['Ana']);
+    expect(s.listeners, isEmpty);
+
+    s.admit(s.knocking.keys.single);
+    expect(ana.sent[1], isA<Welcome>());
+    expect(s.knocking, isEmpty);
+    expect(s.listeners, ['Ana']);
+
+    final budi = knock(t, 'Budi');
+    s.decline(s.knocking.keys.single);
+    expect((budi.sent.last as Bye).reason, Bye.declined);
+    expect(s.listeners, ['Ana']);
+  });
+
+  test('a full room turns the next guest away, and says why', () async {
+    final (s, t) = await hosting();
+    s.setCapacity(1);
+    knock(t, 'Ana');
+    final budi = knock(t, 'Budi');
+    expect((budi.sent.single as Bye).reason, Bye.full);
+    expect(s.listeners, ['Ana']);
+  });
+
+  test('switching asking off lets in whoever was waiting', () async {
+    final (s, t) = await hosting();
+    s.setAskToJoin(true);
+    knock(t, 'Ana');
+    s.setAskToJoin(false);
+    expect(s.knocking, isEmpty);
+    expect(s.listeners, ['Ana']);
+  });
+
+  test('a guest waits while the host decides, and hears a no as a no', () async {
+    final conn = KnockGuest(const Bye(reason: Bye.declined));
+    final s = ListenTogether(TestPlayer(), guestConnection: (_, _) async => conn);
+    final joining = s.join(code: 'K7Q2XM', name: 'Ana');
+    await conn.hello.future;
+    await Future<void>.delayed(Duration.zero);
+    expect(s.awaitingHost, isTrue);
+    conn.answerNow();
+    await expectLater(joining, throwsA(isA<ListenException>()));
+    expect((s.awaitingHost, s.role, s.problem), (false, ListenRole.none, tr.joinDeclined));
+  });
+
+  test('a guest can stop waiting without an error', () async {
+    final conn = KnockGuest(const Bye());
+    final s = ListenTogether(TestPlayer(), guestConnection: (_, _) async => conn);
+    final joining = s.join(code: 'K7Q2XM', name: 'Ana');
+    await conn.hello.future;
+    await Future<void>.delayed(Duration.zero);
+    s.cancelJoin();
+    await joining;
+    expect(s.role, ListenRole.none);
+    expect(s.problem, isNull);
+  });
+}

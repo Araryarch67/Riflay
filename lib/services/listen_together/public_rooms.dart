@@ -30,6 +30,8 @@ class PublicRoom {
     required this.artist,
     required this.listeners,
     required this.at,
+    this.capacity = 0,
+    this.ask = false,
   });
 
   /// The 10-character internet code, without the hyphen.
@@ -46,6 +48,14 @@ class PublicRoom {
   final int listeners;
   final DateTime at;
 
+  /// The most guests the host lets in; 0 for no limit.
+  final int capacity;
+
+  /// The host lets each guest in by hand.
+  final bool ask;
+
+  bool get full => capacity > 0 && listeners >= capacity;
+
   static const maxText = 60;
 
   static String topicFor(String code) => '$publicRoomsPrefix/${InternetRoomKeys.of(code).room}';
@@ -59,6 +69,8 @@ class PublicRoom {
         't': _clean(title),
         'a': _clean(artist),
         'l': listeners,
+        'm': capacity,
+        'k': ask,
         'ts': at.millisecondsSinceEpoch,
       }),
     ),
@@ -70,8 +82,8 @@ class PublicRoom {
     try {
       final j = jsonDecode(utf8.decode(bytes));
       if (j is! Map || j['v'] != 1) return null;
-      final code = j['c'], ts = j['ts'], l = j['l'];
-      if (code is! String || ts is! int || l is! int) return null;
+      final code = j['c'], ts = j['ts'], l = j['l'], m = j['m'] ?? 0, k = j['k'] ?? false;
+      if (code is! String || ts is! int || l is! int || m is! int || k is! bool) return null;
       if (!identical(brokerForCode(code), broker) || topic != topicFor(code)) return null;
       final at = DateTime.fromMillisecondsSinceEpoch(ts);
       if (now.difference(at) > publicRoomStale || at.difference(now) > internetMaxSkew) return null;
@@ -83,6 +95,8 @@ class PublicRoom {
         title: _clean(j['t']),
         artist: _clean(j['a']),
         listeners: l.clamp(0, 99),
+        capacity: m.clamp(0, 99),
+        ask: k,
         at: at,
       );
     } catch (_) {
@@ -113,6 +127,13 @@ class PublicRoomBrowser extends ChangeNotifier {
 
   final _rooms = <String, PublicRoom>{};
   final _links = <InternetLink>[];
+  final _linkOf = <InternetBroker, InternetLink>{};
+
+  /// Each listed room's presence topic → its code. An entry outlives a host whose app was killed (up to
+  /// [publicRoomStale]), its presence doesn't (the broker empties it), so a room shows only once its host
+  /// answers there: no tapping a room that can't be joined.
+  final _presence = <String, String>{};
+  final _alive = <String>{};
   Timer? _prune;
   var _started = false;
   var _closed = false;
@@ -126,7 +147,7 @@ class PublicRoomBrowser extends ChangeNotifier {
   /// The rooms, the fullest first.
   List<PublicRoom> get rooms {
     final now = DateTime.now();
-    return _rooms.values.where((r) => now.difference(r.at) <= publicRoomStale).toList()
+    return _rooms.values.where((r) => _alive.contains(r.code) && now.difference(r.at) <= publicRoomStale).toList()
       ..sort((a, b) => b.listeners != a.listeners ? b.listeners - a.listeners : b.at.compareTo(a.at));
   }
 
@@ -150,6 +171,7 @@ class PublicRoomBrowser extends ChangeNotifier {
       final link = await open(broker, timeout: const Duration(seconds: 8));
       if (_closed) return unawaited(link.close());
       _links.add(link);
+      _linkOf[broker] = link;
       link.messages.stream.listen((m) => heard(broker, m.$1, m.$2));
       link.subscribe('$publicRoomsPrefix/+');
     } catch (e) {
@@ -161,16 +183,34 @@ class PublicRoomBrowser extends ChangeNotifier {
   @visibleForTesting
   void heard(InternetBroker broker, String topic, Uint8List bytes) {
     if (_closed) return;
+    final live = _presence[topic];
+    if (live != null) {
+      final open =
+          InternetCrypto.decrypt(InternetRoomKeys.of(live).key, topic, bytes, maxSkew: null)?.message == 'open';
+      if (open ? _alive.add(live) : _alive.remove(live)) notifyListeners();
+      return;
+    }
     if (bytes.isEmpty) {
-      if (_rooms.values.any((r) => PublicRoom.topicFor(r.code) == topic)) {
-        _rooms.removeWhere((_, r) => PublicRoom.topicFor(r.code) == topic);
-        notifyListeners();
+      final gone = [
+        for (final r in _rooms.values)
+          if (PublicRoom.topicFor(r.code) == topic) r.code,
+      ];
+      for (final code in gone) {
+        _rooms.remove(code);
+        _alive.remove(code);
+        _presence.remove(InternetRoomKeys.of(code).presenceTopic);
       }
+      if (gone.isNotEmpty) notifyListeners();
       return;
     }
     final room = PublicRoom.parse(topic, bytes, broker, DateTime.now());
     if (room == null) return;
     if (!_rooms.containsKey(room.code) && _rooms.length >= publicRoomsMax) return;
+    if (!_rooms.containsKey(room.code)) {
+      final p = InternetRoomKeys.of(room.code).presenceTopic;
+      _presence[p] = room.code;
+      _linkOf[broker]?.subscribe(p);
+    }
     _rooms[room.code] = room;
     notifyListeners();
   }

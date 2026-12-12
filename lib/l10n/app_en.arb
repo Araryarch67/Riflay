@@ -2126,6 +2126,33 @@
   "publicRoomsUnreachable": "Can't reach the public rooms right now.",
   "publicRoom": "Public room",
   "publicRoomSubtitle": "Anyone with Riflay sees this room, your name and the song, and can join",
+  "askToJoin": "Ask before letting people in",
+  "askToJoinSubtitle": "You let each person in yourself",
+  "roomLimit": "Room limit",
+  "noLimit": "No limit",
+  "guestsLimit": "{count} people",
+  "@guestsLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nameWantsToJoin": "{name} wants to join",
+  "@nameWantsToJoin": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "letIn": "Let in",
+  "decline": "Decline",
+  "waitingToBeLetIn": "Waiting for the host to let you in…",
+  "joinDeclined": "The host didn't let you in.",
+  "roomFull": "This room is full.",
+  "roomFullShort": "Full",
+  "askFirstShort": "Asks first",
   "listeningCount": "{count} listening",
   "@listeningCount": {
     "placeholders": {
