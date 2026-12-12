@@ -15213,6 +15213,18 @@ abstract class AppLocalizations {
   /// **'The line being sung, at the top of the screen while the player is closed'**
   String get notchLyricsSubtitle;
 
+  /// No description provided for @notchNotificationsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Island for notifications only'**
+  String get notchNotificationsOnly;
+
+  /// No description provided for @notchNotificationsOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No live status (downloads, sleep timer, Listen together, alarm, lyrics) and no player on a long press'**
+  String get notchNotificationsOnlySubtitle;
+
   /// No description provided for @removeSelectedTracksBody.
   ///
   /// In en, this message translates to:

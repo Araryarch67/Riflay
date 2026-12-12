@@ -641,11 +641,19 @@ class LayoutSettings extends StatelessWidget {
                 ),
               if (Features.phoneLayout)
                 SwitchListTile(
+                  secondary: const AppIcon(Icons.notifications_none_rounded),
+                  title: Text(tr.notchNotificationsOnly),
+                  subtitle: Text(tr.notchNotificationsOnlySubtitle, style: muted),
+                  value: p.notchNotificationsOnly,
+                  onChanged: p.setNotchNotificationsOnly,
+                ),
+              if (Features.phoneLayout)
+                SwitchListTile(
                   secondary: const AppIcon(Icons.lyrics_outlined),
                   title: Text(tr.notchLyrics),
                   subtitle: Text(tr.notchLyricsSubtitle, style: muted),
-                  value: p.notchLyrics,
-                  onChanged: p.setNotchLyrics,
+                  value: p.notchLyrics && !p.notchNotificationsOnly,
+                  onChanged: p.notchNotificationsOnly ? null : p.setNotchLyrics,
                 ),
               if (Features.phoneLayout && p.tabBar == TabBarStyle.glass)
                 SwitchListTile(

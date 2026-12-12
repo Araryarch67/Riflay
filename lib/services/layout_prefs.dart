@@ -884,6 +884,10 @@ class LayoutPrefs extends ChangeNotifier {
   /// The line being sung, on a phone's island while the player is closed. Off by default: it changes every few
   /// seconds, at the top of every screen.
   bool notchLyrics = false;
+
+  /// The island only for notifications, as it was first: no live status (downloads, sleep timer, Listen together,
+  /// the alarm, lyrics) and no long press into the player. On by default: a quiet top of the screen.
+  bool notchNotificationsOnly = true;
   DesktopBarStyle desktopBar = DesktopBarStyle.classic;
   DesktopMiniStyle desktopMini = DesktopMiniStyle.window;
 
@@ -1184,6 +1188,7 @@ class LayoutPrefs extends ChangeNotifier {
     keepPhoneNavOpen = j['keepPhoneNavOpen'] as bool? ?? d.keepPhoneNavOpen;
     hidePhoneNavLabels = j['hidePhoneNavLabels'] as bool? ?? d.hidePhoneNavLabels;
     notchLyrics = j['notchLyrics'] as bool? ?? d.notchLyrics;
+    notchNotificationsOnly = j['notchNotificationsOnly'] as bool? ?? d.notchNotificationsOnly;
     // The floating looks are gone: Floating became Classic, Capsule (a one-row floating dock) Compact.
     desktopBar = switch (j['desktopBar']) {
       'floating' => DesktopBarStyle.classic,
@@ -1310,6 +1315,7 @@ class LayoutPrefs extends ChangeNotifier {
     'keepPhoneNavOpen': keepPhoneNavOpen,
     'hidePhoneNavLabels': hidePhoneNavLabels,
     'notchLyrics': notchLyrics,
+    'notchNotificationsOnly': notchNotificationsOnly,
     'desktopBar': desktopBar.name,
     'desktopMini': desktopMini.name,
     'miniLyrics': miniLyrics,
@@ -1449,6 +1455,7 @@ class LayoutPrefs extends ChangeNotifier {
   Future<void> setMiniQuality(bool v) => _set(() => miniQuality = v);
   Future<void> setHidePhoneNavLabels(bool value) => _set(() => hidePhoneNavLabels = value);
   Future<void> setNotchLyrics(bool value) => _set(() => notchLyrics = value);
+  Future<void> setNotchNotificationsOnly(bool value) => _set(() => notchNotificationsOnly = value);
   Future<void> setKeepPhoneNavOpen(bool value) => _set(() => keepPhoneNavOpen = value);
 
   /// [v] with its own mini player ([TabBarStyle.mini]); the Mini player setting can change that one after.

@@ -8496,6 +8496,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notchLyricsSubtitle => 'The line being sung, at the top of the screen while the player is closed';
 
   @override
+  String get notchNotificationsOnly => 'Island for notifications only';
+
+  @override
+  String get notchNotificationsOnlySubtitle =>
+      'No live status (downloads, sleep timer, Listen together, alarm, lyrics) and no player on a long press';
+
+  @override
   String removeSelectedTracksBody(int count) {
     return 'Remove $count selected songs from this playlist?';
   }

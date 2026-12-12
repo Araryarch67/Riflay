@@ -667,6 +667,7 @@ Widget _tabRow(
   Widget Function(_TabInfo info, bool selected, bool showIndicator) item, {
   bool wideSelected = false,
   double? fixedSlotWidth,
+  EdgeInsets inset = EdgeInsets.zero,
 }) => _DraggableTabTrack(
   style: style,
   tabs: _shownTabs.toList(growable: false),
@@ -675,6 +676,7 @@ Widget _tabRow(
   itemBuilder: item,
   wideSelected: wideSelected,
   fixedSlotWidth: fixedSlotWidth,
+  inset: inset,
 );
 
 /// Interactive horizontal drag-scrubbing and sliding indicator for every non-Liquid-Glass bottom bar style.
@@ -689,6 +691,7 @@ class _DraggableTabTrack extends StatefulWidget {
     required this.itemBuilder,
     this.wideSelected = false,
     this.fixedSlotWidth,
+    this.inset = EdgeInsets.zero,
   });
 
   final TabBarStyle style;
@@ -698,6 +701,10 @@ class _DraggableTabTrack extends StatefulWidget {
   final Widget Function(_TabInfo info, bool active, bool showIndicator) itemBuilder;
   final bool wideSelected;
   final double? fixedSlotWidth;
+
+  /// Room between the bar's ends and the tabs. Inside the ink's surface, so a tab's light (Material's sparkle grows
+  /// to about twice its radius) reaches the bar's round ends instead of being cut flat where the tabs stop.
+  final EdgeInsets inset;
 
   @override
   State<_DraggableTabTrack> createState() => _DraggableTabTrackState();
@@ -919,70 +926,75 @@ class _DraggableTabTrackState extends State<_DraggableTabTrack> {
           onHorizontalDragUpdate: !dragEnabled ? null : (details) => _update(details.localPosition.dx, edges),
           onHorizontalDragEnd: !dragEnabled ? null : (_) => _finish(commit: true),
           onHorizontalDragCancel: !dragEnabled ? null : () => _finish(commit: false),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Material, Floating and Capsule keep theirs on the open tab; it only travels.
-                if (moving || widget.style != TabBarStyle.glass && at >= 0)
-                  _buildIndicator(
-                    context,
-                    box: box,
-                    edges: edges,
-                    slotWidth: slotWidth,
-                    center: center,
-                    dragging: finger != null,
-                    moving: moving,
-                  ),
-                Row(
-                  mainAxisSize: widget.fixedSlotWidth != null ? MainAxisSize.min : MainAxisSize.max,
-                  children: [
-                    for (final (i, info) in widget.tabs.indexed)
-                      if (widget.fixedSlotWidth != null)
-                        SizedBox(
-                          width: widget.fixedSlotWidth,
-                          height: box.maxHeight,
-                          child: _TabButton(
-                            info: info,
-                            selected: i == selected,
-                            onTap: () => _tap(i, shown),
-                            child: AnimatedScale(
-                              scale: finger != null && i == _target ? 1.12 : 1.0,
-                              duration: LayoutPrefs.dur(const Duration(milliseconds: 115)),
-                              curve: Curves.easeOut,
-                              child: widget.itemBuilder(info, i == activeIndex, !moving),
-                            ),
-                          ),
-                        )
-                      else
-                        Expanded(
-                          flex: widget.wideSelected && i == shown ? 2 : 1,
-                          child: _TabButton(
-                            info: info,
-                            selected: i == selected,
-                            onTap: () => _tap(i, shown),
-                            child: AnimatedScale(
-                              scale: finger != null && i == _target ? 1.12 : 1.0,
-                              duration: LayoutPrefs.dur(const Duration(milliseconds: 115)),
-                              curve: Curves.easeOut,
-                              child: widget.itemBuilder(info, i == activeIndex, !moving),
-                            ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Material, Floating and Capsule keep theirs on the open tab; it only travels.
+              if (moving || widget.style != TabBarStyle.glass && at >= 0)
+                _buildIndicator(
+                  context,
+                  box: box,
+                  edges: edges,
+                  slotWidth: slotWidth,
+                  center: center,
+                  dragging: finger != null,
+                  moving: moving,
+                ),
+              Row(
+                mainAxisSize: widget.fixedSlotWidth != null ? MainAxisSize.min : MainAxisSize.max,
+                children: [
+                  for (final (i, info) in widget.tabs.indexed)
+                    if (widget.fixedSlotWidth != null)
+                      SizedBox(
+                        width: widget.fixedSlotWidth,
+                        height: box.maxHeight,
+                        child: _TabButton(
+                          info: info,
+                          selected: i == selected,
+                          onTap: () => _tap(i, shown),
+                          child: AnimatedScale(
+                            scale: finger != null && i == _target ? 1.12 : 1.0,
+                            duration: LayoutPrefs.dur(const Duration(milliseconds: 115)),
+                            curve: Curves.easeOut,
+                            child: widget.itemBuilder(info, i == activeIndex, !moving),
                           ),
                         ),
-                  ],
-                ),
-              ],
-            ),
+                      )
+                    else
+                      Expanded(
+                        flex: widget.wideSelected && i == shown ? 2 : 1,
+                        child: _TabButton(
+                          info: info,
+                          selected: i == selected,
+                          onTap: () => _tap(i, shown),
+                          child: AnimatedScale(
+                            scale: finger != null && i == _target ? 1.12 : 1.0,
+                            duration: LayoutPrefs.dur(const Duration(milliseconds: 115)),
+                            curve: Curves.easeOut,
+                            child: widget.itemBuilder(info, i == activeIndex, !moving),
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ],
           ),
         );
       },
     );
+    final surface = Material(
+      type: MaterialType.transparency,
+      child: Padding(padding: widget.inset, child: child),
+    );
 
     if (widget.fixedSlotWidth != null) {
-      return SizedBox(width: widget.fixedSlotWidth! * widget.tabs.length, height: 48, child: child);
+      return SizedBox(
+        width: widget.fixedSlotWidth! * widget.tabs.length + widget.inset.horizontal,
+        height: 48,
+        child: surface,
+      );
     }
-    return child;
+    return surface;
   }
 }
 
@@ -1248,15 +1260,13 @@ class _FloatingBar extends StatelessWidget {
         : const BorderRadius.vertical(top: Radius.circular(6), bottom: Radius.circular(24));
     final bar = SizedBox(
       height: capsule ? 70 : 84,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: capsule ? 8 : 6),
-        child: _tabRow(
-          style,
-          tab,
-          onSelect,
-          (i, selected, _) =>
-              capsule ? _Capsule(info: i, selected: selected) : _IconOverLabel(info: i, selected: selected),
-        ),
+      child: _tabRow(
+        style,
+        tab,
+        onSelect,
+        (i, selected, _) =>
+            capsule ? _Capsule(info: i, selected: selected) : _IconOverLabel(info: i, selected: selected),
+        inset: EdgeInsets.symmetric(horizontal: capsule ? 8 : 6),
       ),
     );
     final colors = AppColors.of(context);
@@ -1312,15 +1322,7 @@ class _TabButton extends StatelessWidget {
     excludeSemantics: true,
     child: Tooltip(
       message: info.label,
-      // The light kept to the tab's own round shape: loose, Material's sparkle grows to about twice the radius and
-      // the bar's tab row (inset from the bar's ends) cut it flat on the first and last tab.
-      child: InkResponse(
-        onTap: onTap,
-        containedInkWell: true,
-        highlightShape: BoxShape.rectangle,
-        customBorder: const StadiumBorder(),
-        child: child,
-      ),
+      child: InkResponse(onTap: onTap, radius: 32, child: child),
     ),
   );
 }

@@ -8247,6 +8247,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notchLyricsSubtitle => 'プレーヤーを閉じている間、歌っている行を画面上部に表示';
 
   @override
+  String get notchNotificationsOnly => 'アイランドは通知のみ';
+
+  @override
+  String get notchNotificationsOnlySubtitle => 'ライブ表示(ダウンロード、スリープタイマー、一緒に聴く、アラーム、歌詞)と長押しのプレーヤーを出さない';
+
+  @override
   String removeSelectedTracksBody(int count) {
     return '選択した$count曲をこのプレイリストから削除しますか？';
   }

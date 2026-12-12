@@ -2530,6 +2530,8 @@
   "hidePhoneNavLabels": "下部ナビゲーションのラベルを隠す",
   "notchLyrics": "アイランドに歌詞",
   "notchLyricsSubtitle": "プレーヤーを閉じている間、歌っている行を画面上部に表示",
+  "notchNotificationsOnly": "アイランドは通知のみ",
+  "notchNotificationsOnlySubtitle": "ライブ表示(ダウンロード、スリープタイマー、一緒に聴く、アラーム、歌詞)と長押しのプレーヤーを出さない",
   "removeSelectedTracksBody": "選択した{count}曲をこのプレイリストから削除しますか？",
   "editPlaylists": "プレイリストを編集",
   "pinTrack": "曲を固定",

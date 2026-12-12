@@ -8435,6 +8435,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get notchLyricsSubtitle => 'Baris lirik yang sedang dinyanyikan, di atas layar saat player ditutup';
 
   @override
+  String get notchNotificationsOnly => 'Island hanya untuk notifikasi';
+
+  @override
+  String get notchNotificationsOnlySubtitle =>
+      'Tanpa status langsung (unduhan, sleep timer, Listen Together, alarm, lirik) dan tanpa player saat ditekan lama';
+
+  @override
   String removeSelectedTracksBody(int count) {
     return 'Hapus $count lagu terpilih dari playlist ini?';
   }

@@ -540,6 +540,10 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
   late final ListenTogether _listenTogether;
 
   void _syncLiveNotch() {
+    if (LayoutPrefs.instance.notchNotificationsOnly) {
+      _liveNotch.value = null;
+      return;
+    }
     final alarm = MusicAlarm.instance;
     if (alarm.ringing) {
       _liveNotch.value = NotchLiveStatus(
@@ -749,7 +753,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
               child: ToastIsland(
                 liveStatus: _liveNotch,
                 expanded: (context, keepOpen) => IslandPlayer(onUsed: keepOpen),
-                canExpand: IslandPlayer.available,
+                canExpand: (context) => !LayoutPrefs.instance.notchNotificationsOnly && IslandPlayer.available(context),
                 child: child!,
               ),
             ),

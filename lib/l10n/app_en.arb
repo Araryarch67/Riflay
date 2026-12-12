@@ -4300,6 +4300,8 @@
   "hidePhoneNavLabels": "Hide bottom navigation labels",
   "notchLyrics": "Lyrics on the island",
   "notchLyricsSubtitle": "The line being sung, at the top of the screen while the player is closed",
+  "notchNotificationsOnly": "Island for notifications only",
+  "notchNotificationsOnlySubtitle": "No live status (downloads, sleep timer, Listen together, alarm, lyrics) and no player on a long press",
   "removeSelectedTracksBody": "Remove {count} selected songs from this playlist?",
   "editPlaylists": "Edit playlists",
   "@removeSelectedTracksBody": {"placeholders": {"count": {"type": "int"}}},
