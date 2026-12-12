@@ -4308,6 +4308,35 @@ class AppLocalizationsJa extends AppLocalizations {
   String get askFirstShort => '承認制';
 
   @override
+  String get removedFromRoom => 'ホストによってルームから外されました。';
+
+  @override
+  String get removeFromRoom => 'ルームから外す';
+
+  @override
+  String get blockFromRoom => 'このセッション中はブロック';
+
+  @override
+  String get hideRoom => 'このルームを非表示';
+
+  @override
+  String whatsNewIn(String version) {
+    return 'Riflay $version の新機能';
+  }
+
+  @override
+  String get whatsNewAlarms => 'ミュージックアラーム:アラームをいくつでも。10分前の通知でスキップもできます。';
+
+  @override
+  String get whatsNewRooms => '公開ルーム:入室の承認、人数制限、ゲストの退出・ブロック、長押しでルームを非表示。';
+
+  @override
+  String get whatsNewIsland => 'アイランドは通知のみになりました。ページとナビゲーションでライブ表示を戻せます。';
+
+  @override
+  String get whatsNewLeave => '一緒に聴くを抜けると音楽が一時停止します。';
+
+  @override
   String listeningCount(int count) {
     return '$count人が聴いてる';
   }

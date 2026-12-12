@@ -8121,6 +8121,60 @@ abstract class AppLocalizations {
   /// **'Asks first'**
   String get askFirstShort;
 
+  /// No description provided for @removedFromRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'The host removed you from the room.'**
+  String get removedFromRoom;
+
+  /// No description provided for @removeFromRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from the room'**
+  String get removeFromRoom;
+
+  /// No description provided for @blockFromRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Block for this session'**
+  String get blockFromRoom;
+
+  /// No description provided for @hideRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide this room'**
+  String get hideRoom;
+
+  /// No description provided for @whatsNewIn.
+  ///
+  /// In en, this message translates to:
+  /// **'New in Riflay {version}'**
+  String whatsNewIn(String version);
+
+  /// No description provided for @whatsNewAlarms.
+  ///
+  /// In en, this message translates to:
+  /// **'Music alarm: as many alarms as you like, and a notification 10 minutes before to skip one.'**
+  String get whatsNewAlarms;
+
+  /// No description provided for @whatsNewRooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Public rooms: ask before letting people in, set a limit, remove or block a guest, and hide a room with a long press.'**
+  String get whatsNewRooms;
+
+  /// No description provided for @whatsNewIsland.
+  ///
+  /// In en, this message translates to:
+  /// **'The island shows only notifications now. Turn its live status back on in Pages & navigation.'**
+  String get whatsNewIsland;
+
+  /// No description provided for @whatsNewLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaving Listen together pauses the music.'**
+  String get whatsNewLeave;
+
   /// No description provided for @listeningCount.
   ///
   /// In en, this message translates to:

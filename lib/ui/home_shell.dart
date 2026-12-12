@@ -70,6 +70,7 @@ import 'widgets/onboarding_guide.dart';
 import 'widgets/over_video.dart';
 import 'widgets/title_bar.dart';
 import 'widgets/app_icon.dart';
+import 'widgets/whats_new.dart';
 
 /// Root layout.
 ///  * < 700px: bottom tabs + floating mini player, full-screen now playing.
@@ -171,6 +172,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       if (DeviceSetup.instance.due) {
         await showDeviceSetup(context);
       }
+      // Before the onboarding: an update is told apart from a first start by the onboarding already done.
+      if (mounted) await WhatsNew.offerOnce(context);
       if (mounted) await OnboardingGuide.offerOnce(context);
       if (mounted) unawaited(DownloadNotifications.ensurePermission());
     });

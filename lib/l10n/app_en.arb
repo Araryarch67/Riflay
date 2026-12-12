@@ -2153,6 +2153,22 @@
   "roomFull": "This room is full.",
   "roomFullShort": "Full",
   "askFirstShort": "Asks first",
+  "removedFromRoom": "The host removed you from the room.",
+  "removeFromRoom": "Remove from the room",
+  "blockFromRoom": "Block for this session",
+  "hideRoom": "Hide this room",
+  "whatsNewIn": "New in Riflay {version}",
+  "@whatsNewIn": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "whatsNewAlarms": "Music alarm: as many alarms as you like, and a notification 10 minutes before to skip one.",
+  "whatsNewRooms": "Public rooms: ask before letting people in, set a limit, remove or block a guest, and hide a room with a long press.",
+  "whatsNewIsland": "The island shows only notifications now. Turn its live status back on in Pages & navigation.",
+  "whatsNewLeave": "Leaving Listen together pauses the music.",
   "listeningCount": "{count} listening",
   "@listeningCount": {
     "placeholders": {

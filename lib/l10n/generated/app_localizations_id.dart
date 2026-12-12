@@ -4399,6 +4399,37 @@ class AppLocalizationsId extends AppLocalizations {
   String get askFirstShort => 'Perlu izin';
 
   @override
+  String get removedFromRoom => 'Host mengeluarkanmu dari room.';
+
+  @override
+  String get removeFromRoom => 'Keluarkan dari room';
+
+  @override
+  String get blockFromRoom => 'Blokir untuk sesi ini';
+
+  @override
+  String get hideRoom => 'Sembunyikan room ini';
+
+  @override
+  String whatsNewIn(String version) {
+    return 'Baru di Riflay $version';
+  }
+
+  @override
+  String get whatsNewAlarms => 'Alarm musik: bisa banyak alarm, dan notifikasi 10 menit sebelumnya untuk melewatinya.';
+
+  @override
+  String get whatsNewRooms =>
+      'Room publik: minta izin sebelum orang masuk, atur batas, keluarkan atau blokir tamu, dan sembunyikan room dengan tekan lama.';
+
+  @override
+  String get whatsNewIsland =>
+      'Island sekarang hanya menampilkan notifikasi. Nyalakan lagi status langsungnya di Tampilan & navigasi.';
+
+  @override
+  String get whatsNewLeave => 'Keluar dari Listen Together mem-pause musik.';
+
+  @override
   String listeningCount(int count) {
     return '$count mendengarkan';
   }
