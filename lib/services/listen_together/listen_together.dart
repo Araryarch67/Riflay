@@ -1593,6 +1593,9 @@ class ListenTogether extends ChangeNotifier {
 
   Future<void> _teardown() async {
     final wasGuest = _role == ListenRole.guest;
+    // Out of the room, out of its music: leaving, ending it, or the host gone stops it, as walking out of a room
+    // does. A join that never got in leaves what was playing alone.
+    if (_role != ListenRole.none && player.isPlaying) unawaited(player.pause());
     _role = ListenRole.none;
     _chat.clear();
     _cancelGameTimers();

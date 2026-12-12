@@ -31,6 +31,15 @@ class KnockGuest implements ListenGuestConnection {
   Future<void> close() => frames.close();
 }
 
+/// Playing until paused.
+class PlayingPlayer extends TestPlayer {
+  var playing = true;
+  @override
+  bool get isPlaying => playing;
+  @override
+  Future<void> pause() async => playing = false;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -109,5 +118,38 @@ void main() {
     await joining;
     expect(s.role, ListenRole.none);
     expect(s.problem, isNull);
+  });
+
+  test('leaving the room stops its music, as walking out of a room does', () async {
+    final transport = TestHost();
+    final host = PlayingPlayer();
+    final s = ListenTogether(host, hostTransport: (_, _) => transport);
+    await s.host(mode: ListenMode.wifi, name: 'Host');
+    await s.leave();
+    expect(host.playing, isFalse, reason: 'the host ended it');
+
+    final guest = PlayingPlayer();
+    final conn = KnockGuest(const Welcome(hostName: 'Host', guests: ['Ana'], suggestionsAllowed: false));
+    final g = ListenTogether(guest, guestConnection: (_, _) async => conn);
+    final joining = g.join(code: 'K7Q2XM', name: 'Ana');
+    await conn.hello.future;
+    conn.answerNow();
+    await joining;
+    expect(g.role, ListenRole.guest);
+    guest.playing = true;
+    await g.leave();
+    expect(guest.playing, isFalse, reason: 'the guest left');
+  });
+
+  test('a join that never got in leaves what was playing alone', () async {
+    final p = PlayingPlayer();
+    final conn = KnockGuest(const Bye(reason: Bye.declined));
+    final s = ListenTogether(p, guestConnection: (_, _) async => conn);
+    final joining = s.join(code: 'K7Q2XM', name: 'Ana');
+    await conn.hello.future;
+    await Future<void>.delayed(Duration.zero);
+    conn.answerNow();
+    await expectLater(joining, throwsA(isA<ListenException>()));
+    expect(p.playing, isTrue);
   });
 }
