@@ -494,6 +494,8 @@ class MusicAlarm extends ChangeNotifier {
     if (_lastId case final last?) {
       unawaited(SharedPreferences.getInstance().then((p) => p.setString(_lastKey, last)));
     }
+    // Android: rings at the phone's alarm volume, not the media volume (MusicAlarm.kt).
+    if (_usesNative) _native.invokeMethod<void>('alarmVolume', {'on': true}).ignore();
     try {
       final targetVol = c.volume.clamp(0.2, 1.0);
       final fadeSecs = alarm.fadeInSeconds;
@@ -547,6 +549,7 @@ class MusicAlarm extends ChangeNotifier {
   /// Stops the ringing: the music pauses and the alarm notification goes.
   Future<void> stop({bool fromNotification = false}) async {
     _fadeTimer?.cancel();
+    if (_usesNative) _native.invokeMethod<void>('alarmVolume', {'on': false}).ignore();
     if (_ringing) {
       _ringing = false;
       notifyListeners();

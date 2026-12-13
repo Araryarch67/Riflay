@@ -177,216 +177,256 @@ class _AlarmEditor extends StatelessWidget {
                     : cfg.playlistId != null && c.playlists.any((p) => p.id == cfg.playlistId)
                     ? _Sound.playlist
                     : _Sound.queue;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SettingsCard(
+                // A readable width on a wide window.
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SwitchListTile(
-                          key: const ValueKey('music-alarm-on'),
-                          title: Text(
-                            cfg.label.isEmpty ? tr.musicAlarmTitle : cfg.label,
-                            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: Text(
-                            next == null
-                                ? tr.musicAlarmSummary
-                                : tr.musicAlarmNext('${material.formatMediumDate(next)} ${cfg.formattedTime()}'),
-                            style: muted,
-                          ),
-                          value: cfg.enabled,
-                          onChanged: (v) => alarm.save(cfg.copyWith(enabled: v)),
-                        ),
-                        Center(
-                          child: InkWell(
-                            key: const ValueKey('music-alarm-time'),
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () async {
-                              final picked = await showTimePicker(
-                                context: context,
-                                initialTime: TimeOfDay(hour: cfg.hour, minute: cfg.minute),
-                              );
-                              if (picked != null) {
-                                await alarm.save(
-                                  (alarm.byId(id) ?? cfg).copyWith(
-                                    hour: picked.hour,
-                                    minute: picked.minute,
-                                    enabled: true,
+                        SettingsCard(
+                          children: [
+                            SwitchListTile(
+                              key: const ValueKey('music-alarm-on'),
+                              title: Text(
+                                cfg.label.isEmpty ? tr.musicAlarmTitle : cfg.label,
+                                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                next == null
+                                    ? tr.musicAlarmSummary
+                                    : tr.musicAlarmNext('${material.formatMediumDate(next)} ${cfg.formattedTime()}'),
+                                style: muted,
+                              ),
+                              value: cfg.enabled,
+                              onChanged: (v) => alarm.save(cfg.copyWith(enabled: v)),
+                            ),
+                            // One row: the time and its label.
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Center(
+                                    child: InkWell(
+                                      key: const ValueKey('music-alarm-time'),
+                                      borderRadius: BorderRadius.circular(16),
+                                      onTap: () async {
+                                        final picked = await showTimePicker(
+                                          context: context,
+                                          initialTime: TimeOfDay(hour: cfg.hour, minute: cfg.minute),
+                                        );
+                                        if (picked != null) {
+                                          await alarm.save(
+                                            (alarm.byId(id) ?? cfg).copyWith(
+                                              hour: picked.hour,
+                                              minute: picked.minute,
+                                              enabled: true,
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                                        child: Text(
+                                          cfg.formattedTime(),
+                                          style: text.displayMedium?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                );
-                              }
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                              child: Text(
-                                cfg.formattedTime(),
-                                style: text.displayMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  fontFeatures: const [FontFeature.tabularFigures()],
-                                ),
+                                  const SizedBox(height: 8),
+                                  TextFormField(
+                                    key: const ValueKey('music-alarm-label'),
+                                    initialValue: cfg.label,
+                                    maxLength: 30,
+                                    decoration: InputDecoration(
+                                      labelText: tr.musicAlarmLabel,
+                                      border: const OutlineInputBorder(),
+                                      counterText: '',
+                                    ),
+                                    onChanged: (v) => alarm.save((alarm.byId(id) ?? cfg).copyWith(label: v.trim())),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          child: TextFormField(
-                            key: const ValueKey('music-alarm-label'),
-                            initialValue: cfg.label,
-                            maxLength: 30,
-                            decoration: InputDecoration(
-                              labelText: tr.musicAlarmLabel,
-                              border: const OutlineInputBorder(),
-                              counterText: '',
-                            ),
-                            onChanged: (v) => alarm.save((alarm.byId(id) ?? cfg).copyWith(label: v.trim())),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SettingsSection(
-                      title: tr.musicAlarmRepeat,
-                      child: SettingsCard(
-                        children: [
-                          SwitchListTile(
-                            key: const ValueKey('music-alarm-repeat'),
-                            title: Text(tr.musicAlarmRepeat),
-                            subtitle: Text(
-                              cfg.repeats ? tr.musicAlarmRepeatDays : tr.musicAlarmRepeatOnce,
-                              style: muted,
-                            ),
-                            value: cfg.repeats,
-                            onChanged: (on) =>
-                                alarm.save(cfg.copyWith(weekdays: on ? const {1, 2, 3, 4, 5, 6, 7} : const {})),
-                          ),
-                          if (cfg.repeats)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                              child: Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                spacing: 4,
-                                runSpacing: 4,
+                        SettingsSection(
+                          title: tr.musicAlarmRepeat,
+                          child: SettingsCard(
+                            children: [
+                              Column(
                                 children: [
-                                  for (var day = 1; day <= 7; day++)
-                                    FilterChip(
-                                      // narrowWeekdays starts on Sunday; ISO days run Monday (1) to Sunday (7).
-                                      label: Text(material.narrowWeekdays[day % 7]),
-                                      tooltip: material.narrowWeekdays[day % 7],
-                                      selected: cfg.weekdays.contains(day),
-                                      showCheckmark: false,
-                                      onSelected: (on) {
-                                        final days = {...cfg.weekdays};
-                                        on ? days.add(day) : days.remove(day);
-                                        alarm.save(cfg.copyWith(weekdays: days));
-                                      },
+                                  SwitchListTile(
+                                    key: const ValueKey('music-alarm-repeat'),
+                                    title: Text(cfg.repeats ? tr.musicAlarmRepeatDays : tr.musicAlarmRepeatOnce),
+                                    value: cfg.repeats,
+                                    onChanged: (on) =>
+                                        alarm.save(cfg.copyWith(weekdays: on ? const {1, 2, 3, 4, 5, 6, 7} : const {})),
+                                  ),
+                                  if (cfg.repeats)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                                      // One bar the width of the card: seven chips wrapped to a second line on a phone.
+                                      child: SegmentedButton<int>(
+                                        multiSelectionEnabled: true,
+                                        emptySelectionAllowed: true,
+                                        showSelectedIcon: false,
+                                        expandedInsets: EdgeInsets.zero,
+                                        segments: [
+                                          for (var day = 1; day <= 7; day++)
+                                            ButtonSegment(
+                                              value: day,
+                                              // narrowWeekdays starts on Sunday; ISO days run Monday (1) to Sunday (7).
+                                              label: Text(material.narrowWeekdays[day % 7]),
+                                              tooltip: material.narrowWeekdays[day % 7],
+                                            ),
+                                        ],
+                                        selected: cfg.weekdays,
+                                        onSelectionChanged: (days) => alarm.save(cfg.copyWith(weekdays: days)),
+                                      ),
                                     ),
                                 ],
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    SettingsSection(
-                      title: tr.musicAlarmSound,
-                      child: SettingsCard(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                            child: SegmentedButton<_Sound>(
-                              showSelectedIcon: false,
-                              segments: [
-                                ButtonSegment(value: _Sound.queue, label: Text(tr.musicAlarmCurrentQueue)),
-                                if (c.playlists.isNotEmpty)
-                                  ButtonSegment(value: _Sound.playlist, label: Text(tr.playlists)),
-                                ButtonSegment(value: _Sound.song, label: Text(tr.musicAlarmSong)),
-                              ],
-                              selected: {sound},
-                              onSelectionChanged: (picked) async {
-                                switch (picked.single) {
-                                  case _Sound.queue:
-                                    await alarm.save(cfg.copyWith(clearPlaylist: true, clearTrack: true));
-                                  case _Sound.playlist:
-                                    await alarm.save(cfg.copyWith(playlistId: c.playlists.first.id, clearTrack: true));
-                                  case _Sound.song:
-                                    final t = await _pickSong(context, c);
-                                    if (t != null) await alarm.save(cfg.copyWith(trackId: t.id, clearPlaylist: true));
-                                }
-                              },
-                            ),
+                            ],
                           ),
-                          if (sound == _Sound.playlist)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                              child: DropdownButtonFormField<String>(
-                                initialValue: cfg.playlistId,
-                                decoration: InputDecoration(
-                                  labelText: tr.playlists,
-                                  border: const OutlineInputBorder(),
-                                ),
-                                items: [
-                                  for (final pl in c.playlists) DropdownMenuItem(value: pl.id, child: Text(pl.name)),
+                        ),
+                        SettingsSection(
+                          title: tr.musicAlarmSound,
+                          child: SettingsCard(
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                                    child: SegmentedButton<_Sound>(
+                                      showSelectedIcon: false,
+                                      expandedInsets: EdgeInsets.zero,
+                                      segments: [
+                                        ButtonSegment(value: _Sound.queue, label: Text(tr.musicAlarmCurrentQueue)),
+                                        if (c.playlists.isNotEmpty)
+                                          ButtonSegment(value: _Sound.playlist, label: Text(tr.playlists)),
+                                        ButtonSegment(value: _Sound.song, label: Text(tr.musicAlarmSong)),
+                                      ],
+                                      selected: {sound},
+                                      onSelectionChanged: (picked) async {
+                                        switch (picked.single) {
+                                          case _Sound.queue:
+                                            await alarm.save(cfg.copyWith(clearPlaylist: true, clearTrack: true));
+                                          case _Sound.playlist:
+                                            await alarm.save(
+                                              cfg.copyWith(playlistId: c.playlists.first.id, clearTrack: true),
+                                            );
+                                          case _Sound.song:
+                                            final t = await _pickSong(context, c);
+                                            if (t != null) {
+                                              await alarm.save(cfg.copyWith(trackId: t.id, clearPlaylist: true));
+                                            }
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                  if (sound == _Sound.playlist)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                                      child: DropdownButtonFormField<String>(
+                                        initialValue: cfg.playlistId,
+                                        decoration: InputDecoration(
+                                          labelText: tr.playlists,
+                                          border: const OutlineInputBorder(),
+                                        ),
+                                        items: [
+                                          for (final pl in c.playlists)
+                                            DropdownMenuItem(value: pl.id, child: Text(pl.name)),
+                                        ],
+                                        onChanged: (id) => alarm.save(cfg.copyWith(playlistId: id, clearTrack: true)),
+                                      ),
+                                    ),
+                                  if (sound == _Sound.song && song != null)
+                                    ListTile(
+                                      title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      subtitle: Text(
+                                        song.artist,
+                                        style: muted,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      trailing: TextButton(
+                                        onPressed: () async {
+                                          final t = await _pickSong(context, c);
+                                          if (t != null) {
+                                            await alarm.save((alarm.byId(id) ?? cfg).copyWith(trackId: t.id));
+                                          }
+                                        },
+                                        child: Text(tr.musicAlarmPickSong),
+                                      ),
+                                    ),
                                 ],
-                                onChanged: (id) => alarm.save(cfg.copyWith(playlistId: id, clearTrack: true)),
                               ),
-                            ),
-                          if (sound == _Sound.song && song != null)
-                            ListTile(
-                              title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                              subtitle: Text(song.artist, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
-                              trailing: TextButton(
-                                onPressed: () async {
-                                  final t = await _pickSong(context, c);
-                                  if (t != null) await alarm.save((alarm.byId(id) ?? cfg).copyWith(trackId: t.id));
-                                },
-                                child: Text(tr.musicAlarmPickSong),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(child: Text(tr.musicAlarmFadeIn, style: text.titleSmall)),
+                                        Text('${cfg.fadeInSeconds} s', style: muted),
+                                      ],
+                                    ),
+                                    // Snaps to 5 s without a row of tick dots.
+                                    SliderTheme(
+                                      data: SliderTheme.of(context)
+                                          .copyWith(tickMarkShape: SliderTickMarkShape.noTickMark),
+                                      child: Slider(
+                                        padding: const EdgeInsets.symmetric(vertical: 12),
+                                        value: cfg.fadeInSeconds.toDouble(),
+                                        min: 0,
+                                        max: 60,
+                                        divisions: 12,
+                                        onChanged: (v) => alarm.save(cfg.copyWith(fadeInSeconds: v.round())),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                            child: Row(
-                              children: [
-                                Expanded(child: Text(tr.musicAlarmFadeIn, style: text.titleSmall)),
-                                Text('${cfg.fadeInSeconds} s', style: muted),
-                              ],
-                            ),
+                            ],
                           ),
-                          Slider(
-                            value: cfg.fadeInSeconds.toDouble(),
-                            min: 0,
-                            max: 60,
-                            divisions: 12,
-                            onChanged: (v) => alarm.save(cfg.copyWith(fadeInSeconds: v.round())),
+                        ),
+                        const SizedBox(height: 16),
+                        if (alarm.ringing)
+                          FilledButton.icon(
+                            key: const ValueKey('music-alarm-stop'),
+                            onPressed: alarm.stop,
+                            icon: const Icon(Icons.alarm_off_rounded),
+                            label: Text(tr.musicAlarmStop),
+                          )
+                        else
+                          OutlinedButton.icon(
+                            key: const ValueKey('music-alarm-test'),
+                            onPressed: () => alarm.ring(id),
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            label: Text(tr.musicAlarmTest),
                           ),
-                        ],
-                      ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          key: const ValueKey('music-alarm-delete'),
+                          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            alarm.remove(id);
+                          },
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          label: Text(tr.musicAlarmDelete),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                    if (alarm.ringing)
-                      FilledButton.icon(
-                        key: const ValueKey('music-alarm-stop'),
-                        onPressed: alarm.stop,
-                        icon: const Icon(Icons.alarm_off_rounded),
-                        label: Text(tr.musicAlarmStop),
-                      )
-                    else
-                      OutlinedButton.icon(
-                        key: const ValueKey('music-alarm-test'),
-                        onPressed: () => alarm.ring(id),
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text(tr.musicAlarmTest),
-                      ),
-                    const SizedBox(height: 8),
-                    TextButton.icon(
-                      key: const ValueKey('music-alarm-delete'),
-                      style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        alarm.remove(id);
-                      },
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      label: Text(tr.musicAlarmDelete),
-                    ),
-                  ],
+                  ),
                 );
               },
             ),

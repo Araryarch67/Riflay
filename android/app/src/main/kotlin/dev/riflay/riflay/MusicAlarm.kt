@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -101,6 +102,10 @@ object MusicAlarmHost {
                         overLock(call.argument<Boolean>("on") == true)
                         result.success(null)
                     }
+                    "alarmVolume" -> {
+                        alarmVolume(app, call.argument<Boolean>("on") == true)
+                        result.success(null)
+                    }
                     "launchAction" -> {
                         // Only a ring of a few minutes ago: one kept since the morning (the app opened at noon, its
                         // process left running) rang at the wrong time.
@@ -111,6 +116,37 @@ object MusicAlarmHost {
                     else -> result.notImplemented()
                 }
             }
+        }
+    }
+
+    /** The media volume a ring replaced, and the level it set; -1 when no ring holds it. */
+    private var savedMusic = -1
+    private var setMusic = -1
+
+    /**
+     * The alarm rings at the phone's alarm volume: mpv only plays on the media stream, so while it rings the media
+     * volume takes the alarm volume's level, and goes back when it stops (unless the person moved it meanwhile).
+     * shortcut: the saved level lives in memory, so a process killed mid-ring leaves media at the alarm level; keep it
+     * in prefs if that shows up.
+     */
+    private fun alarmVolume(context: Context, on: Boolean) {
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val music = AudioManager.STREAM_MUSIC
+        try {
+            if (on) {
+                val alarm = audio.getStreamVolume(AudioManager.STREAM_ALARM).toFloat() /
+                    audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                val level = Math.round(alarm * audio.getStreamMaxVolume(music))
+                if (savedMusic < 0) savedMusic = audio.getStreamVolume(music)
+                audio.setStreamVolume(music, level, 0)
+                setMusic = level
+            } else if (savedMusic >= 0) {
+                if (audio.getStreamVolume(music) == setMusic) audio.setStreamVolume(music, savedMusic, 0)
+                savedMusic = -1
+                setMusic = -1
+            }
+        } catch (e: SecurityException) {
+            // Some Do Not Disturb policies refuse volume changes: the ring plays at the media volume.
         }
     }
 
