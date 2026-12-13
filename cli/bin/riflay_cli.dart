@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:riflay_cli/mcp.dart';
 import 'package:riflay_cli/protocol.dart';
 import 'package:riflay_cli/transport.dart';
 
@@ -19,6 +20,7 @@ Future<void> main(List<String> args) async {
       }
       stdout.writeln(
         '  schema            Describe all commands and parameters (works offline).\n'
+        '  mcp               Serve these commands to AI agents as MCP tools on stdin/stdout.\n'
         '\nExamples:\n  riflay-cli search "Nujabes" --source youtube\n'
         '  riflay-cli play "yt:VIDEO_ID"\n  riflay-cli volume 40\n  riflay-cli queue --limit 20\n'
         '\nExit codes: 0 success, 2 arguments, 3 app unavailable, 4 transport error, 5 app command error.',
@@ -65,6 +67,10 @@ Future<void> main(List<String> args) async {
     }
     if (words.length == 1 && words.single == 'schema' && options.isEmpty) {
       _print(cliSuccess(cliSchema()), pretty);
+      return;
+    }
+    if (words.length == 1 && words.single == 'mcp' && options.isEmpty) {
+      await serveMcp((command, params) => cliRequest(File(endpoint), command, params, timeout: timeout));
       return;
     }
     if (words.isEmpty) throw const CliException('invalid_arguments', 'Missing command. Run riflay-cli --help.');

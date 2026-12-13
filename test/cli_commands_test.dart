@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/cli_commands.dart';
+import 'package:riflay/services/play_history.dart';
 import 'package:riflay/services/player_controller.dart';
+import 'package:riflay/services/sleep_timer.dart';
 import 'package:riflay_cli/protocol.dart';
 
 class FakeCliPlayer implements PlayerController {
@@ -39,10 +42,43 @@ class FakeCliPlayer implements PlayerController {
   List<Track> get queue => List.of(queued);
   @override
   int? get queueIndex => queued.isEmpty ? null : playedIndex ?? 0;
-  @override
-  List<UserPlaylist> get playlists => [
+  late final lists = [
     UserPlaylist(id: 'mix', name: 'Mix', tracks: [local, remote], createdAt: 0),
   ];
+  @override
+  List<UserPlaylist> get playlists => List.of(lists);
+  @override
+  UserPlaylist createPlaylist(String name, {List<Track> tracks = const []}) {
+    final playlist = UserPlaylist(id: 'pl${lists.length}', name: name, tracks: tracks, createdAt: 0);
+    lists.insert(0, playlist);
+    return playlist;
+  }
+
+  @override
+  int addToPlaylist(String id, List<Track> tracks) {
+    final i = lists.indexWhere((p) => p.id == id);
+    final fresh = tracks.where((t) => !lists[i].tracks.any((o) => o.id == t.id)).toList();
+    lists[i] = lists[i].copyWith(tracks: [...lists[i].tracks, ...fresh]);
+    return fresh.length;
+  }
+
+  @override
+  List<({int index, Track track})> removePlaylistTracks(String id, List<Track> tracks) {
+    final i = lists.indexWhere((p) => p.id == id);
+    final ids = tracks.map((t) => t.id).toSet();
+    final removed = [
+      for (final (index, track) in lists[i].tracks.indexed)
+        if (ids.contains(track.id)) (index: index, track: track),
+    ];
+    lists[i] = lists[i].copyWith(tracks: lists[i].tracks.where((t) => !ids.contains(t.id)).toList());
+    return removed;
+  }
+
+  @override
+  void deletePlaylist(String id) => lists.removeWhere((p) => p.id == id);
+
+  @override
+  final SleepTimer sleep = SleepTimer();
   @override
   Duration get position => Duration.zero;
   @override
@@ -132,13 +168,20 @@ class FakeCliPlayer implements PlayerController {
 void main() {
   late FakeCliPlayer player;
   late CliCommands commands;
-  setUp(() {
+  late Directory directory;
+  late PlayHistory history;
+  setUp(() async {
     player = FakeCliPlayer();
-    commands = CliCommands(player);
+    directory = await Directory.systemTemp.createTemp('riflay-cli-history-');
+    history = PlayHistory(file: File('${directory.path}/history.jsonl'));
+    commands = CliCommands(player, history: history);
   });
   tearDown(() async {
     await commands.close();
     await player.problems.close();
+    player.sleep.dispose();
+    history.dispose();
+    await directory.delete(recursive: true);
   });
   Future<dynamic> run(String command, [Map<String, dynamic> params = const {}]) =>
       commands.execute(command, cliCommands[command]!.validate(params));
@@ -200,5 +243,86 @@ void main() {
     expect((await run('status'))['lastError'], 'Could not play the song');
     player.queued.add(player.local);
     await expectLater(run('seek', {'seconds': 121}), throwsA(isA<CliException>()));
+  });
+  test('an agent can build a playlist from search results', () async {
+    final created = await run('playlist.create', {'name': ' Running '});
+    expect(created['name'], 'Running');
+    final found = await run('search', {'query': 'Artist', 'source': 'youtube'});
+    final added = await run('playlist.add', {'id': created['id'], 'track': found['items'][0]['id']});
+    expect(added['added'], 1);
+    expect((await run('playlist.add', {'id': created['id'], 'track': found['items'][0]['id']}))['added'], 0);
+    expect((await run('playlist.show', {'id': created['id']}))['items'][0]['id'], player.remote.id);
+    await expectLater(
+      run('playlist.add', {'id': 'nope', 'track': player.local.id}),
+      throwsA(isA<CliException>().having((e) => e.code, 'code', 'playlist_not_found')),
+    );
+  });
+  test('history lists the most played or latest songs, and its ids play', () async {
+    final day = DateTime(2026, 12, 1);
+    history.record(player.local, const Duration(minutes: 3), at: day);
+    history.record(player.remote, const Duration(minutes: 3), at: day.add(const Duration(hours: 1)));
+    history.record(player.remote, const Duration(minutes: 3), at: day.add(const Duration(hours: 2)));
+    history.record(player.local, const Duration(minutes: 3), at: day.add(const Duration(hours: 3)));
+    history.record(player.local, const Duration(minutes: 3), at: day.add(const Duration(hours: 4)));
+    final top = await run('history');
+    expect(top['total'], 2);
+    expect([for (final i in top['items']) i['plays']], [3, 2]);
+    expect(top['items'][0]['track']['id'], player.local.id);
+    history.record(player.remote, const Duration(minutes: 3), at: day.add(const Duration(hours: 5)));
+    final recent = await run('history', {'sort': 'recent'});
+    expect(recent['items'][0]['track']['id'], player.remote.id);
+    expect(recent['items'][0]['playable'], true);
+    await run('play', {'id': player.remote.id});
+    expect(player.currentTrack?.id, player.remote.id);
+  });
+  test('sleep sets, reads and cancels the app timer', () async {
+    expect((await run('sleep'))['mode'], 'off');
+    final set = await run('sleep', {'minutes': 30});
+    expect(set['mode'], 'countdown');
+    expect(set['remainingMs'], inInclusiveRange(29 * 60000, 30 * 60000));
+    await expectLater(run('sleep', {'songs': 1}), throwsA(isA<CliException>()), reason: 'nothing is playing');
+    player.queued.add(player.local);
+    expect((await run('sleep', {'songs': 2}))['songsLeft'], 2);
+    await expectLater(run('sleep', {'minutes': 5, 'songs': 1}), throwsA(isA<CliException>()));
+    expect((await run('sleep', {'minutes': 0}))['mode'], 'off');
+  });
+  test('several ids go in one call, and one unknown id changes nothing', () async {
+    await run('queue.add', {
+      'id': [player.local.id, player.remote.id],
+    });
+    expect(player.queue, [player.local, player.remote]);
+    await expectLater(
+      run('queue.add', {
+        'id': [player.local.id, 'not-found'],
+      }),
+      throwsA(isA<CliException>().having((e) => e.code, 'code', 'track_not_found')),
+    );
+    expect(player.queue, [player.local, player.remote]);
+    await run('queue.add', {'id': player.local.id});
+    expect(player.queue.length, 3, reason: 'a single id from the command line still works');
+    expect(() => cliCommands['queue.add']!.validate({'id': <String>[]}), throwsA(isA<CliException>()));
+    expect(
+      () => cliCommands['queue.add']!.validate({
+        'id': [''],
+      }),
+      throwsA(isA<CliException>()),
+    );
+  });
+  test('an agent can undo a playlist: remove songs, delete it', () async {
+    final created = await run('playlist.create', {'name': 'Test'});
+    final id = created['id'];
+    expect(
+      (await run('playlist.add', {
+        'id': id,
+        'track': [player.local.id, player.remote.id],
+      }))['added'],
+      2,
+    );
+    final removed = await run('playlist.remove', {'id': id, 'track': player.local.id});
+    expect(removed['removed'], 1);
+    expect(removed['trackCount'], 1);
+    expect((await run('playlist.delete', {'id': id}))['deleted'], true);
+    expect(player.playlists.map((p) => p.id), ['mix']);
+    await expectLater(run('playlist.delete', {'id': id}), throwsA(isA<CliException>()));
   });
 }

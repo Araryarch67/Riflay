@@ -138,7 +138,7 @@ Smart Merge and bit-perfect playback on supported devices.
 | | Tray icon | Close to tray and control from the tray menu | Computers |
 | | Backup and restore | Your settings, playlists and history in one file | All |
 | | Settings search | Find any setting by name, with a live preview that stays in view while you change it | All |
-| | Riflay CLI | Control the desktop player from a terminal or an AI agent, with JSON output | Computers |
+| | Riflay CLI | Control the desktop player from a terminal, or ask an AI assistant such as Claude to play music for you (MCP) | Computers |
 | | Riflay Web | YouTube Music in a browser, through its own proxy | Web |
 
 "Computers" means Windows, macOS and Linux; "All" means every app, while Riflay Web has a smaller set. [Audio and platform notes](docs/platforms.md) has every setting's details.
@@ -219,7 +219,7 @@ flutter run -d linux          # or: windows, macos, android, ios
 
 ## More
 
-- [Riflay CLI](docs/cli.md): control the desktop player from a terminal or AI agent, with JSON output.
+- [Riflay CLI](docs/cli.md): control the desktop player from a terminal, or from AI assistants through MCP.
 - [Audio and platform notes](docs/platforms.md): YouTube Music sign-in, every audio setting, and what works on which system.
 - [Monochrome](docs/monochrome.md), [SpotiFLAC extensions](docs/spotiflac.md) and [Spotify playback](docs/spotify-playback.md): the optional music sources, and what has been verified on which system.
 - [Riflay in a browser](docs/web.md): the web version and its proxy.

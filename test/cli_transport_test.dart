@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:riflay_cli/mcp.dart';
 import 'package:riflay_cli/protocol.dart';
 import 'package:riflay_cli/transport.dart';
 
@@ -138,6 +139,128 @@ void main() {
     expect(failure.exitCode, 5);
     final missing = await run(['status', '--endpoint', '${directory.path}/absent']);
     expect(missing.exitCode, 3);
+  });
+
+  test('every agent tool maps to a command and its schema', () {
+    final tools = mcpTools();
+    expect(tools.map((t) => t['name']), containsAll(['riflay_search', 'riflay_queue_add', 'riflay_status']));
+    expect(tools.map((t) => t['name']), isNot(contains('riflay_subscribe')));
+    for (final tool in tools) {
+      expect(tool['name'] as String, matches(RegExp(r'^[a-zA-Z0-9_-]{1,64}$')));
+    }
+    final search = tools.firstWhere((t) => t['name'] == 'riflay_search');
+    expect((search['inputSchema'] as Map)['required'], ['query']);
+    expect((search['annotations'] as Map)['readOnlyHint'], true);
+    expect(search['description'], contains('youtube'), reason: 'clients that hide server instructions still see it');
+    final stop = tools.firstWhere((t) => t['name'] == 'riflay_stop');
+    expect((stop['annotations'] as Map)['destructiveHint'], true);
+  });
+
+  test('agents get tracks without file details, and id lists in the schema', () async {
+    final reply = await mcpHandle(
+      {
+        'jsonrpc': '2.0',
+        'id': 1,
+        'method': 'tools/call',
+        'params': {'name': 'riflay_queue'},
+      },
+      (command, params) async => cliSuccess({
+        'items': [
+          {
+            'index': 0,
+            'track': {'id': 'yt:a', 'uri': 'x', 'title': 'Song', 'artist': 'Artist', 'album': null, 'tagged': true},
+          },
+        ],
+      }),
+    );
+    expect(jsonDecode((reply!['result'] as Map)['content'][0]['text'] as String)['items'][0], {
+      'index': 0,
+      'track': {'id': 'yt:a', 'title': 'Song', 'artist': 'Artist'},
+    });
+    final add = mcpTools().firstWhere((t) => t['name'] == 'riflay_playlist_add');
+    expect(((add['inputSchema'] as Map)['properties'] as Map)['track']['type'], 'array');
+  });
+
+  test('standalone CLI serves the commands to agents over MCP', () async {
+    final root = Platform.environment['FLUTTER_ROOT'];
+    final dart = hasCommand('dart') || root == null
+        ? 'dart'
+        : '$root/bin/cache/dart-sdk/bin/dart${Platform.isWindows ? '.exe' : ''}';
+    final process = await Process.start(dart, [
+      'bin/riflay_cli.dart',
+      '--endpoint',
+      endpoint.path,
+      'mcp',
+    ], workingDirectory: 'cli');
+    final requests = <Object>[
+      {
+        'jsonrpc': '2.0',
+        'id': 1,
+        'method': 'initialize',
+        'params': {
+          'protocolVersion': '2025-06-18',
+          'capabilities': {},
+          'clientInfo': {'name': 'test', 'version': '1'},
+        },
+      },
+      {'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+      {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
+      {
+        'jsonrpc': '2.0',
+        'id': 3,
+        'method': 'tools/call',
+        'params': {
+          'name': 'riflay_search',
+          'arguments': {'query': 'nujabes', 'source': 'youtube', 'limit': 5.0},
+        },
+      },
+      {
+        'jsonrpc': '2.0',
+        'id': 4,
+        'method': 'tools/call',
+        'params': {
+          'name': 'riflay_volume',
+          'arguments': {'value': 'loud'},
+        },
+      },
+      {
+        'jsonrpc': '2.0',
+        'id': 5,
+        'method': 'tools/call',
+        'params': {'name': 'riflay_pause'},
+      },
+      {
+        'jsonrpc': '2.0',
+        'id': 6,
+        'method': 'tools/call',
+        'params': {'name': 'riflay_explode'},
+      },
+      {'jsonrpc': '2.0', 'id': 7, 'method': 'ping'},
+    ];
+    process.stdin.writeAll(requests.map(jsonEncode), '\n');
+    process.stdin.writeln();
+    await process.stdin.close();
+    final lines = await process.stdout.transform(utf8.decoder).transform(const LineSplitter()).toList();
+    expect(await process.exitCode, 0, reason: await process.stderr.transform(utf8.decoder).join());
+    final replies = {for (final line in lines) (jsonDecode(line) as Map)['id']: jsonDecode(line) as Map};
+    expect(replies.keys.toSet(), {1, 2, 3, 4, 5, 6, 7}, reason: 'notifications get no reply');
+    expect(replies[1]!['result']['protocolVersion'], '2025-06-18');
+    expect(replies[1]!['result']['instructions'], contains('riflay_search'));
+    expect((replies[2]!['result']['tools'] as List).length, mcpTools().length);
+    final found = replies[3]!['result'];
+    expect(found['isError'], false);
+    expect(jsonDecode(found['content'][0]['text'] as String)['params'], {
+      'query': 'nujabes',
+      'source': 'youtube',
+      'limit': 5,
+      'offset': 0,
+    });
+    expect(replies[4]!['result']['isError'], true, reason: 'bad arguments are a tool error the agent can read');
+    expect(jsonDecode(replies[4]!['result']['content'][0]['text'] as String)['code'], 'invalid_arguments');
+    expect(jsonDecode(replies[5]!['result']['content'][0]['text'] as String)['code'], 'test_failure');
+    expect(replies[6]!['error']['code'], -32602);
+    expect(replies[7]!['result'], {});
+    expect(calls, unorderedEquals(['search', 'pause']));
   });
 
   test('subscribe streams a line per event until the client goes away, then stops the events', () async {

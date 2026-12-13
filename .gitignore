@@ -70,3 +70,6 @@ Desktop.ini
 .env
 .env.local
 .env.*.local
+
+# Promo material, kept local
+promo/

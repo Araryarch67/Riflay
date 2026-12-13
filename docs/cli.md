@@ -66,6 +66,13 @@ riflay-cli discord on                     # show what plays on Discord
 riflay-cli cover --size 32                # the current cover as base64 RGB (for terminal players)
 riflay-cli playlist show 'PLAYLIST_ID'
 riflay-cli playlist play 'PLAYLIST_ID'
+riflay-cli playlist create 'Running'      # returns the new playlist's id
+riflay-cli playlist add 'PLAYLIST_ID' --track 'ID_FROM_SEARCH'
+riflay-cli playlist remove 'PLAYLIST_ID' --track 'TRACK_ID'
+riflay-cli playlist delete 'PLAYLIST_ID'     # its songs stay in the library
+riflay-cli history                        # most played songs (--sort recent for the latest)
+riflay-cli sleep 30                       # pause in 30 minutes, fading out; sleep 0 turns it off
+riflay-cli sleep --songs 1                # pause when this song ends; sleep alone reads the timer
 ```
 
 Search defaults to the device library; use `--source youtube` for YouTube Music.
@@ -73,6 +80,11 @@ Track ids from library, queue and local playlists remain usable as long as those
 Remote search results are cached in the running app (up to 1,000 tracks); search again after
 an app restart or if an id expires. `play` and `queue add` take ids, not free-text queries or URLs.
 Playlist commands work with local Riflay playlists, including their saved remote tracks.
+`queue add`, `queue next`, `playlist add` and `playlist remove` take one id on the command line, or a JSON list
+of up to 100 over the protocol and MCP; every id is checked before anything changes.
+`history` reads this device's listening history (empty with `enabled: false` when the user turned it off);
+its songs brought in from Last.fm or ListenBrainz show taste but are `playable: false`.
+The sleep timer is the app's own: it shows in the player and fades out the same way.
 `queue add` / `queue next` start playback when the queue is empty, matching the app.
 Playback controls are refused while following a Listen together host. Stop/clear is refused while casting.
 
@@ -114,6 +126,57 @@ Global `--timeout SECONDS` changes the reply timeout (default 60, maximum 600).
 A timeout **does not cancel** a command already submitted. Read status/queue before retrying
 mutations such as append, remove or next. Commands that alter the player are serialized;
 status and library reads remain available while a song loads or search runs.
+
+## AI agents (MCP)
+
+`riflay-cli mcp` serves the same commands as [Model Context Protocol](https://modelcontextprotocol.io) tools
+on stdin/stdout, so an assistant such as Claude can be asked "I'm in a bad mood, play something fun" and
+search, play, queue and start a radio itself. Riflay must be open on the same computer.
+
+MCP is an open standard, so any assistant that can run a local (stdio) MCP server works. Every one of them
+needs only the command `riflay-cli` with the argument `mcp`. On Windows, give the full path to `riflay-cli.exe`
+if a new terminal cannot find `riflay-cli`.
+
+| Assistant | Where |
+|---|---|
+| Claude Code | `claude mcp add riflay -- riflay-cli mcp` |
+| Codex CLI | `codex mcp add riflay -- riflay-cli mcp` |
+| Gemini CLI | `gemini mcp add riflay riflay-cli mcp` |
+| Claude Desktop | Settings → Developer → Edit Config (`claude_desktop_config.json`), JSON below |
+| Cursor | `~/.cursor/mcp.json`, JSON below |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json`, JSON below |
+| LM Studio (local models) | Program → Install → Edit `mcp.json`, JSON below |
+| VS Code (Copilot agent mode) | `.vscode/mcp.json` or *MCP: Add Server*, VS Code JSON below |
+| Cline, Roo Code, Continue, Goose, Zed and others | their MCP settings, as a stdio/command server |
+
+```json
+{ "mcpServers": { "riflay": { "command": "riflay-cli", "args": ["mcp"] } } }
+```
+
+VS Code:
+
+```json
+{ "servers": { "riflay": { "type": "stdio", "command": "riflay-cli", "args": ["mcp"] } } }
+```
+
+Assistants that only connect to remote (HTTP) MCP servers, such as the ChatGPT apps, cannot reach it:
+Riflay deliberately listens on this computer only. An agent without MCP that can run shell commands can
+use `riflay-cli` directly with the contract above.
+
+The tool descriptions repeat the key rules (search youtube for a mood, `play` replaces the queue, check
+`status`), since many clients show the model only the tools and not the server instructions.
+Tool names, schemas and errors stay within what every client accepts: names match `^[a-zA-Z0-9_-]{1,64}$`,
+and clients asking for an older MCP version (back to `2024-11-05`) get that version.
+
+Each command becomes a tool named `riflay_` plus the command with `_` for spaces (`riflay_search`,
+`riflay_queue_add`, …) with a JSON Schema built from `schema`. `subscribe` and `cover` are left out. Tracks in tool results carry only `id`, `title`, `artist`, `album`
+and `durationMs`, so long lists do not fill the agent's context with file details.
+Tools that only read are marked `readOnlyHint`; `play`, `playlist play`, `playlist remove`, `playlist delete`,
+`radio`, `stop`, `queue clear` and `queue remove` are marked `destructiveHint` because they drop what the user queued, so clients can ask first.
+The server's `instructions` carry the agent contract above, including how to turn a mood into a search.
+Failures, including bad arguments and a closed app (`not_running`), come back as tool errors with the same
+`code` and `message` JSON, so the agent can correct itself. Global `--endpoint` and `--timeout` apply:
+`riflay-cli --timeout 30 mcp`. The endpoint file is read on every call, so restarting Riflay needs no reconnect.
 
 ## Local connection
 

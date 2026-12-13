@@ -22,6 +22,14 @@ class CliParameter {
   final Object? fallback;
 
   Object parse(String name, Object raw) {
+    // One id, or (for agents) up to 100 in one call; a command line passes one.
+    if (type == 'ids') {
+      final ids = raw is List ? raw : [raw];
+      if (ids.isEmpty || ids.length > 100 || ids.any((id) => id is! String || id.trim().isEmpty || id.length > 4096)) {
+        throw CliException('invalid_arguments', 'Invalid $name. Expected an id or a list of 1–100 ids.');
+      }
+      return List<String>.of(ids.cast<String>());
+    }
     final Object? value = switch (type) {
       'integer' => raw is int ? raw : (raw is String ? int.tryParse(raw) : null),
       'number' => raw is num ? raw : (raw is String ? num.tryParse(raw) : null),
@@ -41,7 +49,14 @@ class CliParameter {
   }
 
   Map<String, Object?> toJson() => {
-    'type': type,
+    if (type == 'ids') ...{
+      'type': 'array',
+      'items': {'type': 'string'},
+      'minItems': 1,
+      'maxItems': 100,
+      'description': 'One id, or several in the order to add them.',
+    } else
+      'type': type,
     'required': required,
     if (values != null) 'enum': values,
     if (min != null) 'minimum': min,
@@ -81,6 +96,7 @@ class CliCommand {
 }
 
 const _id = CliParameter('string', required: true);
+const _ids = CliParameter('ids', required: true);
 const _index = CliParameter('integer', required: true, min: 0);
 const _limit = CliParameter('integer', min: 1, max: 100, fallback: 20);
 const _offset = CliParameter('integer', min: 0, max: 1000000, fallback: 0);
@@ -183,16 +199,16 @@ const cliCommands = <String, CliCommand>{
     parameters: {'limit': _limit, 'offset': _offset},
   ),
   'queue.add': CliCommand(
-    'Append a track id. Starts playback when the queue is empty.',
+    'Append track ids. Starts playback when the queue is empty.',
     positional: 'id',
     mutates: true,
-    parameters: {'id': _id},
+    parameters: {'id': _ids},
   ),
   'queue.next': CliCommand(
-    'Insert a track id after the current song.',
+    'Insert track ids after the current song, in their order.',
     positional: 'id',
     mutates: true,
-    parameters: {'id': _id},
+    parameters: {'id': _ids},
   ),
   'queue.remove': CliCommand(
     'Remove a zero-based queue index.',
@@ -218,6 +234,49 @@ const cliCommands = <String, CliCommand>{
     positional: 'id',
     mutates: true,
     parameters: {'id': _id},
+  ),
+  'playlist.create': CliCommand(
+    'Create an empty local playlist and return its id; fill it with playlist add.',
+    positional: 'name',
+    mutates: true,
+    parameters: {'name': CliParameter('string', required: true)},
+  ),
+  'playlist.add': CliCommand(
+    'Add track ids to the end of a local playlist. Songs already in it are skipped (added counts the rest).',
+    positional: 'id',
+    mutates: true,
+    parameters: {'id': _id, 'track': _ids},
+  ),
+  'playlist.remove': CliCommand(
+    'Remove track ids from a local playlist.',
+    positional: 'id',
+    mutates: true,
+    parameters: {'id': _id, 'track': _ids},
+  ),
+  'playlist.delete': CliCommand(
+    'Delete a local playlist. Its songs stay in the library.',
+    positional: 'id',
+    mutates: true,
+    parameters: {'id': _id},
+  ),
+  'history': CliCommand(
+    "The user's listening history on this device: songs with their play count and last play. sort top puts the "
+    'most played first, recent the latest. Ids of songs with playable true work with play and queue add.',
+    parameters: {
+      'sort': CliParameter('string', values: ['top', 'recent'], fallback: 'top'),
+      'limit': _limit,
+      'offset': _offset,
+    },
+  ),
+  'sleep': CliCommand(
+    'Read the sleep timer, or set it: pause the music (fading out) after minutes, or after songs have ended '
+    '(1 is the end of this song). minutes 0 turns it off.',
+    positional: 'minutes',
+    mutates: true,
+    parameters: {
+      'minutes': CliParameter('number', min: 0, max: 1440),
+      'songs': CliParameter('integer', min: 1, max: 100),
+    },
   ),
 };
 

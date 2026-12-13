@@ -12,14 +12,16 @@ import 'listen_together/listen_together.dart';
 import 'lyrics.dart';
 import 'lyrics_translation.dart';
 import 'metadata.dart';
+import 'play_history.dart';
 import 'player_controller.dart';
 
 /// Commands use the same controller as the UI, including casting and saved preferences.
 class CliCommands {
-  CliCommands(this.player) {
+  CliCommands(this.player, {PlayHistory? history}) : history = history ?? PlayHistory.instance {
     _errors = player.errors.listen((message) => _lastError = message);
   }
   final PlayerController player;
+  final PlayHistory history;
   late final StreamSubscription<String> _errors;
   final _found = <String, Track>{};
   String? _lastError;
@@ -142,6 +144,23 @@ class CliCommands {
     return {'items': items.skip(offset).take(limit).toList(), 'total': items.length, 'offset': offset, 'limit': limit};
   }
 
+  /// Keeps a returned remote track playable by id for later calls, bounded per app session.
+  void _remember(Track track) {
+    _found.remove(track.id);
+    _found[track.id] = track;
+    if (_found.length > 1000) _found.remove(_found.keys.first);
+  }
+
+  Map<String, Object?> _sleep() {
+    final timer = player.sleep;
+    return {
+      'mode': timer.mode.name,
+      'remainingMs': timer.remaining?.inMilliseconds,
+      'endsAt': timer.deadline?.toIso8601String(),
+      'songsLeft': timer.songsLeft,
+    };
+  }
+
   List<Map<String, dynamic>> _tracks(List<Track> tracks) => tracks.map((t) => t.toJson()).toList();
 
   Track _track(String id) {
@@ -244,12 +263,7 @@ class CliCommands {
           'soundcloud' => await player.searchSoundcloud(query),
           _ => player.search(query),
         };
-        // Cache all returned remote results for subsequent agent calls, bounded per app session.
-        for (final track in tracks) {
-          _found.remove(track.id);
-          _found[track.id] = track;
-          if (_found.length > 1000) _found.remove(_found.keys.first);
-        }
+        tracks.forEach(_remember);
         return {..._page(_tracks(tracks), params), 'source': source, 'query': query};
       case 'queue':
         final queue = player.queue;
@@ -333,11 +347,12 @@ class CliCommands {
         }
         return {'accepted': true, 'status': status()};
       case 'queue.add' || 'queue.next':
-        final track = _track(params['id'] as String);
+        // Every id is checked before the queue changes, so one bad id adds nothing.
+        final tracks = (params['id'] as List<String>).map(_track).toList();
         if (command == 'queue.next') {
-          await player.playNext([track]);
+          await player.playNext(tracks);
         } else {
-          await player.addToQueue([track]);
+          await player.addToQueue(tracks);
         }
       case 'queue.remove':
         final index = params['index'] as int;
@@ -355,6 +370,76 @@ class CliCommands {
         _lastError = null;
         await player.playList(playlist.tracks, 0, from: playlist.name);
         return {'accepted': true, 'status': status()};
+      case 'playlist.create':
+        final playlist = player.createPlaylist((params['name'] as String).trim());
+        return {'id': playlist.id, 'name': playlist.name, 'trackCount': 0};
+      case 'playlist.add':
+        final playlist = _playlist(params['id'] as String);
+        final added = player.addToPlaylist(playlist.id, (params['track'] as List<String>).map(_track).toList());
+        return {
+          'id': playlist.id,
+          'name': playlist.name,
+          'added': added,
+          'trackCount': _playlist(playlist.id).tracks.length,
+        };
+      case 'playlist.remove':
+        final playlist = _playlist(params['id'] as String);
+        final ids = (params['track'] as List<String>).toSet();
+        final removed = player.removePlaylistTracks(playlist.id, [
+          for (final track in playlist.tracks)
+            if (ids.contains(track.id)) track,
+        ]);
+        return {
+          'id': playlist.id,
+          'name': playlist.name,
+          'removed': removed.length,
+          'trackCount': _playlist(playlist.id).tracks.length,
+        };
+      case 'playlist.delete':
+        final playlist = _playlist(params['id'] as String);
+        player.deletePlaylist(playlist.id);
+        return {'id': playlist.id, 'name': playlist.name, 'deleted': true};
+      case 'history':
+        final songs = history.songs.toList();
+        final recent = params['sort'] == 'recent';
+        songs.sort((a, b) => recent || a.$2 == b.$2 ? b.$3.compareTo(a.$3) : b.$2.compareTo(a.$2));
+        final offset = params['offset'] as int, limit = params['limit'] as int;
+        return {
+          'enabled': history.enabled,
+          'sort': params['sort'],
+          'items': [
+            for (final (song, plays, last) in songs.skip(offset).take(limit))
+              () {
+                final track = song.toTrack();
+                // A song brought in from Last.fm or ListenBrainz has nothing here to play; it still shows taste.
+                if (!song.imported) _remember(track);
+                return {
+                  'track': track.toJson(),
+                  'plays': plays,
+                  'lastPlayedAt': DateTime.fromMillisecondsSinceEpoch(last * 1000).toIso8601String(),
+                  'playable': !song.imported,
+                };
+              }(),
+          ],
+          'total': songs.length,
+          'offset': offset,
+          'limit': limit,
+        };
+      case 'sleep':
+        final minutes = params['minutes'] as num?;
+        final songs = params['songs'] as int?;
+        if (minutes != null && songs != null) {
+          throw const CliException('invalid_arguments', 'Give minutes or songs, not both.');
+        }
+        if (songs != null) {
+          if (player.currentTrack == null) throw const CliException('empty_queue', 'There is no current track.');
+          player.sleep.startEndOfSong(songs);
+        } else if (minutes == 0) {
+          player.sleep.cancel();
+        } else if (minutes != null) {
+          player.sleep.start(Duration(milliseconds: (minutes * 60000).round()));
+        }
+        return _sleep();
       default:
         throw const CliException('unknown_command', 'Unknown CLI command.');
     }
