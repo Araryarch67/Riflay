@@ -155,9 +155,12 @@ class YoutubeVideoSearch {
         .map((p) => ((p as Map)['text'] as Map?)?['content'] as String?)
         .nonNulls
         .toList();
-    subscribers ??= parts?.where((p) => !p.startsWith('@')).firstOrNull;
+    final counts = parts?.where((p) => !p.startsWith('@')).toList() ?? const [];
+    subscribers ??= counts.firstOrNull;
     return (
       name: name,
+      handle: parts?.where((p) => p.startsWith('@')).firstOrNull,
+      videoCount: counts.length > 1 ? counts[1] : null,
       avatar: url((meta?['avatar'] as Map?)?['thumbnails']),
       banner: url(_first(_first(j, 'imageBannerViewModel'), 'image')?['sources']),
       subscribers: subscribers,
@@ -212,6 +215,10 @@ class YoutubeVideoSearch {
   // shortcut: kept in memory by id, not on the Track; a members-only video saved in the library shows no badge.
   static final membersOnly = <String>{};
 
+  /// What YouTube writes under a video in its lists ("20K views · 3 days ago"), by id, as they came in.
+  // shortcut: in memory, as [membersOnly]; a video saved in the library shows none.
+  static final facts = <String, String>{};
+
   /// Whether a video's renderer carries YouTube's members-only badge (BADGE_STYLE_TYPE_MEMBERS_ONLY, or the
   /// newer view models' MEMBERS_ONLY style), wherever in it.
   static bool _membersBadge(Object? n) => switch (n) {
@@ -230,10 +237,11 @@ class YoutubeVideoSearch {
               t['content'] as String? ??
               [for (final r in (t['runs'] as List? ?? const [])) (r as Map)['text']].join())
         : '';
-    void add(Track? t, Map renderer) {
+    void add(Track? t, Map renderer, List<String> about) {
       if (t == null || !seen.add(t.videoId!)) return;
       tracks.add(t);
       if (_membersBadge(renderer)) membersOnly.add(t.videoId!);
+      if (about.where((s) => s.isNotEmpty) case final f when f.isNotEmpty) facts[t.videoId!] = f.join(' · ');
     }
 
     void walk(Object? n) {
@@ -246,7 +254,10 @@ class YoutubeVideoSearch {
           final live =
               _first(v, 'thumbnailOverlayTimeStatusRenderer')?['style'] == 'LIVE' ||
               _first(v, 'metadataBadgeRenderer')?['style'] == 'BADGE_STYLE_TYPE_LIVE_NOW';
-          add(_webTrack(v['videoId'], text(v['title']), text(v['ownerText']), text(v['lengthText']), live: live), v);
+          add(_webTrack(v['videoId'], text(v['title']), text(v['ownerText']), text(v['lengthText']), live: live), v, [
+            text(v['shortViewCountText'] ?? v['viewCountText']),
+            text(v['publishedTimeText']),
+          ]);
           return;
         }
         if (n['lockupViewModel'] case final Map v when v['contentType'] == 'LOCKUP_CONTENT_TYPE_VIDEO') {
@@ -255,7 +266,12 @@ class YoutubeVideoSearch {
           final channel = (((rows?.firstOrNull as Map?)?['metadataParts'] as List?)?.firstOrNull as Map?)?['text'];
           final badge = _first(v['contentImage'], 'thumbnailBadgeViewModel');
           final clock = badge?['text'] as String? ?? '';
-          add(_webTrack(v['contentId'], text(meta?['title']), text(channel), clock, live: clock == 'LIVE'), v);
+          // Its last row is the views and when ("20K views", "3 days ago"); above it, in a feed, the channel.
+          final about = [
+            for (final p in ((rows?.lastOrNull as Map?)?['metadataParts'] as List?) ?? const [])
+              text((p as Map)['text']),
+          ];
+          add(_webTrack(v['contentId'], text(meta?['title']), text(channel), clock, live: clock == 'LIVE'), v, about);
           return;
         }
         if (n['continuationCommand'] case {'token': final String token}) next ??= token;
@@ -357,6 +373,8 @@ typedef ChannelPage = ({
   String? avatar,
   String? banner,
   String? subscribers,
+  String? handle,
+  String? videoCount,
   bool subscribed,
   List<Track> videos,
   String? next,

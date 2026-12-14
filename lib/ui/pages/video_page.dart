@@ -7,7 +7,7 @@ import '../../services/language.dart';
 import '../../services/player_controller.dart';
 import '../../services/video_mode.dart';
 import '../../services/youtube_stream.dart';
-import '../../services/youtube_video_search.dart' show ChatMessage, LiveChatPage, WatchInfo;
+import '../../services/youtube_video_search.dart' show ChatMessage, LiveChatPage, WatchInfo, YoutubeVideoSearch;
 import '../../services/youtube_video_search.dart' as yt show ChannelPage;
 import '../../services/layout_prefs.dart';
 import '../navigation.dart';
@@ -760,21 +760,23 @@ class _ChannelPageState extends State<ChannelPage> {
             padding: EdgeInsets.fromLTRB(pad, 8, pad, 0),
             sliver: SliverToBoxAdapter(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(24),
                 child: AspectRatio(
-                  aspectRatio: 6.2,
+                  aspectRatio: shell.compact ? 4 : 6.2,
                   child: Image.network(banner, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
                 ),
               ),
             ),
           ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(pad, 16, pad, 20),
+          padding: EdgeInsets.fromLTRB(pad, 20, pad, 8),
           sliver: SliverToBoxAdapter(
+            // YouTube's channel header: the picture, the name large, "@handle · subscribers · videos" under it, and
+            // Subscribe.
             child: Row(
               children: [
-                ChannelAvatar(name: name, url: page?.avatar, radius: shell.compact ? 36 : 60),
-                const SizedBox(width: 20),
+                ChannelAvatar(name: name, url: page?.avatar, radius: shell.compact ? 40 : 68),
+                SizedBox(width: shell.compact ? 16 : 24),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -783,20 +785,49 @@ class _ChannelPageState extends State<ChannelPage> {
                         name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+                        style: (shell.compact ? text.headlineSmall : text.headlineLarge)?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                        ),
                       ),
-                      if (page?.subscribers case final n?) ...[
-                        const SizedBox(height: 4),
-                        Text(n, style: text.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+                      if ([?page?.handle, ?page?.subscribers, ?page?.videoCount] case final facts
+                          when facts.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          facts.join('  ·  '),
+                          maxLines: 2,
+                          style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                        ),
                       ],
                       if (page != null) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         SubscribeButton(channelId: widget.channelId, subscribed: page.subscribed),
                       ],
                     ],
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+        // Its videos under a heading underlined in the theme's colour, as YouTube's tab.
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(pad, 16, pad, 16),
+          sliver: SliverToBoxAdapter(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: AppColors.textSecondary.withValues(alpha: 0.25))),
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3)),
+                  ),
+                  child: Text(tr.kindVideo, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+              ),
             ),
           ),
         ),
@@ -809,20 +840,30 @@ class _ChannelPageState extends State<ChannelPage> {
         else
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: pad),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 320,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 12,
-                childAspectRatio: 1.05,
-              ),
-              itemCount: _videos.length,
-              itemBuilder: (context, i) {
-                // Near the end: the next videos, as YouTube reads them on.
-                if (i >= _videos.length - 4 && !_loading && _next != null) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) => _more());
-                }
-                return _ChannelVideo(track: _videos[i]);
+            sliver: SliverLayoutBuilder(
+              builder: (context, box) {
+                // Each card exactly as tall as its thumbnail, two lines of title and the views line: a fixed
+                // ratio left a gap under short titles.
+                const gap = 16.0;
+                final columns = ((box.crossAxisExtent + gap) / (340 + gap)).ceil().clamp(1, 6);
+                final width = (box.crossAxisExtent - gap * (columns - 1)) / columns;
+                final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                return SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    mainAxisSpacing: 20,
+                    crossAxisSpacing: gap,
+                    mainAxisExtent: width * 9 / 16 + 12 + 70 * textScale,
+                  ),
+                  itemCount: _videos.length,
+                  itemBuilder: (context, i) {
+                    // Near the end: the next videos, as YouTube reads them on.
+                    if (i >= _videos.length - columns * 2 && !_loading && _next != null) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) => _more());
+                    }
+                    return _ChannelVideo(track: _videos[i]);
+                  },
+                );
               },
             ),
           ),
@@ -833,7 +874,8 @@ class _ChannelPageState extends State<ChannelPage> {
   }
 }
 
-/// One of a channel's videos in its grid: the 16:9 thumbnail with its length, and the title under it.
+/// One of a channel's videos in its grid: the 16:9 thumbnail with its length, the title under it, and the views
+/// and when ("20K views · 3 days ago").
 class _ChannelVideo extends StatelessWidget {
   const _ChannelVideo({required this.track});
 
@@ -875,13 +917,22 @@ class _ChannelVideo extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             track.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600, height: 1.25),
           ),
+          if (YoutubeVideoSearch.facts[track.videoId] case final facts?) ...[
+            const SizedBox(height: 4),
+            Text(
+              facts,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+            ),
+          ],
         ],
       ),
     );

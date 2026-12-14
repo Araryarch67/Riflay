@@ -132,6 +132,9 @@ void main() {
     expect(page.avatar, 'https://yt3/a=s900');
     expect(page.banner, 'https://yt3/banner=w1060');
     expect(page.subscribers, '474K subscribers');
+    expect(page.handle, '@LevelupId');
+    expect(page.videoCount, '1.2K videos');
+    expect(YoutubeVideoSearch.facts['E02Hngge0zI'], '20K views · 3 days ago');
     expect(page.next, 'more');
     expect(page.videos.single.videoId, 'E02Hngge0zI');
     expect(page.videos.single.artist, 'Levelup iD');
