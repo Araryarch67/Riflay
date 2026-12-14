@@ -107,8 +107,24 @@ class _VideoHomeState extends State<VideoHome> {
             if (snap.connectionState != ConnectionState.done) return SearchSpinner(pad: pad);
             final shelves = snap.data ?? const [];
             if (shelves.isEmpty) return SearchNote(tr.videoHomeEmpty, pad: pad);
+            // Home's artwork carousel on top, as on the music Home (its Carousel style): the first videos here.
+            final carousel =
+                LayoutPrefs.instance.homeStyle == HomeStyle.carousel &&
+                LayoutPrefs.instance.performance != PerformanceMode.lightweight;
+            final picks = shelves.first.$2.take(8).toList();
             return SliverList.list(
               children: [
+                if (carousel) ...[
+                  SectionTitle(tr.quickPicks, compactSpacing: true, icon: Icons.bolt_rounded),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: pad),
+                    child: QuickPicksCarousel(
+                      tracks: picks,
+                      from: tr.youtubeVideoMode,
+                      onOpen: (i) => watchVideo(context, picks[i]),
+                    ),
+                  ),
+                ],
                 for (final (title, tracks) in shelves)
                   Shelf.builder(
                     title: title,

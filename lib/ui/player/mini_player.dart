@@ -14,6 +14,8 @@ import 'more_sheet.dart';
 import 'player_common.dart';
 import '../../services/language.dart';
 import '../widgets/app_icon.dart';
+import '../../services/video_mode.dart';
+import '../widgets/video_mode.dart' show TrackVisual;
 
 /// Floating bar above the bottom tabs on phones, tinted with the cover colour.
 /// Cover, title, like, play / pause and next; swipe sideways to change song,
@@ -95,6 +97,27 @@ mixin _SongSwipe<T extends StatefulWidget> on State<T> {
 }
 
 /// Connects either mini-player skin to the phone shell's interactive expansion.
+/// The mini player's picture: [cover] for a song; while a YouTube video plays in video mode, the video itself,
+/// 16:9 and [height] tall, as the bar on a computer shows its thumbnail.
+Widget _miniArt(Track track, double height, Widget cover) => ValueListenableBuilder(
+  valueListenable: VideoMode.youtube,
+  builder: (context, video, _) => !video || track.videoId == null
+      ? cover
+      : ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(
+            width: height * 16 / 9,
+            height: height,
+            child: TrackVisual(
+              track: track,
+              fill: true,
+              expandable: false,
+              cover: Artwork(track: track, radius: 0),
+            ),
+          ),
+        ),
+);
+
 class MiniPlayerExpansion extends InheritedWidget {
   const MiniPlayerExpansion({
     super.key,
@@ -304,16 +327,21 @@ class _MiniPlayerState extends State<MiniPlayer> with _SongSwipe {
                               children: [
                                 Hero(
                                   tag: 'now-playing-art',
-                                  child: Artwork(
-                                    track: track,
-                                    size: coverSize,
-                                    radius: switch (look) {
-                                      MiniPlayerStyle.classic => 4,
-                                      MiniPlayerStyle.plain => 8,
-                                      _ => coverSize / 2,
-                                    },
-                                    flower: look != MiniPlayerStyle.plain,
-                                    scalloped: capsule || look == MiniPlayerStyle.tonal || look == MiniPlayerStyle.card,
+                                  child: _miniArt(
+                                    track,
+                                    coverSize,
+                                    Artwork(
+                                      track: track,
+                                      size: coverSize,
+                                      radius: switch (look) {
+                                        MiniPlayerStyle.classic => 4,
+                                        MiniPlayerStyle.plain => 8,
+                                        _ => coverSize / 2,
+                                      },
+                                      flower: look != MiniPlayerStyle.plain,
+                                      scalloped:
+                                          capsule || look == MiniPlayerStyle.tonal || look == MiniPlayerStyle.card,
+                                    ),
                                   ),
                                 ).withRing(look == MiniPlayerStyle.card ? track : null, colors.accent),
                                 SizedBox(width: newer ? 12 : 10),
@@ -460,12 +488,16 @@ class _GlassMiniPlayerState extends State<GlassMiniPlayer> with _SongSwipe {
                             children: [
                               Hero(
                                 tag: 'now-playing-art',
-                                child: Artwork(
-                                  track: track,
-                                  size: 42,
-                                  radius: LayoutPrefs.radius(21),
-                                  flower: true,
-                                  scalloped: true,
+                                child: _miniArt(
+                                  track,
+                                  42,
+                                  Artwork(
+                                    track: track,
+                                    size: 42,
+                                    radius: LayoutPrefs.radius(21),
+                                    flower: true,
+                                    scalloped: true,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 10),
