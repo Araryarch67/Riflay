@@ -951,7 +951,8 @@ class _LiveChatState extends State<_LiveChat> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Container(
-      height: 420,
+      // Most of the window's height, as YouTube's chat beside the video: a fixed 420 showed only a few messages.
+      height: (MediaQuery.sizeOf(context).height * 0.66).clamp(420.0, 760.0),
       decoration: BoxDecoration(color: AppColors.elevated, borderRadius: BorderRadius.circular(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1024,7 +1025,19 @@ class _LiveChatState extends State<_LiveChat> {
   }
 }
 
-/// One chat message as YouTube lays it out: the writer's round picture, their name small and grey, the message beside
+/// A live chat writer's own colour: a hue picked from their name (the same one each time), bright enough to read on
+/// a dark page, deep enough on a light one.
+Color chatNameColor(String author, Brightness brightness) {
+  var hash = 0;
+  for (final unit in author.codeUnits) {
+    hash = (hash * 31 + unit) & 0x7fffffff;
+  }
+  // Twelve hues 30° apart, so two writers near each other rarely look alike.
+  final hue = (hash % 12) * 30.0;
+  return HSLColor.fromAHSL(1, hue, 0.7, brightness == Brightness.dark ? 0.72 : 0.38).toColor();
+}
+
+/// One chat message as YouTube lays it out: the writer's picture, their name in their own colour, the message beside
 /// it; a Super Chat on its own tinted card with the amount.
 class _ChatRow extends StatelessWidget {
   const _ChatRow(this.m);
@@ -1036,27 +1049,32 @@ class _ChatRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final initial = m.author.replaceFirst('@', '').characters.firstOrNull?.toUpperCase() ?? '?';
-    final avatar = CircleAvatar(
-      radius: 12,
-      backgroundColor: cs.secondaryContainer,
-      foregroundColor: cs.onSecondaryContainer,
-      foregroundImage: m.photo == null ? null : NetworkImage(m.photo!),
-      child: Text(initial, style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700)),
+    final name = chatNameColor(m.author, Theme.of(context).brightness);
+    final avatar = ClipPath.shape(
+      shape: const FlowerBorder(),
+      child: CircleAvatar(
+        radius: 16,
+        backgroundColor: name.withValues(alpha: 0.25),
+        foregroundColor: name,
+        foregroundImage: m.photo == null ? null : NetworkImage(m.photo!),
+        child: Text(initial, style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+      ),
     );
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         avatar,
         const SizedBox(width: 12),
+        // Each writer's name in their own colour, so who says what reads at a glance.
         Expanded(
           child: Text.rich(
             TextSpan(
               children: [
                 TextSpan(
                   text: '${m.author}  ',
-                  style: text.labelMedium?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                  style: text.bodyMedium?.copyWith(color: m.paid == null ? name : null, fontWeight: FontWeight.w700),
                 ),
-                TextSpan(text: m.text, style: text.bodyMedium?.copyWith(height: 1.35)),
+                TextSpan(text: m.text, style: text.bodyLarge?.copyWith(height: 1.4)),
               ],
             ),
           ),
@@ -1064,7 +1082,7 @@ class _ChatRow extends StatelessWidget {
       ],
     );
     final paid = m.paid;
-    if (paid == null) return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: row);
+    if (paid == null) return Padding(padding: const EdgeInsets.symmetric(vertical: 7), child: row);
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(10),
