@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../models/track.dart';
 import '../../../services/player_controller.dart';
+import '../../../services/video_mode.dart';
+import '../video_page.dart' show watchVideo;
 import '../../../services/playlist_covers.dart';
 import '../../../services/youtube_music_account.dart';
 import '../../../services/ytmusic_web.dart' show WebResultKind;
@@ -408,7 +410,9 @@ class VideoResults extends StatelessWidget {
                   TrackRow(
                     track: tracks[i],
                     showAlbum: false,
-                    onTap: () => playSearchHit(c, tracks[i], from: tr.ytVideosSource),
+                    onTap: () => VideoMode.youtube.value
+                        ? watchVideo(context, tracks[i])
+                        : playSearchHit(c, tracks[i], from: tr.ytVideosSource),
                   ),
                 );
               },

@@ -10192,4 +10192,63 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get karaokeNeedsCache => 'カラオケには曲全体がこのデバイスに必要です。ダウンロードするか、完全にキャッシュされるまで再生してからカラオケをオンにしてください。';
+
+  @override
+  String get youtubeVideoMode => 'YouTube 動画モード';
+
+  @override
+  String get youtubeVideoModeSubtitle => 'ホームに音楽の代わりに YouTube の動画を表示し、歌詞ボタンで動画を開きます。';
+
+  @override
+  String get videoHomeEmpty => '動画を見たり検索したりすると、似た動画がここに表示されます。';
+
+  @override
+  String videoMoreLike(String title) {
+    return '$title に似た動画';
+  }
+
+  @override
+  String get aboutThisVideo => 'この動画について';
+
+  @override
+  String get subscribe => 'チャンネル登録';
+
+  @override
+  String get subscribed => '登録済み';
+
+  @override
+  String get membersOnly => 'メンバー限定';
+
+  @override
+  String get liveNow => 'ライブ';
+
+  @override
+  String get liveChat => 'ライブチャット';
+
+  @override
+  String get liveChatEmpty => 'メッセージはここに表示されます。';
+
+  @override
+  String get liveChatSend => '送信';
+
+  @override
+  String get liveChatHint => 'チャット…';
+
+  @override
+  String get liveChatSignIn => 'チャットするには YouTube にログインしてください。';
+
+  @override
+  String get liveChatClosed => 'このチャットには書き込めません。';
+
+  @override
+  String get liveChatSendFailed => 'メッセージを送信できませんでした。もう一度お試しください。';
+
+  @override
+  String get videoRecommended => 'おすすめ';
+
+  @override
+  String get video => '動画';
+
+  @override
+  String get hideVideo => '動画を閉じる';
 }

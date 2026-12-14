@@ -340,6 +340,15 @@ class VideoMode extends ChangeNotifier with WidgetsBindingObserver {
       if (saved != null) return saved;
       return MusicVideo(videoId: track?.videoId ?? youtubeVideoIdOf(track?.sourceUrl) ?? track!.id);
     }
+    // A video watched from the Video tab is its own picture, on the song's timeline.
+    if (track?.videoId case final id? when id == _watching) {
+      // A live stream has no place to keep in step with: its picture plays on its own, as a Canvas does.
+      if (YoutubeStream.liveOf(id) case final live?) {
+        final height = heightFor(_height(_foreground), live.videos.keys.toList()..sort((a, b) => b.compareTo(a)));
+        return MusicVideo(videoId: id, url: live.videos[height]);
+      }
+      return MusicVideo(videoId: id);
+    }
     // Spotify's Canvas, when turned on and the song has one: in place of the music video.
     if (SpotifyCanvas.instance.of(track) case final canvas?) {
       return MusicVideo(videoId: 'canvas:${track!.id}', url: canvas);
@@ -485,11 +494,39 @@ class VideoMode extends ChangeNotifier with WidgetsBindingObserver {
   /// Video (true) or Song: what the user picked, kept between launches. Song shows no video anywhere, only the
   /// cover; Video shows the music video wherever the layout has room for it: in the cover's place, behind the page
   /// (Cover: Background) or behind the side panel. Video by default.
-  bool get on => _on;
+  bool get on => _on || watchingNow;
+
+  String? _watching;
+
+  /// The video being watched from the Video tab ([watch]): its picture shows whatever the Song / Video switch says,
+  /// at the video's own frame rate.
+  bool get watchingNow => _watching != null && _watching == _c?.currentTrack?.videoId;
+
+  /// Watches [videoId] (a plain YouTube video played as a song): its picture is the video itself, not a music video
+  /// looked up for it. Picking Song lets it go.
+  void watch(String videoId) {
+    if (_watching == videoId) return;
+    _watching = videoId;
+    _notice = null;
+    _sync();
+    notifyListeners();
+  }
+
+  /// YouTube video mode (Settings › Now Playing): Home becomes YouTube videos to watch, and the player bar's Lyrics
+  /// button opens the playing video instead. Its own notifier, so Home doesn't rebuild with every video change.
+  static final youtube = ValueNotifier(false);
+  static const _youtubeKey = 'videoMode.youtube';
+
+  static Future<void> setYoutube(bool on) async {
+    youtube.value = on;
+    await (await SharedPreferences.getInstance()).setBool(_youtubeKey, on);
+  }
 
   Future<void> _loadOn() async {
     try {
-      final saved = (await SharedPreferences.getInstance()).getBool(_onKey);
+      final prefs = await SharedPreferences.getInstance();
+      youtube.value = prefs.getBool(_youtubeKey) ?? false;
+      final saved = prefs.getBool(_onKey);
       if (saved != null && saved != _on) {
         _on = saved;
         _sync();
@@ -503,6 +540,11 @@ class VideoMode extends ChangeNotifier with WidgetsBindingObserver {
   String? _notice;
 
   void setOn(bool on) {
+    if (!on && _watching != null) {
+      _watching = null;
+      _sync();
+      notifyListeners();
+    }
     if (on == _on) return;
     _on = on;
     _notice = null;
@@ -630,7 +672,7 @@ class VideoMode extends ChangeNotifier with WidgetsBindingObserver {
     final v = videoOf(track);
     // Windows' own-window video can't lie under the page's words: the blurred cover does there.
     return v != null &&
-        _on &&
+        on &&
         !LayoutPrefs.lightweight &&
         (!native || Host.isLinux) &&
         !_backgroundFailed.contains(v.videoId);
@@ -638,7 +680,7 @@ class VideoMode extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The background's video, once its first picture is ready; null shows the blurred cover.
   VideoController? backgroundController(Track? track, {bool shareForeground = false}) {
-    if (!_on || LayoutPrefs.lightweight) return null;
+    if (!on || LayoutPrefs.lightweight) return null;
     // A failed automatic background fetch must not hide a foreground player
     // that subsequently loaded successfully (for example through Expand).
     if (!shareForeground && (!showsAsBackground(track) || _foreground)) return null;
@@ -782,7 +824,7 @@ vec4 hook() {
   /// A view on screen asks for the video, unless the app is away ([_away]: a phone's screen off or another app in
   /// front, a computer's window minimized or hidden). Views stay mounted then (TickerMode doesn't change), so this is
   /// what stops decoding and releases the player and buffers.
-  bool get _foreground => _on && !_away && (_views > 0 || _fullViews > 0);
+  bool get _foreground => on && !_away && (_views > 0 || _fullViews > 0);
 
   @visibleForTesting
   bool get debugForeground => _foreground;
@@ -808,7 +850,11 @@ vec4 hook() {
 
   void _changed() {
     final track = _c?.currentTrack;
-    if (_on || _backgrounds > 0) lookUp(track);
+    // YouTube video mode: what plays after a watched video (Up next, the queue) is watched too, as on YouTube.
+    if (youtube.value && _watching != null) {
+      if (track?.videoId case final id?) _watching = id;
+    }
+    if (on || _backgrounds > 0) lookUp(track);
     _sync();
     _follow();
   }
@@ -831,7 +877,7 @@ vec4 hook() {
     // A background video is small: the Song / Video switch asks for the full size again.
     if (_opening != null ||
         _loaded != want.videoId ||
-        _on && _views > 0 && !_loadedForeground ||
+        on && _views > 0 && !_loadedForeground ||
         Host.isLinux && !_foreground && _native != null) {
       _start(want, foreground: _foreground);
     }
@@ -893,7 +939,7 @@ vec4 hook() {
             own = NativeVideoPlayer(
               window: await NativeVideoWindow.ensure(),
               hwdec: _nativeHwdec(hwdec),
-              maxFps: Host.isLinux ? maxFps : null,
+              maxFps: Host.isLinux && !watchingNow ? maxFps : null,
               foreground: foreground,
             );
             await own!.attach();
@@ -945,7 +991,8 @@ vec4 hook() {
           if (o.contains('=')) await mpv.setProperty(o.substring(0, o.indexOf('=')), o.substring(o.indexOf('=') + 1));
         }
         // Each video frame redraws the whole window on a computer: fewer of them below Heavy (see [maxFps]).
-        if (maxFps case final fps?) await mpv.setProperty('vf', 'fps=$fps');
+        // A watched video keeps its own rate; a reused texture may still carry a music video's filter.
+        if (maxFps case final fps?) await mpv.setProperty('vf', watchingNow ? '' : 'fps=$fps');
       }
       // Both rendering engines use the same read-ahead and seek-back policy.
       // Original bytes also live in the bounded disk cache. Keep enough for a
@@ -991,7 +1038,15 @@ vec4 hook() {
         // A Canvas: a few seconds that loop, whatever the song's position.
         if (!foreground && !await YoutubeStream.prefetchAllowed()) throw StateError('metered connection');
         if (!active()) return;
-        debugPrint('Video mode: Canvas ${v.videoId}');
+        // A live stream's heights make the quality menu, as a video's do.
+        if (YoutubeStream.liveOf(v.videoId) case final live?) {
+          _streamed = true;
+          _heights = live.videos.keys.toList()..sort((a, b) => b.compareTo(a));
+          _streamHeight = live.videos.entries.firstWhere((e) => e.value == url).key;
+          debugPrint('Video mode: live ${v.videoId} at ${_streamHeight}p');
+        } else {
+          debugPrint('Video mode: Canvas ${v.videoId}');
+        }
         await open(url.toString(), Duration.zero);
       } else if (local != null) {
         // The downloaded file: no network, and the size it was saved at.
@@ -1056,6 +1111,7 @@ vec4 hook() {
       }
       _found[_c?.currentTrack?.videoId ?? ''] = null;
       _on = false;
+      _watching = null;
       _notice = tr.videoCouldntLoad;
       await _stop();
       notifyListeners();
@@ -1245,7 +1301,18 @@ vec4 hook() {
     _heights = const [];
     _rate = 1;
     _seekedTo = null;
+    _liveGap = null;
   }
+
+  /// A live stream: the picture's place minus the sound's, taken once both play. They come from two playlists, each
+  /// joined at its own live edge, so their clocks differ by that; what matters is that the gap stays, as a stall on
+  /// either side (the picture, mostly) used to leave the sound ahead for good.
+  Duration? _liveGap;
+
+  /// The live picture's place for the sound at [position]: the gap kept, plus what the timing button moved it.
+  @visibleForTesting
+  static Duration? liveTarget(Duration position, Duration? gap, Duration shift) =>
+      gap == null ? null : position + gap - shift;
 
   static bool _sized(VideoController video) => (video.rect.value?.width ?? 0) > 1;
 
@@ -1271,7 +1338,18 @@ vec4 hook() {
       if (player.playing) player.pause().ignore();
       return;
     }
-    if (v.loops) {
+    final live = YoutubeStream.liveOf(v.videoId) != null;
+    // Both moving and the sound not waiting: the gap between them now is the one to keep.
+    if (live &&
+        _liveGap == null &&
+        c.showsPlaying &&
+        !c.isBuffering &&
+        player.playing &&
+        !player.buffering &&
+        player.position > const Duration(seconds: 1)) {
+      _liveGap = player.position - c.position;
+    }
+    if (v.loops && !live) {
       // A Canvas plays while the song does; it has no place in the song to keep.
       final play = c.showsPlaying && !c.isBuffering && !_unfocused;
       if (play != player.playing) (play ? player.play() : player.pause()).ignore();
@@ -1284,8 +1362,11 @@ vec4 hook() {
       _manualTiming = timing;
       timing?.addListener(_timingChanged);
     }
-    final target = _targetFor(v, timing: timing);
-    final play = target != null && c.showsPlaying && !c.isBuffering && !_unfocused;
+    final target = live
+        ? liveTarget(c.position, _liveGap, timing?.value ?? Duration.zero)
+        : _targetFor(v, timing: timing);
+    // Live: the picture plays on until the gap is known, then keeps it.
+    final play = (target != null || live && _liveGap == null) && c.showsPlaying && !c.isBuffering && !_unfocused;
     final baseRate = (c.casting ? 1.0 : c.player.speed) * (v.segments.isEmpty ? v.rate : 1);
     var rate = baseRate;
     if (target != null) {

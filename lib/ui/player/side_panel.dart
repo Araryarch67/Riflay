@@ -24,6 +24,7 @@ import '../widgets/stats_for_nerds.dart';
 import '../widgets/track_row.dart';
 import '../widgets/video_mode.dart';
 import 'player_common.dart';
+import '../pages/video_page.dart' show VideoUpNext;
 import 'video_full_view.dart';
 import '../widgets/app_icon.dart';
 
@@ -91,7 +92,8 @@ class NowPlayingSidePanel extends StatelessWidget {
           );
         }
         return PlayerSelect<({Track? track, String? from, Track? next, int library})>(
-          select: (c) => (track: c.currentTrack, from: c.playingFrom, next: c.nextTrack, library: c.libraryRevision.value),
+          select: (c) =>
+              (track: c.currentTrack, from: c.playingFrom, next: c.nextTrack, library: c.libraryRevision.value),
           builder: (context, now, _) => _panel(context, c, shell, text, now.track, now.from, now.next),
         );
       },
@@ -402,6 +404,8 @@ class _HeroPanel extends StatelessWidget {
     final shell = ShellScope.of(context);
     final text = Theme.of(context).textTheme;
     final next = this.next;
+    // YouTube video mode puts the video first, as YouTube does: a wide picture, the title under it, no music extras.
+    final videoFirst = VideoMode.youtube.value && track.videoId != null;
     final titleRow = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -440,7 +444,8 @@ class _HeroPanel extends StatelessWidget {
                 )
               : const SizedBox.shrink(),
         ),
-        LikeButton(track: track, size: 24),
+        // A video's Like is the About card's, as on YouTube.
+        if (!videoFirst) LikeButton(track: track, size: 24),
         TrackMenuButton(track: track, nowPlaying: true),
       ],
     );
@@ -450,7 +455,7 @@ class _HeroPanel extends StatelessWidget {
         padding: EdgeInsets.only(bottom: 16 + MediaQuery.paddingOf(context).bottom),
         children: [
           // The native video layout keeps the title under the picture.
-          if (VideoMode.native) ...[
+          if (VideoMode.native && !videoFirst) ...[
             AspectRatio(
               aspectRatio: 1,
               child: _CoverSwitch(
@@ -469,7 +474,7 @@ class _HeroPanel extends StatelessWidget {
             Padding(padding: const EdgeInsets.fromLTRB(16, 12, 8, 0), child: titleRow),
           ] else
             AspectRatio(
-              aspectRatio: 0.82,
+              aspectRatio: videoFirst ? 16 / 9 : 0.82,
               // Nothing drawn past the box: its height falls between pixels, and the video, snapped to whole
               // ones, showed a line of itself under the panel's colour while the list scrolled.
               child: _CoverSwitch(
@@ -488,81 +493,96 @@ class _HeroPanel extends StatelessWidget {
                         child: VideoBackground(track: track, shareForeground: true),
                       ),
                       // Readable words over any picture: darker at the foot, where the title sits.
-                      IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.45),
-                                Colors.transparent,
-                                Colors.transparent,
-                                AppColors.panel.withValues(alpha: 0.85),
-                                AppColors.panel,
-                                AppColors.panel,
-                              ],
-                              // Solid before the foot, not only on its last pixel: the video's bottom edge lies
-                              // there, and through a gradient still a few percent clear it showed as a line.
-                              stops: const [0, 0.22, 0.5, 0.82, 0.94, 1],
+                      if (!videoFirst)
+                        IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.45),
+                                  Colors.transparent,
+                                  Colors.transparent,
+                                  AppColors.panel.withValues(alpha: 0.85),
+                                  AppColors.panel,
+                                  AppColors.panel,
+                                ],
+                                // Solid before the foot, not only on its last pixel: the video's bottom edge lies
+                                // there, and through a gradient still a few percent clear it showed as a line.
+                                stops: const [0, 0.22, 0.5, 0.82, 0.94, 1],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(left: 16, right: 8, bottom: 12, child: titleRow),
+                      if (!videoFirst) Positioned(left: 16, right: 8, bottom: 12, child: titleRow),
                     ],
                   ),
                 ),
               ),
             ),
+          if (videoFirst) Padding(padding: const EdgeInsets.fromLTRB(16, 12, 8, 0), child: titleRow),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Cover: Background has no frame to ring: the visualizer is this strip.
-                const AudioVisualizer(linearOnly: true, height: 56),
-                if (LayoutPrefs.instance.showQualityBadge) ...[const QualityBadge(), const SizedBox(height: 16)],
-                // What is next stays on the panel, before anything else below the picture.
-                Container(
-                  decoration: BoxDecoration(color: AppColors.elevated, borderRadius: LayoutPrefs.corner(8)),
-                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(tr.nextInQueue, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                          ),
-                          TextButton(
-                            onPressed: shell.openQueue,
-                            style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
-                            child: Text(tr.openQueue),
-                          ),
-                        ],
-                      ),
-                      if (next != null)
-                        TrackRow(track: next, onTap: () => c.playQueueItem(next), marquee: true, slim: true)
-                      else
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                          child: Text(
-                            tr.nothingAfterThisSong,
-                            style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (track.videoId != null && track.soundcloudId == null) ...[
+                if (!videoFirst) ...[
+                  // Cover: Background has no frame to ring: the visualizer is this strip.
+                  const AudioVisualizer(linearOnly: true, height: 56),
+                  if (LayoutPrefs.instance.showQualityBadge) ...[const QualityBadge(), const SizedBox(height: 16)],
+                ] else
+                  const SizedBox(height: 8),
+                // A video: the About card first, then the videos beside it, as YouTube's watch page.
+                if (videoFirst) ...[
                   AboutMusicCard(track: track),
                   const SizedBox(height: 16),
+                  VideoUpNext(track: track, open: false, thumbnailWidth: 140),
+                ] else ...[
+                  // What is next stays on the panel, before anything else below the picture.
+                  Container(
+                    decoration: BoxDecoration(color: AppColors.elevated, borderRadius: LayoutPrefs.corner(8)),
+                    padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                tr.nextInQueue,
+                                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: shell.openQueue,
+                              style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
+                              child: Text(tr.openQueue),
+                            ),
+                          ],
+                        ),
+                        if (next != null)
+                          TrackRow(track: next, onTap: () => c.playQueueItem(next), marquee: true, slim: true)
+                        else
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                            child: Text(
+                              tr.nothingAfterThisSong,
+                              style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (track.videoId != null && track.soundcloudId == null) ...[
+                    AboutMusicCard(track: track),
+                    const SizedBox(height: 16),
+                  ],
                 ],
                 // A SoundCloud uploader isn't a YouTube Music artist: no card that would name someone else.
-                if (track.artists.isNotEmpty && track.soundcloudId == null) ...[
+                if (!videoFirst && track.artists.isNotEmpty && track.soundcloudId == null) ...[
                   AboutArtist(
                     name: track.artists.first,
                     channelId: track.isRemote ? track.artistId : null,

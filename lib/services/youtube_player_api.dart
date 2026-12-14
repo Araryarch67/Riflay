@@ -73,6 +73,12 @@ abstract final class YoutubePlayerApi {
     return (playability?['reason'] as String?) ?? 'This song can\'t be played (${playability?['status']}).';
   }
 
+  /// A live stream's HLS master playlist (sound and every height in one), null for anything not live now.
+  static String? liveManifest(Map<String, dynamic> j) {
+    if ((j['videoDetails'] as Map?)?['isLive'] != true) return null;
+    return (j['streamingData'] as Map?)?['hlsManifestUrl'] as String?;
+  }
+
   static List<Map<String, dynamic>> adaptiveFormats(Map<String, dynamic> j) =>
       ((j['streamingData'] as Map<String, dynamic>?)?['adaptiveFormats'] as List? ?? const [])
           .cast<Map<String, dynamic>>();
@@ -108,5 +114,42 @@ abstract final class YoutubePlayerApi {
   static DateTime? urlExpiry(Uri url) {
     final s = int.tryParse(url.queryParameters['expire'] ?? '');
     return s == null ? null : DateTime.fromMillisecondsSinceEpoch(s * 1000);
+  }
+}
+
+/// A live stream as its HLS master playlist offers it: one sound, and a picture for each height.
+class LiveStream {
+  const LiveStream({required this.audio, required this.videos});
+
+  /// The best sound (the last audio rendition: YouTube lists the better AAC after the HE-AAC one).
+  final Uri audio;
+
+  /// Height to that height's playlist (the one with the highest bandwidth when two share a height).
+  final Map<int, Uri> videos;
+
+  /// Null when [m3u8] has no sound or no picture.
+  static LiveStream? parse(String m3u8) {
+    Uri? audio;
+    final videos = <int, Uri>{}, bandwidths = <int, int>{};
+    final lines = m3u8.split('\n').map((l) => l.trim()).toList();
+    String? attr(String line, String key) {
+      final m = RegExp('$key=("([^"]*)"|[^,]*)').firstMatch(line);
+      return m == null ? null : m.group(2) ?? m.group(1);
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (line.startsWith('#EXT-X-MEDIA:') && attr(line, 'TYPE') == 'AUDIO') {
+        if (attr(line, 'URI') case final uri?) audio = Uri.parse(uri);
+      } else if (line.startsWith('#EXT-X-STREAM-INF:') && i + 1 < lines.length) {
+        final height = int.tryParse(attr(line, 'RESOLUTION')?.split('x').last ?? '');
+        final bandwidth = int.tryParse(attr(line, 'BANDWIDTH') ?? '') ?? 0;
+        if (height != null && bandwidth >= (bandwidths[height] ?? 0)) {
+          bandwidths[height] = bandwidth;
+          videos[height] = Uri.parse(lines[i + 1]);
+        }
+      }
+    }
+    return audio == null || videos.isEmpty ? null : LiveStream(audio: audio, videos: videos);
   }
 }

@@ -15,6 +15,7 @@ import 'private_files.dart';
 import 'recommendation_engine.dart';
 import 'ytmusic_play_report.dart';
 import 'ytmusic_web.dart';
+import 'youtube_video_search.dart';
 import 'language.dart';
 
 class YoutubeMusicLibrary {
@@ -490,6 +491,48 @@ class YoutubeMusicAccount extends ChangeNotifier {
     final page = await _browseClient.searchVideoPage(query, continuation: continuation);
     return (tracks: _webTracks(page.tracks), next: page.next);
   }
+
+  /// One page of plain YouTube's videos for [query] (YouTube video mode), signed in when the account is.
+  Future<({List<Track> tracks, String? next})> searchYoutubePage(String query, {String? continuation}) async =>
+      YoutubeVideoSearch.parseWebVideos(
+        await _browseClient.youtubeWeb(
+          'search',
+          continuation == null ? {'query': query} : {'continuation': continuation},
+        ),
+      );
+
+  /// The videos YouTube shows beside [videoId] ("Up next").
+  Future<List<Track>> relatedVideos(String videoId) async => [
+    for (final t in YoutubeVideoSearch.parseWebVideos(
+      await _browseClient.youtubeWeb('next', {'videoId': videoId}),
+    ).tracks)
+      if (t.videoId != videoId) t,
+  ];
+
+  /// [videoId]'s channel, whether it is live, and its live chat (see [YoutubeVideoSearch.parseWatchInfo]).
+  Future<WatchInfo> watchInfo(String videoId) async =>
+      YoutubeVideoSearch.parseWatchInfo(await _browseClient.youtubeWeb('next', {'videoId': videoId}));
+
+  /// A live stream's chat: the messages after [continuation] (first [WatchInfo.chat]) and what to ask next.
+  Future<LiveChatPage> liveChat(String continuation) async => YoutubeVideoSearch.parseLiveChat(
+    await _browseClient.youtubeWeb('live_chat/get_live_chat', {'continuation': continuation}),
+  );
+
+  /// Writes [text] in a live chat as the signed-in account; [params] is [LiveChatPage.send].
+  Future<void> sendLiveChat(String params, String text) => _webClient.youtubeWeb('live_chat/send_message', {
+    'params': params,
+    'richMessage': {
+      'textSegments': [
+        {'text': text},
+      ],
+    },
+    'clientMessageId': 'riflay${DateTime.now().microsecondsSinceEpoch}',
+  });
+
+  /// The signed-in account's YouTube home feed; empty when signed out (YouTube recommends nothing then).
+  Future<List<Track>> youtubeHome() async => isSignedIn
+      ? YoutubeVideoSearch.parseWebVideos(await _webClient.youtubeWeb('browse', {'browseId': 'FEwhat_to_watch'})).tracks
+      : const [];
 
   /// Podcast shows on YouTube Music, each opening as the playlist of its episodes.
   Future<List<RemotePlaylist>> searchPodcasts(String query) async => [

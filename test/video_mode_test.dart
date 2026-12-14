@@ -245,6 +245,20 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  test('a video watched from the Video tab is its own picture until Song is picked', () {
+    final mode = VideoMode.instance..debugSetFound('watched', null);
+    final wasOn = mode.on;
+    addTearDown(() => mode.setOn(wasOn));
+    final video = Track.youtube(videoId: 'watched', title: 'V', artist: 'Channel');
+    expect(mode.videoOf(video), isNull);
+    mode.watch('watched');
+    expect(mode.videoOf(video)?.videoId, 'watched');
+    expect(mode.videoOf(video)?.videoTimeAt(const Duration(seconds: 7)), const Duration(seconds: 7));
+    expect(mode.videoOf(Track.youtube(videoId: 'other', title: 'O', artist: 'A')), isNull);
+    mode.setOn(false);
+    expect(mode.videoOf(video), isNull);
+  });
+
   test('a view on screen stops asking for the video while the app is away, and asks again when back', () {
     final mode = VideoMode.instance;
     final wasOn = mode.on;
@@ -321,5 +335,18 @@ void main() {
     expect(VideoMode.fixedQuality, isNull);
     mode.debugSetStream(const [], 0);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  test('a live stream\'s picture keeps the gap it had with the sound, moved by the timing button', () {
+    expect(VideoMode.liveTarget(const Duration(seconds: 10), null, Duration.zero), isNull, reason: 'no gap yet');
+    const gap = Duration(milliseconds: 1500);
+    expect(VideoMode.liveTarget(const Duration(seconds: 10), gap, Duration.zero), const Duration(milliseconds: 11500));
+    // The sound went on 20 s: the picture is wanted 20 s on too, whatever stalled it meanwhile.
+    expect(VideoMode.liveTarget(const Duration(seconds: 30), gap, Duration.zero), const Duration(milliseconds: 31500));
+    expect(
+      VideoMode.liveTarget(const Duration(seconds: 10), gap, const Duration(milliseconds: 500)),
+      const Duration(seconds: 11),
+      reason: 'the timing button moves it as it moves a song\'s video',
+    );
   });
 }

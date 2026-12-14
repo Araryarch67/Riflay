@@ -14,6 +14,10 @@ import '../../services/layout_prefs.dart';
 import '../../services/player_controller.dart';
 import '../../services/soundcloud.dart' show SoundcloudCollection;
 import '../../services/youtube_music_account.dart';
+import '../../services/youtube_links.dart';
+import '../../platform/features.dart';
+import 'video_page.dart' show watchLink;
+import '../../services/video_mode.dart';
 import '../../services/youtube_video_search.dart';
 import '../../services/ytmusic_web.dart' show WebResultKind;
 import '../shell_scope.dart';
@@ -313,6 +317,13 @@ class _SearchPageState extends State<SearchPage> {
     _debounce?.cancel();
     _localTimer?.cancel();
     if (_controller.text != value) _controller.text = value;
+    // YouTube video mode: a pasted video link opens on its watch page instead of being searched for.
+    if (VideoMode.youtube.value && Features.videoMode) {
+      if (YoutubeLinks.parse(value) case VideoLink(:final videoId)) {
+        watchLink(context, videoId).ignore();
+        return;
+      }
+    }
     final original = value;
     value = _readCommand(value);
     setState(() {
@@ -395,9 +406,18 @@ class _SearchPageState extends State<SearchPage> {
   void _searchVideos(String q) {
     final run = ++_videoRun;
     final music = PlayerScope.read(context).ytMusic;
-    final search = _videoSearch ??= YoutubeVideoSearch(
-      music: (query, continuation) => music.searchVideoPage(query, continuation: continuation),
-    );
+    // YouTube video mode searches YouTube itself (live streams included), in its own order.
+    final youtube = VideoMode.youtube.value;
+    if (_videoSearch case final old? when old.keepOrder != youtube) {
+      old.dispose();
+      _videoSearch = null;
+    }
+    final search = _videoSearch ??= youtube
+        ? YoutubeVideoSearch(
+            keepOrder: true,
+            music: (query, continuation) => music.searchYoutubePage(query, continuation: continuation),
+          )
+        : YoutubeVideoSearch(music: (query, continuation) => music.searchVideoPage(query, continuation: continuation));
     _videoLoading = true;
     _videoFailed = false;
     _videoLoadingMore = false;

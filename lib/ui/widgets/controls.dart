@@ -17,6 +17,8 @@ import '../../services/player_controller.dart';
 import '../../services/rendering_memory.dart';
 import '../../services/smart_merge.dart';
 import '../../services/ui_beat.dart';
+import '../../services/youtube_stream.dart';
+import '../../services/youtube_video_search.dart' show YoutubeVideoSearch;
 import '../debug_switches.dart';
 import '../shortcuts.dart';
 import '../theme.dart';
@@ -29,6 +31,64 @@ import 'parallax.dart';
 import 'playing_motion.dart';
 import 'wavy_seek_track.dart';
 import 'app_icon.dart';
+
+/// Whether [track] is a YouTube live stream playing now: it has no length, only "now".
+bool isLiveNow(Track? track) => track?.videoId != null && YoutubeStream.liveOf(track!.videoId!) != null;
+
+/// "● LIVE" where a live stream's length would be, as YouTube shows it.
+class LiveBadge extends StatelessWidget {
+  const LiveBadge({super.key, this.color});
+
+  /// The word's colour; the dot is always red.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelMedium
+        ?.copyWith(color: color, fontWeight: FontWeight.w700, letterSpacing: 0.6);
+    return Row(
+      key: const ValueKey('live-badge'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: const BoxDecoration(color: Color(0xFFFF0033), shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(tr.liveNow, style: style, maxLines: 1),
+      ],
+    );
+  }
+}
+
+/// YouTube's "Members only" mark on a video only a channel's members can watch ([YoutubeVideoSearch.membersOnly]).
+class MembersOnlyBadge extends StatelessWidget {
+  const MembersOnlyBadge({super.key});
+
+  /// The badge for [track] when it is such a video, else nothing.
+  static Widget? of(Track? track) => track?.videoId != null && YoutubeVideoSearch.membersOnly.contains(track!.videoId)
+      ? const MembersOnlyBadge()
+      : null;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('members-only-badge'),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    decoration: BoxDecoration(color: const Color(0xFF2BA640), borderRadius: BorderRadius.circular(4)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const AppIcon(Icons.star_rounded, size: 12, color: Colors.white),
+        const SizedBox(width: 3),
+        Text(
+          tr.membersOnly,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+        ),
+      ],
+    ),
+  );
+}
 
 String formatDuration(Duration? d) {
   if (d == null) return '--:--';
@@ -651,15 +711,21 @@ class _SeekBarState extends State<SeekBar> {
                     ),
                   )
                 : sliderWith(null);
-            final elapsed = Text(formatDuration(Duration(milliseconds: value.round())), style: style, maxLines: 1);
+            // A live stream has no length: "● LIVE" instead of the times.
+            final live = isLiveNow(player.currentTrack);
+            final elapsed = live
+                ? const SizedBox.shrink()
+                : Text(formatDuration(Duration(milliseconds: value.round())), style: style, maxLines: 1);
             final left = parts && LayoutPrefs.instance.showTimeLeft && duration > Duration.zero;
-            final total = Text(
-              left
-                  ? '-${formatDuration(duration - Duration(milliseconds: value.round()))}'
-                  : formatDuration(player.duration),
-              style: style,
-              maxLines: 1,
-            );
+            final total = live
+                ? LiveBadge(color: style?.color)
+                : Text(
+                    left
+                        ? '-${formatDuration(duration - Duration(milliseconds: value.round()))}'
+                        : formatDuration(player.duration),
+                    style: style,
+                    maxLines: 1,
+                  );
             if (widget.inline) {
               final timestampScale =
                   MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 11) / (style?.fontSize ?? 11);
@@ -1265,6 +1331,8 @@ class _MediaCardState extends State<MediaCard> {
                               ),
                             ),
                           ),
+                          if (MembersOnlyBadge.of(widget.track) case final badge?)
+                            Positioned(left: 8, top: 8, child: badge),
                           if (widget.onPlay != null)
                             Positioned(
                               right: 8,

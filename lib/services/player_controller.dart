@@ -3232,6 +3232,8 @@ class PlayerController extends ChangeNotifier {
     if (t.isRemote) {
       // The web build plays straight from the proxy; it can't feed the browser's player a byte stream.
       if (webAudioUri(t.videoId!) case final uri?) return AudioSource.uri(uri, tag: identity);
+      // A live stream has no file to fetch in ranges: mpv follows its HLS sound.
+      if (YoutubeStream.liveOf(t.videoId!) case final live?) return AudioSource.uri(live.audio, tag: identity);
       if (_manualAudio.choice(t.videoId!) case final choice?) {
         final chosen = choice.track;
         // A Monochrome stream picked before it became download-only plays YouTube instead.

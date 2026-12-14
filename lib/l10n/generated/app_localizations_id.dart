@@ -10420,4 +10420,64 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get karaokeNeedsCache =>
       'Karaoke butuh lagu utuh di perangkat ini. Unduh lagunya, atau putar sampai ter-cache penuh, lalu nyalakan Karaoke.';
+
+  @override
+  String get youtubeVideoMode => 'Mode video YouTube';
+
+  @override
+  String get youtubeVideoModeSubtitle =>
+      'Beranda menampilkan video YouTube untuk ditonton, bukan musik, dan tombol Lirik membuka videonya.';
+
+  @override
+  String get videoHomeEmpty => 'Tonton atau cari video, nanti video yang mirip muncul di sini.';
+
+  @override
+  String videoMoreLike(String title) {
+    return 'Mirip $title';
+  }
+
+  @override
+  String get aboutThisVideo => 'Tentang video ini';
+
+  @override
+  String get subscribe => 'Subscribe';
+
+  @override
+  String get subscribed => 'Disubscribe';
+
+  @override
+  String get membersOnly => 'Khusus member';
+
+  @override
+  String get liveNow => 'LIVE';
+
+  @override
+  String get liveChat => 'Live chat';
+
+  @override
+  String get liveChatEmpty => 'Pesan akan muncul di sini.';
+
+  @override
+  String get liveChatSend => 'Kirim';
+
+  @override
+  String get liveChatHint => 'Chat…';
+
+  @override
+  String get liveChatSignIn => 'Masuk ke YouTube untuk ikut chat.';
+
+  @override
+  String get liveChatClosed => 'Kamu tidak bisa menulis di chat ini.';
+
+  @override
+  String get liveChatSendFailed => 'Pesan tidak terkirim. Coba lagi.';
+
+  @override
+  String get videoRecommended => 'Rekomendasi';
+
+  @override
+  String get video => 'Video';
+
+  @override
+  String get hideVideo => 'Sembunyikan video';
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'video_controls_bar.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,7 +22,6 @@ import '../debug_switches.dart';
 import '../pages/queue_page.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
-import '../widgets/controls.dart';
 import '../widgets/audio_visualizer.dart';
 import '../ytmusic_edit.dart' show LikeButton;
 import '../widgets/video_mode.dart';
@@ -411,7 +412,13 @@ class _VideoFullViewState extends State<VideoFullView> {
                       // The empty middle closes them again, as a tap on the picture opened them.
                       _videoGestures(onTap: _hideControls, child: const SizedBox.expand()),
                       const IgnorePointer(child: _Shade()),
-                      SafeArea(child: Column(children: [_topBar(context, track), const Spacer(), _bottomBar()])),
+                      // A phone's play, previous and next sit large in the middle, as in YouTube's app.
+                      const Center(child: VideoCenterControls()),
+                      SafeArea(
+                        child: Column(
+                          children: [_topBar(context, track), const Spacer(), _bottomBar(context, track, phone: true)],
+                        ),
+                      ),
                     ],
                   ),
                 )
@@ -454,7 +461,7 @@ class _VideoFullViewState extends State<VideoFullView> {
         if (_lyricsShown && track != null)
           Padding(padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 8), child: _playbackLyrics(track)),
         // Taken out of the tree while hidden: a hidden seek bar would still tick.
-        if (_controls) bars(_bottomBar()),
+        if (_controls) bars(_bottomBar(context, track)),
       ],
     );
     final shell = widget.shell;
@@ -514,14 +521,6 @@ class _VideoFullViewState extends State<VideoFullView> {
           ),
           if (track != null) LikeButton(track: track, size: 24, color: Colors.white),
           VideoTimingButton(track: track, color: Colors.white),
-          const VideoQualityButton(color: Colors.white),
-          IconButton(
-            tooltip: _lyricsShown ? tr.hideLyrics : tr.showLyrics,
-            color: _lyricsShown ? AppColors.of(context).accent : Colors.white,
-            isSelected: _lyricsShown,
-            onPressed: track == null ? null : _toggleLyrics,
-            icon: const AppIcon(Icons.lyrics_outlined),
-          ),
           ValueListenableBuilder<bool>(
             valueListenable: LyricsTranslation.romanize,
             builder: (context, enabled, _) => IconButton(
@@ -538,32 +537,42 @@ class _VideoFullViewState extends State<VideoFullView> {
               icon: const AppIcon(Icons.abc_rounded),
             ),
           ),
-          IconButton(
-            tooltip: tr.queue,
-            color: _queuePanel ? AppColors.of(context).accent : Colors.white,
-            onPressed: _desktop || widget.openQueue != null ? _queue : null,
-            icon: const AppIcon(Icons.queue_music_rounded),
-          ),
-          if (_desktop)
-            ValueListenableBuilder(
-              valueListenable: windowFullScreen,
-              builder: (context, full, _) => IconButton(
-                tooltip: full ? tr.exitFullScreen : tr.fullScreen,
-                color: Colors.white,
-                onPressed: () => _setWindowFull(!full),
-                icon: AppIcon(full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
-              ),
-            ),
         ],
       ),
     );
   }
 
-  Widget _bottomBar() => const Padding(
-    padding: EdgeInsets.fromLTRB(24, 0, 24, 4),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [SeekBar(phonePlayer: true, overVideo: true), TransportControls()],
+  /// YouTube's player bar: the red bar, play, next, volume and the time on the left; these on the right.
+  Widget _bottomBar(BuildContext context, Track? track, {bool phone = false}) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+    child: VideoControlsBar(
+      transport: !phone,
+      trailing: [
+        IconButton(
+          tooltip: _lyricsShown ? tr.hideLyrics : tr.showLyrics,
+          color: _lyricsShown ? AppColors.of(context).accent : Colors.white,
+          isSelected: _lyricsShown,
+          onPressed: track == null ? null : _toggleLyrics,
+          icon: const AppIcon(Icons.lyrics_outlined),
+        ),
+        IconButton(
+          tooltip: tr.queue,
+          color: _queuePanel ? AppColors.of(context).accent : Colors.white,
+          onPressed: _desktop || widget.openQueue != null ? _queue : null,
+          icon: const AppIcon(Icons.queue_music_rounded),
+        ),
+        if (_desktop)
+          ValueListenableBuilder(
+            valueListenable: windowFullScreen,
+            builder: (context, full, _) => IconButton(
+              tooltip: full ? tr.exitFullScreen : tr.fullScreen,
+              color: Colors.white,
+              onPressed: () => _setWindowFull(!full),
+              icon: AppIcon(full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
+            ),
+          ),
+        const VideoQualityButton(color: Colors.white),
+      ],
     ),
   );
 }

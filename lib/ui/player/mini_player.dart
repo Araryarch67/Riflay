@@ -253,7 +253,12 @@ class _MiniPlayerState extends State<MiniPlayer> with _SongSwipe {
     final album = track.album ?? '';
     Widget withProgress(Widget child) => look == MiniPlayerStyle.card
         ? child // Its progress is the ring around the cover.
-        : _MiniPlaybackBorder(track: track, color: title ?? colors.textPrimary, radius: LayoutPrefs.radius(radius), child: child);
+        : _MiniPlaybackBorder(
+            track: track,
+            color: title ?? colors.textPrimary,
+            radius: LayoutPrefs.radius(radius),
+            child: child,
+          );
     return AccentBuilder(
       track: track,
       builder: (context, accent) => _MiniPlayerDrag(
@@ -352,7 +357,11 @@ class _MiniPlayerState extends State<MiniPlayer> with _SongSwipe {
                           _MiniPlay(c: c),
                           _MiniNext(c: c),
                         ],
-                        MiniPlayerStyle.capsule => [_MiniPrev(c: c), _MiniPlay(c: c, capsule: true), _MiniNext(c: c, capsule: true)],
+                        MiniPlayerStyle.capsule => [
+                          _MiniPrev(c: c),
+                          _MiniPlay(c: c, capsule: true),
+                          _MiniNext(c: c, capsule: true),
+                        ],
                         MiniPlayerStyle.tonal => [
                           _MiniPrev(c: c, foreground: wash, fill: ink, diameter: 46),
                           const SizedBox(width: 4),
@@ -604,7 +613,8 @@ class _MiniSurface extends StatelessWidget {
 
 extension on Widget {
   /// The Boxed mini player's cover: the song's progress as a ring around it (with no [track], just the cover).
-  Widget withRing(Track? track, Color color) => track == null ? this : _CoverRing(track: track, color: color, child: this);
+  Widget withRing(Track? track, Color color) =>
+      track == null ? this : _CoverRing(track: track, color: color, child: this);
 }
 
 class _CoverRing extends StatelessWidget {
@@ -704,10 +714,7 @@ class _MiniPlay extends StatelessWidget {
               tooltip: s.playing ? tr.pause : tr.play,
               color: capsule && fill == null ? AppColors.onAccent : foreground ?? AppColors.textPrimary,
               style: capsule || fill != null
-                  ? IconButton.styleFrom(
-                      backgroundColor: fill ?? AppColors.accent,
-                      fixedSize: Size.square(diameter),
-                    )
+                  ? IconButton.styleFrom(backgroundColor: fill ?? AppColors.accent, fixedSize: Size.square(diameter))
                   : null,
               iconSize: capsule || fill != null ? diameter * 0.55 : iconSize,
               padding: EdgeInsets.zero,

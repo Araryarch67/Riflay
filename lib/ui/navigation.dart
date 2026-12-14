@@ -21,6 +21,9 @@ abstract final class Locations {
   static const stats = 'stats';
   static const wrap = 'wrap';
   static const gacha = 'gacha';
+  static const video = 'video';
+
+  static String watch(String videoId) => 'watch:$videoId';
 
   static String settingsTopic(String name) => 'settings:$name';
 

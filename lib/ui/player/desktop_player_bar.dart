@@ -12,10 +12,12 @@ import '../../services/layout_prefs.dart';
 import '../../services/listen_together/listen_together.dart';
 import '../../services/player_controller.dart';
 import '../../services/spoken_word.dart';
+import '../../services/video_mode.dart';
 import '../cast_picker.dart';
 import '../navigation.dart';
 import '../pages/equalizer_page.dart';
 import '../pages/listen_together_page.dart';
+import '../pages/video_page.dart' show watchVideo;
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/ab_loop_sheet.dart';
@@ -44,12 +46,7 @@ class DesktopPlayerBar extends StatelessWidget {
   @visibleForTesting
   static int builds = 0;
 
-  static final _hiddenGameTrack = Track(
-    id: 'tebak-lagu-hidden',
-    uri: Uri(),
-    title: '???',
-    artist: 'Tebak Lagu',
-  );
+  static final _hiddenGameTrack = Track(id: 'tebak-lagu-hidden', uri: Uri(), title: '???', artist: 'Tebak Lagu');
 
   @override
   Widget build(BuildContext context) {
@@ -69,75 +66,75 @@ class DesktopPlayerBar extends StatelessWidget {
               final minimal = style == DesktopBarStyle.minimal;
               if (style == DesktopBarStyle.dock) return _dock(context, effectiveTrack, availableWidth);
               final track = effectiveTrack;
-            final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-            final barHeight = compact
-                ? math.max(68.0, 36 * textScale + 30)
-                : minimal
-                ? math.max(64.0, 36 * textScale + 20)
-                : math.max(80.0, 36 * textScale + 16);
-            final info = _info(context, track, small: compact || minimal, withProgress: compact);
-            final actions = _actions(context, track, width: availableWidth);
-            // The progress line takes the player's shape (Stacked's pill, Kawaii's wave), as on the phone.
-            const Widget transport = FittedBox(fit: BoxFit.scaleDown, child: TransportControls());
-            final Widget content;
-            if (compact) {
-              content = SizedBox(
-                height: barHeight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      SizedBox(width: 244, child: transport),
-                      const SizedBox(width: 16),
-                      Expanded(child: info),
-                      const SizedBox(width: 20),
-                      SizedBox(width: availableWidth > 860 ? 244 : 160, child: actions),
-                    ],
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final barHeight = compact
+                  ? math.max(68.0, 36 * textScale + 30)
+                  : minimal
+                  ? math.max(64.0, 36 * textScale + 20)
+                  : math.max(80.0, 36 * textScale + 16);
+              final info = _info(context, track, small: compact || minimal, withProgress: compact);
+              final actions = _actions(context, track, width: availableWidth);
+              // The progress line takes the player's shape (Stacked's pill, Kawaii's wave), as on the phone.
+              const Widget transport = FittedBox(fit: BoxFit.scaleDown, child: TransportControls());
+              final Widget content;
+              if (compact) {
+                content = SizedBox(
+                  height: barHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        SizedBox(width: 244, child: transport),
+                        const SizedBox(width: 16),
+                        Expanded(child: info),
+                        const SizedBox(width: 20),
+                        SizedBox(width: availableWidth > 860 ? 244 : 160, child: actions),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            } else {
-              content = SizedBox(
-                height: barHeight,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 20, 0),
-                  child: Column(
-                    children: [
-                      // Settings › Progress bar shape here too (a slim pill in the low row).
-                      if (minimal && track != null)
-                        const SizedBox(height: 16, child: SeekBar(inline: true, compact: true, desktopPlayer: true)),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Expanded(flex: 3, child: info),
-                            Expanded(
-                              flex: 4,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 720),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    transport,
-                                    if (!minimal && track != null) const SeekBar(inline: true, desktopPlayer: true),
-                                  ],
+                );
+              } else {
+                content = SizedBox(
+                  height: barHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 20, 0),
+                    child: Column(
+                      children: [
+                        // Settings › Progress bar shape here too (a slim pill in the low row).
+                        if (minimal && track != null)
+                          const SizedBox(height: 16, child: SeekBar(inline: true, compact: true, desktopPlayer: true)),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Expanded(flex: 3, child: info),
+                              Expanded(
+                                flex: 4,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 720),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      transport,
+                                      if (!minimal && track != null) const SeekBar(inline: true, desktopPlayer: true),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            Expanded(flex: 3, child: actions),
-                          ],
+                              Expanded(flex: 3, child: actions),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            }
-            return content;
-          },
-        );
-      },
-    ),
-  );
+                );
+              }
+              return content;
+            },
+          );
+        },
+      ),
+    );
   }
 
   /// Dock: the song on a card at the left with its like button, the transport in the middle, the other buttons
@@ -321,8 +318,26 @@ class DesktopPlayerBar extends StatelessWidget {
         children: [
           // Always on the bar, never folded into the menu: lyrics are one of the most used views.
           ListenableBuilder(
-            listenable: Listenable.merge([fullScreenPlayer, expandedPlayerPanel, ?shell.history]),
+            listenable: Listenable.merge([fullScreenPlayer, expandedPlayerPanel, ?shell.history, VideoMode.youtube]),
             builder: (context, _) {
+              // YouTube video mode: the video is what this button opens, as it opens the lyrics otherwise.
+              if (VideoMode.youtube.value && !fullScreenPlayer.value && track?.videoId != null) {
+                final watching = shell.history?.location == Locations.watch(track!.videoId!);
+                final tooltip = watching ? tr.hideVideo : tr.video;
+                void open() => watching ? shell.history?.back() : watchVideo(context, track);
+                return row == PlayerBottomRow.classic
+                    ? IconButton(
+                        tooltip: tooltip,
+                        isSelected: watching,
+                        onPressed: open,
+                        icon: AppIcon(
+                          Icons.smart_display_outlined,
+                          size: 20,
+                          color: watching ? AppColors.accent : null,
+                        ),
+                      )
+                    : part(Icons.smart_display_outlined, tooltip, open, lit: watching);
+              }
               final on = fullScreenPlayer.value
                   ? expandedPlayerPanel.value == ExpandedPanel.lyrics
                   : shell.history?.location == Locations.lyrics;
@@ -498,11 +513,7 @@ class _MoreMenu extends StatelessWidget {
         final active = expanded || full || sleeping || device != null || together != null || c.karaoke.enabled;
         return IconButton(
           tooltip: tr.moreOptions,
-          icon: AppIcon(
-            Icons.more_horiz_rounded,
-            size: 22,
-            color: active ? AppColors.accent : null,
-          ),
+          icon: AppIcon(Icons.more_horiz_rounded, size: 22, color: active ? AppColors.accent : null),
           onPressed: () => _openPopover(context),
         );
       },
@@ -604,9 +615,7 @@ class DesktopMorePopover extends StatelessWidget {
     Widget quickTile(IconData icon, String label, VoidCallback? onTap, {bool on = false}) {
       final enabled = onTap != null;
       final bg = on ? cs.primaryContainer : cs.surfaceContainerHigh;
-      final fg = !enabled
-          ? cs.onSurface.withValues(alpha: 0.35)
-          : (on ? cs.onPrimaryContainer : cs.onSurface);
+      final fg = !enabled ? cs.onSurface.withValues(alpha: 0.35) : (on ? cs.onPrimaryContainer : cs.onSurface);
       return Expanded(
         child: Material(
           color: bg,
@@ -656,12 +665,8 @@ class DesktopMorePopover extends StatelessWidget {
 
     Widget segRow(IconData icon, String label, VoidCallback? onTap, {String? subtitle, bool on = false}) {
       final enabled = onTap != null;
-      final fg = !enabled
-          ? cs.onSurface.withValues(alpha: 0.35)
-          : (on ? cs.primary : cs.onSurface);
-      final ic = !enabled
-          ? cs.onSurfaceVariant.withValues(alpha: 0.35)
-          : (on ? cs.primary : cs.onSurfaceVariant);
+      final fg = !enabled ? cs.onSurface.withValues(alpha: 0.35) : (on ? cs.primary : cs.onSurface);
+      final ic = !enabled ? cs.onSurfaceVariant.withValues(alpha: 0.35) : (on ? cs.primary : cs.onSurfaceVariant);
       return InkWell(
         onTap: onTap,
         child: Padding(
@@ -818,16 +823,8 @@ class DesktopMorePopover extends StatelessWidget {
               on: c.abLoop.active || c.abLoop.hasA,
               subtitle: abLoopLabel(c.abLoop),
             ),
-            segRow(
-              Icons.graphic_eq_rounded,
-              tr.signalPath,
-              hasTrack ? run(() => showSignalPath(host)) : null,
-            ),
-            segRow(
-              Icons.query_stats_rounded,
-              tr.detailStats,
-              hasTrack ? run(() => showDetailStats(host)) : null,
-            ),
+            segRow(Icons.graphic_eq_rounded, tr.signalPath, hasTrack ? run(() => showSignalPath(host)) : null),
+            segRow(Icons.query_stats_rounded, tr.detailStats, hasTrack ? run(() => showDetailStats(host)) : null),
             segRow(
               Icons.menu_book_rounded,
               tr.audiobook,
@@ -855,90 +852,80 @@ class DesktopMorePopover extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Quick View toggles (top row)
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      quickTile(
-                        Icons.lyrics_outlined,
-                        tr.lyrics,
-                        hasTrack
-                            ? run(
-                                expanded
-                                    ? () => toggleExpandedPanel(ExpandedPanel.lyrics)
-                                    : shell.toggleLyrics,
-                              )
-                            : null,
-                        on: lyricsOn,
-                      ),
-                      if (onToggleSidePanel != null) ...[
-                        const SizedBox(width: 8),
-                        quickTile(
-                          Icons.view_sidebar_outlined,
-                          tr.nowPlayingView,
-                          run(onToggleSidePanel!),
-                          on: sidePanelOpen,
-                        ),
-                      ],
-                      const SizedBox(width: 8),
-                      quickTile(
-                        expanded ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded,
-                        tr.expandedPlayer,
-                        (hasTrack || expanded) ? run(() => showExpandedPlayer(!expanded)) : null,
-                        on: expanded,
-                      ),
-                      const SizedBox(width: 8),
-                      quickTile(
-                        full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-                        tr.fullScreen,
-                        (hasTrack || full) ? run(() => setFullScreenPlayer(!full)) : null,
-                        on: full,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                // Two side-by-side M3 Expressive segmented columns
-                Row(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    // Quick View toggles (top row)
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          sectionTitle(tr.sectionListen),
-                          segmentedGroup(listenRows),
+                          quickTile(
+                            Icons.lyrics_outlined,
+                            tr.lyrics,
+                            hasTrack
+                                ? run(expanded ? () => toggleExpandedPanel(ExpandedPanel.lyrics) : shell.toggleLyrics)
+                                : null,
+                            on: lyricsOn,
+                          ),
+                          if (onToggleSidePanel != null) ...[
+                            const SizedBox(width: 8),
+                            quickTile(
+                              Icons.view_sidebar_outlined,
+                              tr.nowPlayingView,
+                              run(onToggleSidePanel!),
+                              on: sidePanelOpen,
+                            ),
+                          ],
+                          const SizedBox(width: 8),
+                          quickTile(
+                            expanded ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded,
+                            tr.expandedPlayer,
+                            (hasTrack || expanded) ? run(() => showExpandedPlayer(!expanded)) : null,
+                            on: expanded,
+                          ),
+                          const SizedBox(width: 8),
+                          quickTile(
+                            full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                            tr.fullScreen,
+                            (hasTrack || full) ? run(() => setFullScreenPlayer(!full)) : null,
+                            on: full,
+                          ),
                         ],
                       ),
                     ),
-                    if (soundRows.isNotEmpty) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            sectionTitle(tr.sectionSound),
-                            segmentedGroup(soundRows),
-                          ],
+                    const SizedBox(height: 14),
+                    // Two side-by-side M3 Expressive segmented columns
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [sectionTitle(tr.sectionListen), segmentedGroup(listenRows)],
+                          ),
                         ),
-                      ),
-                    ],
+                        if (soundRows.isNotEmpty) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [sectionTitle(tr.sectionSound), segmentedGroup(soundRows)],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
+        );
       },
     );
   }

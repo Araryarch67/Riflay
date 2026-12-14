@@ -10492,4 +10492,64 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get karaokeNeedsCache =>
       'Karaoke needs the whole song on this device. Download it, or play it until it\'s fully cached, then turn Karaoke on.';
+
+  @override
+  String get youtubeVideoMode => 'YouTube video mode';
+
+  @override
+  String get youtubeVideoModeSubtitle =>
+      'Home shows YouTube videos to watch instead of music, and the Lyrics button opens the video.';
+
+  @override
+  String get videoHomeEmpty => 'Watch or search for a video, and videos like it show up here.';
+
+  @override
+  String videoMoreLike(String title) {
+    return 'More like $title';
+  }
+
+  @override
+  String get aboutThisVideo => 'About this video';
+
+  @override
+  String get subscribe => 'Subscribe';
+
+  @override
+  String get subscribed => 'Subscribed';
+
+  @override
+  String get membersOnly => 'Members only';
+
+  @override
+  String get liveNow => 'LIVE';
+
+  @override
+  String get liveChat => 'Live chat';
+
+  @override
+  String get liveChatEmpty => 'Messages will show up here.';
+
+  @override
+  String get liveChatSend => 'Send';
+
+  @override
+  String get liveChatHint => 'Chat…';
+
+  @override
+  String get liveChatSignIn => 'Sign in to YouTube to chat.';
+
+  @override
+  String get liveChatClosed => 'You can\'t write in this chat.';
+
+  @override
+  String get liveChatSendFailed => 'The message wasn\'t sent. Try again.';
+
+  @override
+  String get videoRecommended => 'Recommended';
+
+  @override
+  String get video => 'Video';
+
+  @override
+  String get hideVideo => 'Hide video';
 }

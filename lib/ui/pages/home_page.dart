@@ -11,6 +11,7 @@ import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/player_controller.dart';
 import '../../services/playlist_covers.dart';
+import '../../services/video_mode.dart';
 import '../../services/youtube_music_account.dart';
 import '../debug_switches.dart';
 import '../playlist_cover_edit.dart';
@@ -27,6 +28,7 @@ import 'downloads_page.dart';
 import 'layout_settings.dart';
 import 'discovery_swipe_page.dart';
 import 'music_gacha_page.dart';
+import 'video_page.dart';
 import '../navigation.dart' show Locations;
 import 'youtube_music_page.dart';
 import '../widgets/menus.dart';
@@ -39,12 +41,12 @@ import '../widgets/app_icon.dart';
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
-  static IconData _greetingIcon() {
+  static IconData greetingIcon() {
     final h = DateTime.now().hour;
     return h < 5 || h >= 18 ? Icons.nights_stay_rounded : Icons.wb_sunny_rounded;
   }
 
-  static String _greeting() {
+  static String greeting() {
     final h = DateTime.now().hour;
     return h < 5
         ? tr.greetingNight
@@ -67,9 +69,20 @@ class HomePage extends StatelessWidget {
     // The library, the YouTube Music account and Layout settings, not each change of what's playing
     // (a song starting, play / pause): what shows that is a small leaf below.
     final c = PlayerScope.identity(context);
-    return ListenableBuilder(
-      listenable: Listenable.merge([c.libraryRevision, c.ytMusic, LayoutPrefs.instance, PlaylistCovers.instance]),
-      builder: (context, _) => _build(context, c, c.ytMusic.libraryNow),
+    // YouTube video mode: videos to watch in place of music.
+    return ValueListenableBuilder(
+      valueListenable: VideoMode.youtube,
+      builder: (context, videos, _) => videos && Features.videoMode
+          ? const VideoHome()
+          : ListenableBuilder(
+              listenable: Listenable.merge([
+                c.libraryRevision,
+                c.ytMusic,
+                LayoutPrefs.instance,
+                PlaylistCovers.instance,
+              ]),
+              builder: (context, _) => _build(context, c, c.ytMusic.libraryNow),
+            ),
     );
   }
 
@@ -354,10 +367,10 @@ class HomePage extends StatelessWidget {
                 child: LayoutPrefs.instance.greetingChip
                     ? Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: GreetingChip(icon: _greetingIcon(), label: _greeting()),
+                        child: GreetingChip(icon: greetingIcon(), label: greeting()),
                       )
                     : Text(
-                        _greeting(),
+                        greeting(),
                         style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.8),
                       ),
               ),

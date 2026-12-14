@@ -395,6 +395,11 @@ class YtMusicWeb {
   /// `SAPISIDHASH`). Required for comments (`next` + `comment/create_comment`),
   /// which YouTube Music's `WEB_REMIX` client often omits.
   Future<Map<String, dynamic>> _sendYoutubeWeb(String endpoint, Map<String, dynamic> body) async {
+    return youtubeWeb(endpoint, body);
+  }
+
+  /// An InnerTube request to `www.youtube.com` as its `WEB` client: what the Video tab reads plain YouTube with.
+  Future<Map<String, dynamic>> youtubeWeb(String endpoint, Map<String, dynamic> body) async {
     final gate = RequestGate.of('www.youtube.com');
     await gate.turn(urgent: true);
     final res = await _http
@@ -2033,10 +2038,7 @@ class YtMusicWeb {
     return null;
   }
 
-  static final _popularityRe = RegExp(
-    r'^([\d.,]+)\s*([KMB])?\s+(?:likes?|plays?|views?)$',
-    caseSensitive: false,
-  );
+  static final _popularityRe = RegExp(r'^([\d.,]+)\s*([KMB])?\s+(?:likes?|plays?|views?)$', caseSensitive: false);
 
   /// Extracts a numeric popularity count from search subtitle runs such as
   /// "38M plays", "4.1M views", or "1.6K likes".
@@ -2254,7 +2256,6 @@ class YtMusicWeb {
   static List<Object?> _list(Object? node) => node is List ? node : const [];
 }
 
-
 /// "About this song" metadata returned by [YtMusicWeb.songDetails].
 class WebSongDetails {
   const WebSongDetails({
@@ -2282,13 +2283,7 @@ class WebSongDetails {
 
 /// One YouTube Music comment parsed by [YtMusicWeb.songComments].
 class WebSongComment {
-  const WebSongComment({
-    required this.author,
-    required this.text,
-    this.avatarUrl,
-    this.publishedTime,
-    this.likeCount,
-  });
+  const WebSongComment({required this.author, required this.text, this.avatarUrl, this.publishedTime, this.likeCount});
 
   final String author;
   final String text;

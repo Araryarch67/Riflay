@@ -18812,6 +18812,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Karaoke needs the whole song on this device. Download it, or play it until it\'s fully cached, then turn Karaoke on.'**
   String get karaokeNeedsCache;
+
+  /// No description provided for @youtubeVideoMode.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube video mode'**
+  String get youtubeVideoMode;
+
+  /// No description provided for @youtubeVideoModeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Home shows YouTube videos to watch instead of music, and the Lyrics button opens the video.'**
+  String get youtubeVideoModeSubtitle;
+
+  /// No description provided for @videoHomeEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch or search for a video, and videos like it show up here.'**
+  String get videoHomeEmpty;
+
+  /// No description provided for @videoMoreLike.
+  ///
+  /// In en, this message translates to:
+  /// **'More like {title}'**
+  String videoMoreLike(String title);
+
+  /// No description provided for @aboutThisVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'About this video'**
+  String get aboutThisVideo;
+
+  /// No description provided for @subscribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe'**
+  String get subscribe;
+
+  /// No description provided for @subscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribed'**
+  String get subscribed;
+
+  /// No description provided for @membersOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Members only'**
+  String get membersOnly;
+
+  /// No description provided for @liveNow.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE'**
+  String get liveNow;
+
+  /// No description provided for @liveChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Live chat'**
+  String get liveChat;
+
+  /// No description provided for @liveChatEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages will show up here.'**
+  String get liveChatEmpty;
+
+  /// No description provided for @liveChatSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get liveChatSend;
+
+  /// No description provided for @liveChatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat…'**
+  String get liveChatHint;
+
+  /// No description provided for @liveChatSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to YouTube to chat.'**
+  String get liveChatSignIn;
+
+  /// No description provided for @liveChatClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t write in this chat.'**
+  String get liveChatClosed;
+
+  /// No description provided for @liveChatSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The message wasn\'t sent. Try again.'**
+  String get liveChatSendFailed;
+
+  /// No description provided for @videoRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get videoRecommended;
+
+  /// No description provided for @video.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get video;
+
+  /// No description provided for @hideVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide video'**
+  String get hideVideo;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

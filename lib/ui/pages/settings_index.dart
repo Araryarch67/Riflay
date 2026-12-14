@@ -520,6 +520,14 @@ abstract final class SettingsOptions {
       available: () => BetaFeature.videoMode.available,
     ),
     SettingsOption(
+      'youtubeVideoMode',
+      .nowPlaying,
+      (t) => t.youtubeVideoMode,
+      subtitle: (t) => t.youtubeVideoModeSubtitle,
+      find: (t) => t.kwMusicVideo,
+      available: () => BetaFeature.videoMode.available,
+    ),
+    SettingsOption(
       'videoDecoding',
       .nowPlaying,
       (t) => t.videoDecoding,

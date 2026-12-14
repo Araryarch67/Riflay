@@ -168,7 +168,11 @@ class _TrackRowState extends State<TrackRow> {
             builder: (context, hover, _) => isCurrent && !hover
                 ? EqualizerIcon(playing: playing, size: 14)
                 : hover
-                ? AppIcon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: AppColors.textPrimary, size: 20)
+                ? AppIcon(
+                    playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    color: AppColors.textPrimary,
+                    size: 20,
+                  )
                 : Text(
                     '${widget.index}',
                     style: text.bodyMedium?.copyWith(
@@ -225,6 +229,8 @@ class _TrackRowState extends State<TrackRow> {
                   const SizedBox(height: 2),
                   Row(
                     children: [
+                      // A video only a channel's members can watch, marked as YouTube marks it.
+                      if (MembersOnlyBadge.of(t) case final badge?) ...[badge, const SizedBox(width: 6)],
                       if (isCurrent && !wide && !(card && !widget.showArtwork)) ...[
                         EqualizerIcon(playing: playing, size: 10),
                         const SizedBox(width: 6),
@@ -808,7 +814,10 @@ class TrackMenuButton extends StatelessWidget {
             if (ExtraFeature.hideRecommendations.enabled && c.isAutoplayed(track))
               PopupMenuItem(
                 onTap: () => c.hideRecommendedTrack(track),
-                child: MenuRow(leading: const AppIcon(Icons.not_interested_rounded), title: Text(tr.dontRecommendAgain)),
+                child: MenuRow(
+                  leading: const AppIcon(Icons.not_interested_rounded),
+                  title: Text(tr.dontRecommendAgain),
+                ),
               ),
             if (onTogglePin != null)
               PopupMenuItem(

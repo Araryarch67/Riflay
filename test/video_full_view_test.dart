@@ -18,9 +18,9 @@ import 'package:riflay/ui/debug_switches.dart';
 import 'package:riflay/ui/pages/queue_page.dart';
 import 'package:riflay/ui/player/full_screen_player.dart' show windowFullScreen;
 import 'package:riflay/ui/player/now_playing_page.dart';
+import 'package:riflay/ui/player/video_controls_bar.dart';
 import 'package:riflay/ui/player/video_full_view.dart';
 import 'package:riflay/ui/shell_scope.dart';
-import 'package:riflay/ui/widgets/controls.dart';
 import 'package:riflay/ui/widgets/video_mode.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'flutter_test_config.dart' show resetToClassic;
@@ -278,8 +278,8 @@ void main() {
     await settle(tester);
     final view = find.byType(VideoFullView);
     Finder inView(Finder f) => find.descendant(of: view, matching: f);
-    expect(inView(find.byType(SeekBar)), findsOneWidget);
-    expect(inView(find.byType(TransportControls)), findsOneWidget);
+    expect(inView(find.byType(VideoProgressBar)), findsOneWidget);
+    expect(inView(find.byType(VideoCenterControls)), findsOneWidget, reason: 'play, previous and next mid-picture, as on YouTube');
 
     await tester.tap(inView(find.byTooltip('Play')));
     await tester.pump();
@@ -290,12 +290,12 @@ void main() {
 
     await tester.pump(VideoFullView.controlsFor + const Duration(seconds: 1));
     await settle(tester);
-    expect(inView(find.byType(SeekBar)), findsNothing, reason: 'hidden, and out of the tree: nothing ticks');
+    expect(inView(find.byType(VideoProgressBar)), findsNothing, reason: 'hidden, and out of the tree: nothing ticks');
     expect(inView(find.byTooltip('Exit full screen')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('video-full-surface')));
     await settle(tester);
-    expect(inView(find.byType(SeekBar)), findsOneWidget, reason: 'a tap brings them back');
+    expect(inView(find.byType(VideoProgressBar)), findsOneWidget, reason: 'a tap brings them back');
     await close(tester, c);
   });
 
@@ -361,11 +361,11 @@ void main() {
     await skipOver();
 
     // A single tap still waits out the double-tap time, then shows or hides the controls.
-    final shown = find.byType(SeekBar).evaluate().isNotEmpty;
+    final shown = find.byType(VideoProgressBar).evaluate().isNotEmpty;
     await taps(.80, 1);
     expect(c.at, const Duration(minutes: 3), reason: 'one tap does not seek');
     await settle(tester);
-    expect(find.byType(SeekBar).evaluate().isNotEmpty, !shown);
+    expect(find.byType(VideoProgressBar).evaluate().isNotEmpty, !shown);
     await close(tester, c);
   });
 
@@ -462,14 +462,14 @@ void main() {
       final c = await openOnComputer(tester);
       expect(find.byType(VideoFullView), findsOneWidget);
       expect(orientations(), isEmpty, reason: 'a computer has no orientation to lock');
-      expect(find.byType(SeekBar), findsOneWidget);
+      expect(find.byType(VideoProgressBar), findsOneWidget);
       expect(find.byTooltip('Close'), findsOneWidget);
 
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
       await mouse.addPointer(location: const Offset(640, 400));
       await tester.pump(VideoFullView.controlsFor + const Duration(seconds: 1));
-      expect(find.byType(SeekBar), findsNothing, reason: 'gone after a few seconds without a move');
+      expect(find.byType(VideoProgressBar), findsNothing, reason: 'gone after a few seconds without a move');
       final region = tester
           .widgetList<MouseRegion>(find.byType(MouseRegion))
           .firstWhere((r) => r.cursor == SystemMouseCursors.none, orElse: () => const MouseRegion());
@@ -477,7 +477,7 @@ void main() {
 
       await mouse.moveTo(const Offset(600, 380));
       await tester.pump();
-      expect(find.byType(SeekBar), findsOneWidget, reason: 'a move brings them back');
+      expect(find.byType(VideoProgressBar), findsOneWidget, reason: 'a move brings them back');
       await close(tester, c);
     }, variant: linux);
 

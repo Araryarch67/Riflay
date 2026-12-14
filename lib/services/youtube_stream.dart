@@ -407,6 +407,26 @@ abstract final class YoutubeStream {
     return j;
   }
 
+  static final _live = <String, LiveStream>{};
+
+  /// [videoId]'s live stream once [live] found it: the player plays its sound, Video mode its picture.
+  static LiveStream? liveOf(String videoId) => _live[videoId];
+
+  /// Looks [videoId] up as a live stream (its HLS playlists); null when it isn't live now.
+  static Future<LiveStream?> live(String videoId) async {
+    final manifest = YoutubePlayerApi.liveManifest(await _playerResponse(videoId));
+    if (manifest == null) {
+      // Ended since: its recording plays as any video.
+      _live.remove(videoId);
+      return null;
+    }
+    final res = await _http.get(Uri.parse(manifest)).timeout(const Duration(seconds: 20));
+    if (res.statusCode != 200) throw StateError('YouTube replied ${res.statusCode}');
+    final stream = LiveStream.parse(res.body);
+    if (stream != null) _live[videoId] = stream;
+    return stream;
+  }
+
   /// A video-only stream of [videoId] no taller than [maxHeight] (the player
   /// API, then yt-dlp where there is one), for Video mode. Not cached: it is
   /// asked for once each time Video is turned on.

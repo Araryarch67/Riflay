@@ -1264,7 +1264,11 @@ class _ContinuePlayingRail extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        AppIcon(Icons.keyboard_arrow_down_rounded, size: 15, color: Colors.white.withValues(alpha: 0.65)),
+                        AppIcon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 15,
+                          color: Colors.white.withValues(alpha: 0.65),
+                        ),
                       ],
                     ),
                     Text(tr.upNext, style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.58))),

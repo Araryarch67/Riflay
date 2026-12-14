@@ -46,6 +46,8 @@ import 'shortcuts.dart';
 import 'theme.dart';
 import 'youtube_import.dart';
 import 'folder_add_dialog.dart';
+import '../services/video_mode.dart';
+import 'pages/video_page.dart' show watchLink;
 import '../platform/features.dart';
 import '../services/incoming_links.dart';
 import '../services/source_verification.dart';
@@ -888,6 +890,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     messenger.showSnackBar(SnackBar(content: Text(tr.linkOpening)));
     try {
       switch (link) {
+        // YouTube video mode: a video opens on its watch page, live streams too.
+        case VideoLink(:final videoId) when VideoMode.youtube.value && Features.videoMode:
+          messenger.hideCurrentSnackBar();
+          await watchLink(context, videoId, shell: _scoped(const SizedBox.shrink()) as ShellScope);
         case VideoLink(:final videoId, :final startAt):
           final track = await _incomingSong(c, videoId);
           if (!mounted) return;
@@ -976,7 +982,9 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   Future<void> _pasteLink() async {
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
     if (text != null && IncomingLinks.isLink(text)) {
-      if (MonochromeLink.parse(text) != null) {
+      // A video in YouTube video mode is watched, not imported.
+      if (MonochromeLink.parse(text) != null ||
+          VideoMode.youtube.value && Features.videoMode && IncomingLinks.read(text) is VideoLink) {
         await _openIncoming(text);
       } else {
         await _importFromYoutube(url: text);
@@ -1389,15 +1397,18 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               Expanded(child: mainPanel),
               if (sideRoom)
                 ListenableBuilder(
-                  listenable: Listenable.merge([panelWidths, ListenTogether.of(PlayerScope.read(context))]),
+                  listenable: Listenable.merge([panelWidths, ListenTogether.of(PlayerScope.read(context)), _history]),
                   builder: (context, panel) {
-                    final hideForGame = ListenTogether.of(PlayerScope.read(context)).game.hidingTrack;
+                    // A video's watch page already shows it, its About card and Up next: the panel would repeat them.
+                    final hide =
+                        ListenTogether.of(PlayerScope.read(context)).game.hidingTrack ||
+                        _history.location.startsWith(Locations.watch(''));
                     return SlidingPanel(
-                      open: sideOpen && !hideForGame,
+                      open: sideOpen && !hide,
                       width: SidebarFit.right(
                         _sidePanelWidth.value,
                         width,
-                        left: fraction * _leftWidth(width, sideOpen: sideOpen && !hideForGame),
+                        left: fraction * _leftWidth(width, sideOpen: sideOpen && !hide),
                       ),
                       handle: ResizeHandle(
                         label: tr.resizeSidePanel,

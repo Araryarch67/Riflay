@@ -7,6 +7,7 @@ import '../../services/beta_features.dart';
 import '../../services/lyrics_sources.dart';
 import '../../services/player_controller.dart';
 import '../../services/recommendation_engine.dart';
+import '../../services/video_mode.dart';
 import '../../services/ytmusic_web.dart';
 import '../theme.dart';
 import 'frosted.dart';
@@ -203,7 +204,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                 Row(
                   children: [
                     Text(
-                      'About this music',
+                      VideoMode.youtube.value ? tr.aboutThisVideo : tr.aboutThisMusic,
                       style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface),
                     ),
                     const Spacer(),

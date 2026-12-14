@@ -175,6 +175,15 @@ class NowPlayingSettings extends StatelessWidget {
                   value: BetaFeatures.instance.isOn(BetaFeature.videoMode),
                   onChanged: (value) => BetaFeatures.instance.set(BetaFeature.videoMode, value),
                 ),
+                ValueListenableBuilder(
+                  valueListenable: VideoMode.youtube,
+                  builder: (context, on, _) => SwitchListTile(
+                    title: Text(tr.youtubeVideoMode),
+                    subtitle: Text(tr.youtubeVideoModeSubtitle),
+                    value: on,
+                    onChanged: VideoMode.setYoutube,
+                  ),
+                ),
                 ListenableBuilder(
                   listenable: VideoMode.instance,
                   builder: (context, _) {
