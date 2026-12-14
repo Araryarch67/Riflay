@@ -45,6 +45,18 @@ Future<void> showAboutMusicSheet(BuildContext context, Track track) {
 /// Material You card showing "About this music" metadata (views, release date,
 /// expandable description/credits), YouTube Music Like & Dislike actions, and
 /// live YouTube Music comments (with posting when signed in).
+/// The times written in a comment or a description ("27:01", "1:02:03"), as YouTube links them: where each sits in
+/// [text] and the moment it names. Minutes and seconds past 59 (a score "3:75") are not times.
+List<({int start, int end, Duration at})> textTimestamps(String text) => [
+  for (final m in RegExp(r'(?<![\d:])(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?![\d:])').allMatches(text))
+    if (int.parse(m[3]!) < 60 && (m[1] == null || int.parse(m[2]!) < 60))
+      (
+        start: m.start,
+        end: m.end,
+        at: Duration(hours: int.tryParse(m[1] ?? '') ?? 0, minutes: int.parse(m[2]!), seconds: int.parse(m[3]!)),
+      ),
+];
+
 class AboutMusicCard extends StatefulWidget {
   const AboutMusicCard({super.key, required this.track, this.watch = false});
 
@@ -318,11 +330,14 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                             ],
                           ),
                           SizedBox(height: widget.watch ? 4 : 2),
-                          Text(
-                            c.text,
-                            style: (widget.watch ? text.bodyLarge : text.bodySmall)?.copyWith(
-                              color: cs.onSurface,
-                              height: 1.4,
+                          Text.rich(
+                            _withTimes(
+                              context,
+                              c.text,
+                              (widget.watch ? text.bodyLarge : text.bodySmall)?.copyWith(
+                                color: cs.onSurface,
+                                height: 1.4,
+                              ),
                             ),
                           ),
                           if (c.likeCount != null) ...[
@@ -355,6 +370,38 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
     ];
   }
 
+  /// [s] with its times ([textTimestamps]) as links, in the theme's colour, that take the video to that moment
+  /// while it is the one playing, as YouTube's.
+  TextSpan _withTimes(BuildContext context, String s, TextStyle? style) {
+    final times = textTimestamps(s);
+    if (times.isEmpty) return TextSpan(text: s, style: style);
+    final c = PlayerScope.read(context);
+    final link = style?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600);
+    var from = 0;
+    return TextSpan(
+      style: style,
+      children: [
+        for (final t in times) ...[
+          TextSpan(text: s.substring(from, t.start)),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                onTap: () {
+                  if (c.currentTrack?.videoId == widget.track.videoId) c.seek(t.at);
+                },
+                child: Text(s.substring(t.start, from = t.end), style: link),
+              ),
+            ),
+          ),
+        ],
+        TextSpan(text: s.substring(from)),
+      ],
+    );
+  }
+
   Widget _watchLayout(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -381,11 +428,10 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                     Text(facts.join('  '), style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
                   if (details?.description case final d?) ...[
                     const SizedBox(height: 6),
-                    Text(
-                      d,
+                    Text.rich(
+                      _withTimes(context, d, text.bodyMedium?.copyWith(height: 1.4)),
                       maxLines: _descExpanded ? null : 3,
                       overflow: _descExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(height: 1.4),
                     ),
                     const SizedBox(height: 4),
                     Text(
