@@ -132,9 +132,14 @@ class TrackVisual extends StatelessWidget {
     this.fill = false,
     this.fade,
     this.expandable = true,
+    this.expandButton = true,
   });
 
   final Track? track;
+
+  /// The round full-screen button in the video's corner; off where a controls bar already has one (the watch
+  /// page), the double tap still opening it.
+  final bool expandButton;
 
   /// A double tap on the video, or its full-screen button, opens it full screen ([VideoFullView]).
   final bool expandable;
@@ -160,19 +165,20 @@ class TrackVisual extends StatelessWidget {
     return ListenableBuilder(
       listenable: mode,
       builder: (context, _) => mode.on && mode.videoOf(track) != null
-          ? _VideoView(cover: cover, fill: fill, fade: fade, expandable: expandable)
+          ? _VideoView(cover: cover, fill: fill, fade: fade, expandable: expandable, button: expandButton)
           : cover,
     );
   }
 }
 
 class _VideoView extends StatefulWidget {
-  const _VideoView({required this.cover, this.fill = false, this.fade, this.expandable = true});
+  const _VideoView({required this.cover, this.fill = false, this.fade, this.expandable = true, this.button = true});
 
   final Widget cover;
   final bool fill;
   final Color? fade;
   final bool expandable;
+  final bool button;
 
   @override
   State<_VideoView> createState() => _VideoViewState();
@@ -229,7 +235,7 @@ class _VideoViewState extends State<_VideoView> with _VisibleVideoView<_VideoVie
 
   /// [child] with the full-screen button in its corner. Beside the double tap, not under it: a double-tap listener
   /// above the button would hold each of its taps back for the second one.
-  Widget _withButton(Widget child) => widget.expandable
+  Widget _withButton(Widget child) => widget.expandable && widget.button
       ? Stack(
           fit: StackFit.passthrough,
           children: [
@@ -237,7 +243,7 @@ class _VideoViewState extends State<_VideoView> with _VisibleVideoView<_VideoVie
             const Positioned(right: 8, bottom: 8, child: VideoExpandButton()),
           ],
         )
-      : child;
+      : _doubleTap(child);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(

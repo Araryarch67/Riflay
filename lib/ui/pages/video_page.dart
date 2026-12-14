@@ -251,7 +251,7 @@ class _WatchPageState extends State<WatchPage> {
               select: (c) => c.currentTrack?.videoId == id,
               // Only the playing video has a picture: another one waits behind its thumbnail.
               builder: (context, current, _) => current
-                  ? TrackVisual(track: c.currentTrack, cover: thumbnail)
+                  ? TrackVisual(track: c.currentTrack, cover: thumbnail, expandButton: false)
                   : InkWell(
                       onTap: () => watchVideo(context, widget.track),
                       child: Stack(

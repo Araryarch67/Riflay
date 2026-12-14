@@ -267,7 +267,8 @@ class _VolumeState extends State<_Volume> {
               ),
               AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
-                width: _open && can ? 72 : 0,
+                // Room past the handle so it never meets the capsule's round end.
+                width: _open && can ? 96 : 0,
                 child: _open && can
                     ? SliderTheme(
                         data: SliderTheme.of(context).copyWith(
@@ -277,7 +278,7 @@ class _VolumeState extends State<_Volume> {
                           thumbColor: Theme.of(context).colorScheme.primary,
                           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6, elevation: 0),
                           overlayShape: SliderComponentShape.noOverlay,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          padding: const EdgeInsets.only(left: 4, right: 18),
                         ),
                         child: Listener(
                           onPointerSignal: (e) {

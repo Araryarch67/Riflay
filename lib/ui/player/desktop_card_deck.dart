@@ -11,6 +11,7 @@ import '../../services/language.dart';
 import '../../services/monochrome.dart';
 import '../../services/player_controller.dart';
 import '../../services/soundcloud.dart';
+import '../../services/video_mode.dart';
 import '../widgets/card_3d.dart';
 import '../widgets/controls.dart';
 import 'full_screen_player.dart' show ExpandedPanel, expandedPlayerPanel, toggleExpandedPanel;
@@ -54,6 +55,7 @@ class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTi
   @override
   void initState() {
     super.initState();
+    VideoMode.youtube.addListener(_videoModeChanged);
     _snap.addListener(() {
       if (!mounted) return;
       final t = Curves.easeOutCubic.transform(_snap.value);
@@ -61,8 +63,14 @@ class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTi
     });
   }
 
+  /// YouTube video mode turns the deck into a row of 16:9 video cards, and back.
+  void _videoModeChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    VideoMode.youtube.removeListener(_videoModeChanged);
     _searchDebounce?.cancel();
     _searchCtrl.dispose();
     _searchFocus.dispose();
@@ -237,8 +245,12 @@ class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTi
                 final w = constraints.maxWidth;
                 final h = constraints.maxHeight;
                 final showQueueRail = w >= 940;
-                final cardW = (math.min(w * 0.24, h * 0.34)).clamp(165.0, 240.0);
-                final cardH = cardW * 1.24;
+                // YouTube video mode: wide 16:9 video cards (a thumbnail, two lines of title), not square covers.
+                final video = VideoMode.youtube.value;
+                final cardW = video
+                    ? (math.min(w * 0.34, h * 0.56)).clamp(240.0, 400.0)
+                    : (math.min(w * 0.24, h * 0.34)).clamp(165.0, 240.0);
+                final cardH = video ? cardW * 9 / 16 + 86 : cardW * 1.24;
 
                 final activeDot = _page.round().clamp(0, math.max(0, deck.length - 1));
                 final dotCount = math.min(deck.length, 9);
@@ -306,7 +318,10 @@ class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTi
                                                   padding: const EdgeInsets.only(right: 20),
                                                   child: _LiquidGlassDeckCard(
                                                     track: widget.track,
-                                                    width: (cardW * 0.88).clamp(160.0, 218.0),
+                                                    width: video
+                                                        ? (cardW * 0.9).clamp(220.0, 360.0)
+                                                        : (cardW * 0.88).clamp(160.0, 218.0),
+                                                    video: video,
                                                     accent: widget.accent,
                                                     focused: true,
                                                     tiltDelta: -0.75,
@@ -428,6 +443,7 @@ class _DesktopCardDeckModeState extends State<DesktopCardDeckMode> with SingleTi
                                                                       child: _LiquidGlassDeckCard(
                                                                         track: t,
                                                                         width: cardW,
+                                                                        video: video,
                                                                         accent: widget.accent,
                                                                         focused: isCenter,
                                                                         tiltDelta: delta,
@@ -736,10 +752,14 @@ class _LiquidGlassDeckCard extends StatefulWidget {
     required this.tiltDelta,
     required this.base,
     required this.onTap,
+    this.video = false,
   });
 
   final Track track;
   final double width;
+
+  /// A video's card: its 16:9 thumbnail with the length (or LIVE) in the corner, the title over two lines.
+  final bool video;
   final Color accent;
   final bool focused;
   final double tiltDelta;
@@ -819,13 +839,17 @@ class _LiquidGlassDeckCardState extends State<_LiquidGlassDeckCard> {
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(7, 7, 7, 0),
                                   child: AspectRatio(
-                                    aspectRatio: 1,
+                                    aspectRatio: widget.video ? 16 / 9 : 1,
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(18),
                                       child: Stack(
                                         fit: StackFit.expand,
                                         children: [
-                                          Artwork(track: widget.track, size: widget.width - 14, radius: 18),
+                                          Artwork(
+                                            track: widget.track,
+                                            size: widget.video ? null : widget.width - 14,
+                                            radius: 18,
+                                          ),
                                           // Glossy Liquid Glass diagonal reflection sheen across the artwork.
                                           IgnorePointer(
                                             child: DecoratedBox(
@@ -845,6 +869,33 @@ class _LiquidGlassDeckCardState extends State<_LiquidGlassDeckCard> {
                                               ),
                                             ),
                                           ),
+                                          if (widget.video) ...[
+                                            if (MembersOnlyBadge.of(widget.track) case final badge?)
+                                              Positioned(left: 8, top: 8, child: badge),
+                                            Positioned(
+                                              right: 8,
+                                              bottom: 8,
+                                              child: DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black.withValues(alpha: 0.72),
+                                                  borderRadius: BorderRadius.circular(6),
+                                                ),
+                                                child: Padding(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  child: widget.track.duration == null
+                                                      ? const LiveBadge(color: Colors.white)
+                                                      : Text(
+                                                          formatDuration(widget.track.duration),
+                                                          style: const TextStyle(
+                                                            fontSize: 12,
+                                                            fontWeight: FontWeight.w700,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ),
@@ -854,12 +905,15 @@ class _LiquidGlassDeckCardState extends State<_LiquidGlassDeckCard> {
                                   padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: widget.video
+                                        ? CrossAxisAlignment.start
+                                        : CrossAxisAlignment.center,
                                     children: [
                                       Text(
                                         widget.track.title,
-                                        maxLines: 1,
+                                        maxLines: widget.video ? 2 : 1,
                                         overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
+                                        textAlign: widget.video ? TextAlign.start : TextAlign.center,
                                         style: const TextStyle(
                                           fontSize: 14.5,
                                           fontWeight: FontWeight.w700,
@@ -872,7 +926,7 @@ class _LiquidGlassDeckCardState extends State<_LiquidGlassDeckCard> {
                                         widget.track.artist,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
+                                        textAlign: widget.video ? TextAlign.start : TextAlign.center,
                                         style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w500,
