@@ -10521,6 +10521,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get membersOnly => 'Members only';
 
   @override
+  String videoViews(String count) {
+    return '$count views';
+  }
+
+  @override
+  String get videoCommentsTitle => 'Comments';
+
+  @override
+  String videoCommentsCount(int count) {
+    return '$count Comments';
+  }
+
+  @override
+  String get like => 'Like';
+
+  @override
+  String get videoNoComments => 'No comments yet.';
+
+  @override
   String get liveNow => 'LIVE';
 
   @override

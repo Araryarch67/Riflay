@@ -35,9 +35,7 @@ Future<void> showAboutMusicSheet(BuildContext context, Track track) {
           16,
           16 + MediaQuery.viewInsetsOf(sheetCtx).bottom + MediaQuery.paddingOf(sheetCtx).bottom,
         ),
-        child: SingleChildScrollView(
-          child: AboutMusicCard(track: track),
-        ),
+        child: SingleChildScrollView(child: AboutMusicCard(track: track)),
       ),
     ),
   );
@@ -47,9 +45,13 @@ Future<void> showAboutMusicSheet(BuildContext context, Track track) {
 /// expandable description/credits), YouTube Music Like & Dislike actions, and
 /// live YouTube Music comments (with posting when signed in).
 class AboutMusicCard extends StatefulWidget {
-  const AboutMusicCard({super.key, required this.track});
+  const AboutMusicCard({super.key, required this.track, this.watch = false});
 
   final Track track;
+
+  /// A video's watch page, laid out as YouTube's: like and dislike sit beside the channel ([VideoLikeButtons]), so
+  /// here only the grey box (views and date in bold, the description) and, under it, the comments, open.
+  final bool watch;
 
   @override
   State<AboutMusicCard> createState() => _AboutMusicCardState();
@@ -106,19 +108,22 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
       }, onError: (_) {});
     }
     final yt = PlayerScope.read(context).ytMusic;
-    yt.songDetails(vid).then(
-      (d) {
-        if (!mounted || _loadedFor != vid) return;
-        setState(() {
-          _details = d;
-          _createCommentParams = d?.createCommentParams;
-          _loadingDetails = false;
-        });
-      },
-      onError: (_) {
-        if (mounted && _loadedFor == vid) setState(() => _loadingDetails = false);
-      },
-    );
+    yt
+        .songDetails(vid)
+        .then(
+          (d) {
+            if (!mounted || _loadedFor != vid) return;
+            setState(() {
+              _details = d;
+              _createCommentParams = d?.createCommentParams;
+              _loadingDetails = false;
+            });
+            if (widget.watch && d?.commentContinuation != null) unawaited(_toggleComments());
+          },
+          onError: (_) {
+            if (mounted && _loadedFor == vid) setState(() => _loadingDetails = false);
+          },
+        );
   }
 
   Future<void> _toggleComments() async {
@@ -167,10 +172,180 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _postingComment = false);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(tr.couldNotPostComment('$e'))),
-      );
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tr.couldNotPostComment('$e'))));
     }
+  }
+
+  /// The comments: the box to write one, then the first of them (their open state lives in this card).
+  List<Widget> _commentsList(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final yt = PlayerScope.read(context).ytMusic;
+    return [
+      if (yt.canEdit && _createCommentParams != null) ...[
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _commentCtrl,
+                enabled: !_postingComment,
+                style: text.bodySmall?.copyWith(color: cs.onSurface),
+                decoration: InputDecoration(
+                  hintText: 'Add a comment...',
+                  hintStyle: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  isDense: true,
+                  filled: true,
+                  fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  border: const OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(500)),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onSubmitted: (_) => _postComment(),
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton.filledTonal(
+              tooltip: tr.postComment,
+              visualDensity: VisualDensity.compact,
+              onPressed: _postingComment ? null : _postComment,
+              icon: _postingComment
+                  ? const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const AppIcon(Icons.send_rounded, size: 16),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+      ],
+      if (_loadingComments)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        )
+      else if (_comments.isEmpty)
+        Text(tr.videoNoComments, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant))
+      else
+        Column(
+          children: [
+            for (final c in _comments.take(15))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 13,
+                      backgroundColor: cs.secondaryContainer,
+                      foregroundImage: c.avatarUrl != null && c.avatarUrl!.isNotEmpty
+                          ? NetworkImage(c.avatarUrl!)
+                          : null,
+                      child: AppIcon(Icons.person_rounded, size: 14, color: cs.onSecondaryContainer),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  c.author,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface),
+                                ),
+                              ),
+                              if (c.publishedTime != null) ...[
+                                const SizedBox(width: 6),
+                                Text(
+                                  c.publishedTime!,
+                                  style: text.labelSmall?.copyWith(fontSize: 10.5, color: cs.onSurfaceVariant),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(c.text, style: text.bodySmall?.copyWith(color: cs.onSurface, height: 1.35)),
+                          if (c.likeCount != null) ...[
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                AppIcon(Icons.thumb_up_outlined, size: 11, color: cs.onSurfaceVariant),
+                                const SizedBox(width: 4),
+                                Text(
+                                  c.likeCount!,
+                                  style: text.labelSmall?.copyWith(fontSize: 10.5, color: cs.onSurfaceVariant),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+    ];
+  }
+
+  Widget _watchLayout(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final details = _details;
+    final facts = [?details?.viewCount == null ? null : tr.videoViews(details!.viewCount!), ?details?.publishDate];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // YouTube's grey box: views and date in bold, the description under them, shown in full on a tap.
+        Material(
+          color: cs.onSurface.withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: details?.description == null ? null : () => setState(() => _descExpanded = !_descExpanded),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_loadingDetails)
+                    const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                  else if (facts.isNotEmpty)
+                    Text(facts.join('  '), style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  if (details?.description case final d?) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      d,
+                      maxLines: _descExpanded ? null : 3,
+                      overflow: _descExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(height: 1.4),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _descExpanded ? tr.showLess : tr.showMore,
+                      style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (details?.commentContinuation != null) ...[
+          const SizedBox(height: 20),
+          Text(
+            _comments.isEmpty ? tr.videoCommentsTitle : tr.videoCommentsCount(_comments.length),
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+          ..._commentsList(context),
+        ],
+      ],
+    );
   }
 
   @override
@@ -185,6 +360,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
         ? Color.lerp(cs.surfaceContainerHigh, cs.primaryContainer, 0.14)!.withValues(alpha: 0.42)
         : cs.surfaceContainerLow;
 
+    if (widget.watch) return _watchLayout(context);
     return ListenableBuilder(
       listenable: yt,
       builder: (context, _) {
@@ -209,10 +385,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                     ),
                     const Spacer(),
                     if (_loadingDetails)
-                      const SizedBox.square(
-                        dimension: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                      const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -263,10 +436,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                           style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
                         ),
                       if (details.publishDate != null)
-                        Text(
-                          details.publishDate!,
-                          style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-                        ),
+                        Text(details.publishDate!, style: text.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
                     ],
                   ),
                 ],
@@ -318,131 +488,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                   const SizedBox(height: 12),
                   Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.25)),
                   const SizedBox(height: 10),
-                  if (yt.canEdit && _createCommentParams != null) ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _commentCtrl,
-                            enabled: !_postingComment,
-                            style: text.bodySmall?.copyWith(color: cs.onSurface),
-                            decoration: InputDecoration(
-                              hintText: 'Add a comment...',
-                              hintStyle: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                              isDense: true,
-                              filled: true,
-                              fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.55),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                              border: const OutlineInputBorder(
-                                borderRadius: BorderRadius.all(Radius.circular(500)),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                            onSubmitted: (_) => _postComment(),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        IconButton.filledTonal(
-                          tooltip: tr.postComment,
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _postingComment ? null : _postComment,
-                          icon: _postingComment
-                              ? const SizedBox.square(
-                                  dimension: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const AppIcon(Icons.send_rounded, size: 16),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (_loadingComments)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                    )
-                  else if (_comments.isEmpty)
-                    Text(
-                      'No comments available for this track.',
-                      style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                    )
-                  else
-                    Column(
-                      children: [
-                        for (final c in _comments.take(15))
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                CircleAvatar(
-                                  radius: 13,
-                                  backgroundColor: cs.secondaryContainer,
-                                  foregroundImage: c.avatarUrl != null && c.avatarUrl!.isNotEmpty
-                                      ? NetworkImage(c.avatarUrl!)
-                                      : null,
-                                  child: AppIcon(Icons.person_rounded, size: 14, color: cs.onSecondaryContainer),
-                                ),
-                                const SizedBox(width: 9),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              c.author,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: text.labelSmall?.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                                color: cs.onSurface,
-                                              ),
-                                            ),
-                                          ),
-                                          if (c.publishedTime != null) ...[
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              c.publishedTime!,
-                                              style: text.labelSmall?.copyWith(
-                                                fontSize: 10.5,
-                                                color: cs.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        c.text,
-                                        style: text.bodySmall?.copyWith(color: cs.onSurface, height: 1.35),
-                                      ),
-                                      if (c.likeCount != null) ...[
-                                        const SizedBox(height: 3),
-                                        Row(
-                                          children: [
-                                            AppIcon(Icons.thumb_up_outlined, size: 11, color: cs.onSurfaceVariant),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              c.likeCount!,
-                                              style: text.labelSmall?.copyWith(
-                                                fontSize: 10.5,
-                                                color: cs.onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
+                  ..._commentsList(context),
                 ],
               ],
             ),
@@ -454,12 +500,7 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
 }
 
 class _ActionPill extends StatelessWidget {
-  const _ActionPill({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  const _ActionPill({required this.icon, required this.label, required this.selected, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -492,6 +533,69 @@ class _ActionPill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Like and dislike as YouTube puts them beside the channel: one pill, split, the likes counted on its left.
+class VideoLikeButtons extends StatelessWidget {
+  const VideoLikeButtons({super.key, required this.track, this.likes});
+
+  final Track track;
+
+  /// YouTube's count ("454"), when known.
+  final String? likes;
+
+  @override
+  Widget build(BuildContext context) {
+    final yt = PlayerScope.read(context).ytMusic;
+    final cs = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: yt,
+      builder: (context, _) {
+        if (!yt.canEdit) return const SizedBox.shrink();
+        final liked = yt.isLiked(track), disliked = yt.isDisliked(track);
+        Widget half(IconData icon, String? label, String tooltip, VoidCallback onTap) => Tooltip(
+          message: tooltip,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIcon(icon, size: 20),
+                  if (label != null) ...[
+                    const SizedBox(width: 6),
+                    Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+        return Material(
+          color: cs.onSurface.withValues(alpha: 0.08),
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              half(
+                liked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
+                likes,
+                tr.like,
+                () => unawaited(yt.setLiked(track, !liked)),
+              ),
+              SizedBox(height: 22, child: VerticalDivider(width: 1, color: cs.onSurface.withValues(alpha: 0.2))),
+              half(disliked ? Icons.thumb_down_rounded : Icons.thumb_down_outlined, null, tr.dislike, () {
+                RecommendationEngine.instance.recordDislike(track, disliked: !disliked);
+                unawaited(yt.setDisliked(track, !disliked));
+              }),
+            ],
+          ),
+        );
+      },
     );
   }
 }

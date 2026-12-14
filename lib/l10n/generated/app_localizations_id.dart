@@ -10449,6 +10449,25 @@ class AppLocalizationsId extends AppLocalizations {
   String get membersOnly => 'Khusus member';
 
   @override
+  String videoViews(String count) {
+    return '$count x ditonton';
+  }
+
+  @override
+  String get videoCommentsTitle => 'Komentar';
+
+  @override
+  String videoCommentsCount(int count) {
+    return '$count Komentar';
+  }
+
+  @override
+  String get like => 'Suka';
+
+  @override
+  String get videoNoComments => 'Belum ada komentar.';
+
+  @override
   String get liveNow => 'LIVE';
 
   @override

@@ -287,25 +287,41 @@ class _WatchPageState extends State<WatchPage> {
         const SizedBox(height: 12),
         Text(widget.track.title, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
-        _Channel(track: widget.track, info: _info),
-        Row(
+        // One line as on YouTube: the channel with Subscribe beside it; like / dislike, share, speed and the rest
+        // on the right. A narrow page puts the buttons on a line of their own.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 8,
           children: [
-            // Under the title, as on YouTube: speed, share and the rest (save to a playlist...).
-            IconButton(
-              tooltip: tr.tempoPitch,
-              onPressed: () => showTempoPitch(context),
-              icon: const AppIcon(Icons.speed_rounded),
+            _Channel(track: widget.track, info: _info),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                VideoLikeButtons(track: widget.track),
+                const SizedBox(width: 8),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
+                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+                  ),
+                  onPressed: () => shareTrack(context, widget.track),
+                  icon: const AppIcon(Icons.share_rounded, size: 18),
+                  label: Text(tr.share),
+                ),
+                IconButton(
+                  tooltip: tr.tempoPitch,
+                  onPressed: () => showTempoPitch(context),
+                  icon: const AppIcon(Icons.speed_rounded),
+                ),
+                TrackMenuButton(track: widget.track, nowPlaying: c.currentTrack?.videoId == id),
+              ],
             ),
-            IconButton(
-              tooltip: tr.share,
-              onPressed: () => shareTrack(context, widget.track),
-              icon: const AppIcon(Icons.share_rounded),
-            ),
-            TrackMenuButton(track: widget.track, nowPlaying: c.currentTrack?.videoId == id),
           ],
         ),
         const SizedBox(height: 12),
-        AboutMusicCard(track: widget.track),
+        AboutMusicCard(track: widget.track, watch: true),
       ],
     );
     // A live stream's chat comes first beside it, as on YouTube.
@@ -526,14 +542,30 @@ class _ChannelState extends State<_Channel> {
         final info = snap.data;
         final channelId = info?.channelId;
         final subscribed = _subscribed ?? info?.subscribed ?? false;
+        final name = info?.channel ?? widget.track.artist;
+        final cs = Theme.of(context).colorScheme;
+        // YouTube's: the channel's round mark, its name over the subscribers, and Subscribe right beside them.
         return Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: cs.secondaryContainer,
+              foregroundColor: cs.onSecondaryContainer,
+              child: Text(
+                name.replaceFirst('@', '').characters.firstOrNull?.toUpperCase() ?? '?',
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    info?.channel ?? widget.track.artist,
+                    name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
@@ -543,10 +575,23 @@ class _ChannelState extends State<_Channel> {
                 ],
               ),
             ),
+            const SizedBox(width: 16),
             if (channelId != null)
               subscribed
-                  ? FilledButton.tonal(onPressed: () => _toggle(channelId, true), child: Text(tr.subscribed))
-                  : FilledButton(onPressed: () => _toggle(channelId, false), child: Text(tr.subscribe)),
+                  ? FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: cs.onSurface.withValues(alpha: 0.08),
+                        foregroundColor: cs.onSurface,
+                      ),
+                      onPressed: () => _toggle(channelId, true),
+                      child: Text(tr.subscribed),
+                    )
+                  // YouTube's Subscribe: white on the dark page, black on the light one.
+                  : FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: cs.onSurface, foregroundColor: cs.surface),
+                      onPressed: () => _toggle(channelId, false),
+                      child: Text(tr.subscribe),
+                    ),
           ],
         );
       },

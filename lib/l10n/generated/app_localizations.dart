@@ -18861,6 +18861,36 @@ abstract class AppLocalizations {
   /// **'Members only'**
   String get membersOnly;
 
+  /// No description provided for @videoViews.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} views'**
+  String videoViews(String count);
+
+  /// No description provided for @videoCommentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get videoCommentsTitle;
+
+  /// No description provided for @videoCommentsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Comments'**
+  String videoCommentsCount(int count);
+
+  /// No description provided for @like.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get like;
+
+  /// No description provided for @videoNoComments.
+  ///
+  /// In en, this message translates to:
+  /// **'No comments yet.'**
+  String get videoNoComments;
+
   /// No description provided for @liveNow.
   ///
   /// In en, this message translates to:

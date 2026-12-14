@@ -10220,6 +10220,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get membersOnly => 'メンバー限定';
 
   @override
+  String videoViews(String count) {
+    return '$count 回視聴';
+  }
+
+  @override
+  String get videoCommentsTitle => 'コメント';
+
+  @override
+  String videoCommentsCount(int count) {
+    return '$count 件のコメント';
+  }
+
+  @override
+  String get like => '高評価';
+
+  @override
+  String get videoNoComments => 'コメントはまだありません。';
+
+  @override
   String get liveNow => 'ライブ';
 
   @override
