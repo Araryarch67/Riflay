@@ -136,6 +136,37 @@ class YoutubeVideoSearch {
     );
   }
 
+  /// A channel's page (a WEB `browse` of its Videos tab, or a next page of it): its name, picture, banner and
+  /// subscribers, whether the account subscribes, and its videos (newest first) with the token for more. Its own
+  /// videos all get its name ([channel] on a next page, which doesn't repeat it): their cards' first line there
+  /// is the views, not the channel.
+  static ChannelPage parseChannel(Map<String, dynamic> j, {String? channel}) {
+    final meta = _first(j, 'channelMetadataRenderer');
+    final name = meta?['title'] as String? ?? channel ?? '';
+    final page = parseWebVideos(j);
+    String? url(Object? sources) => switch (sources) {
+      final List l when l.isNotEmpty => (l.last as Map)['url'] as String?,
+      _ => null,
+    };
+    // The newer header lists "@handle · 474K subscribers · 1.2K videos" as parts; the older one has a field.
+    String? subscribers = (_first(j, 'subscriberCountText')?['simpleText']) as String?;
+    final parts = (_first(_first(j, 'pageHeaderViewModel'), 'contentMetadataViewModel')?['metadataRows'] as List?)
+        ?.expand((r) => (r as Map)['metadataParts'] as List? ?? const [])
+        .map((p) => ((p as Map)['text'] as Map?)?['content'] as String?)
+        .nonNulls
+        .toList();
+    subscribers ??= parts?.where((p) => !p.startsWith('@')).firstOrNull;
+    return (
+      name: name,
+      avatar: url((meta?['avatar'] as Map?)?['thumbnails']),
+      banner: url(_first(_first(j, 'imageBannerViewModel'), 'image')?['sources']),
+      subscribers: subscribers,
+      subscribed: _first(j, 'subscribeButtonRenderer')?['subscribed'] == true,
+      videos: [for (final t in page.tracks) t.copyWith(artist: name)],
+      next: page.next,
+    );
+  }
+
   /// A `live_chat/get_live_chat` answer: its new messages (paid ones too, their amount first), the token for the
   /// next ones, how long YouTube asks to wait before asking (one to ten seconds), and [send]: what posting a message
   /// needs, there only for a signed-in account that may write in this chat.
@@ -319,6 +350,17 @@ typedef ChatMessage = ({String id, String author, String text, String? paid, Str
 
 /// See [YoutubeVideoSearch.parseLiveChat].
 typedef LiveChatPage = ({List<ChatMessage> messages, String? next, Duration wait, String? send});
+
+/// See [YoutubeVideoSearch.parseChannel].
+typedef ChannelPage = ({
+  String name,
+  String? avatar,
+  String? banner,
+  String? subscribers,
+  bool subscribed,
+  List<Track> videos,
+  String? next,
+});
 
 /// See [YoutubeVideoSearch.parseWatchInfo].
 typedef WatchInfo = ({

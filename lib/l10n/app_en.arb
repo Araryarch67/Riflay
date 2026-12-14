@@ -5105,6 +5105,8 @@
   "@videoCommentsCount": {"placeholders": {"count": {"type": "int"}}},
   "like": "Like",
   "videoNoComments": "No comments yet.",
+  "videoAddComment": "Add a comment…",
+  "videoChannelEmpty": "No videos on this channel",
   "liveNow": "LIVE",
   "liveChat": "Live chat",
   "liveChatEmpty": "Messages will show up here.",

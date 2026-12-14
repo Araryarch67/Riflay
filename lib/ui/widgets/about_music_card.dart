@@ -182,7 +182,40 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
     final text = Theme.of(context).textTheme;
     final yt = PlayerScope.read(context).ytMusic;
     return [
-      if (yt.canEdit && _createCommentParams != null) ...[
+      if (yt.canEdit && _createCommentParams != null && widget.watch) ...[
+        // YouTube's: the account's picture, then a line to write on that takes the comment at reading size.
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: cs.secondaryContainer,
+              foregroundImage: yt.avatarUrl == null ? null : NetworkImage(yt.avatarUrl!),
+              child: AppIcon(Icons.person_rounded, size: 20, color: cs.onSecondaryContainer),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _commentCtrl,
+                enabled: !_postingComment,
+                style: text.bodyLarge,
+                minLines: 1,
+                maxLines: 5,
+                decoration: InputDecoration(hintText: tr.videoAddComment, isDense: true),
+                onSubmitted: (_) => _postComment(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: tr.postComment,
+              onPressed: _postingComment ? null : _postComment,
+              icon: _postingComment
+                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const AppIcon(Icons.send_rounded, size: 20),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+      ] else if (yt.canEdit && _createCommentParams != null) ...[
         Row(
           children: [
             Expanded(
@@ -300,10 +333,10 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // YouTube's grey box: views and date in bold, the description under them, shown in full on a tap.
+        // YouTube's box, in the theme's tonal colour: views and date in bold, the description under them, shown in full on a tap.
         Material(
-          color: cs.onSurface.withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(12),
+          color: cs.secondaryContainer.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: details?.description == null ? null : () => setState(() => _descExpanded = !_descExpanded),
@@ -537,14 +570,12 @@ class _ActionPill extends StatelessWidget {
   }
 }
 
-/// Like and dislike as YouTube puts them beside the channel: one pill, split, the likes counted on its left.
+/// Like and dislike beside the channel, as Material 3's connected buttons: two tonal buttons a hair apart, round on
+/// the outside; the chosen one fills with the theme's colour and rounds fully. The likes are counted on the first.
 class VideoLikeButtons extends StatelessWidget {
-  const VideoLikeButtons({super.key, required this.track, this.likes});
+  const VideoLikeButtons({super.key, required this.track});
 
   final Track track;
-
-  /// YouTube's count ("454"), when known.
-  final String? likes;
 
   @override
   Widget build(BuildContext context) {
@@ -555,43 +586,61 @@ class VideoLikeButtons extends StatelessWidget {
       builder: (context, _) {
         if (!yt.canEdit) return const SizedBox.shrink();
         final liked = yt.isLiked(track), disliked = yt.isDisliked(track);
-        Widget half(IconData icon, String? label, String tooltip, VoidCallback onTap) => Tooltip(
-          message: tooltip,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon(icon, size: 20),
-                  if (label != null) ...[
-                    const SizedBox(width: 6),
-                    Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        );
-        return Material(
-          color: cs.onSurface.withValues(alpha: 0.08),
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: Row(
+        Widget button({
+          required bool on,
+          required bool first,
+          required IconData icon,
+          String? label,
+          required String tooltip,
+          required VoidCallback onTap,
+        }) {
+          const full = Radius.circular(20), inner = Radius.circular(6);
+          final shape = RoundedRectangleBorder(
+            borderRadius: on
+                ? const BorderRadius.all(full)
+                : first
+                ? const BorderRadius.horizontal(left: full, right: inner)
+                : const BorderRadius.horizontal(left: inner, right: full),
+          );
+          final style = FilledButton.styleFrom(
+            shape: shape,
+            backgroundColor: on ? cs.primary : cs.secondaryContainer,
+            foregroundColor: on ? cs.onPrimary : cs.onSecondaryContainer,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            animationDuration: const Duration(milliseconds: 200),
+          );
+          return Tooltip(
+            message: tooltip,
+            child: label == null
+                ? FilledButton(style: style, onPressed: onTap, child: AppIcon(icon, size: 20))
+                : FilledButton.icon(style: style, onPressed: onTap, icon: AppIcon(icon, size: 20), label: Text(label)),
+          );
+        }
+
+        return FutureBuilder(
+          future: yt.songDetails(track.videoId!),
+          builder: (context, snap) => Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              half(
-                liked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
-                likes,
-                tr.like,
-                () => unawaited(yt.setLiked(track, !liked)),
+              button(
+                on: liked,
+                first: true,
+                icon: liked ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
+                label: snap.data?.likeCount,
+                tooltip: tr.like,
+                onTap: () => unawaited(yt.setLiked(track, !liked)),
               ),
-              SizedBox(height: 22, child: VerticalDivider(width: 1, color: cs.onSurface.withValues(alpha: 0.2))),
-              half(disliked ? Icons.thumb_down_rounded : Icons.thumb_down_outlined, null, tr.dislike, () {
-                RecommendationEngine.instance.recordDislike(track, disliked: !disliked);
-                unawaited(yt.setDisliked(track, !disliked));
-              }),
+              const SizedBox(width: 2),
+              button(
+                on: disliked,
+                first: false,
+                icon: disliked ? Icons.thumb_down_rounded : Icons.thumb_down_outlined,
+                tooltip: tr.dislike,
+                onTap: () {
+                  RecommendationEngine.instance.recordDislike(track, disliked: !disliked);
+                  unawaited(yt.setDisliked(track, !disliked));
+                },
+              ),
             ],
           ),
         );

@@ -529,6 +529,20 @@ class YoutubeMusicAccount extends ChangeNotifier {
     'clientMessageId': 'riflay${DateTime.now().microsecondsSinceEpoch}',
   });
 
+  /// The YouTube channel [channelId]'s page with its newest videos ([YoutubeVideoSearch.parseChannel]), or, with
+  /// [continuation], the next of them ([channel] names their channel).
+  Future<ChannelPage> youtubeChannel(String channelId, {String? continuation, String? channel}) async =>
+      YoutubeVideoSearch.parseChannel(
+        await (isSignedIn ? _webClient : _browseClient).youtubeWeb(
+          'browse',
+          // The Videos tab's params, as YouTube's own page asks for them.
+          continuation == null
+              ? {'browseId': channelId, 'params': 'EgZ2aWRlb3PyBgQKAjoA'}
+              : {'continuation': continuation},
+        ),
+        channel: channel,
+      );
+
   /// The signed-in account's YouTube home feed; empty when signed out (YouTube recommends nothing then).
   Future<List<Track>> youtubeHome() async => isSignedIn
       ? YoutubeVideoSearch.parseWebVideos(await _webClient.youtubeWeb('browse', {'browseId': 'FEwhat_to_watch'})).tracks

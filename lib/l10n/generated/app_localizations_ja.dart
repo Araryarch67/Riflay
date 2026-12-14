@@ -10239,6 +10239,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoNoComments => 'コメントはまだありません。';
 
   @override
+  String get videoAddComment => 'コメントを追加…';
+
+  @override
+  String get videoChannelEmpty => 'このチャンネルには動画がありません';
+
+  @override
   String get liveNow => 'ライブ';
 
   @override

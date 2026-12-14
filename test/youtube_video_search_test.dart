@@ -19,6 +19,125 @@ Video video(String id, String title, String author, Duration? duration, {bool li
 );
 
 void main() {
+  test("a channel's page: its header, and its videos under its name (not their views)", () {
+    final page = YoutubeVideoSearch.parseChannel({
+      'metadata': {
+        'channelMetadataRenderer': {
+          'title': 'Levelup iD',
+          'avatar': {
+            'thumbnails': [
+              {'url': 'https://yt3/a=s88'},
+              {'url': 'https://yt3/a=s900'},
+            ],
+          },
+        },
+      },
+      'header': {
+        'pageHeaderRenderer': {
+          'content': {
+            'pageHeaderViewModel': {
+              'banner': {
+                'imageBannerViewModel': {
+                  'image': {
+                    'sources': [
+                      {'url': 'https://yt3/banner=w1060'},
+                    ],
+                  },
+                },
+              },
+              'metadata': {
+                'contentMetadataViewModel': {
+                  'metadataRows': [
+                    {
+                      'metadataParts': [
+                        {
+                          'text': {'content': '@LevelupId'},
+                        },
+                      ],
+                    },
+                    {
+                      'metadataParts': [
+                        {
+                          'text': {'content': '474K subscribers'},
+                        },
+                        {
+                          'text': {'content': '1.2K videos'},
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+      'contents': [
+        {
+          'richItemRenderer': {
+            'content': {
+              'lockupViewModel': {
+                'contentType': 'LOCKUP_CONTENT_TYPE_VIDEO',
+                'contentId': 'E02Hngge0zI',
+                'contentImage': {
+                  'thumbnailViewModel': {
+                    'overlays': [
+                      {
+                        'thumbnailBottomOverlayViewModel': {
+                          'badges': [
+                            {
+                              'thumbnailBadgeViewModel': {'text': '7:01'},
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                'metadata': {
+                  'lockupMetadataViewModel': {
+                    'title': {'content': 'Install FydeOS'},
+                    'metadata': {
+                      'contentMetadataViewModel': {
+                        'metadataRows': [
+                          {
+                            'metadataParts': [
+                              {
+                                'text': {'content': '20K views'},
+                              },
+                              {
+                                'text': {'content': '3 days ago'},
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        {
+          'continuationItemRenderer': {
+            'continuationEndpoint': {
+              'continuationCommand': {'token': 'more'},
+            },
+          },
+        },
+      ],
+    });
+    expect(page.name, 'Levelup iD');
+    expect(page.avatar, 'https://yt3/a=s900');
+    expect(page.banner, 'https://yt3/banner=w1060');
+    expect(page.subscribers, '474K subscribers');
+    expect(page.next, 'more');
+    expect(page.videos.single.videoId, 'E02Hngge0zI');
+    expect(page.videos.single.artist, 'Levelup iD');
+    expect(page.videos.single.duration, const Duration(minutes: 7, seconds: 1));
+  });
+
   test('a members-only video is noted from its badge', () {
     YoutubeVideoSearch.membersOnly.clear();
     YoutubeVideoSearch.parseWebVideos({

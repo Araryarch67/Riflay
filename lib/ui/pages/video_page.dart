@@ -8,6 +8,7 @@ import '../../services/player_controller.dart';
 import '../../services/video_mode.dart';
 import '../../services/youtube_stream.dart';
 import '../../services/youtube_video_search.dart' show ChatMessage, LiveChatPage, WatchInfo;
+import '../../services/youtube_video_search.dart' as yt show ChannelPage;
 import '../../services/layout_prefs.dart';
 import '../navigation.dart';
 import '../player/video_controls_bar.dart';
@@ -235,6 +236,7 @@ class _WatchPageState extends State<WatchPage> {
     final c = PlayerScope.read(context);
     final pad = shell.compact ? 16.0 : 24.0;
     final text = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final id = widget.track.videoId!;
     final thumbnail = Artwork(track: widget.track, radius: 0);
     final main = Column(
@@ -289,36 +291,46 @@ class _WatchPageState extends State<WatchPage> {
         const SizedBox(height: 8),
         // One line as on YouTube: the channel with Subscribe beside it; like / dislike, share, speed and the rest
         // on the right. A narrow page puts the buttons on a line of their own.
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 8,
-          children: [
-            _Channel(track: widget.track, info: _info),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                VideoLikeButtons(track: widget.track),
-                const SizedBox(width: 8),
-                FilledButton.tonalIcon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
-                    foregroundColor: Theme.of(context).colorScheme.onSurface,
+        // As on YouTube: the channel and Subscribe on the left, like / dislike and round buttons on the right (on a
+        // line of their own when the page is narrow).
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              _Channel(track: widget.track, info: _info),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  VideoLikeButtons(track: widget.track),
+                  IconButton.filledTonal(
+                    tooltip: tr.share,
+                    onPressed: () => shareTrack(context, widget.track),
+                    icon: const AppIcon(Icons.share_rounded),
                   ),
-                  onPressed: () => shareTrack(context, widget.track),
-                  icon: const AppIcon(Icons.share_rounded, size: 18),
-                  label: Text(tr.share),
-                ),
-                IconButton(
-                  tooltip: tr.tempoPitch,
-                  onPressed: () => showTempoPitch(context),
-                  icon: const AppIcon(Icons.speed_rounded),
-                ),
-                TrackMenuButton(track: widget.track, nowPlaying: c.currentTrack?.videoId == id),
-              ],
-            ),
-          ],
+                  IconButton.filledTonal(
+                    tooltip: tr.tempoPitch,
+                    onPressed: () => showTempoPitch(context),
+                    icon: const AppIcon(Icons.speed_rounded),
+                  ),
+                  Material(
+                    color: cs.secondaryContainer,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: TrackMenuButton(
+                      track: widget.track,
+                      color: cs.onSecondaryContainer,
+                      nowPlaying: c.currentTrack?.videoId == id,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
         AboutMusicCard(track: widget.track, watch: true),
@@ -341,31 +353,52 @@ class _WatchPageState extends State<WatchPage> {
         VideoUpNext(track: widget.track),
       ],
     );
-    return PageScaffold(
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: pad),
-          sliver: SliverToBoxAdapter(
-            child: LayoutBuilder(
-              // Wide: Up next beside the video, as on YouTube; narrow: under it.
-              builder: (context, box) => box.maxWidth >= 1000
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: main),
-                        const SizedBox(width: 24),
-                        SizedBox(width: 360, child: upNext),
-                      ],
-                    )
-                  : Column(
+    return LayoutBuilder(
+      // Wide: Up next (and a live chat) beside the video, as on YouTube, each side scrolled on its own; narrow:
+      // everything in one column.
+      builder: (context, box) => box.maxWidth - 2 * pad >= 1000
+          ? PageScaffold(
+              slivers: [
+                // Exactly the room left under the bar: the page itself never scrolls, its two sides do.
+                SliverLayoutBuilder(
+                  builder: (context, room) => SliverToBoxAdapter(
+                    child: SizedBox(
+                      height:
+                          room.viewportMainAxisExtent -
+                          room.precedingScrollExtent -
+                          32 -
+                          MediaQuery.paddingOf(context).bottom,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(pad, 0, 12, 32), child: main),
+                          ),
+                          SizedBox(
+                            width: 360 + 12 + pad,
+                            child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(12, 0, pad, 32), child: upNext),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : PageScaffold(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: pad),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [main, const SizedBox(height: 24), upNext],
                     ),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 32)),
+              ],
             ),
-          ),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: 32)),
-      ],
     );
   }
 }
@@ -503,21 +536,105 @@ class _UpNextRow extends StatelessWidget {
 }
 
 /// The video's channel, its subscriber count and YouTube's Subscribe button (the account's own subscription).
-class _Channel extends StatefulWidget {
+/// The video's channel under its title, as YouTube's: its round mark, its name over the subscribers (both open its
+/// [ChannelPage]), and Subscribe right beside them.
+class _Channel extends StatelessWidget {
   const _Channel({required this.track, required this.info});
 
   final Track track;
   final Future<WatchInfo?> info;
 
   @override
-  State<_Channel> createState() => _ChannelState();
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return FutureBuilder(
+      future: info,
+      builder: (context, snap) {
+        final info = snap.data;
+        final channelId = info?.channelId;
+        final name = info?.channel ?? track.artist;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: channelId == null ? null : () => openChannel(context, channelId, name),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ChannelAvatar(name: name, radius: 20),
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        if (info?.subscribers case final n?)
+                          Text(n, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            if (channelId != null) SubscribeButton(channelId: channelId, subscribed: info!.subscribed),
+          ],
+        );
+      },
+    );
+  }
 }
 
-class _ChannelState extends State<_Channel> {
+/// A channel's round picture, or the first letter of its [name] until there is one.
+class ChannelAvatar extends StatelessWidget {
+  const ChannelAvatar({super.key, required this.name, this.url, required this.radius});
+
+  final String name;
+  final String? url;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: cs.primaryContainer,
+      foregroundColor: cs.onPrimaryContainer,
+      foregroundImage: url == null ? null : NetworkImage(url!),
+      child: Text(
+        name.replaceFirst('@', '').characters.firstOrNull?.toUpperCase() ?? '?',
+        style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// Subscribe for [channelId], in the theme's colours.
+class SubscribeButton extends StatefulWidget {
+  const SubscribeButton({super.key, required this.channelId, required this.subscribed});
+
+  final String channelId;
+
+  /// YouTube's answer when the page was read.
+  final bool subscribed;
+
+  @override
+  State<SubscribeButton> createState() => _SubscribeButtonState();
+}
+
+class _SubscribeButtonState extends State<SubscribeButton> {
   /// Set once tapped: YouTube's answer was from before.
   bool? _subscribed;
 
-  Future<void> _toggle(String channelId, bool now) async {
+  Future<void> _toggle(bool now) async {
     final account = PlayerScope.read(context).ytMusic;
     final messenger = ScaffoldMessenger.of(context);
     if (!account.isSignedIn) {
@@ -526,75 +643,222 @@ class _ChannelState extends State<_Channel> {
     }
     setState(() => _subscribed = !now);
     try {
-      await account.setFollowing(channelId, !now);
+      await account.setFollowing(widget.channelId, !now);
     } catch (e) {
-      debugPrint('Subscribe to $channelId: $e');
+      debugPrint('Subscribe to ${widget.channelId}: $e');
       if (mounted) setState(() => _subscribed = now);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final subscribed = _subscribed ?? widget.subscribed;
+    // The theme's filled button until subscribed, then its tonal one with a bell, as Material You draws a toggle.
+    return subscribed
+        ? FilledButton.tonalIcon(
+            onPressed: () => _toggle(true),
+            icon: const AppIcon(Icons.notifications_rounded, size: 18),
+            label: Text(tr.subscribed),
+          )
+        : FilledButton(onPressed: () => _toggle(false), child: Text(tr.subscribe));
+  }
+}
+
+/// Opens the YouTube channel [channelId] ([name] shows until its page is read).
+void openChannel(BuildContext context, String channelId, String name) => ShellScope.of(context).open(
+  ChannelPage(channelId: channelId, name: name),
+  location: Locations.channel(channelId),
+);
+
+/// A YouTube channel, laid out as its page on YouTube: the banner, its picture, name, subscribers and Subscribe,
+/// then its videos, newest first, in a grid that reads more as it is scrolled to the end.
+class ChannelPage extends StatefulWidget {
+  const ChannelPage({super.key, required this.channelId, required this.name});
+
+  final String channelId;
+  final String name;
+
+  @override
+  State<ChannelPage> createState() => _ChannelPageState();
+}
+
+class _ChannelPageState extends State<ChannelPage> {
+  yt.ChannelPage? _page;
+  final _videos = <Track>[];
+  String? _next;
+  bool _loading = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _more();
+  }
+
+  Future<void> _more() async {
+    final account = PlayerScope.read(context).ytMusic;
+    final token = _next;
+    if (_page != null && token == null) return;
+    setState(() => _loading = true);
+    try {
+      final page = await account.youtubeChannel(widget.channelId, continuation: token, channel: _page?.name);
+      if (!mounted) return;
+      setState(() {
+        _page ??= page;
+        _videos.addAll(page.videos.where((t) => _videos.every((v) => v.videoId != t.videoId)));
+        _next = page.next;
+        _loading = false;
+      });
+    } catch (e) {
+      debugPrint('Channel ${widget.channelId}: $e');
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _failed = _page == null;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = ShellScope.of(context);
+    final pad = shell.compact ? 16.0 : 24.0;
     final text = Theme.of(context).textTheme;
-    return FutureBuilder(
-      future: widget.info,
-      builder: (context, snap) {
-        final info = snap.data;
-        final channelId = info?.channelId;
-        final subscribed = _subscribed ?? info?.subscribed ?? false;
-        final name = info?.channel ?? widget.track.artist;
-        final cs = Theme.of(context).colorScheme;
-        // YouTube's: the channel's round mark, its name over the subscribers, and Subscribe right beside them.
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircleAvatar(
-              radius: 20,
-              backgroundColor: cs.secondaryContainer,
-              foregroundColor: cs.onSecondaryContainer,
-              child: Text(
-                name.replaceFirst('@', '').characters.firstOrNull?.toUpperCase() ?? '?',
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+    final page = _page;
+    final name = page?.name ?? widget.name;
+    return PageScaffold(
+      title: name,
+      slivers: [
+        if (page?.banner case final banner?)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(pad, 8, pad, 0),
+            sliver: SliverToBoxAdapter(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(
+                  aspectRatio: 6.2,
+                  child: Image.network(banner, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+                ),
               ),
             ),
-            const SizedBox(width: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 220),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  if (info?.subscribers case final n?)
-                    Text(n, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            if (channelId != null)
-              subscribed
-                  ? FilledButton.tonal(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: cs.onSurface.withValues(alpha: 0.08),
-                        foregroundColor: cs.onSurface,
+          ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(pad, 16, pad, 20),
+          sliver: SliverToBoxAdapter(
+            child: Row(
+              children: [
+                ChannelAvatar(name: name, url: page?.avatar, radius: shell.compact ? 36 : 60),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
                       ),
-                      onPressed: () => _toggle(channelId, true),
-                      child: Text(tr.subscribed),
-                    )
-                  // YouTube's Subscribe: white on the dark page, black on the light one.
-                  : FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: cs.onSurface, foregroundColor: cs.surface),
-                      onPressed: () => _toggle(channelId, false),
-                      child: Text(tr.subscribe),
+                      if (page?.subscribers case final n?) ...[
+                        const SizedBox(height: 4),
+                        Text(n, style: text.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+                      ],
+                      if (page != null) ...[
+                        const SizedBox(height: 12),
+                        SubscribeButton(channelId: widget.channelId, subscribed: page.subscribed),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_failed)
+          SearchNote(tr.linkFailed, pad: pad)
+        else if (_videos.isEmpty && _loading)
+          SearchSpinner(pad: pad)
+        else if (_videos.isEmpty)
+          SearchNote(tr.videoChannelEmpty, pad: pad)
+        else
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 320,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 12,
+                childAspectRatio: 1.05,
+              ),
+              itemCount: _videos.length,
+              itemBuilder: (context, i) {
+                // Near the end: the next videos, as YouTube reads them on.
+                if (i >= _videos.length - 4 && !_loading && _next != null) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) => _more());
+                }
+                return _ChannelVideo(track: _videos[i]);
+              },
+            ),
+          ),
+        if (_loading && _videos.isNotEmpty) SearchSpinner(pad: pad),
+        const SliverToBoxAdapter(child: SizedBox(height: 32)),
+      ],
+    );
+  }
+}
+
+/// One of a channel's videos in its grid: the 16:9 thumbnail with its length, and the title under it.
+class _ChannelVideo extends StatelessWidget {
+  const _ChannelVideo({required this.track});
+
+  final Track track;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => watchVideo(context, track),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Artwork(track: track, radius: 12),
+                if (MembersOnlyBadge.of(track) case final badge?) Positioned(left: 6, top: 6, child: badge),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(4),
                     ),
-          ],
-        );
-      },
+                    child: track.duration == null
+                        ? const LiveBadge(color: Colors.white)
+                        : Text(
+                            formatDuration(track.duration),
+                            style: text.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            track.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
     );
   }
 }

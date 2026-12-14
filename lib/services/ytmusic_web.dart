@@ -903,6 +903,8 @@ class YtMusicWeb {
     if (raw == null || raw.trim().isEmpty) return null;
     final dt = DateTime.tryParse(raw.trim());
     if (dt == null) return raw.trim();
+    // A live stream that hasn't one gets the epoch ("1 Jan 1970"): no date then, YouTube is younger.
+    if (dt.year < 2005) return null;
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }

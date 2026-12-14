@@ -25,6 +25,8 @@ abstract final class Locations {
 
   static String watch(String videoId) => 'watch:$videoId';
 
+  static String channel(String channelId) => 'channel:$channelId';
+
   static String settingsTopic(String name) => 'settings:$name';
 
   /// Folders with the same name and repeated sessions from the same seed have separate pages.

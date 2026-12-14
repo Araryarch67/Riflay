@@ -3152,6 +3152,8 @@
   "videoCommentsCount": "{count} Komentar",
   "like": "Suka",
   "videoNoComments": "Belum ada komentar.",
+  "videoAddComment": "Tambahkan komentar…",
+  "videoChannelEmpty": "Channel ini belum punya video",
   "liveNow": "LIVE",
   "liveChat": "Live chat",
   "liveChatEmpty": "Pesan akan muncul di sini.",

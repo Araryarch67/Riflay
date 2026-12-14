@@ -3145,6 +3145,8 @@
   "videoCommentsCount": "{count} 件のコメント",
   "like": "高評価",
   "videoNoComments": "コメントはまだありません。",
+  "videoAddComment": "コメントを追加…",
+  "videoChannelEmpty": "このチャンネルには動画がありません",
   "liveNow": "ライブ",
   "liveChat": "ライブチャット",
   "liveChatEmpty": "メッセージはここに表示されます。",

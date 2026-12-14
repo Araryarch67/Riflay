@@ -18891,6 +18891,18 @@ abstract class AppLocalizations {
   /// **'No comments yet.'**
   String get videoNoComments;
 
+  /// No description provided for @videoAddComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a comment…'**
+  String get videoAddComment;
+
+  /// No description provided for @videoChannelEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos on this channel'**
+  String get videoChannelEmpty;
+
   /// No description provided for @liveNow.
   ///
   /// In en, this message translates to:

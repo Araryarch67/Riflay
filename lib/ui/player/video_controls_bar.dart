@@ -30,38 +30,65 @@ class VideoControlsBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const VideoProgressBar(),
-          Row(
-            children: [
-              if (transport) ...[
-                PlayerSelect<bool>(
-                  select: (c) => c.showsPlaying,
-                  builder: (context, playing, _) => IconButton(
-                    key: const ValueKey('video-bar-play'),
-                    tooltip: playing ? tr.pause : tr.play,
-                    onPressed: c.togglePlay,
-                    icon: AppIcon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30),
+          // YouTube's newer player: each control on its own translucent capsule (play and next, the volume, the
+          // time), the ones on the right together on one.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+            child: Row(
+              spacing: 8,
+              children: [
+                if (transport) ...[
+                  _Capsule(
+                    children: [
+                      PlayerSelect<bool>(
+                        select: (c) => c.showsPlaying,
+                        builder: (context, playing, _) => IconButton(
+                          key: const ValueKey('video-bar-play'),
+                          tooltip: playing ? tr.pause : tr.play,
+                          onPressed: c.togglePlay,
+                          icon: AppIcon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 28),
+                        ),
+                      ),
+                      PlayerSelect<bool>(
+                        select: (c) => c.hasNext,
+                        builder: (context, has, _) => IconButton(
+                          tooltip: tr.next,
+                          onPressed: has ? c.next : null,
+                          icon: const AppIcon(Icons.skip_next_rounded, size: 26),
+                        ),
+                      ),
+                    ],
                   ),
+                  const _Capsule(children: [_Volume()]),
+                ],
+                const _Capsule(
+                  children: [Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: _Times())],
                 ),
-                PlayerSelect<bool>(
-                  select: (c) => c.hasNext,
-                  builder: (context, has, _) => IconButton(
-                    tooltip: tr.next,
-                    onPressed: has ? c.next : null,
-                    icon: const AppIcon(Icons.skip_next_rounded, size: 28),
-                  ),
-                ),
-                const _Volume(),
+                const Spacer(),
+                if (trailing.isNotEmpty) _Capsule(children: trailing),
               ],
-              const SizedBox(width: 8),
-              const _Times(),
-              const Spacer(),
-              ...trailing,
-            ],
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+/// One of the player's translucent capsules, holding [children] in a row.
+class _Capsule extends StatelessWidget {
+  const _Capsule({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(shape: const StadiumBorder(), color: Colors.white.withValues(alpha: 0.14)),
+    child: SizedBox(
+      height: 44,
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    ),
+  );
 }
 
 /// The red bar: 3 px, 5 px with a round handle under the pointer or while dragged; a tap anywhere on it seeks.

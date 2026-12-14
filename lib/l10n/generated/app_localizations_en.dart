@@ -10540,6 +10540,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoNoComments => 'No comments yet.';
 
   @override
+  String get videoAddComment => 'Add a comment…';
+
+  @override
+  String get videoChannelEmpty => 'No videos on this channel';
+
+  @override
   String get liveNow => 'LIVE';
 
   @override

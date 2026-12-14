@@ -10468,6 +10468,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoNoComments => 'Belum ada komentar.';
 
   @override
+  String get videoAddComment => 'Tambahkan komentar…';
+
+  @override
+  String get videoChannelEmpty => 'Channel ini belum punya video';
+
+  @override
   String get liveNow => 'LIVE';
 
   @override

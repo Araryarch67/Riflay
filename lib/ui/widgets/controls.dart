@@ -733,23 +733,29 @@ class _SeekBarState extends State<SeekBar> {
                   (widget.compact ? ((player.duration?.inHours ?? 0) > 0 ? 52.0 : 34.0) : 44.0) * timestampScale;
               return Row(
                 children: [
-                  SizedBox(
-                    width: timestampWidth,
-                    child: Align(
-                      alignment: widget.compact ? Alignment.centerLeft : Alignment.centerRight,
-                      child: elapsed,
+                  // Live: no time on the left, and LIVE takes the width it needs (a clock's slot cut it off).
+                  if (!live) ...[
+                    SizedBox(
+                      width: timestampWidth,
+                      child: Align(
+                        alignment: widget.compact ? Alignment.centerLeft : Alignment.centerRight,
+                        child: elapsed,
+                      ),
                     ),
-                  ),
-                  SizedBox(width: widget.compact ? 6 : 8),
+                    SizedBox(width: widget.compact ? 6 : 8),
+                  ],
                   Expanded(child: slider),
                   SizedBox(width: widget.compact ? 6 : 8),
-                  SizedBox(
-                    width: timestampWidth,
-                    child: Align(
-                      alignment: widget.compact ? Alignment.centerRight : Alignment.centerLeft,
-                      child: total,
+                  if (live)
+                    total
+                  else
+                    SizedBox(
+                      width: timestampWidth,
+                      child: Align(
+                        alignment: widget.compact ? Alignment.centerRight : Alignment.centerLeft,
+                        child: total,
+                      ),
                     ),
-                  ),
                 ],
               );
             }
