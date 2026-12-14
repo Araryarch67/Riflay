@@ -52,19 +52,21 @@ class DesktopPlayerBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = ListenTogether.of(PlayerScope.read(context));
     return ListenableBuilder(
-      listenable: Listenable.merge([LayoutPrefs.instance, session]),
+      listenable: Listenable.merge([LayoutPrefs.instance, session, VideoMode.youtube]),
       builder: (context, _) => PlayerSelect<({Track? track, int library})>(
         select: (c) => (track: c.currentTrack, library: c.libraryRevision.value),
         builder: (context, now, _) {
           builds++;
           final style = LayoutPrefs.instance.desktopBar;
           final effectiveTrack = session.game.hidingTrack ? _hiddenGameTrack : now.track;
+          // A YouTube video playing in video mode: the bar turns to a video's (see [_isVideo]).
+          final video = _isVideo(effectiveTrack);
           return LayoutBuilder(
             builder: (context, box) {
               final availableWidth = box.maxWidth;
               final compact = style == DesktopBarStyle.compact;
               final minimal = style == DesktopBarStyle.minimal;
-              if (style == DesktopBarStyle.dock) return _dock(context, effectiveTrack, availableWidth);
+              if (style == DesktopBarStyle.dock) return _dock(context, effectiveTrack, availableWidth, video: video);
               final track = effectiveTrack;
               final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
               final barHeight = compact
@@ -72,10 +74,13 @@ class DesktopPlayerBar extends StatelessWidget {
                   : minimal
                   ? math.max(64.0, 36 * textScale + 20)
                   : math.max(80.0, 36 * textScale + 16);
-              final info = _info(context, track, small: compact || minimal, withProgress: compact);
+              final info = _info(context, track, small: compact || minimal, withProgress: compact, video: video);
               final actions = _actions(context, track, width: availableWidth);
               // The progress line takes the player's shape (Stacked's pill, Kawaii's wave), as on the phone.
-              const Widget transport = FittedBox(fit: BoxFit.scaleDown, child: TransportControls());
+              final Widget transport = FittedBox(
+                fit: BoxFit.scaleDown,
+                child: TransportControls(video: video),
+              );
               final Widget content;
               if (compact) {
                 content = SizedBox(
@@ -101,8 +106,7 @@ class DesktopPlayerBar extends StatelessWidget {
                     child: Column(
                       children: [
                         // Settings › Progress bar shape here too (a slim pill in the low row).
-                        if (minimal && track != null)
-                          const SizedBox(height: 16, child: SeekBar(inline: true, compact: true, desktopPlayer: true)),
+                        if (minimal && track != null) SizedBox(height: 16, child: _seek(video, compact: true)),
                         Expanded(
                           child: Row(
                             children: [
@@ -113,10 +117,7 @@ class DesktopPlayerBar extends StatelessWidget {
                                   constraints: const BoxConstraints(maxWidth: 720),
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      transport,
-                                      if (!minimal && track != null) const SeekBar(inline: true, desktopPlayer: true),
-                                    ],
+                                    children: [transport, if (!minimal && track != null) _seek(video)],
                                   ),
                                 ),
                               ),
@@ -139,7 +140,23 @@ class DesktopPlayerBar extends StatelessWidget {
 
   /// Dock: the song on a card at the left with its like button, the transport in the middle, the other buttons
   /// grouped on a pill at the right, and the progress as a thin line along the top.
-  Widget _dock(BuildContext context, Track? track, double width) {
+  /// A YouTube video in video mode: a 16:9 thumbnail, YouTube's flat progress line, no shuffle or repeat.
+  static bool _isVideo(Track? track) => VideoMode.youtube.value && track?.videoId != null;
+
+  /// The bar's progress line; a video's is the thin flat one, as YouTube's, whatever shape songs take.
+  static Widget _seek(bool video, {bool compact = false}) =>
+      SeekBar(inline: true, compact: compact, desktopPlayer: true, shape: video ? ProgressBarShape.thin : null);
+
+  /// The track's picture: a song's cover square ([flower] as the bar draws it), a video's thumbnail 16:9.
+  static Widget _picture(Track track, double size, {required bool video, bool flower = false}) => video
+      ? SizedBox(
+          width: size * 16 / 9,
+          height: size,
+          child: Artwork(track: track, radius: 6),
+        )
+      : Artwork(track: track, flower: flower, radius: 0, size: size);
+
+  Widget _dock(BuildContext context, Track? track, double width, {bool video = false}) {
     final text = Theme.of(context).textTheme;
     final c = PlayerScope.read(context);
     final shell = ShellScope.of(context);
@@ -160,7 +177,7 @@ class DesktopPlayerBar extends StatelessWidget {
                   children: [
                     ClipRRect(
                       borderRadius: LayoutPrefs.corner(4),
-                      child: Artwork(track: track, radius: 0, size: 40),
+                      child: _picture(track, 40, video: video),
                     ),
                     const SizedBox(width: 12),
                     Flexible(
@@ -194,10 +211,7 @@ class DesktopPlayerBar extends StatelessWidget {
       height: height,
       child: Column(
         children: [
-          SizedBox(
-            height: 12,
-            child: track == null ? null : const SeekBar(inline: true, compact: true, desktopPlayer: true),
-          ),
+          SizedBox(height: 12, child: track == null ? null : _seek(video, compact: true)),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 12, 8),
@@ -213,7 +227,10 @@ class DesktopPlayerBar extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const FittedBox(fit: BoxFit.scaleDown, child: TransportControls()),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: TransportControls(video: video),
+                  ),
                   Expanded(
                     child: Align(
                       alignment: AlignmentDirectional.centerEnd,
@@ -235,7 +252,13 @@ class DesktopPlayerBar extends StatelessWidget {
     );
   }
 
-  Widget _info(BuildContext context, Track? track, {required bool small, bool withProgress = false}) {
+  Widget _info(
+    BuildContext context,
+    Track? track, {
+    required bool small,
+    bool withProgress = false,
+    bool video = false,
+  }) {
     final c = PlayerScope.read(context);
     final shell = ShellScope.of(context);
     final text = Theme.of(context).textTheme;
@@ -246,15 +269,15 @@ class DesktopPlayerBar extends StatelessWidget {
           : Row(
               key: ValueKey(track.id),
               children: [
-                Artwork(
-                  track: track,
-                  flower: true,
-                  radius: 0,
-                  size: withProgress
+                _picture(
+                  track,
+                  withProgress
                       ? 44
                       : small
                       ? 36
                       : 56,
+                  video: video,
+                  flower: true,
                 ),
                 SizedBox(
                   width: withProgress
@@ -284,7 +307,7 @@ class DesktopPlayerBar extends StatelessWidget {
                       ),
                       if (withProgress) ...[
                         const SizedBox(height: 2),
-                        const SizedBox(height: 20, child: SeekBar(inline: true, compact: true, desktopPlayer: true)),
+                        SizedBox(height: 20, child: _seek(video, compact: true)),
                       ],
                     ],
                   ),

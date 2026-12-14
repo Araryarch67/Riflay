@@ -937,9 +937,12 @@ class _PressableState extends State<_Pressable> {
 
 /// Shuffle / previous / play-pause / next / repeat.
 class TransportControls extends StatelessWidget {
-  const TransportControls({super.key, this.large = false});
+  const TransportControls({super.key, this.large = false, this.video = false});
 
   final bool large;
+
+  /// A YouTube video playing: previous / play / next only, as YouTube's player; shuffle and repeat are for songs.
+  final bool video;
 
   @override
   Widget build(BuildContext context) {
@@ -967,14 +970,16 @@ class TransportControls extends StatelessWidget {
       mainAxisSize: large ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: large ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
       children: [
-        ModeButton(
-          tooltip: t.shuffle ? tr.disableShuffle : tr.enableShuffle,
-          active: t.shuffle,
-          size: modeSize,
-          icon: Icons.shuffle_rounded,
-          onPressed: t.hasQueue ? c.toggleShuffle : null,
-        ),
-        if (!large) const SizedBox(width: 8),
+        if (!video) ...[
+          ModeButton(
+            tooltip: t.shuffle ? tr.disableShuffle : tr.enableShuffle,
+            active: t.shuffle,
+            size: modeSize,
+            icon: Icons.shuffle_rounded,
+            onPressed: t.hasQueue ? c.toggleShuffle : null,
+          ),
+          if (!large) const SizedBox(width: 8),
+        ],
         IconButton(
           tooltip: tipWith(tr.previous, AppAction.previous),
           iconSize: skipSize,
@@ -997,18 +1002,20 @@ class TransportControls extends StatelessWidget {
           onPressed: t.hasNext ? c.next : null,
           icon: const AppIcon(Icons.skip_next_rounded),
         ),
-        if (!large) const SizedBox(width: 8),
-        ModeButton(
-          tooltip: switch (t.loop) {
-            LoopMode.off => tr.enableRepeat,
-            LoopMode.all => tr.enableRepeatOne,
-            LoopMode.one => tr.disableRepeat,
-          },
-          active: t.loop != LoopMode.off,
-          size: modeSize,
-          icon: t.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-          onPressed: t.hasQueue ? c.cycleLoopMode : null,
-        ),
+        if (!video) ...[
+          if (!large) const SizedBox(width: 8),
+          ModeButton(
+            tooltip: switch (t.loop) {
+              LoopMode.off => tr.enableRepeat,
+              LoopMode.all => tr.enableRepeatOne,
+              LoopMode.one => tr.disableRepeat,
+            },
+            active: t.loop != LoopMode.off,
+            size: modeSize,
+            icon: t.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+            onPressed: t.hasQueue ? c.cycleLoopMode : null,
+          ),
+        ],
       ],
     );
     if (!large) return row;
