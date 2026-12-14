@@ -141,6 +141,10 @@ void main() {
     });
   });
 
+  test('a video stuck waiting for bytes is reloaded a few times, each wait longer, then left to the cover', () {
+    expect([for (var i = 0; i < 4; i++) VideoMode.reloadAfter(i)?.inSeconds], [8, 16, 24, null]);
+  });
+
   test('a seek learns how far ahead to aim', () {
     // It landed 900 ms behind: aim that much further ahead next time.
     expect(

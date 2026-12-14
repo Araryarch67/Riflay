@@ -1067,7 +1067,9 @@ class PlayerController extends ChangeNotifier {
       if (track.videoId case final id?) {
         // Merged sound that failed isn't tried again: the retry plays the song's own stream.
         _smartMerge.giveUp(id);
-        YoutubeAudioSource.forget(id);
+        // The first try keeps the bytes already downloaded (a download that failed is resumed, see
+        // [AudioStreamCache.find]); one that failed again starts over from a new lookup.
+        if (attempt > 1) YoutubeAudioSource.forget(id);
         YoutubeStream.invalidateEverywhere(id);
       }
       // This try's own failure must be heard, not taken for a repeat of the last one.
@@ -1344,16 +1346,36 @@ class PlayerController extends ChangeNotifier {
     if (t != null && !Connection.instance.online.value && !isOffline(t)) _errors.add(tr.youreOffline);
   }
 
+  /// How long a playing stream may wait for bytes before it is reloaded where it is.
+  @visibleForTesting
+  static Duration stallTimeout = const Duration(seconds: 8);
+
   /// A streamed song still loading after a few seconds: the connection is looked at again (a Wi-Fi with no
-  /// internet behind it says connected).
+  /// internet behind it says connected). Online, the song is reloaded at the same place: the player's local proxy
+  /// drops a failed stream without a word, so mpv would otherwise wait on it for good. Offline, it waits and looks
+  /// again, and the song carries on by itself once the bytes come.
   Timer? _stall;
   void _watchStall(PlayerState state) {
     _stall?.cancel();
     final waiting =
         state.processingState == ProcessingState.loading || state.processingState == ProcessingState.buffering;
     final t = currentTrack;
-    if (!waiting || !state.playing || t == null || isOffline(t)) return;
-    _stall = Timer(const Duration(seconds: 6), () => Connection.instance.check().ignore());
+    final index = player.sequenceState.currentIndex;
+    if (!waiting || !state.playing || t == null || index == null || isOffline(t)) return;
+    _stall = Timer(stallTimeout, () async {
+      final online = await Connection.instance.check();
+      final now = player.playerState;
+      final still =
+          now.playing &&
+          (now.processingState == ProcessingState.loading || now.processingState == ProcessingState.buffering);
+      if (_disposed || !still || casting || currentTrack != t || player.sequenceState.currentIndex != index) return;
+      // A song being opened or already being tried again has its own timeout; a second retry would race it.
+      if (online && !_starting && !_recovering && _retryPlayback(t, index, true)) {
+        debugPrint('Playback stalled for ${stallTimeout.inSeconds} s: reloading');
+      } else {
+        _watchStall(now);
+      }
+    });
   }
 
   Future<void> pause() async {

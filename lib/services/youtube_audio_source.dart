@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -69,7 +70,14 @@ class YoutubeAudioSource extends StreamAudioSource {
   static void forget(String videoId) {
     _cache.forget(videoId);
     _cache.forget('aac:$videoId');
+    _fresh
+      ..remove(videoId)
+      ..remove('aac:$videoId');
   }
+
+  /// The newest working URL of a song whose first one was replaced mid-song: a download that resumes (or a seek
+  /// past the cached bytes) starts from it rather than from the link that already failed.
+  static final _fresh = <String, Uri>{};
 
   /// This session's folder of streamed songs, which Clear cache leaves to the player.
   static Future<String?> cacheFolder() => _cache.folderPath();
@@ -134,7 +142,14 @@ class YoutubeAudioSource extends StreamAudioSource {
         key,
         metadata: info,
         length: info.size!,
-        download: (cancelled, from) => _ranged(info, from, info.size!, info.size!, aborted: cancelled),
+        download: (cancelled, from) => _ranged(
+          info,
+          from,
+          info.size!,
+          info.size!,
+          aborted: cancelled,
+          waitTurn: () => _cache.turnOf(key, cancelled),
+        ),
       );
     } on FileSystemException catch (e) {
       debugPrint('Temporary audio cache unavailable: $e');
@@ -259,7 +274,7 @@ class YoutubeAudioSource extends StreamAudioSource {
     return (client ?? _http)
         .send(request)
         .timeout(
-          const Duration(seconds: 20),
+          const Duration(seconds: 15),
           onTimeout: () {
             if (!timeout.isCompleted) timeout.complete();
             throw TimeoutException('Timed out waiting for audio headers');
@@ -269,27 +284,113 @@ class YoutubeAudioSource extends StreamAudioSource {
 
   /// just_audio's proxy drops stream errors without a word (playback just
   /// stops), so say what went wrong here.
-  Stream<List<int>> _ranged(ResolvedAudio info, int from, int to, int total, {Future<void>? aborted}) =>
-      cancellableAudio((cancel) async* {
-        aborted?.then((_) => cancel.cancel());
-        try {
-          yield* _fetchRange(info, from, to, total, cancel);
-        } catch (e) {
-          debugPrint('Audio stream failed: $videoId: ${e is http.ClientException ? e.message : e.runtimeType}');
-          rethrow;
-        }
-      });
+  Stream<List<int>> _ranged(
+    ResolvedAudio info,
+    int from,
+    int to,
+    int total, {
+    Future<void>? aborted,
+    Future<void> Function()? waitTurn,
+  }) => cancellableAudio((cancel) async* {
+    aborted?.then((_) => cancel.cancel());
+    try {
+      yield* _fetchRange(info, from, to, total, cancel, waitTurn: waitTurn);
+    } catch (e) {
+      debugPrint('Audio stream failed: $videoId: ${e is http.ClientException ? e.message : e.runtimeType}');
+      rethrow;
+    }
+  });
 
-  Stream<List<int>> _fetchRange(ResolvedAudio info, int from, int to, int total, StreamCancellation cancel) async* {
-    var source = info.url;
+  /// How many chunks after the one streaming in are fetched at the same time. One connection to googlevideo waits
+  /// for each chunk's first byte; a few side by side fill a song several times faster on most connections.
+  @visibleForTesting
+  static int parallelChunks = 2;
+
+  Stream<List<int>> _fetchRange(
+    ResolvedAudio info,
+    int from,
+    int to,
+    int total,
+    StreamCancellation cancel, {
+    Future<void> Function()? waitTurn,
+  }) async* {
+    final key = _key(videoId, aac);
+    var source = _fresh[key] ?? info.url;
     var retried = false;
+    var refreshedForStall = false;
+    // A fresh link of the same encoding, or an error that says why there is none.
+    Future<void> refresh() async {
+      YoutubeStream.invalidateEverywhere(videoId);
+      final ResolvedAudio refreshed;
+      try {
+        refreshed = await _resolve();
+      } catch (_) {
+        throw http.ClientException('Temporary failure refreshing the stream URL', source);
+      }
+      // Resuming a different encoding mid-file corrupts the decoder's stream.
+      if (refreshed.size != total || refreshed.formatId != info.formatId || refreshed.ext != info.ext) {
+        throw const HttpException('The audio format changed while resuming');
+      }
+      source = _fresh[key] = refreshed.url;
+    }
+
     var pos = from;
     var dropped = 0;
     final stats = _statsFor(videoId);
+
+    // Whole chunks fetched ahead, by first byte. One that fails is null: the chunk is then streamed as usual, with
+    // its retries and link refresh, so a side connection can only save time, never lose or reorder bytes.
+    final ahead = <int, Future<List<int>?>>{};
+    Future<List<int>?> whole(int at, int end) async {
+      try {
+        final res = await _send(source, cancel, range: 'bytes=$at-$end');
+        final range = RegExp(r'^bytes (\d+)-(\d+)/(\d+)$').firstMatch(res.headers['content-range'] ?? '');
+        if (res.statusCode != 206 ||
+            range == null ||
+            int.parse(range[1]!) != at ||
+            int.parse(range[2]!) != end ||
+            int.parse(range[3]!) != total) {
+          await res.stream.drain<void>();
+          return null;
+        }
+        final bytes = BytesBuilder(copy: false);
+        await for (final chunk in res.stream.timeout(const Duration(seconds: 10))) {
+          bytes.add(chunk);
+          if (bytes.length > end + 1 - at) return null;
+        }
+        return bytes.length == end + 1 - at ? bytes.takeBytes() : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    void fetchAhead(int at) {
+      for (var n = 0; n < parallelChunks && at < to; n++, at += _chunkSize) {
+        ahead[at] ??= whole(at, (at + _chunkSize).clamp(0, to) - 1);
+      }
+    }
+
     while (pos < to && !cancel.cancelled) {
       final last = (pos + _chunkSize).clamp(0, to) - 1;
       final before = pos;
       try {
+        // A prefetch waits while the song being played still downloads: that one gets the connection first.
+        await waitTurn?.call();
+        if (cancel.cancelled) return;
+        if (ahead.remove(pos) case final next?) {
+          final bytes = await next;
+          if (bytes != null && !cancel.cancelled) {
+            stats.received += bytes.length;
+            pos += bytes.length;
+            dropped = 0;
+            fetchAhead(pos);
+            yield bytes;
+            continue;
+          }
+        }
+        // Chunks ahead that no longer line up (a short response resumed mid-chunk) are let go.
+        // shortcut: their requests run to the end unread; bounded by parallelChunks, fine at 1 MiB each.
+        if (ahead.keys.any((at) => (at - pos) % _chunkSize != 0 || at < pos)) ahead.clear();
         // Runs only while waiting for the network, not while the player isn't reading.
         final took = Stopwatch()..start();
         var got = 0;
@@ -302,19 +403,12 @@ class YoutubeAudioSource extends StreamAudioSource {
           // Usually an expired or throttled URL: resolve a fresh one and retry once.
           if (!retried) {
             retried = true;
-            YoutubeStream.invalidateEverywhere(videoId);
-            final ResolvedAudio refreshed;
             try {
-              refreshed = await _resolve();
-            } catch (_) {
+              await refresh();
+            } on http.ClientException {
               retried = false;
-              throw http.ClientException('Temporary failure refreshing the stream URL', source);
+              rethrow;
             }
-            // Resuming a different encoding mid-file corrupts the decoder's stream.
-            if (refreshed.size != total || refreshed.formatId != info.formatId || refreshed.ext != info.ext) {
-              throw const HttpException('The audio format changed while resuming');
-            }
-            source = refreshed.url;
             continue;
           }
           throw http.ClientException('HTTP ${res.statusCode}: YouTube rejected the refreshed audio stream', source);
@@ -329,11 +423,13 @@ class YoutubeAudioSource extends StreamAudioSource {
             await res.stream.drain<void>();
             throw const HttpException('The server returned a different byte range');
           }
+          fetchAhead(last + 1);
         }
         // A 200 response ignores Range and starts at byte zero. Discard its
         // prefix and stop at the requested end, rather than duplicate audio.
         var discard = res.statusCode == 200 ? pos : 0;
-        await for (final bytes in res.stream.timeout(const Duration(seconds: 20))) {
+        // A connection that stops sending is dropped soon enough to resume before the player's read-ahead runs out.
+        await for (final bytes in res.stream.timeout(const Duration(seconds: 10))) {
           if (discard >= bytes.length) {
             discard -= bytes.length;
             continue;
@@ -357,6 +453,7 @@ class YoutubeAudioSource extends StreamAudioSource {
         if (got == 0) throw http.ClientException('Empty audio response', source);
         dropped = 0;
         retried = false;
+        refreshedForStall = false;
       } catch (e) {
         if (cancel.cancelled) return;
         if (e is http.ClientException && e.message.startsWith('HTTP ')) rethrow;
@@ -367,6 +464,16 @@ class YoutubeAudioSource extends StreamAudioSource {
         dropped++;
         if (dropped >= _maxFailedAttempts) {
           throw http.ClientException('Audio connection failed after $dropped attempts without receiving data', source);
+        }
+        // Twice in a row with nothing: the link itself may be throttled or dying without saying so (googlevideo
+        // can hold a connection open and send nothing). A new one, once per stall, before backing off further.
+        if (dropped == 2 && !refreshedForStall) {
+          refreshedForStall = true;
+          try {
+            await refresh();
+          } on http.ClientException {
+            // Still offline: the backoff below waits for it.
+          }
         }
         final delay = Duration(milliseconds: (300 * (1 << dropped.clamp(0, 5))).clamp(300, 8000));
         debugPrint(

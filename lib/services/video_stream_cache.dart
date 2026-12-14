@@ -69,7 +69,8 @@ class VideoStreamCache {
 
   /// Falls back to the direct URL if storage, byte ranges, or stream length
   /// aren't available. Only fully validated chunks ever enter the cache.
-  Future<Uri> open(String videoId, ResolvedVideo stream) async {
+  /// [refresh] looks the stream up again when its link expires mid-video (a long video, a paused one).
+  Future<Uri> open(String videoId, ResolvedVideo stream, {Future<ResolvedVideo> Function()? refresh}) async {
     if (_closed || !const {'http', 'https'}.contains(stream.url.scheme)) return stream.url;
     try {
       await (_folder ??= _initialize());
@@ -86,7 +87,7 @@ class VideoStreamCache {
       final key = sha256
           .convert(utf8.encode(jsonEncode([videoId, identity, stream.height, stream.codec, chunkSize])))
           .toString();
-      final entry = _VideoEntry(key, stream.url, total);
+      final entry = _VideoEntry(key, stream.url, total, format, refresh);
       await _chunk(entry, 0);
       if (_closed) return stream.url;
       final server = await (_server ??= () async {
@@ -129,6 +130,9 @@ class VideoStreamCache {
           int.parse(match[1]!) != from ||
           int.parse(match[2]!) != from + length - 1 ||
           total != null && int.parse(match[3]!) != total) {
+        if (response.statusCode == HttpStatus.forbidden || response.statusCode == HttpStatus.gone) {
+          throw const _Expired();
+        }
         throw HttpException('Video range refused (${response.statusCode})');
       }
       final bytes = BytesBuilder(copy: false);
@@ -166,6 +170,7 @@ class VideoStreamCache {
     for (var attempt = 0; ; attempt++) {
       if (_closed) throw StateError('Video cache closed');
       try {
+        if (entry.refreshing case final pending?) await pending;
         final bytes = (await _fetch(entry.url, from, length, total: entry.total)).bytes;
         await (_writes = _writes.catchError((Object _) {}).then((_) async {
           if (_closed) return;
@@ -183,10 +188,36 @@ class VideoStreamCache {
           }
         }));
         return bytes;
-      } catch (_) {
-        if (attempt >= 2 || _closed) rethrow;
-        await Future<void>.delayed(Duration(milliseconds: 200 * (attempt + 1)));
+      } catch (e) {
+        if (attempt >= retryDelays.length || _closed) rethrow;
+        // An expired link: one new lookup for every chunk waiting on it, not one each.
+        if (e is _Expired) await (entry.refreshing ??= _refresh(entry));
+        await Future<void>.delayed(retryDelays[attempt]);
       }
+    }
+  }
+
+  /// Waits between tries of one chunk: a dropped connection gets a few seconds to come back before mpv is told.
+  @visibleForTesting
+  static List<Duration> retryDelays = const [
+    Duration(milliseconds: 200),
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 3),
+  ];
+
+  /// The same encoding at a new link; any other answer keeps the old one (and its chunks keep failing).
+  Future<void> _refresh(_VideoEntry entry) async {
+    try {
+      final fresh = await entry.lookUp?.call();
+      final sameFormat = entry.format == null || fresh?.formatId == entry.format;
+      final sameSize = fresh?.size == null || fresh?.size == entry.total;
+      if (fresh != null && sameFormat && sameSize) entry.url = fresh.url;
+    } catch (e) {
+      debugPrint('Video cache: looking the stream up again failed: $e');
+    } finally {
+      entry.refreshing = null;
     }
   }
 
@@ -276,8 +307,16 @@ class VideoStreamCache {
 }
 
 class _VideoEntry {
-  const _VideoEntry(this.key, this.url, this.total);
+  _VideoEntry(this.key, this.url, this.total, this.format, this.lookUp);
   final String key;
-  final Uri url;
+  Uri url;
   final int total;
+  final String? format;
+  final Future<ResolvedVideo> Function()? lookUp;
+  Future<void>? refreshing;
+}
+
+/// googlevideo's answer to a link that expired.
+class _Expired implements Exception {
+  const _Expired();
 }

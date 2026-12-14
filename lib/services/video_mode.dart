@@ -97,6 +97,41 @@ class VideoMode extends ChangeNotifier with WidgetsBindingObserver {
   int _streamHeight = 0;
   bool _streamed = false;
   DateTime? _stallSince;
+
+  /// Since when the picture has waited for bytes while the song plays on, and how often this video was reloaded for it.
+  DateTime? _stuckSince;
+  String? _reloadedId;
+  int _reloads = 0;
+  DateTime _reloadedAt = DateTime(0);
+
+  /// How long the picture may wait for bytes, with the song playing, before it is opened again from a new lookup
+  /// (its link may have expired, or the connection under it died): longer each time, and null once [reloads] is
+  /// used up, when the cover shows instead of a frozen frame being tried forever.
+  @visibleForTesting
+  static Duration? reloadAfter(int reloads) => reloads >= 3 ? null : const Duration(seconds: 8) * (reloads + 1);
+
+  /// True when the video was let go to be opened again.
+  bool _reloadIfStuck(VideoEngine player, bool play, DateTime now, String videoId) {
+    // Another video, or a minute of this one playing since the last reload: the tries start over.
+    if (_reloadedId != videoId || now.difference(_reloadedAt) > const Duration(minutes: 1) && !player.buffering) {
+      _reloads = 0;
+    }
+    if (!play || !player.buffering || now.difference(_lastSeek) < const Duration(seconds: 3)) {
+      _stuckSince = null;
+      return false;
+    }
+    final since = _stuckSince ??= now;
+    final after = reloadAfter(_reloads);
+    if (after == null || now.difference(since) < after) return false;
+    _reloadedId = videoId;
+    _reloadedAt = now;
+    _reloads++;
+    _stuckSince = null;
+    debugPrint('Video mode: stuck for ${after.inSeconds} s, opening it again ($_reloads)');
+    _stop().then((_) => _sync());
+    return true;
+  }
+
   final _stalls = <DateTime>[];
   DateTime _smoothSince = DateTime.now();
 
@@ -1064,7 +1099,11 @@ vec4 hook() {
             ? stream.heights
             : ({...fallbackQualities, if (stream.height > 0) stream.height}.toList()..sort((a, b) => b.compareTo(a)));
         debugPrint('Video mode: ${v.videoId} at ${stream.height}p ${stream.codec}');
-        final url = await VideoStreamCache.instance.open(v.videoId, stream);
+        final url = await VideoStreamCache.instance.open(
+          v.videoId,
+          stream,
+          refresh: () => YoutubeStream.video(v.videoId, maxHeight: _height(foreground)),
+        );
         if (!active()) return;
         // Resolving the stream can take seconds. Start from the song's position after that work.
         await open(url.toString(), _targetFor(v) ?? Duration.zero);
@@ -1302,6 +1341,7 @@ vec4 hook() {
     _rate = 1;
     _seekedTo = null;
     _liveGap = null;
+    _stuckSince = null;
   }
 
   /// A live stream: the picture's place minus the sound's, taken once both play. They come from two playlists, each
@@ -1367,6 +1407,7 @@ vec4 hook() {
         : _targetFor(v, timing: timing);
     // Live: the picture plays on until the gap is known, then keeps it.
     final play = (target != null || live && _liveGap == null) && c.showsPlaying && !c.isBuffering && !_unfocused;
+    if (_reloadIfStuck(player, play, DateTime.now(), v.videoId)) return;
     final baseRate = (c.casting ? 1.0 : c.player.speed) * (v.segments.isEmpty ? v.rate : 1);
     var rate = baseRate;
     if (target != null) {

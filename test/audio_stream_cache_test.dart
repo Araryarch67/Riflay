@@ -121,25 +121,47 @@ void main() {
     expect(tries, greaterThan(CachedAudio.maxResumes + 1));
   });
 
-  test('a download that gave up is started over by the next play, not failed for the rest of the session', () async {
-    var downloads = 0;
-    Stream<List<int>> offline(Future<void> _, int _) async* {
-      downloads++;
-      throw const SocketException('offline');
+  test('a download that gave up on the network resumes from its cached bytes at the next play', () async {
+    final starts = <int>[];
+    var offline = true;
+    Stream<List<int>> flaky(Future<void> _, int from) async* {
+      starts.add(from);
+      if (from == 0) yield [1, 2];
+      if (offline) throw const SocketException('offline');
+      yield [3, 4, 5].sublist(from - 2);
     }
 
-    final broken = await cache.open('song', metadata: 'opus', length: 3, download: offline);
-    await expectLater(broken!.read(0, 3).toList(), throwsA(isA<SocketException>()));
-    expect(downloads, CachedAudio.maxResumes + 1, reason: 'resuming is bounded');
+    final broken = await cache.open('song', metadata: 'opus', length: 5, download: flaky);
+    await expectLater(broken!.read(0, 5).toList(), throwsA(isA<SocketException>()));
+    expect(starts.length, CachedAudio.maxResumes + 1, reason: 'resuming is bounded');
+    offline = false;
+    final again = cache.find('song');
+    expect(identical(again, broken), isTrue, reason: 'the bytes already on disk are kept');
+    expect(await again!.read(0, 5).expand((bytes) => bytes).toList(), [1, 2, 3, 4, 5]);
+    expect(starts.last, 2, reason: 'the revived download starts where the cached bytes end');
+  });
+
+  test('a download whose bytes are wrong is dropped, never played again', () async {
+    final broken = await cache.open('song', metadata: 'opus', length: 2, download: (_, _) => Stream.value([1, 2, 3]));
+    await expectLater(broken!.read(0, 2).toList(), throwsA(isA<HttpException>()));
     expect(cache.find('song'), isNull);
-    final fresh = await cache.open(
-      'song',
-      metadata: 'opus',
-      length: 3,
-      download: (_, from) => Stream.value([1, 2, 3].sublist(from)),
-    );
-    expect(identical(fresh, broken), isFalse);
-    expect(await fresh!.read(0, 3).expand((bytes) => bytes).toList(), [1, 2, 3]);
+  });
+
+  test('the next song waits for the song being played to finish downloading', () async {
+    final playing = StreamController<List<int>>();
+    final current = await cache.open('now', metadata: 'opus', length: 4, download: (_, _) => playing.stream);
+    await cache.open('next', metadata: 'opus', length: 4, download: (_, _) => Stream.value([5, 6, 7, 8]));
+    final sub = current!.read(0, 4).listen((_) {});
+    await Future<void>.delayed(Duration.zero); // the reader has started
+    var waited = true;
+    cache.turnOf('next', Completer<void>().future).then((_) => waited = false);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(waited, isTrue, reason: 'the prefetch holds back while the song being heard downloads');
+    playing.add([1, 2, 3, 4]);
+    await playing.close();
+    await until(() => !waited);
+    await sub.cancel();
+    expect(await cache.turnOf('now', Completer<void>().future).then((_) => true), isTrue);
   });
 
   test('leaving an offline song cancels its reader and background request', () async {

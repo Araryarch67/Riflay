@@ -44,6 +44,8 @@ void main() {
     return (status: response.statusCode, bytes: bytes, headers: response.headers);
   }
 
+  // Real retries wait seconds for a dropped connection; refused ranges here would only slow the suite.
+  VideoStreamCache.retryDelays = const [Duration(milliseconds: 1), Duration(milliseconds: 1)];
   setUp(() async {
     folder = await Directory.systemTemp.createTemp('riflay-video-cache-test-');
     reader = HttpClient();
@@ -82,6 +84,38 @@ void main() {
     expect(requests.length, before);
     await cache.open('mv', stream(format: '136'));
     expect(requests.length, before + 1);
+  });
+
+  test('an expired link is looked up again once, and the video plays on from the new one', () async {
+    var lookups = 0;
+    await cache.close();
+    cache = VideoStreamCache(
+      directory: () async => folder,
+      chunkSize: 16,
+      maxBytes: 256,
+      client: MockClient((request) async {
+        final header = request.headers['Range']!;
+        requests.add(header);
+        final range = VideoStreamCache.parseRange(header, data.length)!;
+        // The first link works for the opening chunk only, then expires.
+        if (request.url.queryParameters['token'] == 'first' && range.$1 > 0) return http.Response('', 403);
+        return http.Response.bytes(
+          data.sublist(range.$1, range.$2),
+          206,
+          headers: {'content-range': 'bytes ${range.$1}-${range.$2 - 1}/${data.length}'},
+        );
+      }),
+    );
+    final url = await cache.open(
+      'mv',
+      stream(),
+      refresh: () async {
+        lookups++;
+        return stream(token: 'renewed');
+      },
+    );
+    expect((await read(url)).bytes, data);
+    expect(lookups, 1, reason: 'chunks waiting on the same expired link share one lookup');
   });
 
   test('concurrent readers coalesce a missing chunk', () async {

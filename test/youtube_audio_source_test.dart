@@ -131,6 +131,77 @@ void main() {
     expect(await read(source(data.length, client), 500, 800), data.sublist(500, 800));
   });
 
+  test('a link that keeps dropping with nothing sent is looked up again, and the song carries on', () async {
+    final yt = YoutubeExplode();
+    addTearDown(yt.close);
+    var lookups = 0;
+    final hosts = <String>[];
+    final client = MockClient.streaming((request, _) async {
+      hosts.add(request.url.host);
+      if (request.url.host == 'dead.example') throw const SocketException('connection reset');
+      return http.StreamedResponse(Stream.value([7, 8, 9]), 206, headers: {'content-range': 'bytes 0-2/3'});
+    });
+    addTearDown(client.close);
+    final audio = YoutubeAudioSource(
+      'stalled-link-test',
+      yt: yt,
+      client: client,
+      cacheAudio: false,
+      resolveAudio: () async => ResolvedAudio(
+        url: Uri.parse(lookups++ == 0 ? 'https://dead.example/song' : 'https://fresh.example/song'),
+        formatId: '251',
+        ext: 'webm',
+        codec: 'opus',
+        kbps: 128,
+        size: 3,
+        resolvedAt: DateTime.now(),
+        via: 'test',
+      ),
+    );
+    expect(await read(audio), [7, 8, 9]);
+    expect(hosts, ['dead.example', 'dead.example', 'fresh.example']);
+    expect(lookups, 2);
+  });
+
+  test('chunks ahead download side by side, and one that fails is streamed again in order', () async {
+    final data = List<int>.generate((3 << 20) + 77, (i) => i % 253);
+    var open = 0, most = 0;
+    final failedOnce = <int>{};
+    final client = MockClient.streaming((request, _) async {
+      final m = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(request.headers['Range']!)!;
+      final from = int.parse(m[1]!), end = int.parse(m[2]!);
+      // Every chunk after the first fails on its first try.
+      if (from > 0 && failedOnce.add(from)) throw const SocketException('reset');
+      open++;
+      most = open > most ? open : most;
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      open--;
+      return http.StreamedResponse(
+        Stream.value(data.sublist(from, end + 1)),
+        206,
+        headers: {'content-range': 'bytes $from-$end/${data.length}'},
+      );
+    });
+    expect(await read(source(data.length, client)), data);
+    expect(failedOnce, hasLength(3));
+    final calm = MockClient.streaming((request, _) async {
+      final m = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(request.headers['Range']!)!;
+      final from = int.parse(m[1]!), end = int.parse(m[2]!);
+      open++;
+      most = open > most ? open : most;
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      open--;
+      return http.StreamedResponse(
+        Stream.value(data.sublist(from, end + 1)),
+        206,
+        headers: {'content-range': 'bytes $from-$end/${data.length}'},
+      );
+    });
+    most = 0;
+    expect(await read(source(data.length, calm)), data);
+    expect(most, greaterThan(1), reason: 'the chunks after the first are fetched at the same time');
+  });
+
   test('a connection error resumes without losing or duplicating bytes', () async {
     final data = List<int>.generate(1000, (i) => i % 251);
     final ranges = <String>[];

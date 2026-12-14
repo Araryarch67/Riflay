@@ -86,8 +86,10 @@ class AudioStreamCache<T> {
 
   CachedAudio<T>? find(String key) {
     final entry = _entries[key];
-    if (entry?._error == null) return entry;
-    // A download that gave up is never reused: until a restart, every play of the song failed at once.
+    if (entry == null || entry._error == null) return entry;
+    // A download that ran out of reconnects (a long outage) picks up where its bytes end; one whose bytes can't be
+    // trusted (too long, the format changed) is dropped, so it never feeds the player again.
+    if (entry._revive()) return entry;
     forget(key);
     return null;
   }
@@ -141,6 +143,22 @@ class AudioStreamCache<T> {
     return entry;
   }
 
+  /// Waits while another song that is being listened to still downloads, so the one playing gets the connection
+  /// first and the next song's prefetch takes what is left. Returns at once for a song someone is reading.
+  Future<void> turnOf(String key, Future<void> cancelled) async {
+    var stop = false;
+    cancelled.then((_) => stop = true);
+    while (!stop) {
+      final self = _entries[key];
+      if (self == null || self._readers > 0) return;
+      if (!_entries.values.any((e) => !identical(e, self) && e._readers > 0 && !e.complete && e._error == null)) {
+        return;
+      }
+      // shortcut: looks twice a second rather than being woken by each download; plenty for one prefetch.
+      await Future.any([Future<void>.delayed(const Duration(milliseconds: 500)), cancelled]);
+    }
+  }
+
   /// Retires completed/abandoned songs as the queue moves. Active readers finish
   /// or cancel first, so a crossfade/seek cannot read a file while it is deleted.
   void retain(Set<String> keys) {
@@ -191,16 +209,29 @@ class CachedAudio<T> {
     changed.complete();
   }
 
+  /// Starts a download that gave up on the network again, from the bytes already on disk. False when its bytes are
+  /// wrong, or it is being deleted.
+  bool _revive() {
+    // HttpException is what wrong bytes raise (a different range or format, too long); the rest is the network.
+    if (_retired || _error is HttpException) return false;
+    _error = null;
+    _resumes = 0;
+    _done = _write();
+    return true;
+  }
+
   Future<void> _write() async {
     RandomAccessFile? writer;
+    Object? failure;
     try {
-      writer = await file.open(mode: FileMode.write);
+      // A revived download keeps what is on disk and adds to it.
+      writer = await file.open(mode: available == 0 ? FileMode.write : FileMode.append);
       while (true) {
         try {
           await for (final bytes in _download(_abort.future, available)) {
             if (_abort.isCompleted) break;
             if (bytes.length > length - available) {
-              _error = StateError('Audio exceeds its advertised length');
+              failure = const HttpException('Audio exceeds its advertised length');
               return;
             }
             await writer.writeFrom(bytes);
@@ -217,9 +248,11 @@ class CachedAudio<T> {
         }
       }
     } catch (e) {
-      _error = e;
+      failure = e;
     } finally {
       await writer?.close();
+      // Only once the file is closed: a revive opens it again.
+      _error = failure;
       _notify();
     }
   }
