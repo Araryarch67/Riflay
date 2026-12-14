@@ -15,6 +15,7 @@ import '../player/video_controls_bar.dart';
 import '../player/video_full_view.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
+import '../widgets/flower_cover.dart' show FlowerBorder;
 import '../widgets/app_icon.dart';
 import '../widgets/controls.dart';
 import '../widgets/about_music_card.dart';
@@ -597,7 +598,7 @@ class _Channel extends StatelessWidget {
   }
 }
 
-/// A channel's round picture, or the first letter of its [name] until there is one.
+/// A channel's picture in a five-petal flower, or the first letter of its [name] until there is one.
 class ChannelAvatar extends StatelessWidget {
   const ChannelAvatar({super.key, required this.name, this.url, required this.radius});
 
@@ -608,14 +609,18 @@ class ChannelAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: cs.primaryContainer,
-      foregroundColor: cs.onPrimaryContainer,
-      foregroundImage: url == null ? null : NetworkImage(url!),
-      child: Text(
-        name.replaceFirst('@', '').characters.firstOrNull?.toUpperCase() ?? '?',
-        style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700),
+    // Material You's five-petal flower rather than YouTube's circle.
+    return ClipPath.shape(
+      shape: const FlowerBorder(),
+      child: CircleAvatar(
+        radius: radius,
+        backgroundColor: cs.primaryContainer,
+        foregroundColor: cs.onPrimaryContainer,
+        foregroundImage: url == null ? null : NetworkImage(url!),
+        child: Text(
+          name.replaceFirst('@', '').characters.firstOrNull?.toUpperCase() ?? '?',
+          style: TextStyle(fontSize: radius * 0.8, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }

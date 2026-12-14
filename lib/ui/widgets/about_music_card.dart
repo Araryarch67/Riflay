@@ -12,6 +12,7 @@ import '../../services/ytmusic_web.dart';
 import '../theme.dart';
 import 'frosted.dart';
 import '../../services/language.dart' show tr;
+import 'flower_cover.dart' show FlowerBorder;
 import 'app_icon.dart';
 
 /// Opens a Material You modal bottom sheet showing [AboutMusicCard] (views, release date,
@@ -186,11 +187,14 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
         // YouTube's: the account's picture, then a line to write on that takes the comment at reading size.
         Row(
           children: [
-            CircleAvatar(
-              radius: 20,
-              backgroundColor: cs.secondaryContainer,
-              foregroundImage: yt.avatarUrl == null ? null : NetworkImage(yt.avatarUrl!),
-              child: AppIcon(Icons.person_rounded, size: 20, color: cs.onSecondaryContainer),
+            ClipPath.shape(
+              shape: const FlowerBorder(),
+              child: CircleAvatar(
+                radius: 20,
+                backgroundColor: cs.secondaryContainer,
+                foregroundImage: yt.avatarUrl == null ? null : NetworkImage(yt.avatarUrl!),
+                child: AppIcon(Icons.person_rounded, size: 20, color: cs.onSecondaryContainer),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -268,16 +272,20 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
-                      radius: widget.watch ? 20 : 13,
-                      backgroundColor: cs.secondaryContainer,
-                      foregroundImage: c.avatarUrl != null && c.avatarUrl!.isNotEmpty
-                          ? NetworkImage(c.avatarUrl!)
-                          : null,
-                      child: AppIcon(
-                        Icons.person_rounded,
-                        size: widget.watch ? 20 : 14,
-                        color: cs.onSecondaryContainer,
+                    // On a watch page in the five-petal flower, as the channel's.
+                    ClipPath.shape(
+                      shape: widget.watch ? const FlowerBorder() : const CircleBorder(),
+                      child: CircleAvatar(
+                        radius: widget.watch ? 20 : 13,
+                        backgroundColor: cs.secondaryContainer,
+                        foregroundImage: c.avatarUrl != null && c.avatarUrl!.isNotEmpty
+                            ? NetworkImage(c.avatarUrl!)
+                            : null,
+                        child: AppIcon(
+                          Icons.person_rounded,
+                          size: widget.watch ? 20 : 14,
+                          color: cs.onSecondaryContainer,
+                        ),
                       ),
                     ),
                     SizedBox(width: widget.watch ? 14 : 9),
