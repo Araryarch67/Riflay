@@ -275,7 +275,7 @@ class _WatchPageState extends State<WatchPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: VideoControlsBar(
                       trailing: [
-                        const VideoQualityButton(color: Colors.white),
+                        VideoQualityButton(color: Theme.of(context).colorScheme.onSecondaryContainer),
                         IconButton(
                           tooltip: tr.fullScreen,
                           onPressed: () => openVideoFullView(context),
@@ -289,8 +289,6 @@ class _WatchPageState extends State<WatchPage> {
         const SizedBox(height: 12),
         Text(widget.track.title, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
-        // One line as on YouTube: the channel with Subscribe beside it; like / dislike, share, speed and the rest
-        // on the right. A narrow page puts the buttons on a line of their own.
         // As on YouTube: the channel and Subscribe on the left, like / dislike and round buttons on the right (on a
         // line of their own when the page is narrow).
         SizedBox(
@@ -307,23 +305,29 @@ class _WatchPageState extends State<WatchPage> {
                 spacing: 8,
                 children: [
                   VideoLikeButtons(track: widget.track),
-                  IconButton.filledTonal(
+                  // Material You's emphasis by colour: Subscribe filled, like / dislike tonal, share in the
+                  // theme's third colour, speed and the menu outlined.
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: cs.tertiaryContainer,
+                      foregroundColor: cs.onTertiaryContainer,
+                    ),
                     tooltip: tr.share,
                     onPressed: () => shareTrack(context, widget.track),
                     icon: const AppIcon(Icons.share_rounded),
                   ),
-                  IconButton.filledTonal(
+                  IconButton.outlined(
                     tooltip: tr.tempoPitch,
                     onPressed: () => showTempoPitch(context),
                     icon: const AppIcon(Icons.speed_rounded),
                   ),
                   Material(
-                    color: cs.secondaryContainer,
-                    shape: const CircleBorder(),
+                    type: MaterialType.transparency,
+                    shape: CircleBorder(side: BorderSide(color: cs.outline)),
                     clipBehavior: Clip.antiAlias,
                     child: TrackMenuButton(
                       track: widget.track,
-                      color: cs.onSecondaryContainer,
+                      color: cs.onSurfaceVariant,
                       nowPlaying: c.currentTrack?.videoId == id,
                     ),
                   ),

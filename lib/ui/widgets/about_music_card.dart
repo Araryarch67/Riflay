@@ -261,21 +261,26 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
       else
         Column(
           children: [
-            for (final c in _comments.take(15))
+            // A watch page sets them at YouTube's size (40 px pictures, reading-size text); the song card smaller.
+            for (final c in _comments.take(widget.watch ? 20 : 15))
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: EdgeInsets.only(bottom: widget.watch ? 18 : 10),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CircleAvatar(
-                      radius: 13,
+                      radius: widget.watch ? 20 : 13,
                       backgroundColor: cs.secondaryContainer,
                       foregroundImage: c.avatarUrl != null && c.avatarUrl!.isNotEmpty
                           ? NetworkImage(c.avatarUrl!)
                           : null,
-                      child: AppIcon(Icons.person_rounded, size: 14, color: cs.onSecondaryContainer),
+                      child: AppIcon(
+                        Icons.person_rounded,
+                        size: widget.watch ? 20 : 14,
+                        color: cs.onSecondaryContainer,
+                      ),
                     ),
-                    const SizedBox(width: 9),
+                    SizedBox(width: widget.watch ? 14 : 9),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -287,29 +292,46 @@ class _AboutMusicCardState extends State<AboutMusicCard> {
                                   c.author,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface),
+                                  style: (widget.watch ? text.bodyMedium : text.labelSmall)?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.onSurface,
+                                  ),
                                 ),
                               ),
                               if (c.publishedTime != null) ...[
                                 const SizedBox(width: 6),
                                 Text(
                                   c.publishedTime!,
-                                  style: text.labelSmall?.copyWith(fontSize: 10.5, color: cs.onSurfaceVariant),
+                                  style: widget.watch
+                                      ? text.bodySmall?.copyWith(color: cs.onSurfaceVariant)
+                                      : text.labelSmall?.copyWith(fontSize: 10.5, color: cs.onSurfaceVariant),
                                 ),
                               ],
                             ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(c.text, style: text.bodySmall?.copyWith(color: cs.onSurface, height: 1.35)),
+                          SizedBox(height: widget.watch ? 4 : 2),
+                          Text(
+                            c.text,
+                            style: (widget.watch ? text.bodyLarge : text.bodySmall)?.copyWith(
+                              color: cs.onSurface,
+                              height: 1.4,
+                            ),
+                          ),
                           if (c.likeCount != null) ...[
-                            const SizedBox(height: 3),
+                            SizedBox(height: widget.watch ? 6 : 3),
                             Row(
                               children: [
-                                AppIcon(Icons.thumb_up_outlined, size: 11, color: cs.onSurfaceVariant),
-                                const SizedBox(width: 4),
+                                AppIcon(
+                                  Icons.thumb_up_outlined,
+                                  size: widget.watch ? 16 : 11,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                                SizedBox(width: widget.watch ? 6 : 4),
                                 Text(
                                   c.likeCount!,
-                                  style: text.labelSmall?.copyWith(fontSize: 10.5, color: cs.onSurfaceVariant),
+                                  style: widget.watch
+                                      ? text.bodySmall?.copyWith(color: cs.onSurfaceVariant)
+                                      : text.labelSmall?.copyWith(fontSize: 10.5, color: cs.onSurfaceVariant),
                                 ),
                               ],
                             ),
@@ -630,7 +652,7 @@ class VideoLikeButtons extends StatelessWidget {
                 tooltip: tr.like,
                 onTap: () => unawaited(yt.setLiked(track, !liked)),
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: 3),
               button(
                 on: disliked,
                 first: false,

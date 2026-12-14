@@ -6,9 +6,6 @@ import '../player_scope.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/controls.dart' show LiveBadge, formatDuration, isLiveNow;
 
-/// YouTube's red: the played part of the bar and its handle.
-const youTubeRed = Color(0xFFFF0033);
-
 /// The music video's controls the way YouTube's player has them: a thin red bar across the whole width that grows
 /// under the pointer, and under it play, next, the volume and "0:42 / 3:15" on the left, [trailing] (quality,
 /// lyrics, full screen...) on the right. White, for a dark picture or the black under it.
@@ -23,8 +20,10 @@ class VideoControlsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
+    final cs = Theme.of(context).colorScheme;
+    // The theme's colours throughout (Material You): what sits on the tonal capsules takes their "on" colour.
     return IconButtonTheme(
-      data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: Colors.white)),
+      data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: cs.onSecondaryContainer)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -40,10 +39,19 @@ class VideoControlsBar extends StatelessWidget {
                 if (transport) ...[
                   _Capsule(
                     children: [
+                      // Material 3 Expressive's play button: filled with the theme's colour, a rounded square while
+                      // paused that eases into a circle as it plays.
                       PlayerSelect<bool>(
                         select: (c) => c.showsPlaying,
-                        builder: (context, playing, _) => IconButton(
+                        builder: (context, playing, _) => IconButton.filled(
                           key: const ValueKey('video-bar-play'),
+                          style: IconButton.styleFrom(
+                            backgroundColor: cs.primary,
+                            foregroundColor: cs.onPrimary,
+                            fixedSize: const Size(52, 44),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(playing ? 22 : 12)),
+                            animationDuration: const Duration(milliseconds: 240),
+                          ),
                           tooltip: playing ? tr.pause : tr.play,
                           onPressed: c.togglePlay,
                           icon: AppIcon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 28),
@@ -83,7 +91,10 @@ class _Capsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: ShapeDecoration(shape: const StadiumBorder(), color: Colors.white.withValues(alpha: 0.14)),
+    decoration: ShapeDecoration(
+      shape: const StadiumBorder(),
+      color: Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.85),
+    ),
     child: SizedBox(
       height: 44,
       child: Row(mainAxisSize: MainAxisSize.min, children: children),
@@ -114,6 +125,7 @@ class _VideoProgressBarState extends State<VideoProgressBar> {
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
+    final cs = Theme.of(context).colorScheme;
     final active = _hover || _drag != null;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -130,14 +142,15 @@ class _VideoProgressBarState extends State<VideoProgressBar> {
                 : (_drag ?? (snap.data ?? c.position).inMilliseconds.toDouble()).clamp(0.0, max < 1 ? 1.0 : max);
             return SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                trackHeight: active ? 5 : 3,
-                trackShape: const RectangularSliderTrackShape(),
-                activeTrackColor: youTubeRed,
-                inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
-                disabledActiveTrackColor: youTubeRed,
-                disabledInactiveTrackColor: Colors.white.withValues(alpha: 0.3),
-                thumbColor: youTubeRed,
-                thumbShape: RoundSliderThumbShape(enabledThumbRadius: active ? 6.5 : 0, elevation: 0),
+                // Material 3's slider: the theme's colour, a rounded track, and a pill-shaped handle standing up.
+                trackHeight: active ? 6 : 4,
+                trackShape: const RoundedRectSliderTrackShape(),
+                activeTrackColor: cs.primary,
+                inactiveTrackColor: cs.primary.withValues(alpha: 0.25),
+                disabledActiveTrackColor: cs.primary,
+                disabledInactiveTrackColor: cs.primary.withValues(alpha: 0.25),
+                thumbColor: cs.primary,
+                thumbShape: _PillThumb(height: active ? 18 : 0),
                 overlayShape: SliderComponentShape.noOverlay,
                 padding: EdgeInsets.zero,
               ),
@@ -162,6 +175,38 @@ class _VideoProgressBarState extends State<VideoProgressBar> {
   }
 }
 
+/// Material 3's slider handle: a narrow pill standing across the track.
+class _PillThumb extends SliderComponentShape {
+  const _PillThumb({required this.height});
+
+  final double height;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => Size(4, height);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    if (height == 0) return;
+    context.canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromCenter(center: center, width: 4, height: height), const Radius.circular(2)),
+      Paint()..color = sliderTheme.thumbColor!,
+    );
+  }
+}
+
 /// "0:42 / 3:15".
 class _Times extends StatelessWidget {
   const _Times();
@@ -169,12 +214,13 @@ class _Times extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
+    final on = Theme.of(context).colorScheme.onSecondaryContainer;
     final style = Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(color: Colors.white, fontFeatures: const [FontFeature.tabularFigures()]);
+        ?.copyWith(color: on, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]);
     return StreamBuilder<Duration>(
       stream: c.positionUpdates(),
       builder: (context, snap) => isLiveNow(c.currentTrack)
-          ? const LiveBadge(color: Colors.white)
+          ? LiveBadge(color: on)
           : Text(
               '${formatDuration(snap.data ?? c.position)} / ${formatDuration(c.duration)}',
               key: const ValueKey('video-bar-times'),
@@ -226,9 +272,9 @@ class _VolumeState extends State<_Volume> {
                     ? SliderTheme(
                         data: SliderTheme.of(context).copyWith(
                           trackHeight: 3,
-                          activeTrackColor: Colors.white,
-                          inactiveTrackColor: Colors.white.withValues(alpha: 0.3),
-                          thumbColor: Colors.white,
+                          activeTrackColor: Theme.of(context).colorScheme.primary,
+                          inactiveTrackColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                          thumbColor: Theme.of(context).colorScheme.primary,
                           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6, elevation: 0),
                           overlayShape: SliderComponentShape.noOverlay,
                           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -261,9 +307,10 @@ class VideoCenterControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
+    final cs = Theme.of(context).colorScheme;
     final round = IconButton.styleFrom(
-      foregroundColor: Colors.white,
-      backgroundColor: Colors.black.withValues(alpha: 0.35),
+      foregroundColor: cs.onSecondaryContainer,
+      backgroundColor: cs.secondaryContainer.withValues(alpha: 0.85),
       shape: const CircleBorder(),
     );
     return Row(
@@ -280,7 +327,13 @@ class VideoCenterControls extends StatelessWidget {
           select: (c) => c.showsPlaying,
           builder: (context, playing, _) => IconButton(
             key: const ValueKey('video-center-play'),
-            style: round.copyWith(padding: const WidgetStatePropertyAll(EdgeInsets.all(14))),
+            style: IconButton.styleFrom(
+              foregroundColor: cs.onPrimary,
+              backgroundColor: cs.primary,
+              padding: const EdgeInsets.all(14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(playing ? 40 : 24)),
+              animationDuration: const Duration(milliseconds: 240),
+            ),
             tooltip: playing ? tr.pause : tr.play,
             onPressed: c.togglePlay,
             icon: AppIcon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 48),

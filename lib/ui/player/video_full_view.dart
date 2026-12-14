@@ -550,14 +550,14 @@ class _VideoFullViewState extends State<VideoFullView> {
       trailing: [
         IconButton(
           tooltip: _lyricsShown ? tr.hideLyrics : tr.showLyrics,
-          color: _lyricsShown ? AppColors.of(context).accent : Colors.white,
+          color: _lyricsShown ? Theme.of(context).colorScheme.primary : null,
           isSelected: _lyricsShown,
           onPressed: track == null ? null : _toggleLyrics,
           icon: const AppIcon(Icons.lyrics_outlined),
         ),
         IconButton(
           tooltip: tr.queue,
-          color: _queuePanel ? AppColors.of(context).accent : Colors.white,
+          color: _queuePanel ? Theme.of(context).colorScheme.primary : null,
           onPressed: _desktop || widget.openQueue != null ? _queue : null,
           icon: const AppIcon(Icons.queue_music_rounded),
         ),
@@ -566,12 +566,11 @@ class _VideoFullViewState extends State<VideoFullView> {
             valueListenable: windowFullScreen,
             builder: (context, full, _) => IconButton(
               tooltip: full ? tr.exitFullScreen : tr.fullScreen,
-              color: Colors.white,
               onPressed: () => _setWindowFull(!full),
               icon: AppIcon(full ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
             ),
           ),
-        const VideoQualityButton(color: Colors.white),
+        VideoQualityButton(color: Theme.of(context).colorScheme.onSecondaryContainer),
       ],
     ),
   );
