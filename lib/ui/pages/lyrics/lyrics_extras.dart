@@ -78,6 +78,7 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               'copy' => copyLyrics(context, l),
               'timing' => showLyricsTiming(context, widget.track),
               'use' => useMyLyricsFile(context, widget.track),
+              'other' => showLyricsFromAnotherSong(context, widget.track),
               'chordFile' => useMyChordFile(context, widget.track),
               'editChords' => editChords(context, widget.track, l),
               'noChordFile' => removeMyChordFile(context, widget.track),
@@ -92,7 +93,8 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               if (has) PopupMenuItem(value: 'copy', child: Text(tr.copyLyrics)),
               if (l.synced) PopupMenuItem(value: 'timing', child: Text(tr.adjustTiming)),
               if (Features.userLyrics) PopupMenuItem(value: 'use', child: Text(tr.useMyLyricsFile)),
-              if (l.source == _userLyricsSource) PopupMenuItem(value: 'remove', child: Text(tr.removeMyLyrics)),
+              PopupMenuItem(value: 'other', child: Text(tr.lyricsFromAnotherSong)),
+              if (l.source == _userLyricsSource) PopupMenuItem(value: 'remove', child: Text(tr.backToAutoLyrics)),
               if (Features.userLyrics && l.synced) PopupMenuItem(value: 'chordFile', child: Text(tr.useMyChordFile)),
               if (has && l.synced) PopupMenuItem(value: 'editChords', child: Text(tr.chordsEdit)),
               if (_hasChordFile) PopupMenuItem(value: 'noChordFile', child: Text(tr.removeMyChordFile)),
@@ -221,6 +223,7 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           'copy' => copyLyrics(context, l!),
           'timing' => showLyricsTiming(context, widget.track),
           'use' => useMyLyricsFile(context, widget.track),
+          'other' => showLyricsFromAnotherSong(context, widget.track),
           'remove' => removeMyLyrics(context, widget.track),
           'kinetic' => LayoutPrefs.instance.setKineticLyrics(!LayoutPrefs.instance.kineticLyrics),
           _ => showPlayerMore(context, closePlayer: true),
@@ -245,8 +248,9 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           if (has) option('copy', Icons.copy_rounded, tr.copyLyrics),
           if (l != null && l.synced) option('timing', Icons.timer_outlined, tr.adjustTiming),
           if (Features.userLyrics) option('use', Icons.upload_file_rounded, tr.useMyLyricsFile),
+          option('other', Icons.manage_search_rounded, tr.lyricsFromAnotherSong),
           if (l != null && l.source == _userLyricsSource)
-            option('remove', Icons.delete_outline_rounded, tr.removeMyLyrics),
+            option('remove', Icons.settings_backup_restore_rounded, tr.backToAutoLyrics),
           if (Features.userLyrics && l != null && l.synced)
             option('chordFile', Icons.library_music_outlined, tr.useMyChordFile),
           if (has && l.synced) option('editChords', Icons.edit_note_rounded, tr.chordsEdit),
@@ -597,3 +601,245 @@ mixin _Extras<T extends StatefulWidget> on State<T> {
 
 TextStyle? _extraStyle(BuildContext context) =>
     Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.3);
+
+/// "Lyrics from another song": songs found for the playing song's own words (for a cover, the song it sings) or for
+/// the person's own search. A song opens to its first lines, and "Use these lyrics" keeps them for [track].
+Future<void> showLyricsFromAnotherSong(BuildContext context, Track track) => showAppSheet<void>(
+  context: context,
+  useRootNavigator: true,
+  useSafeArea: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  backgroundColor: AppColors.elevated,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+  builder: (context) => _OtherSongLyricsSheet(track: track),
+);
+
+class _OtherSongLyricsSheet extends StatefulWidget {
+  const _OtherSongLyricsSheet({required this.track});
+
+  final Track track;
+
+  @override
+  State<_OtherSongLyricsSheet> createState() => _OtherSongLyricsSheetState();
+}
+
+class _OtherSongLyricsSheetState extends State<_OtherSongLyricsSheet> {
+  late final _suggested = LyricsService.songQuery(widget.track);
+  late final _query = TextEditingController(text: _suggested);
+  late Future<List<Track>> _songs = _search(_suggested);
+  Timer? _debounce;
+
+  /// The song opened to show its lines, and the lyrics asked for so far.
+  String? _open;
+  final _lyrics = <String, Future<Lyrics>>{};
+
+  Future<List<Track>> _search(String query) async {
+    if (query.trim().isEmpty) return const [];
+    return [
+      for (final s in await LyricsService.songsFor(query.trim()))
+        if (s.id != widget.track.id) s,
+    ];
+  }
+
+  void _run(String query) {
+    _debounce?.cancel();
+    setState(() {
+      _open = null;
+      _songs = _search(query);
+    });
+  }
+
+  void _typed(String query) {
+    setState(() {}); // the clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 450), () => _run(query));
+  }
+
+  void _toggle(Track song) => setState(() {
+    _open = _open == song.id ? null : song.id;
+    if (_open != null) _lyrics.putIfAbsent(song.id, () => LyricsService.forTrack(song));
+  });
+
+  Future<void> _use(Lyrics lyrics) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final navigator = Navigator.of(context);
+    try {
+      if (!await UserLyrics.useFrom(widget.track, lyrics)) return;
+      _lyricsChanged.value++;
+      navigator.pop();
+      messenger?.showSnackBar(SnackBar(content: Text(tr.lyricsFromAnotherSongInUse)));
+    } catch (e) {
+      debugPrint('Lyrics from another song: $e');
+      messenger?.showSnackBar(SnackBar(content: Text(tr.couldntSaveChanges)));
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final muted = TextStyle(color: AppColors.textSecondary);
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.8,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr.lyricsFromAnotherSong, style: text.titleLarge),
+            const SizedBox(height: 4),
+            Text(tr.lyricsFromAnotherSongHint, style: text.bodySmall?.merge(muted)),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _query,
+              textInputAction: TextInputAction.search,
+              onChanged: _typed,
+              onSubmitted: _run,
+              decoration: InputDecoration(
+                hintText: tr.searchTitleOrArtist,
+                prefixIcon: const AppIcon(Icons.search_rounded),
+                suffixIcon: _query.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: tr.clear,
+                        icon: const AppIcon(Icons.close_rounded),
+                        onPressed: () {
+                          _query.clear();
+                          _run('');
+                        },
+                      ),
+                filled: true,
+                fillColor: AppColors.textPrimary.withValues(alpha: 0.07),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+              ),
+            ),
+            if (_query.text.trim() == _suggested && _suggested.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 14, 4, 2),
+                child: Text(tr.suggestedForThisSong, style: text.labelMedium?.merge(muted)),
+              ),
+            const SizedBox(height: 6),
+            Expanded(
+              child: FutureBuilder<List<Track>>(
+                future: _songs,
+                builder: (context, snap) {
+                  if (snap.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snap.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(tr.lyricsLoadFailed, style: muted),
+                          TextButton(onPressed: () => _run(_query.text), child: Text(tr.tryAgain)),
+                        ],
+                      ),
+                    );
+                  }
+                  final songs = snap.data!;
+                  if (songs.isEmpty) {
+                    return Center(
+                      child: Text(_query.text.trim().isEmpty ? tr.searchTitleOrArtist : tr.noSongsFound, style: muted),
+                    );
+                  }
+                  return ListView.builder(itemCount: songs.length, itemBuilder: (context, i) => _song(songs[i]));
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// One found song: tapping it drops its first lines open below it, with the button that uses them.
+  Widget _song(Track song) {
+    final open = _open == song.id;
+    return AnimatedContainer(
+      duration: LayoutPrefs.dur(const Duration(milliseconds: 200)),
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      decoration: BoxDecoration(
+        color: open ? AppColors.textPrimary.withValues(alpha: 0.07) : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          ListTile(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            leading: Artwork(track: song, size: 44, radius: 8),
+            title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+              [song.artist, if (song.duration case final d?) formatDuration(d)].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: AnimatedRotation(
+              turns: open ? 0.5 : 0,
+              duration: LayoutPrefs.dur(const Duration(milliseconds: 200)),
+              child: const AppIcon(Icons.expand_more_rounded),
+            ),
+            onTap: () => _toggle(song),
+          ),
+          AnimatedSize(
+            duration: LayoutPrefs.dur(const Duration(milliseconds: 220)),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: open ? _preview(song) : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _preview(Track song) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+    child: FutureBuilder<Lyrics>(
+      future: _lyrics[song.id],
+      builder: (context, snap) {
+        final muted = TextStyle(color: AppColors.textSecondary);
+        if (snap.connectionState != ConnectionState.done) {
+          return const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: LinearProgressIndicator());
+        }
+        final l = snap.data;
+        if (snap.hasError || l == null) return Text(tr.lyricsLoadFailed, style: muted);
+        if (l.isEmpty || l.instrumental) return Text(tr.noLyricsFound, style: muted);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _lyricLines(l).where((t) => t.trim().isNotEmpty).take(4).join('\n'),
+              style: muted.copyWith(height: 1.45),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l.source,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: () => _use(l),
+                  icon: const AppIcon(Icons.check_rounded, size: 18),
+                  label: Text(tr.useTheseLyrics),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}

@@ -3157,5 +3157,13 @@
   "liveChatSendFailed": "メッセージを送信できませんでした。もう一度お試しください。",
   "videoRecommended": "おすすめ",
   "video": "動画",
-  "hideVideo": "動画を閉じる"
+  "hideVideo": "動画を閉じる",
+  "lyricsFromAnotherSong": "別の曲の歌詞",
+  "lyricsFromAnotherSongHint": "この曲の歌詞が違う・ないとき（カバーなど）、元の曲の歌詞を使えるよ。この曲にずっと残るよ。",
+  "searchTitleOrArtist": "曲名かアーティストで検索",
+  "suggestedForThisSong": "この曲へのおすすめ",
+  "noSongsFound": "曲が見つからない。別の言葉で試してね。",
+  "useTheseLyrics": "この歌詞を使う",
+  "lyricsFromAnotherSongInUse": "この歌詞をこの曲で使うよ",
+  "backToAutoLyrics": "自動の歌詞に戻す"
 }

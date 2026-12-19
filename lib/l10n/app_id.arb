@@ -3164,5 +3164,13 @@
   "liveChatSendFailed": "Pesan tidak terkirim. Coba lagi.",
   "videoRecommended": "Rekomendasi",
   "video": "Video",
-  "hideVideo": "Sembunyikan video"
+  "hideVideo": "Sembunyikan video",
+  "lyricsFromAnotherSong": "Lirik dari lagu lain",
+  "lyricsFromAnotherSongHint": "Kalau lirik lagu ini salah atau tidak ada, misalnya pada cover, pakai lirik lagu aslinya. Liriknya akan tetap dipakai untuk lagu ini.",
+  "searchTitleOrArtist": "Cari judul atau artis",
+  "suggestedForThisSong": "Saran untuk lagu ini",
+  "noSongsFound": "Lagu tidak ditemukan. Coba kata lain.",
+  "useTheseLyrics": "Pakai lirik ini",
+  "lyricsFromAnotherSongInUse": "Lirik ini sekarang dipakai untuk lagu ini",
+  "backToAutoLyrics": "Kembali ke lirik otomatis"
 }

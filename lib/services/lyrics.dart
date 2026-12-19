@@ -749,6 +749,35 @@ abstract final class LyricsService {
   /// The song's part of a video title: "Tulus - Hati Hati Di Jalan Karaoke Lower Key" → "Tulus - Hati Hati Di Jalan".
   static String _core(String title) => cleanTitle(title).replaceFirst(_versionWords, '').replaceAll('|', ' ').trim();
 
+  /// What to search for the song an upload sings: "Hati-Hati di Jalan (Cover by Someone)" → "Hati-Hati di Jalan".
+  /// A cover's uploader is its singer, not the song's artist, so it's left out then.
+  static String songQuery(Track track) {
+    var song = _core(track.title).replaceAll(RegExp(r'[\s(\[【\-–—|:,/]+$'), '').trim();
+    // "【COVER】Song": the version word came first, so its tail took the whole title.
+    if (song.isEmpty) song = cleanTitle(track.title).replaceAll(RegExp(r'[【\[(][^】\])]*[】\])]'), '').trim();
+    final artist = track.artist == Track.unknownArtist || isUnverifiableUpload(track) ? '' : track.artist;
+    return '$song $artist'.trim();
+  }
+
+  /// Catalogue songs matching [query], to take lyrics from ([UserLyrics.useFrom]).
+  static Future<List<Track>> songsFor(String query) async {
+    final web = YtMusicWeb.anonymous();
+    try {
+      return [
+        for (final hit in (await web.searchSongs(query)).take(12))
+          Track.youtube(
+            videoId: hit.videoId,
+            title: hit.title,
+            artist: hit.artist.isEmpty ? Track.unknownArtist : hit.artist,
+            duration: hit.duration,
+            artworkUrl: hit.artworkUrl,
+          ),
+      ];
+    } finally {
+      web.close();
+    }
+  }
+
   /// The song's own lyrics on YouTube Music (YouTube songs only).
   static Future<Lyrics?> _youtube(Track track) async {
     final id = track.videoId;
@@ -1312,6 +1341,15 @@ abstract final class UserLyrics {
     await part.writeAsString(text.trim());
     await part.rename(file.path);
     LyricsService.forget(track);
+  }
+
+  /// Keeps [other]'s lyrics as [track]'s own, so they stay each time [track] plays (when its own are wrong or
+  /// missing, as on a cover). False when [other] has none.
+  static Future<bool> useFrom(Track track, Lyrics other) async {
+    final text = other.toLrc();
+    if (text == null || text.trim().isEmpty) return false;
+    await save(track, text);
+    return true;
   }
 
   static Future<void> remove(Track track) async {
