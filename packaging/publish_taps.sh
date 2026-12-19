@@ -16,7 +16,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 for file in riflay.json riflay.rb; do
-  if ! curl -fsSL "$release/$file" -o "$work/$file"; then
+  # Retried: the release download host sometimes resets the connection, which read as a missing manifest.
+  if ! curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "$release/$file" -o "$work/$file"; then
     echo "v${version} has no $file yet: wait for its package-manifests job." >&2
     exit 1
   fi
