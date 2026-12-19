@@ -5119,5 +5119,13 @@
   "video": "Video",
   "hideVideo": "Hide video",
   "notificationsOff": "Notifications are off, so alarms can't show Stop or Snooze and downloads can't show their progress.",
-  "notificationsTurnOn": "Turn on"
+  "notificationsTurnOn": "Turn on",
+  "lyricsFromAnotherSong": "Lyrics from another song",
+  "lyricsFromAnotherSongHint": "When this song's lyrics are wrong or missing, as on a cover, use the lyrics of the song it sings. They stay with this song.",
+  "searchTitleOrArtist": "Search a title or artist",
+  "suggestedForThisSong": "Suggested for this song",
+  "noSongsFound": "No songs found. Try other words.",
+  "useTheseLyrics": "Use these lyrics",
+  "lyricsFromAnotherSongInUse": "These lyrics now play with this song",
+  "backToAutoLyrics": "Back to the found lyrics"
 }

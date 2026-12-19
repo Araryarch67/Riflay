@@ -10282,4 +10282,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notificationsTurnOn => 'オンにする';
+
+  @override
+  String get lyricsFromAnotherSong => '別の曲の歌詞';
+
+  @override
+  String get lyricsFromAnotherSongHint => 'この曲の歌詞が違う・ないとき（カバーなど）、元の曲の歌詞を使えるよ。この曲にずっと残るよ。';
+
+  @override
+  String get searchTitleOrArtist => '曲名かアーティストで検索';
+
+  @override
+  String get suggestedForThisSong => 'この曲へのおすすめ';
+
+  @override
+  String get noSongsFound => '曲が見つからない。別の言葉で試してね。';
+
+  @override
+  String get useTheseLyrics => 'この歌詞を使う';
+
+  @override
+  String get lyricsFromAnotherSongInUse => 'この歌詞をこの曲で使うよ';
+
+  @override
+  String get backToAutoLyrics => '自動の歌詞に戻す';
 }

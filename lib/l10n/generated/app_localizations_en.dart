@@ -10584,4 +10584,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsTurnOn => 'Turn on';
+
+  @override
+  String get lyricsFromAnotherSong => 'Lyrics from another song';
+
+  @override
+  String get lyricsFromAnotherSongHint =>
+      'When this song\'s lyrics are wrong or missing, as on a cover, use the lyrics of the song it sings. They stay with this song.';
+
+  @override
+  String get searchTitleOrArtist => 'Search a title or artist';
+
+  @override
+  String get suggestedForThisSong => 'Suggested for this song';
+
+  @override
+  String get noSongsFound => 'No songs found. Try other words.';
+
+  @override
+  String get useTheseLyrics => 'Use these lyrics';
+
+  @override
+  String get lyricsFromAnotherSongInUse => 'These lyrics now play with this song';
+
+  @override
+  String get backToAutoLyrics => 'Back to the found lyrics';
 }

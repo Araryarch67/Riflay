@@ -3166,5 +3166,13 @@
   "video": "Video",
   "hideVideo": "Sembunyikan video",
   "notificationsOff": "Notifikasi mati, jadi alarm tidak bisa menampilkan Stop atau Tunda dan unduhan tidak bisa menampilkan progresnya.",
-  "notificationsTurnOn": "Nyalakan"
+  "notificationsTurnOn": "Nyalakan",
+  "lyricsFromAnotherSong": "Lirik dari lagu lain",
+  "lyricsFromAnotherSongHint": "Kalau lirik lagu ini salah atau tidak ada, misalnya pada cover, pakai lirik lagu aslinya. Liriknya akan tetap dipakai untuk lagu ini.",
+  "searchTitleOrArtist": "Cari judul atau artis",
+  "suggestedForThisSong": "Saran untuk lagu ini",
+  "noSongsFound": "Lagu tidak ditemukan. Coba kata lain.",
+  "useTheseLyrics": "Pakai lirik ini",
+  "lyricsFromAnotherSongInUse": "Lirik ini sekarang dipakai untuk lagu ini",
+  "backToAutoLyrics": "Kembali ke lirik otomatis"
 }

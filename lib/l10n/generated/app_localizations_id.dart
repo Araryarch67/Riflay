@@ -10512,4 +10512,29 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get notificationsTurnOn => 'Nyalakan';
+
+  @override
+  String get lyricsFromAnotherSong => 'Lirik dari lagu lain';
+
+  @override
+  String get lyricsFromAnotherSongHint =>
+      'Kalau lirik lagu ini salah atau tidak ada, misalnya pada cover, pakai lirik lagu aslinya. Liriknya akan tetap dipakai untuk lagu ini.';
+
+  @override
+  String get searchTitleOrArtist => 'Cari judul atau artis';
+
+  @override
+  String get suggestedForThisSong => 'Saran untuk lagu ini';
+
+  @override
+  String get noSongsFound => 'Lagu tidak ditemukan. Coba kata lain.';
+
+  @override
+  String get useTheseLyrics => 'Pakai lirik ini';
+
+  @override
+  String get lyricsFromAnotherSongInUse => 'Lirik ini sekarang dipakai untuk lagu ini';
+
+  @override
+  String get backToAutoLyrics => 'Kembali ke lirik otomatis';
 }

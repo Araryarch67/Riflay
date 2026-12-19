@@ -85,13 +85,23 @@ class _LyricsLoaderState extends State<_LyricsLoader> {
       if (lyrics.isEmpty) {
         return _Message(
           tr.noLyricsFound,
-          action: !Features.userLyrics
-              ? null
-              : TextButton(
+          action: Wrap(
+            alignment: WrapAlignment.center,
+            children: [
+              // A cover's own lyrics are rarely found: the song it sings has them.
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: AppColors.textPrimary),
+                onPressed: () => showLyricsFromAnotherSong(context, widget.track),
+                child: Text(tr.lyricsFromAnotherSong),
+              ),
+              if (Features.userLyrics)
+                TextButton(
                   style: TextButton.styleFrom(foregroundColor: AppColors.textPrimary),
                   onPressed: () => useMyLyricsFile(context, widget.track),
                   child: Text(tr.useMyLyricsFile),
                 ),
+            ],
+          ),
         );
       }
       final view = lyrics.synced ? _SyncedLyrics(track: widget.track, lyrics: lyrics) : _PlainLyrics(lyrics: lyrics);

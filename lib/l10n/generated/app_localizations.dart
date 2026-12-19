@@ -18980,6 +18980,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Turn on'**
   String get notificationsTurnOn;
+
+  /// No description provided for @lyricsFromAnotherSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics from another song'**
+  String get lyricsFromAnotherSong;
+
+  /// No description provided for @lyricsFromAnotherSongHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When this song\'s lyrics are wrong or missing, as on a cover, use the lyrics of the song it sings. They stay with this song.'**
+  String get lyricsFromAnotherSongHint;
+
+  /// No description provided for @searchTitleOrArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Search a title or artist'**
+  String get searchTitleOrArtist;
+
+  /// No description provided for @suggestedForThisSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested for this song'**
+  String get suggestedForThisSong;
+
+  /// No description provided for @noSongsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No songs found. Try other words.'**
+  String get noSongsFound;
+
+  /// No description provided for @useTheseLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Use these lyrics'**
+  String get useTheseLyrics;
+
+  /// No description provided for @lyricsFromAnotherSongInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'These lyrics now play with this song'**
+  String get lyricsFromAnotherSongInUse;
+
+  /// No description provided for @backToAutoLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the found lyrics'**
+  String get backToAutoLyrics;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
