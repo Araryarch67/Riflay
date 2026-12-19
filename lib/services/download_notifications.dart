@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../platform/host.dart';
 import 'youtube_importer.dart';
@@ -343,19 +344,45 @@ class DownloadNotifications {
     }
   }
 
+  /// When [ensurePermission] last asked. The app's process now outlives its window (an alarm keeps it), so asking
+  /// once per process meant one refusal and never again.
+  DateTime? _askedAt;
+  static const _askAgainAfter = Duration(hours: 6);
+
   /// Requests OS notification permission once the UI/Activity is ready on Android 13+ / iOS,
-  /// so streak reminders, updates, Wrap, and download notifications can actually appear.
-  static Future<void> ensurePermission() async {
+  /// so streak reminders, updates, Wrap, alarms and download notifications can actually appear. While they are off
+  /// it asks again when the app is opened or comes back, a few hours apart. False when they stay off after asking:
+  /// after two refusals Android shows no dialog at all, so the caller offers the system's settings ([openSettings]).
+  static Future<bool> ensurePermission() async {
     final me = _instance;
     if (me == null) {
       _askWhenAttached = true;
-      return;
+      return true;
     }
     _askWhenAttached = false;
-    if (!(me._android || me._ios)) return;
+    if (!(me._android || me._ios)) return true;
     await me._init();
-    if (!me._ready) return;
-    await me._askPermission();
+    if (!me._ready) return true;
+    final now = DateTime.now();
+    final recently = me._askedAt != null && now.difference(me._askedAt!) < _askAgainAfter;
+    // Only looks (turned on in Settings meanwhile) between asks.
+    await me._askPermission(forceRecheck: !recently);
+    if (recently) return true;
+    me._askedAt = now;
+    return me._allowed;
+  }
+
+  /// This app's notification settings, where they can be turned on once the system no longer asks.
+  static Future<void> openSettings() async {
+    try {
+      if (!kIsWeb && Host.isAndroid) {
+        await const MethodChannel('riflay/power').invokeMethod<bool>('openNotificationSettings');
+      } else if (!kIsWeb && Host.isIOS) {
+        await launchUrl(Uri.parse('app-settings:'));
+      }
+    } catch (e) {
+      debugPrint('Notification settings: $e');
+    }
   }
 
   static void Function()? _openDownloads;

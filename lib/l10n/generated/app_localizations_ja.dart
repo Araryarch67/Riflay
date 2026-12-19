@@ -10276,4 +10276,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get hideVideo => '動画を閉じる';
+
+  @override
+  String get notificationsOff => '通知がオフのため、アラームの停止・スヌーズやダウンロードの進行状況を表示できません。';
+
+  @override
+  String get notificationsTurnOn => 'オンにする';
 }

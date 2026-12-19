@@ -177,8 +177,25 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       // Before the onboarding: an update is told apart from a first start by the onboarding already done.
       if (mounted) await WhatsNew.offerOnce(context);
       if (mounted) await OnboardingGuide.offerOnce(context);
-      if (mounted) unawaited(DownloadNotifications.ensurePermission());
+      if (mounted) unawaited(_askNotifications());
     });
+    _resumed = AppLifecycleListener(onResume: () => unawaited(_askNotifications()));
+  }
+
+  late final AppLifecycleListener _resumed;
+
+  /// Notifications still off after asking (the system stops showing its dialog after two refusals): a way to the
+  /// settings where they are turned on, since alarms' Stop and Snooze and the downloads live in them.
+  Future<void> _askNotifications() async {
+    if (await DownloadNotifications.ensurePermission() || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      LinkedToast(
+        tr.notificationsOff,
+        label: tr.notificationsTurnOn,
+        icon: Icons.notifications_off_rounded,
+        open: () => unawaited(DownloadNotifications.openSettings()),
+      ),
+    );
   }
 
   String? _location;
@@ -239,6 +256,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    _resumed.dispose();
     _popupFocus.dispose();
     GateHooks.detach(_gate);
     _sourceVerification?.dispose();

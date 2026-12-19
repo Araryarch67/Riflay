@@ -5117,5 +5117,7 @@
   "liveChatSendFailed": "The message wasn't sent. Try again.",
   "videoRecommended": "Recommended",
   "video": "Video",
-  "hideVideo": "Hide video"
+  "hideVideo": "Hide video",
+  "notificationsOff": "Notifications are off, so alarms can't show Stop or Snooze and downloads can't show their progress.",
+  "notificationsTurnOn": "Turn on"
 }

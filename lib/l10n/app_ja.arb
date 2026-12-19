@@ -3157,5 +3157,7 @@
   "liveChatSendFailed": "メッセージを送信できませんでした。もう一度お試しください。",
   "videoRecommended": "おすすめ",
   "video": "動画",
-  "hideVideo": "動画を閉じる"
+  "hideVideo": "動画を閉じる",
+  "notificationsOff": "通知がオフのため、アラームの停止・スヌーズやダウンロードの進行状況を表示できません。",
+  "notificationsTurnOn": "オンにする"
 }

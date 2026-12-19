@@ -10505,4 +10505,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get hideVideo => 'Sembunyikan video';
+
+  @override
+  String get notificationsOff =>
+      'Notifikasi mati, jadi alarm tidak bisa menampilkan Stop atau Tunda dan unduhan tidak bisa menampilkan progresnya.';
+
+  @override
+  String get notificationsTurnOn => 'Nyalakan';
 }

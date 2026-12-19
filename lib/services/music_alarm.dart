@@ -517,6 +517,8 @@ class MusicAlarm extends ChangeNotifier {
         await c.playList(c.library, 0);
       }
 
+      _stopOnPause(c);
+
       if (fadeSecs > 0 && c.canSetVolume) {
         _fadeTimer?.cancel();
         var step = 0;
@@ -539,6 +541,24 @@ class MusicAlarm extends ChangeNotifier {
     } else {
       _arm();
     }
+  }
+
+  /// Paused from the player or its notification while ringing: that stops the alarm too, so the media volume the
+  /// ring raised goes back (only [stop] did that, and a ring paused there kept the phone at the alarm's level).
+  void _stopOnPause(PlayerController c) {
+    var heard = false;
+    void watch() {
+      if (!_ringing) return c.removeListener(watch);
+      // A song still opening, being tried again or moving to the next one isn't a pause.
+      if (c.player.playing || c.isBuffering) {
+        heard = true;
+      } else if (heard) {
+        c.removeListener(watch);
+        stop().ignore();
+      }
+    }
+
+    c.addListener(watch);
   }
 
   /// Android: the app's window over the lock screen, the screen turned on, while the wake screen is up.

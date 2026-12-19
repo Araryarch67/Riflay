@@ -18968,6 +18968,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide video'**
   String get hideVideo;
+
+  /// No description provided for @notificationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off, so alarms can\'t show Stop or Snooze and downloads can\'t show their progress.'**
+  String get notificationsOff;
+
+  /// No description provided for @notificationsTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get notificationsTurnOn;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

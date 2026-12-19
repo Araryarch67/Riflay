@@ -3164,5 +3164,7 @@
   "liveChatSendFailed": "Pesan tidak terkirim. Coba lagi.",
   "videoRecommended": "Rekomendasi",
   "video": "Video",
-  "hideVideo": "Sembunyikan video"
+  "hideVideo": "Sembunyikan video",
+  "notificationsOff": "Notifikasi mati, jadi alarm tidak bisa menampilkan Stop atau Tunda dan unduhan tidak bisa menampilkan progresnya.",
+  "notificationsTurnOn": "Nyalakan"
 }

@@ -10577,4 +10577,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hideVideo => 'Hide video';
+
+  @override
+  String get notificationsOff =>
+      'Notifications are off, so alarms can\'t show Stop or Snooze and downloads can\'t show their progress.';
+
+  @override
+  String get notificationsTurnOn => 'Turn on';
 }

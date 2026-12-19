@@ -28,6 +28,7 @@ class PowerControl(private val context: Context, messenger: BinaryMessenger) {
                 }
                 "request" -> result.success(request())
                 "openBatterySettings" -> result.success(openBatterySettings())
+                "openNotificationSettings" -> result.success(openNotificationSettings())
                 "brand" -> result.success(Build.MANUFACTURER.lowercase())
                 else -> result.notImplemented()
             }
@@ -71,6 +72,16 @@ class PowerControl(private val context: Context, messenger: BinaryMessenger) {
     }
 
     // The maker's own battery / background page where one is known; else Riflay's app details.
+    // The app's own notification page; the app's details page where Android has none (before 8.0).
+    private fun openNotificationSettings(): Boolean {
+        if (Build.VERSION.SDK_INT >= 26 &&
+            launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        ) {
+            return true
+        }
+        return launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+    }
+
     private fun openBatterySettings(): Boolean {
         for ((pkg, cls) in pagesFor(Build.MANUFACTURER.lowercase())) {
             val intent = Intent().setComponent(ComponentName(pkg, cls))
