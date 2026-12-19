@@ -92,6 +92,17 @@ void main() {
     expect(calls.last.method, 'snooze', reason: 'snoozed in the app: Android sets it again');
   });
 
+  test('an alarm stopped while it fades in gives the player its own volume back', () async {
+    final player = PlayerController();
+    final alarm = MusicAlarm.instance..attach(player);
+    await player.setVolume(0.8);
+    await alarm.save(dueNow());
+    await alarm.ring('now');
+    expect(player.volume, 0.05, reason: 'the fade starts low');
+    await alarm.stop();
+    expect(player.volume, 0.8);
+  });
+
   test('Android: a one-off turns itself off once it rang; a repeating one stays on', () async {
     final alarm = MusicAlarm.instance..attach(PlayerController());
     await alarm.save(dueNow(days: const {}));

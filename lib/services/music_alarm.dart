@@ -164,6 +164,10 @@ class MusicAlarm extends ChangeNotifier {
   List<MusicAlarmConfig> _alarms = const [];
   Timer? _timer;
   Timer? _fadeTimer;
+
+  /// The player's own volume before a fade-in turned it down to 5%: it comes back when the alarm stops, or a ring
+  /// stopped mid-fade left the app's volume (saved) at the fade's level.
+  double? _levelBefore;
   PlayerController? _player;
   Future<void>? _loading;
   bool _ringing = false;
@@ -500,6 +504,7 @@ class MusicAlarm extends ChangeNotifier {
       final targetVol = c.volume.clamp(0.2, 1.0);
       final fadeSecs = alarm.fadeInSeconds;
       if (fadeSecs > 0 && c.canSetVolume) {
+        _levelBefore ??= c.volume;
         await c.setVolume(0.05);
       }
       final trackId = alarm.trackId;
@@ -575,6 +580,10 @@ class MusicAlarm extends ChangeNotifier {
       notifyListeners();
       await _player?.pause();
     }
+    if (_levelBefore case final level?) {
+      _levelBefore = null;
+      await _player?.setVolume(level);
+    }
     if (_usesNative && !fromNotification) _native.invokeMethod<void>('dismiss').ignore();
   }
 
@@ -596,6 +605,7 @@ class MusicAlarm extends ChangeNotifier {
   void resetForTest() {
     _timer?.cancel();
     _fadeTimer?.cancel();
+    _levelBefore = null;
     _loading = null;
     _ringing = false;
     _player = null;
