@@ -19,6 +19,9 @@ class Connection {
 
   final online = ValueNotifier(true);
 
+  /// On mobile data alone (no Wi-Fi or cable): downloads ahead take fewer connections.
+  bool cellularOnly = false;
+
   void start() {
     if (_sub != null) return;
     if (_changes == null && (Host.isWeb || Host.environment.containsKey('FLUTTER_TEST'))) return;
@@ -28,6 +31,9 @@ class Connection {
   }
 
   Future<void> _changed(List<ConnectivityResult> now) async {
+    cellularOnly =
+        now.contains(ConnectivityResult.mobile) &&
+        !now.any((c) => c == ConnectivityResult.wifi || c == ConnectivityResult.ethernet);
     if (now.isEmpty || now.every((c) => c == ConnectivityResult.none)) {
       online.value = false;
       return;

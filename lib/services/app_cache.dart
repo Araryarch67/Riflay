@@ -40,6 +40,7 @@ abstract final class AppCache {
       Directory(p.join(f.cache, 'artwork')),
       Directory(p.join(f.cache, 'now-playing-art')),
       Directory(p.join(f.cache, 'video-streams')),
+      Directory(p.join(f.cache, 'kept-audio')), // Streamed songs kept whole: streamed again when played
       Directory(p.join(f.cache, 'karaoke')), // Karaoke's stems: split again when played
       Directory(p.join(f.support, 'lyrics-cache')),
       File(p.join(f.support, 'autoeq_index.md')),
@@ -104,6 +105,7 @@ abstract final class AppCache {
     }
     AutoEq.forgetIndex();
     OpraEq.forgetIndex();
+    YoutubeAudioSource.kept.forgetIndex();
     PaintingBinding.instance.imageCache
       ..clear()
       ..clearLiveImages();

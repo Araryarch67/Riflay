@@ -21,6 +21,9 @@ abstract final class YoutubeStream {
   static final _http = http.Client();
 
   static Future<String?>? _visitor;
+
+  /// The saved visitor id is not used again: a link made with it was refused ([invalidateEverywhere]).
+  static bool _distrusted = false;
   static DateTime? _visitorAt;
   static const _visitorKey = 'youtube.visitor.v1';
   static const _visitorLife = Duration(hours: 6);
@@ -32,12 +35,15 @@ abstract final class YoutubeStream {
     if (fresh || stale || _visitor == null) {
       _visitorAt = DateTime.now();
       _visitor = () async {
-        if (!fresh) {
+        if (!fresh && !_distrusted) {
           final saved = await _savedVisitor();
           if (saved != null) return saved;
         }
         final id = await _fetchVisitor(videoId);
-        if (id != null) _saveVisitor(id).ignore();
+        if (id != null) {
+          _distrusted = false;
+          _saveVisitor(id).ignore();
+        }
         return id;
       }();
       _visitor!.then<void>((_) {}, onError: (Object _) => _visitor = null);
@@ -76,10 +82,14 @@ abstract final class YoutubeStream {
     } catch (e) {
       debugPrint('visitor_id failed, reading the watch page: $e');
     }
-    final page = await _http.get(
-      Uri.parse('https://www.youtube.com/watch?v=$videoId&bpctr=9999999999&has_verified=1'),
-      headers: {'user-agent': YoutubePlayerApi.pageUserAgent, 'accept-language': 'en-US,en;q=0.9'},
-    );
+    final page = await _http
+        .get(
+          Uri.parse('https://www.youtube.com/watch?v=$videoId&bpctr=9999999999&has_verified=1'),
+          headers: {'user-agent': YoutubePlayerApi.pageUserAgent, 'accept-language': 'en-US,en;q=0.9'},
+        )
+        // Every song waits on [_visitor]: this request hanging (a dead connection after the phone slept) kept them all
+        // loading until the app restarted, which it never does while an alarm keeps it alive.
+        .timeout(const Duration(seconds: 15));
     return RegExp(r'"VISITOR_DATA":"([^"]+)"').firstMatch(page.body)?.group(1);
   }
 
@@ -105,6 +115,10 @@ abstract final class YoutubeStream {
   /// Forget [videoId]'s URL everywhere (e.g. after the server rejected it).
   static void invalidateEverywhere(String videoId) {
     invalidate(videoId);
+    // googlevideo refuses (403) every link made for a visitor id it has flagged, so a new link for the same visitor
+    // failed too and the song stopped where its cached bytes ended, for the hours the id is kept. A new one then.
+    _visitor = null;
+    _distrusted = true;
     if (YtDlp.supported) YtDlp.invalidate(videoId);
   }
 

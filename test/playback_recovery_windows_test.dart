@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart' show ProcessingState;
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:media_kit/media_kit.dart' hide Track;
 import 'package:riflay/models/track.dart';
@@ -46,6 +47,7 @@ void main() {
         final audio = await File('test/fixtures/sine.flac').readAsBytes();
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         var available = false;
+        var hang = false;
         var requests = 0;
         var failures = 0;
         final rawErrors = controller.player.errorStream.listen((error) {
@@ -56,6 +58,8 @@ void main() {
         });
         server.listen((request) async {
           requests++;
+          // A connection that never answers: the song waits at loading for good.
+          if (hang) return;
           if (!available) {
             request.response.statusCode = HttpStatus.serviceUnavailable;
           } else {
@@ -121,6 +125,26 @@ void main() {
           for (var i = 0; i < afterPause.length; i++) {
             expect(identical(afterPause[i], pausedSources[i]), isTrue, reason: 'Pause must prevent a source reload');
           }
+          expect(errors, isEmpty);
+
+          // Paused while its server hangs, then Play: the stuck source is opened afresh, not played as it is. mpv
+          // lets go of the dead connection only after its own timeout; the next try then plays.
+          PlayerController.playbackRetryDelays = List.filled(3, const Duration(milliseconds: 100));
+          hang = true;
+          final hung = requests;
+          final opening = controller.playList(tracks, 0);
+          await until(() => requests > hung && controller.player.processingState == ProcessingState.loading);
+          await controller.pause();
+          await opening;
+          final stuck = controller.player.sequenceState.currentSource;
+          await Future<void>.delayed(const Duration(milliseconds: 3200));
+          expect(controller.player.processingState, ProcessingState.loading);
+          hang = false;
+          available = true;
+          await controller.togglePlay();
+          await until(() => controller.player.playing && controller.player.position > Duration.zero);
+          expect(identical(controller.player.sequenceState.currentSource, stuck), isFalse);
+          expect(controller.currentTrack?.id, 'first');
           expect(errors, isEmpty);
 
           PlayerController.playbackRetryDelays = [const Duration(milliseconds: 300)];

@@ -79,7 +79,13 @@ class AudioStreamCache<T> {
   ];
 
   /// Total bytes of complete cached audio files currently on disk.
-  int get completedBytes => _entries.values.fold<int>(0, (sum, e) => e.complete ? sum + e.length : sum);
+  int get completedBytes => completedBytesWhere((_) => true);
+
+  /// [completedBytes] of the keys [include] takes; a song kept elsewhere ([adopt]) is not this cache's.
+  int completedBytesWhere(bool Function(String key) include) => _entries.entries.fold<int>(
+    0,
+    (sum, e) => e.value.complete && !e.value._adopted && include(e.key) ? sum + e.value.length : sum,
+  );
 
   /// The folder this session's songs are in, once one was opened.
   Future<String?> folderPath() async => (await _folder)?.path;
@@ -92,6 +98,23 @@ class AudioStreamCache<T> {
     if (entry._revive()) return entry;
     forget(key);
     return null;
+  }
+
+  /// Told each time a song's download finishes whole, with its file (still this cache's: copy it, don't move it).
+  void Function(String key, CachedAudio<T> entry)? onComplete;
+
+  /// A song kept whole elsewhere ([file], `length` bytes), read as it is: never downloaded, and never deleted here.
+  CachedAudio<T> adopt(String key, File file, int length, T metadata) {
+    final entry = CachedAudio<T>._(file, length, metadata, (_, _) => const Stream.empty(), () {})
+      ..available = length
+      ..complete = true
+      .._adopted = true;
+    entry._done = Future.value();
+    entry._onDeleted = () => _all.remove(entry);
+    _entries.remove(key)?.retire();
+    _entries[key] = entry;
+    _all.add(entry);
+    return entry;
   }
 
   /// Drops [key] (a stream that wouldn't play), so the next request looks it up afresh.
@@ -132,6 +155,7 @@ class AudioStreamCache<T> {
       _all.remove(entry);
       _reserved -= length;
     };
+    entry._completed = () => onComplete?.call(key, entry);
     _entries[key] = entry;
     _all.add(entry);
     entry._done = entry._write();
@@ -201,6 +225,10 @@ class CachedAudio<T> {
   bool _retired = false;
   bool _deleting = false;
   Object? _error;
+
+  /// Kept elsewhere ([AudioStreamCache.adopt]): its file is not this cache's to delete.
+  bool _adopted = false;
+  void Function()? _completed;
   Future<void> get deleted => _deleted.future;
 
   void _notify() {
@@ -254,6 +282,8 @@ class CachedAudio<T> {
       // Only once the file is closed: a revive opens it again.
       _error = failure;
       _notify();
+      // Closed first, so it can be copied (Windows).
+      if (complete && failure == null) _completed?.call();
     }
   }
 
@@ -299,7 +329,7 @@ class CachedAudio<T> {
     () async {
       try {
         await _done;
-        if (await file.exists()) await file.delete();
+        if (!_adopted && await file.exists()) await file.delete();
       } finally {
         _onDeleted();
         if (!_deleted.isCompleted) _deleted.complete();

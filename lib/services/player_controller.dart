@@ -1024,6 +1024,11 @@ class PlayerController extends ChangeNotifier {
   /// True while [playList] waits for its first song to open (the player isn't "playing" yet).
   bool _starting = false;
 
+  /// How long a chosen song may take to open before it is tried again ([_retryPlayback] then waits longer, 45 s, so a
+  /// slow connection still gets there).
+  @visibleForTesting
+  static Duration openTimeout = const Duration(seconds: 20);
+
   /// Resolves and reloads [track] after a backoff, at most [playbackRetryDelays.length] times
   /// in a row. False once it has run out of tries (the caller reports it and moves on).
   bool _retryPlayback(Track track, int index, bool play) {
@@ -1045,7 +1050,8 @@ class PlayerController extends ChangeNotifier {
     _lastRetryAt = now;
     final attempt = _retries;
     final sameSong = player.sequenceState.currentIndex == index;
-    final position = sameSong ? player.position : Duration.zero;
+    final position = sameSong ? _playerPosition : Duration.zero;
+    _resumeAt = (track.id, index, position);
     final generation = _playbackRetryGeneration;
     final failedSource = player.sequenceState.sequence.elementAtOrNull(index);
     _retryWantsPlay = play;
@@ -1124,7 +1130,8 @@ class PlayerController extends ChangeNotifier {
     _errors.add(tr.monochromePreviewEnded);
   }
 
-  /// Keeps only the current and next song cached, and starts the next download.
+  /// Keeps the previous, current and next song cached (Previous plays at once, also a song left half-heard), and
+  /// starts the next download. Songs downloaded whole are kept longer still ([YoutubeAudioSource.kept]).
   /// Untagged sources (for example an audio-engine probe) are not queue tracks.
   void _prefetchNext() {
     if (Host.isWeb) return; // the proxy looks songs up when the browser asks for them
@@ -1132,7 +1139,7 @@ class PlayerController extends ChangeNotifier {
     final at = seq.currentIndex;
     if (at == null) return;
     YoutubeAudioSource.retainCache({
-      for (final s in seq.sequence.skip(at).take(2))
+      for (final s in seq.sequence.skip(at > 0 ? at - 1 : 0).take(at > 0 ? 3 : 2))
         if (s.tag case final Track t) ?t.videoId,
     });
     for (final s in seq.sequence.skip(at + 1).take(1)) {
@@ -1182,7 +1189,21 @@ class PlayerController extends ChangeNotifier {
             player.processingState == ProcessingState.buffering;
 
   /// Where the current song is, here or on the cast device.
-  Duration get position => casting ? cast.position : player.position;
+  Duration get position => casting ? cast.position : _playerPosition;
+
+  /// Where a song being opened again is headed: the player says 0:00 until it plays (just_audio_media_kit's load), so
+  /// a try that followed one still opening started the song over, and the queue was saved at its start.
+  (String, int, Duration)? _resumeAt;
+
+  Duration get _playerPosition {
+    final at = player.position;
+    final state = player.processingState;
+    if (at > Duration.zero || (state != ProcessingState.loading && state != ProcessingState.buffering)) return at;
+    return switch (_resumeAt) {
+      (final id, final index, final to) when id == currentTrack?.id && index == player.sequenceState.currentIndex => to,
+      _ => at,
+    };
+  }
 
   Duration? get duration => casting ? cast.duration ?? player.duration : player.duration;
 
@@ -1308,6 +1329,7 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> seek(Duration to) async {
     _cancelPlaybackRetry();
+    _resumeAt = null;
     if (ListenTogether.of(this).requestSeek(to)) return;
     if (!casting && _soundcloudExpired) return _refreshSoundcloud(at: to);
     if (casting) {
@@ -1328,6 +1350,8 @@ class PlayerController extends ChangeNotifier {
     if (!casting && player.audioSources.isNotEmpty && player.processingState == ProcessingState.completed) {
       await player.seek(Duration.zero, index: 0);
     }
+    // A song still opening or being tried again carries on; one left stuck is opened afresh.
+    if (!_starting && !_recovering && _reloadIfStuck()) return;
     return _play();
   }
 
@@ -1355,10 +1379,16 @@ class PlayerController extends ChangeNotifier {
   /// drops a failed stream without a word, so mpv would otherwise wait on it for good. Offline, it waits and looks
   /// again, and the song carries on by itself once the bytes come.
   Timer? _stall;
+
+  /// Since when the player has waited for bytes (loading or buffering), playing or not.
+  DateTime? _waitingSince;
   void _watchStall(PlayerState state) {
     _stall?.cancel();
     final waiting =
         state.processingState == ProcessingState.loading || state.processingState == ProcessingState.buffering;
+    _waitingSince = waiting ? (_waitingSince ?? DateTime.now()) : null;
+    // Playing at its place again: the player's own position holds from here.
+    if (state.processingState == ProcessingState.ready && player.position > Duration.zero) _resumeAt = null;
     final t = currentTrack;
     final index = player.sequenceState.currentIndex;
     if (!waiting || !state.playing || t == null || index == null || isOffline(t)) return;
@@ -2332,6 +2362,7 @@ class PlayerController extends ChangeNotifier {
     unawaited(LockScreenLyrics.attach(this));
     Connection.instance.online.addListener(_onlineChanged);
     Connection.instance.start();
+    if (!Host.isWeb) unawaited(YoutubeAudioSource.tidyUp());
     unawaited(AudioAnalysis.load());
     unawaited(LyricsService.loadBetterLyricsKey());
     audio.addListener(notifyListeners);
@@ -3482,6 +3513,7 @@ class PlayerController extends ChangeNotifier {
     _ordered = List.of(tracks);
     _shuffled = shuffled;
     final generation = _playbackRetryGeneration;
+    _resumeAt = startPosition == null ? null : (tracks[index].id, shuffled ? 0 : index, startPosition);
     try {
       // A song that fails to open never finishes loading: stop waiting once
       // the player reports it ([_onPlaybackError] moves on from there).
@@ -3500,7 +3532,7 @@ class PlayerController extends ChangeNotifier {
             ).then((_) => true),
             failed.future,
             cancelled.future,
-          ]).timeout(const Duration(seconds: 45), onTimeout: () => false).whenComplete(() {
+          ]).timeout(openTimeout, onTimeout: () => false).whenComplete(() {
             if (generation == _playbackRetryGeneration) _starting = false;
             if (identical(_openingCancelled, cancelled)) _openingCancelled = null;
             return sub.cancel();
@@ -3733,8 +3765,26 @@ class PlayerController extends ChangeNotifier {
       if (player.processingState == ProcessingState.completed) {
         await player.seek(Duration.zero, index: player.currentIndex ?? 0);
       }
-      unawaited(_play());
+      if (!_reloadIfStuck()) unawaited(_play());
     }
+  }
+
+  /// Play pressed on a paused song still waiting for bytes: playing the same source only waits on whatever held it
+  /// (a dead link, a lookup that hung), so it is looked up and opened afresh where it is, as reopening the app did.
+  bool _reloadIfStuck() {
+    final state = player.processingState;
+    final index = player.sequenceState.currentIndex;
+    final t = currentTrack;
+    if (casting || player.playing || index == null || t == null) return false;
+    if (state != ProcessingState.loading && state != ProcessingState.buffering) return false;
+    // A moment's buffering (just seeked) plays on by itself.
+    final since = _waitingSince;
+    if (since == null || DateTime.now().difference(since) < const Duration(seconds: 3)) return false;
+    debugPrint('Play on a song still loading: opening it afresh');
+    _cancelPlaybackRetry(); // a press is a fresh start: tries used up before don't count
+    // Pause cancelled the opening; Play wants it again, so mpv letting go of the dead source is heard and tried again.
+    _cancelledOpening = false;
+    return _retryPlayback(t, index, true);
   }
 
   /// While a song plays from its better sound's download: should the download fall behind where the song is (the

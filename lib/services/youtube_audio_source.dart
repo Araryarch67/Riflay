@@ -9,9 +9,12 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import 'audio_stream_cache.dart';
+import 'connection.dart';
+import 'kept_audio.dart';
 import 'youtube_importer.dart';
 import 'youtube_stream.dart';
 import 'ytdlp.dart';
@@ -57,8 +60,41 @@ class YoutubeAudioSource extends StreamAudioSource {
   final Future<ResolvedAudio> Function()? resolveAudio;
 
   final bool cacheAudio;
-  static final _cache = AudioStreamCache<ResolvedAudio>();
+  static final _cache = AudioStreamCache<ResolvedAudio>()..onComplete = _keepWhole;
   static void setCacheBudget(int bytes) => _cache.maxBytes = bytes;
+
+  /// Songs downloaded whole, kept between sessions: one heard again plays from disk, without a lookup or the network.
+  /// Off in tests, which would otherwise find each other's songs on the next run.
+  static final kept = KeptAudio()..maxBytes = Platform.environment.containsKey('FLUTTER_TEST') ? 0 : 512 << 20;
+
+  static void _keepWhole(String key, CachedAudio<ResolvedAudio> entry) {
+    final r = entry.metadata;
+    kept.keep(key, entry.file, {
+      'size': entry.length,
+      'formatId': r.formatId,
+      'ext': r.ext,
+      'codec': r.codec,
+      'kbps': r.kbps,
+      'via': r.via,
+      'loudness': r.loudness,
+      'loudnessTarget': r.loudnessTarget,
+      'url': r.url.toString(),
+    }).ignore();
+  }
+
+  static ResolvedAudio _keptInfo(Map<String, dynamic> m) => ResolvedAudio(
+    // Long expired: only asked for again (a fresh lookup) if the file can't be read.
+    url: Uri.parse(m['url'] as String),
+    formatId: m['formatId'] as String,
+    ext: m['ext'] as String,
+    codec: m['codec'] as String,
+    kbps: m['kbps'] as int?,
+    size: m['size'] as int,
+    resolvedAt: DateTime(0),
+    via: 'kept',
+    loudness: (m['loudness'] as num?)?.toDouble(),
+    loudnessTarget: (m['loudnessTarget'] as num?)?.toDouble(),
+  );
 
   static String _key(String id, bool aac) => aac ? 'aac:$id' : id;
   static void retainCache(Set<String> ids) => _cache.retain({
@@ -79,30 +115,63 @@ class YoutubeAudioSource extends StreamAudioSource {
   /// past the cached bytes) starts from it rather than from the link that already failed.
   static final _fresh = <String, Uri>{};
 
+  /// Session folders that earlier runs left (the app ended without closing the player: the system closed it, or an
+  /// alarm's engine went) are deleted, and the kept songs listed. Once, a while after the app opened, one folder at
+  /// a time with a pause between, so a slow phone's start and its first song never wait on the disk. A folder used
+  /// in the last hour is left: another Riflay window (desktop) may still be playing from it.
+  static Future<void> tidyUp({Duration after = const Duration(seconds: 30)}) async {
+    if (Platform.environment.containsKey('FLUTTER_TEST') && after > Duration.zero) return;
+    await Future<void>.delayed(after);
+    await kept.warm();
+    try {
+      final mine = await cacheFolder();
+      final temp = await getTemporaryDirectory();
+      final old = DateTime.now().subtract(const Duration(hours: 1));
+      await for (final e in temp.list()) {
+        if (e is! Directory ||
+            e.path == mine ||
+            !e.path.split(Platform.pathSeparator).last.startsWith('riflay-stream-')) {
+          continue;
+        }
+        if ((await e.stat()).modified.isAfter(old)) continue;
+        try {
+          await e.delete(recursive: true);
+        } catch (_) {
+          // A file still open (Windows): next time.
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    } catch (e) {
+      debugPrint('Stream cache tidy-up: $e');
+    }
+  }
+
   /// This session's folder of streamed songs, which Clear cache leaves to the player.
   static Future<String?> cacheFolder() => _cache.folderPath();
   @visibleForTesting
   static bool cacheCompleteFor(String id) => _cache.find(id)?.complete ?? false;
 
   /// Whether [videoId] has a complete cached audio file on disk playable without internet.
-  static bool isCachedOffline(String videoId) => cacheCompleteFor(videoId) || cacheCompleteFor('aac:$videoId');
+  static bool isCachedOffline(String videoId) => cachedFilePath(videoId) != null;
 
   /// Path to [videoId]'s complete cached audio file on disk, or null if not fully cached yet.
   static String? cachedFilePath(String videoId) {
     for (final key in [videoId, 'aac:$videoId']) {
       final entry = _cache.find(key);
       if (entry != null && entry.complete && entry.file.existsSync()) return entry.file.path;
+      if (kept.fileOf(key) case final file?) return file.path;
     }
     return null;
   }
 
   /// All YouTube video IDs whose audio is completely cached on disk right now.
   static Set<String> cachedVideoIds() => {
-    for (final key in _cache.completedKeys) key.startsWith('aac:') ? key.substring(4) : key,
+    for (final key in [..._cache.completedKeys, ...kept.keys]) key.startsWith('aac:') ? key.substring(4) : key,
   };
 
-  /// Total bytes of complete cached YouTube audio files currently on disk.
-  static int cachedBytes() => _cache.completedBytes;
+  /// Total bytes of complete cached YouTube audio files currently on disk (a song both kept and in this session's
+  /// folder counted once).
+  static int cachedBytes() => kept.bytes + _cache.completedBytesWhere((key) => kept.fileOf(key) == null);
 
   static const _chunkSize = 1 << 20;
   static const _maxFailedAttempts = 6;
@@ -135,6 +204,13 @@ class YoutubeAudioSource extends StreamAudioSource {
   Future<CachedAudio<ResolvedAudio>?> _entry() async {
     final key = _key(videoId, aac);
     if (_cache.find(key) case final entry?) return entry;
+    if (await kept.find(key) case (final file, final meta)?) {
+      final info = _keptInfo(meta);
+      // Volume leveling reads YouTube's loudness from here, as for a song looked up.
+      _statsFor(videoId).stream = info;
+      _resolved.add(videoId);
+      return _cache.adopt(key, file, info.size!, info);
+    }
     final info = await _resolve();
     if (info.size == null) return null;
     try {
@@ -214,7 +290,7 @@ class YoutubeAudioSource extends StreamAudioSource {
     } catch (e) {
       debugPrint('YouTube stream lookup failed for $videoId, trying youtube_explode: $e');
     }
-    final manifest = await yt.videos.streams.getManifest(videoId);
+    final manifest = await yt.videos.streams.getManifest(videoId).timeout(const Duration(seconds: 20));
     final best = YoutubeImporter.pickBestAudio(manifest.audioOnly, aacOnly: aac);
     if (best == null) throw StateError('No audio stream for $videoId');
     return ResolvedAudio(
@@ -301,10 +377,13 @@ class YoutubeAudioSource extends StreamAudioSource {
     }
   });
 
-  /// How many chunks after the one streaming in are fetched at the same time. One connection to googlevideo waits
-  /// for each chunk's first byte; a few side by side fill a song several times faster on most connections.
+  /// How many chunks after the one streaming in are fetched at the same time, like a download manager's
+  /// connections. One connection to googlevideo waits for each chunk's first byte and is held to about the song's
+  /// own speed; a few side by side fill a song several times faster: 4 on Wi-Fi, 2 on mobile data, 1 with Data saver.
+  static int get parallelChunks =>
+      debugParallelChunks ?? (YoutubeStream.saver ? 1 : (Connection.instance.cellularOnly ? 2 : 4));
   @visibleForTesting
-  static int parallelChunks = 2;
+  static int? debugParallelChunks;
 
   Stream<List<int>> _fetchRange(
     ResolvedAudio info,

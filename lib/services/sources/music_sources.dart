@@ -134,7 +134,10 @@ class MusicSources extends ChangeNotifier {
     // Reserve a small share of the music budget for YouTube's streaming session.
     final sessionMb = (smartMergeCacheMb ~/ 8).clamp(0, 64);
     YoutubeAudioSource.setCacheBudget(sessionMb << 20);
-    MergedDownload.keptBytes = (smartMergeCacheMb - sessionMb) << 20;
+    // The rest keeps whole songs between sessions: half for streamed YouTube songs, half for Smart merge's.
+    final keptMb = smartMergeCacheMb - sessionMb;
+    YoutubeAudioSource.kept.setMaxBytes(MergedDownload.keepsByDefault ? (keptMb ~/ 2) << 20 : 0).ignore();
+    MergedDownload.keptBytes = (keptMb - keptMb ~/ 2) << 20;
     MergedDownload.keepsSongs = smartMergeCacheMb > 0 && MergedDownload.keepsByDefault;
   }
 
