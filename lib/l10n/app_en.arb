@@ -1201,7 +1201,7 @@
   "posterBehind": "Put behind you",
   "posterCutoutModel": "Cut-out",
   "posterModelBuiltIn": "Built-in",
-  "posterModelBuiltInHint": "Small and quick, on the device from the start.",
+  "posterModelBuiltInHint": "Small and quick (4 MB, fetched the first time a photo is cut out).",
   "posterModelModnetHint": "Made for people: finer hair and edges.",
   "posterModelRmbgHint": "BRIA's RMBG: the sharpest edges. Non-commercial use only.",
   "posterModelDownloadTitle": "Download {name}?",

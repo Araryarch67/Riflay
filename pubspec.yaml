@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.2.3+7
+version: 2.2.3+8
 
 environment:
   sdk: ^3.13.5
@@ -148,8 +148,6 @@ flutter:
     - assets/audio/HRIR-NOTICE.txt
     - assets/fonts/OFL.txt
     - assets/fonts/SpaceGrotesk-OFL.txt
-    # Poster: the person cut out of a photo, on the device (U²-Net-p, Apache-2.0; lib/services/subject_cutout.dart).
-    - assets/models/u2netp.onnx
     # Windows taskbar thumbnail buttons (lib/services/taskbar_buttons.dart): white glyphs, 16–48 px.
     - assets/taskbar/
     # The tray icon on computers (lib/platform/tray_io.dart): PNG for Linux and macOS, ICO for Windows.

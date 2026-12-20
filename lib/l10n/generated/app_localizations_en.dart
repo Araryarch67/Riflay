@@ -2705,7 +2705,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get posterModelBuiltIn => 'Built-in';
 
   @override
-  String get posterModelBuiltInHint => 'Small and quick, on the device from the start.';
+  String get posterModelBuiltInHint => 'Small and quick (4 MB, fetched the first time a photo is cut out).';
 
   @override
   String get posterModelModnetHint => 'Made for people: finer hair and edges.';

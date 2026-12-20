@@ -4,7 +4,6 @@ import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:onnxruntime/onnxruntime.dart';
@@ -14,11 +13,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../platform/background.dart';
 
-/// A model that finds the person in a photo. The built-in one ships with the app; the others are fetched once, on
-/// request, checked against their SHA-256, and kept in the app's folder. All run on the device through ONNX Runtime.
+/// A model that finds the person in a photo. Each is fetched once (the default one on first use, the others on
+/// request), checked against its SHA-256, and kept in the app's folder. All run on the device through ONNX Runtime.
 enum CutoutModel {
-  /// U²-Net-p (Apache-2.0, from rembg's releases): small and quick, softer edges.
-  builtIn(side: 320, mean: [0.485, 0.456, 0.406], spread: [0.229, 0.224, 0.225], stretch: true, keepsShape: false),
+  /// U²-Net-p (Apache-2.0, from rembg's releases): small and quick, softer edges. The default, fetched on first use.
+  builtIn(
+    side: 320,
+    mean: [0.485, 0.456, 0.406],
+    spread: [0.229, 0.224, 0.225],
+    stretch: true,
+    keepsShape: false,
+    url: 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx',
+    sha256: '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8',
+    bytes: 4574861,
+  ),
 
   /// MODNet (Apache-2.0): made for portraits, hair kept finely.
   modnet(
@@ -69,14 +77,14 @@ enum CutoutModel {
   /// It reads the photo at its own proportions (sides a multiple of 32); the others, squeezed square.
   final bool keepsShape;
 
-  /// Where it is fetched from, and its SHA-256 and size; null for the built-in one.
+  /// Where it is fetched from, and its SHA-256 and size.
   final String? url, sha256;
   final int bytes;
 
   /// A licence to accept before fetching it (a page to read), or null.
   final String? licence;
 
-  bool get downloaded => url == null || _file(this)?.existsSync() == true;
+  bool get downloaded => _file(this)?.existsSync() == true;
 }
 
 File? _file(CutoutModel m) =>
@@ -85,7 +93,6 @@ File? _file(CutoutModel m) =>
 /// The person (or the main subject) of a photo, cut out from everything behind them, on this device, with the
 /// [CutoutModel] picked. The photo never leaves the device.
 abstract final class SubjectCutout {
-  static const _builtIn = 'assets/models/u2netp.onnx';
   static const _key = 'poster.cutoutModel';
 
   /// The built-in model's square input (kept for its tests).
@@ -130,9 +137,10 @@ abstract final class SubjectCutout {
   /// photo's own proportions, with [model] (the picked one by default); null when it can't be read.
   static Future<Uint8List?> cutout(Uint8List photo, {CutoutModel? model}) async {
     final m = model ?? await picked();
-    final bytes = m == CutoutModel.builtIn
-        ? (await rootBundle.load(_builtIn)).buffer.asUint8List()
-        : await _file(m)!.readAsBytes();
+    if (!m.downloaded) await download(m);
+    final file = _file(m);
+    if (file == null || !file.existsSync()) return null;
+    final bytes = await file.readAsBytes();
     return inBackground(() => _cutout(m, bytes, photo));
   }
 

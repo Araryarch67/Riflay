@@ -829,7 +829,7 @@
   "posterBehind": "あなたの後ろに置く",
   "posterCutoutModel": "切り抜き",
   "posterModelBuiltIn": "標準",
-  "posterModelBuiltInHint": "小さく高速。最初から端末に入っています。",
+  "posterModelBuiltInHint": "小さく高速（4 MB、初めて切り抜くときにダウンロード）。",
   "posterModelModnetHint": "人物向け：髪や輪郭がよりきれいに。",
   "posterModelRmbgHint": "BRIA の RMBG：最もシャープな輪郭。非商用利用のみ。",
   "posterModelDownloadTitle": "{name} をダウンロードしますか？",

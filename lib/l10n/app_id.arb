@@ -836,7 +836,7 @@
   "posterBehind": "Taruh di belakangmu",
   "posterCutoutModel": "Pemotong",
   "posterModelBuiltIn": "Bawaan",
-  "posterModelBuiltInHint": "Kecil dan cepat, sudah ada di perangkat.",
+  "posterModelBuiltInHint": "Kecil dan cepat (4 MB, diunduh saat pertama memotong foto).",
   "posterModelModnetHint": "Khusus orang: rambut dan tepi lebih halus.",
   "posterModelRmbgHint": "RMBG dari BRIA: tepi paling tajam. Hanya untuk pemakaian non-komersial.",
   "posterModelDownloadTitle": "Unduh {name}?",

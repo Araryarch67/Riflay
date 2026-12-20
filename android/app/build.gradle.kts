@@ -59,6 +59,10 @@ android {
         dex {
             useLegacyPackaging = false
         }
+        // The .so files compressed: the APK downloads at about half the size; Android unpacks them on install.
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     if (discordSdk.exists()) {

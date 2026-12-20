@@ -200,7 +200,8 @@ jobs:
         # One versionCode for every APK (Flutter adds 1000-4000 per ABI by default): a phone
         # can then move between the universal and per-ABI APKs without "can't downgrade".
         run: |
-          flutter build apk --release --split-debug-info=build/symbols/android $BUILD_ARGS
+          # The all-in-one APK leaves x86_64 (emulators, Chromebooks) to its own file: ~100 MB less for every phone.
+          flutter build apk --release --target-platform android-arm,android-arm64 --split-debug-info=build/symbols/android $BUILD_ARGS
           flutter build apk --release --split-per-abi --split-debug-info=build/symbols/android -P force-version-code-ignoring-abi=true $BUILD_ARGS
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/Riflay-android.apk
@@ -729,7 +730,7 @@ jobs:
 
           | You have | Take this |
           |---|---|
-          | **Android** 7.0 to 16 | **`Riflay-android.apk`**: runs on every phone |
+          | **Android** 7.0 to 16 | **`Riflay-android-arm64.apk`**: almost every phone (smallest); not sure, take `Riflay-android.apk`, which runs on every phone |
           | **Windows** | **`Riflay-windows-x64-setup.exe`** installs it; the `.zip` runs without installing |
           | **macOS** | **`Riflay-macos.dmg`**: drag Riflay to Applications; the `.zip` is the app alone |
           | **Linux** | **`.AppImage`** runs anywhere; `.deb` Debian / Ubuntu; `.rpm` Fedora / openSUSE; `.pkg.tar.zst` Arch (`sudo pacman -U` it); `.tar.gz` the plain bundle |
@@ -742,7 +743,7 @@ jobs:
 
           ### Good to know
 
-          - The smaller Android files fit one kind of processor: `arm64` almost every phone from the last years, `arm32` only old 32-bit phones (newer ones refuse it as "not compatible"), `x86_64` emulators and Chromebooks.
+          - The smaller Android files fit one kind of processor: `arm64` almost every phone from the last years, `arm32` only old 32-bit phones (newer ones refuse it as "not compatible"), `x86_64` emulators and Chromebooks (not in `Riflay-android.apk`).
           - macOS: the app isn't signed by Apple. On first launch use System Settings › Privacy & Security › **Open Anyway**.
           - Checksums: each platform comes with its `SHA256SUMS-<platform>`; the combined `SHA256SUMS` follows once every platform is up.
           GUIDE

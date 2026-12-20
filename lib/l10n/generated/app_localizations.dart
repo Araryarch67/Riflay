@@ -5064,7 +5064,7 @@ abstract class AppLocalizations {
   /// No description provided for @posterModelBuiltInHint.
   ///
   /// In en, this message translates to:
-  /// **'Small and quick, on the device from the start.'**
+  /// **'Small and quick (4 MB, fetched the first time a photo is cut out).'**
   String get posterModelBuiltInHint;
 
   /// No description provided for @posterModelModnetHint.

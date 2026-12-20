@@ -2702,7 +2702,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get posterModelBuiltIn => 'Bawaan';
 
   @override
-  String get posterModelBuiltInHint => 'Kecil dan cepat, sudah ada di perangkat.';
+  String get posterModelBuiltInHint => 'Kecil dan cepat (4 MB, diunduh saat pertama memotong foto).';
 
   @override
   String get posterModelModnetHint => 'Khusus orang: rambut dan tepi lebih halus.';

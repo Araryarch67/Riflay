@@ -2647,7 +2647,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get posterModelBuiltIn => '標準';
 
   @override
-  String get posterModelBuiltInHint => '小さく高速。最初から端末に入っています。';
+  String get posterModelBuiltInHint => '小さく高速（4 MB、初めて切り抜くときにダウンロード）。';
 
   @override
   String get posterModelModnetHint => '人物向け：髪や輪郭がよりきれいに。';
