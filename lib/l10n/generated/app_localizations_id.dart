@@ -10537,4 +10537,77 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get backToAutoLyrics => 'Kembali ke lirik otomatis';
+
+  @override
+  String get offlinePrep => 'Siapkan untuk offline di Wi-Fi';
+
+  @override
+  String get offlinePrepHint =>
+      'Lagu alarm berikutnya dan lagu yang paling sering kamu putar disimpan utuh, jadi bisa diputar tanpa internet.';
+
+  @override
+  String get dataUsageThisMonth => 'Pemakaian data bulan ini';
+
+  @override
+  String dataUsageLine(String cellular, String wifi, String saved) {
+    return 'Data seluler $cellular · Wi-Fi $wifi · hemat $saved dari lagu di perangkat ini';
+  }
+
+  @override
+  String get musicAlarmChallenge => 'Selesaikan hitungan untuk mematikan';
+
+  @override
+  String get musicAlarmChallengeHint =>
+      'Untuk Stop harus menjawab dua soal penjumlahan, dan notifikasinya tidak punya tombol Stop. Snooze tetap satu tap.';
+
+  @override
+  String musicAlarmSolve(int n) {
+    return 'Soal $n dari 2';
+  }
+
+  @override
+  String get musicAlarmWrong => 'Belum tepat. Coba soal lain.';
+
+  @override
+  String get shareQueue => 'Bagikan antrian';
+
+  @override
+  String shareQueueCopied(int count) {
+    return 'Link $count lagu disalin';
+  }
+
+  @override
+  String get playbackProblems => 'Masalah pemutaran';
+
+  @override
+  String playbackProblemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count di sesi ini',
+      zero: 'Tidak ada di sesi ini',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get playbackProblemsNone => 'Tidak ada yang macet sejak app dibuka.';
+
+  @override
+  String get problemLinkRefused => 'YouTube menolak link-nya; link baru dipakai';
+
+  @override
+  String get problemServerBusy => 'Server YouTube sedang sibuk';
+
+  @override
+  String get problemNoData => 'Koneksi tidak mengirim data beberapa saat';
+
+  @override
+  String get problemRetried => 'Lagu gagal dan dicoba lagi';
+
+  @override
+  String get problemReopened => 'Macet loading; Play membukanya ulang';
+
+  @override
+  String get problemGaveUp => 'Semua percobaan gagal; lagu dilewati';
 }

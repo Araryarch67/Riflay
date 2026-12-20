@@ -19028,6 +19028,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back to the found lyrics'**
   String get backToAutoLyrics;
+
+  /// No description provided for @offlinePrep.
+  ///
+  /// In en, this message translates to:
+  /// **'Get ready for offline on Wi-Fi'**
+  String get offlinePrep;
+
+  /// No description provided for @offlinePrepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your next alarm\'s songs and the ones you play most are kept whole, so they play with no internet.'**
+  String get offlinePrepHint;
+
+  /// No description provided for @dataUsageThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Data used this month'**
+  String get dataUsageThisMonth;
+
+  /// No description provided for @dataUsageLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile data {cellular} · Wi-Fi {wifi} · saved {saved} by songs on this device'**
+  String dataUsageLine(String cellular, String wifi, String saved);
+
+  /// No description provided for @musicAlarmChallenge.
+  ///
+  /// In en, this message translates to:
+  /// **'Solve sums to stop'**
+  String get musicAlarmChallenge;
+
+  /// No description provided for @musicAlarmChallengeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop asks for two sums, and the notification has no Stop. Snooze stays one tap.'**
+  String get musicAlarmChallengeHint;
+
+  /// No description provided for @musicAlarmSolve.
+  ///
+  /// In en, this message translates to:
+  /// **'Sum {n} of 2'**
+  String musicAlarmSolve(int n);
+
+  /// No description provided for @musicAlarmWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Not quite. Try another.'**
+  String get musicAlarmWrong;
+
+  /// No description provided for @shareQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the queue'**
+  String get shareQueue;
+
+  /// No description provided for @shareQueueCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to {count} songs copied'**
+  String shareQueueCopied(int count);
+
+  /// No description provided for @playbackProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback problems'**
+  String get playbackProblems;
+
+  /// No description provided for @playbackProblemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{None this session} =1{1 this session} other{{count} this session}}'**
+  String playbackProblemsCount(int count);
+
+  /// No description provided for @playbackProblemsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing stalled since the app opened.'**
+  String get playbackProblemsNone;
+
+  /// No description provided for @problemLinkRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube refused the link; a new one was used'**
+  String get problemLinkRefused;
+
+  /// No description provided for @problemServerBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube\'s server was busy'**
+  String get problemServerBusy;
+
+  /// No description provided for @problemNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection sent nothing for a while'**
+  String get problemNoData;
+
+  /// No description provided for @problemRetried.
+  ///
+  /// In en, this message translates to:
+  /// **'The song failed and was tried again'**
+  String get problemRetried;
+
+  /// No description provided for @problemReopened.
+  ///
+  /// In en, this message translates to:
+  /// **'Stuck loading; Play opened it again'**
+  String get problemReopened;
+
+  /// No description provided for @problemGaveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Every try failed; the song was skipped'**
+  String get problemGaveUp;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

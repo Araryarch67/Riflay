@@ -5,6 +5,19 @@ const id = 'dQw4w9WgXcQ';
 const pl = 'PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf';
 
 void main() {
+  test('a shared queue is read back as its songs in order, at most 50, odd ids left out', () {
+    final link = VideosLink.of(['kJQP7kiw5Fk', id])!;
+    expect(link.canonicalUrl, 'https://www.youtube.com/watch_videos?video_ids=kJQP7kiw5Fk,$id');
+    expect(YoutubeLinks.parse('listen: ${link.canonicalUrl}'), link);
+    expect(
+      YoutubeLinks.parse('https://www.youtube.com/watch_videos?video_ids=$id,nope,kJQP7kiw5Fk'),
+      const VideosLink([id, 'kJQP7kiw5Fk']),
+    );
+    expect(VideosLink.of(List.filled(80, id))!.videoIds.length, 50);
+    expect(VideosLink.of([]), isNull);
+    expect(YoutubeLinks.parse('https://www.youtube.com/watch_videos?video_ids=nope'), isNull);
+  });
+
   group('videos', () {
     final cases = <String, YoutubeLink>{
       'https://www.youtube.com/watch?v=$id': const VideoLink(id),

@@ -68,6 +68,7 @@ import 'ui/widgets/cover_backdrop.dart';
 import 'ui/widgets/grain_overlay.dart';
 import 'ui/widgets/island_player.dart';
 import 'services/music_alarm.dart';
+import 'services/offline_prep.dart';
 import 'services/media_session.dart';
 import 'ui/player/now_playing_page.dart' show phonePlayerOpen;
 import 'ui/widgets/marquee_text.dart';
@@ -414,6 +415,8 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
       ..attach(widget.controller, ready: widget.startup)
       ..addListener(_syncLiveNotch)
       ..addListener(_alarmScreen);
+    // Songs for the alarm and the favourites kept whole on Wi-Fi, once the library is in.
+    (widget.startup ?? Future<void>.value()).then((_) => OfflinePrep.instance.attach(widget.controller)).ignore();
     _syncLiveNotch();
     VideoMode.instance.qualityChanged.addListener(_videoQuality);
     LockScreenLyrics.locked.addListener(_lockScreen);

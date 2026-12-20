@@ -1081,6 +1081,9 @@ abstract final class SettingsOptions {
     SettingsOption('seekStep', .playback, (t) => t.seekStep, find: (t) => '${t.scSeekForward} ${t.scSeekBackward}'),
     SettingsOption('streamQuality', .playback, (t) => t.streamQuality),
     SettingsOption('streamSaver', .playback, (t) => t.streamSaver),
+    SettingsOption('offlinePrep', .playback, (t) => t.offlinePrep),
+    SettingsOption('dataUsageThisMonth', .playback, (t) => t.dataUsageThisMonth),
+    SettingsOption('playbackProblems', .playback, (t) => t.playbackProblems),
     SettingsOption('keepHistoryFor', .history, (t) => t.keepHistoryFor),
     SettingsOption(
       'keepHistory',

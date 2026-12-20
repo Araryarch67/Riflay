@@ -10306,4 +10306,70 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backToAutoLyrics => '自動の歌詞に戻す';
+
+  @override
+  String get offlinePrep => 'Wi-Fi でオフライン用に準備';
+
+  @override
+  String get offlinePrepHint => '次のアラームの曲とよく聴く曲を丸ごと保存し、インターネットなしでも再生できるようにします。';
+
+  @override
+  String get dataUsageThisMonth => '今月のデータ使用量';
+
+  @override
+  String dataUsageLine(String cellular, String wifi, String saved) {
+    return 'モバイルデータ $cellular · Wi-Fi $wifi · 端末内の曲で $saved 節約';
+  }
+
+  @override
+  String get musicAlarmChallenge => '計算を解いて止める';
+
+  @override
+  String get musicAlarmChallengeHint => '停止には足し算を2問解く必要があり、通知に停止ボタンは出ません。スヌーズはワンタップのままです。';
+
+  @override
+  String musicAlarmSolve(int n) {
+    return '2問中 $n 問目';
+  }
+
+  @override
+  String get musicAlarmWrong => '違います。別の問題をどうぞ。';
+
+  @override
+  String get shareQueue => 'キューを共有';
+
+  @override
+  String shareQueueCopied(int count) {
+    return '$count 曲のリンクをコピーしました';
+  }
+
+  @override
+  String get playbackProblems => '再生の問題';
+
+  @override
+  String playbackProblemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'このセッションで $count 件', zero: 'このセッションではなし');
+    return '$_temp0';
+  }
+
+  @override
+  String get playbackProblemsNone => 'アプリを開いてから止まった曲はありません。';
+
+  @override
+  String get problemLinkRefused => 'YouTube がリンクを拒否したため、新しいリンクを使用';
+
+  @override
+  String get problemServerBusy => 'YouTube のサーバーが混雑';
+
+  @override
+  String get problemNoData => '接続がしばらくデータを送らなかった';
+
+  @override
+  String get problemRetried => '曲が失敗したため再試行';
+
+  @override
+  String get problemReopened => '読み込みで停止。再生で開き直し';
+
+  @override
+  String get problemGaveUp => 'すべての試行が失敗し、曲をスキップ';
 }

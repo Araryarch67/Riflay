@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../models/track.dart';
 import '../../services/audio_analysis.dart';
@@ -6,6 +7,7 @@ import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/listen_together/listen_together.dart';
 import '../../services/player_controller.dart';
+import '../../services/youtube_links.dart';
 import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/app_dialog.dart';
@@ -144,6 +146,20 @@ class _QueuePageState extends State<QueuePage> {
             }
           : null,
       actions: [
+        if (VideosLink.of([
+              for (final t in [?current, ...upNext]) ?t.videoId,
+            ])
+            case final link?)
+          IconButton(
+            key: const ValueKey('share-queue'),
+            tooltip: tr.shareQueue,
+            icon: const AppIcon(Icons.share_rounded),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              await Clipboard.setData(ClipboardData(text: link.canonicalUrl));
+              messenger.showSnackBar(SnackBar(content: Text(tr.shareQueueCopied(link.videoIds.length))));
+            },
+          ),
         if (ExtraFeature.jumpToPlaying.enabled && current != null)
           IconButton(
             tooltip: tr.jumpToPlaying,

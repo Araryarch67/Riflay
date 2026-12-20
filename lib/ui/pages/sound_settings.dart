@@ -14,6 +14,9 @@ import '../../services/audio_engine.dart';
 import '../../services/beta_features.dart';
 import '../../services/carla_locator.dart';
 import '../../services/crossfade.dart';
+import '../../services/data_usage.dart';
+import '../../services/offline_prep.dart';
+import '../../services/playback_log.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/player_controller.dart';
@@ -30,6 +33,51 @@ import 'abx_test_page.dart';
 import 'lossless_check_page.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/controls.dart' show formatBytes;
+
+/// What [PlaybackLog] kept: when, which song, and why it stalled or was tried again; newest first.
+class PlaybackProblemsDialog extends StatelessWidget {
+  const PlaybackProblemsDialog({super.key, required this.controller});
+  final PlayerController controller;
+
+  static String reason(PlaybackProblem p) => switch (p) {
+    PlaybackProblem.linkRefused => tr.problemLinkRefused,
+    PlaybackProblem.serverBusy => tr.problemServerBusy,
+    PlaybackProblem.noData => tr.problemNoData,
+    PlaybackProblem.retried => tr.problemRetried,
+    PlaybackProblem.reopened => tr.problemReopened,
+    PlaybackProblem.gaveUp => tr.problemGaveUp,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = PlaybackLog.instance.entries;
+    final songs = {for (final t in controller.queue) ?t.videoId: t.title};
+    String two(int n) => n.toString().padLeft(2, '0');
+    return AppDialog(
+      title: Text(tr.playbackProblems),
+      content: SizedBox(
+        width: 420,
+        child: entries.isEmpty
+            ? Text(tr.playbackProblemsNone)
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final e in entries)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Text('${two(e.at.hour)}:${two(e.at.minute)}:${two(e.at.second)}'),
+                      title: Text(songs[e.song] ?? e.song, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(reason(e.problem)),
+                    ),
+                ],
+              ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.close))],
+    );
+  }
+}
 
 /// Settings > Sound > Playback: queue behavior and track changes (gapless, crossfade).
 class PlaybackSettings extends StatelessWidget {
@@ -50,7 +98,14 @@ class PlaybackSettings extends StatelessWidget {
     final c = PlayerScope.of(context);
     final muted = settingsMuted(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([c, c.audio, MusicSources.instance]),
+      listenable: Listenable.merge([
+        c,
+        c.audio,
+        MusicSources.instance,
+        DataUsage.instance,
+        OfflinePrep.instance,
+        PlaybackLog.instance,
+      ]),
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -77,6 +132,37 @@ class PlaybackSettings extends StatelessWidget {
                   value: MusicSources.instance.dataSaver,
                   onChanged: MusicSources.instance.setDataSaver,
                 ),
+                if (!kIsWeb)
+                  SwitchListTile(
+                    secondary: const AppIcon(Icons.offline_pin_outlined),
+                    title: Text(tr.offlinePrep),
+                    subtitle: Text(tr.offlinePrepHint, style: muted),
+                    value: OfflinePrep.instance.enabled,
+                    onChanged: OfflinePrep.instance.setEnabled,
+                  ),
+                ListTile(
+                  key: const ValueKey('playback-problems'),
+                  leading: const AppIcon(Icons.report_gmailerrorred_rounded),
+                  title: Text(tr.playbackProblems),
+                  subtitle: Text(tr.playbackProblemsCount(PlaybackLog.instance.entries.length), style: muted),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => PlaybackProblemsDialog(controller: c),
+                  ),
+                ),
+                if (!kIsWeb)
+                  ListTile(
+                    leading: const AppIcon(Icons.data_usage_rounded),
+                    title: Text(tr.dataUsageThisMonth),
+                    subtitle: Text(
+                      tr.dataUsageLine(
+                        formatBytes(DataUsage.instance.cellular),
+                        formatBytes(DataUsage.instance.wifi),
+                        formatBytes(DataUsage.instance.saved),
+                      ),
+                      style: muted,
+                    ),
+                  ),
               ],
             ),
           ),

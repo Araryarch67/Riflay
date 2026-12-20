@@ -9,6 +9,7 @@ import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/frosted.dart';
 import '../widgets/page_scaffold.dart';
+import 'alarm_wake_page.dart' show stopAlarm;
 import 'sound_settings.dart' show SettingsCard, SettingsSection, settingsMuted;
 
 /// What the alarm plays.
@@ -395,6 +396,13 @@ class _AlarmEditor extends StatelessWidget {
                                   ],
                                 ),
                               ),
+                              SwitchListTile(
+                                key: const ValueKey('music-alarm-challenge'),
+                                title: Text(tr.musicAlarmChallenge),
+                                subtitle: Text(tr.musicAlarmChallengeHint, style: muted),
+                                value: cfg.challenge,
+                                onChanged: (v) => alarm.save(cfg.copyWith(challenge: v)),
+                              ),
                             ],
                           ),
                         ),
@@ -402,7 +410,7 @@ class _AlarmEditor extends StatelessWidget {
                         if (alarm.ringing)
                           FilledButton.icon(
                             key: const ValueKey('music-alarm-stop'),
-                            onPressed: alarm.stop,
+                            onPressed: () => stopAlarm(context),
                             icon: const Icon(Icons.alarm_off_rounded),
                             label: Text(tr.musicAlarmStop),
                           )

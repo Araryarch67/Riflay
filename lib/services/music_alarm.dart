@@ -27,6 +27,7 @@ class MusicAlarmConfig {
     this.weekdays = const {1, 2, 3, 4, 5, 6, 7},
     this.playlistId,
     this.trackId,
+    this.challenge = false,
   });
 
   final String id;
@@ -45,6 +46,10 @@ class MusicAlarmConfig {
   final String? playlistId;
   final String? trackId;
 
+  /// Stopped only by solving two sums on the wake screen: its notification has no Stop, and a pause elsewhere plays
+  /// on. Snooze still takes one tap.
+  final bool challenge;
+
   bool get repeats => weekdays.isNotEmpty;
 
   MusicAlarmConfig copyWith({
@@ -57,6 +62,7 @@ class MusicAlarmConfig {
     Set<int>? weekdays,
     String? playlistId,
     String? trackId,
+    bool? challenge,
     bool clearPlaylist = false,
     bool clearTrack = false,
   }) => MusicAlarmConfig(
@@ -69,6 +75,7 @@ class MusicAlarmConfig {
     weekdays: weekdays ?? this.weekdays,
     playlistId: clearPlaylist ? null : (playlistId ?? this.playlistId),
     trackId: clearTrack ? null : (trackId ?? this.trackId),
+    challenge: challenge ?? this.challenge,
   );
 
   /// Computes the next wall-clock [DateTime] after [now] when this alarm should trigger.
@@ -97,6 +104,7 @@ class MusicAlarmConfig {
     'days': weekdays.toList()..sort(),
     if (playlistId != null) 'pl': playlistId,
     if (trackId != null) 'tr': trackId,
+    if (challenge) 'ch': true,
   };
 
   static MusicAlarmConfig fromJson(Object? raw) {
@@ -118,6 +126,7 @@ class MusicAlarmConfig {
           : const {1, 2, 3, 4, 5, 6, 7},
       playlistId: raw['pl'] as String?,
       trackId: raw['tr'] as String?,
+      challenge: raw['ch'] == true,
     );
   }
 }
@@ -437,6 +446,7 @@ class MusicAlarm extends ChangeNotifier {
         // The rest for Android to set one after another itself, should the app not be opened in between.
         'times': [for (final r in rings) r.$2.millisecondsSinceEpoch],
         'bodies': [for (final r in rings) body(r.$1)],
+        'challenges': [for (final r in rings) r.$1.challenge],
         'title': tr.musicAlarmTitle,
         'stop': tr.musicAlarmStop,
         'snooze': tr.musicAlarmSnooze(snoozeMinutes),
@@ -557,6 +567,9 @@ class MusicAlarm extends ChangeNotifier {
       // A song still opening, being tried again or moving to the next one isn't a pause.
       if (c.player.playing || c.isBuffering) {
         heard = true;
+      } else if (heard && (ringingAlarm?.challenge ?? false)) {
+        // Only the wake screen's sums stop this one.
+        c.play().ignore();
       } else if (heard) {
         c.removeListener(watch);
         stop().ignore();

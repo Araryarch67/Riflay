@@ -10609,4 +10609,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backToAutoLyrics => 'Back to the found lyrics';
+
+  @override
+  String get offlinePrep => 'Get ready for offline on Wi-Fi';
+
+  @override
+  String get offlinePrepHint =>
+      'Your next alarm\'s songs and the ones you play most are kept whole, so they play with no internet.';
+
+  @override
+  String get dataUsageThisMonth => 'Data used this month';
+
+  @override
+  String dataUsageLine(String cellular, String wifi, String saved) {
+    return 'Mobile data $cellular · Wi-Fi $wifi · saved $saved by songs on this device';
+  }
+
+  @override
+  String get musicAlarmChallenge => 'Solve sums to stop';
+
+  @override
+  String get musicAlarmChallengeHint =>
+      'Stop asks for two sums, and the notification has no Stop. Snooze stays one tap.';
+
+  @override
+  String musicAlarmSolve(int n) {
+    return 'Sum $n of 2';
+  }
+
+  @override
+  String get musicAlarmWrong => 'Not quite. Try another.';
+
+  @override
+  String get shareQueue => 'Share the queue';
+
+  @override
+  String shareQueueCopied(int count) {
+    return 'Link to $count songs copied';
+  }
+
+  @override
+  String get playbackProblems => 'Playback problems';
+
+  @override
+  String playbackProblemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count this session',
+      one: '1 this session',
+      zero: 'None this session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get playbackProblemsNone => 'Nothing stalled since the app opened.';
+
+  @override
+  String get problemLinkRefused => 'YouTube refused the link; a new one was used';
+
+  @override
+  String get problemServerBusy => 'YouTube\'s server was busy';
+
+  @override
+  String get problemNoData => 'The connection sent nothing for a while';
+
+  @override
+  String get problemRetried => 'The song failed and was tried again';
+
+  @override
+  String get problemReopened => 'Stuck loading; Play opened it again';
+
+  @override
+  String get problemGaveUp => 'Every try failed; the song was skipped';
 }

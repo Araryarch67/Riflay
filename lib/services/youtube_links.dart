@@ -84,6 +84,34 @@ class AlbumLink extends YoutubeLink {
   String toString() => 'AlbumLink($browseId)';
 }
 
+/// Several videos in order (`watch_videos?video_ids=a,b,c`): a shared queue. YouTube itself opens it as a
+/// playlist of its own; Riflay plays them as a queue.
+class VideosLink extends YoutubeLink {
+  const VideosLink(this.videoIds);
+
+  final List<String> videoIds;
+
+  /// At most [max] songs, as many as YouTube opens from one link.
+  static const max = 50;
+
+  static VideosLink? of(Iterable<String> ids) {
+    final list = ids.take(max).toList();
+    return list.isEmpty ? null : VideosLink(list);
+  }
+
+  @override
+  String get canonicalUrl => 'https://www.youtube.com/watch_videos?video_ids=${videoIds.join(',')}';
+
+  @override
+  bool operator ==(Object other) => other is VideosLink && other.canonicalUrl == canonicalUrl;
+
+  @override
+  int get hashCode => canonicalUrl.hashCode;
+
+  @override
+  String toString() => 'VideosLink(${videoIds.length})';
+}
+
 abstract final class YoutubeLinks {
   static final _videoId = RegExp(r'^[A-Za-z0-9_-]{11}$');
 
@@ -154,6 +182,8 @@ abstract final class YoutubeLinks {
         return id != null && _videoId.hasMatch(id) ? _video(id, query['list'], start) : null;
       case 'playlist':
         return _playlist(query['list']);
+      case 'watch_videos':
+        return VideosLink.of((query['video_ids'] ?? '').split(',').where(_videoId.hasMatch));
       // YouTube Music pages: an album (MPREb_…) or a playlist (VL + its id).
       case 'browse':
         final id = segments.length > 1 ? segments[1] : '';

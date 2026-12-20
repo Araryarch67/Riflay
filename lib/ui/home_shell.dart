@@ -927,6 +927,17 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           if (!mounted) return;
           messenger.hideCurrentSnackBar();
           _openRemote(RemotePlaylist(id: playlistId, title: title, count: 0));
+        case VideosLink(:final videoIds):
+          // A shared queue: the songs that can be found, in their order.
+          final songs = await Future.wait([
+            for (final id in videoIds) _incomingSong(c, id).then<Track?>((t) => t, onError: (Object _) => null),
+          ]);
+          final tracks = songs.nonNulls.toList();
+          if (!mounted) return;
+          messenger.hideCurrentSnackBar();
+          if (tracks.isEmpty) throw StateError('No song of the shared queue was found');
+          await c.playList(tracks, 0, from: tr.queue);
+          if (mounted && _compact && _phoneRoutes.isEmpty) _openNowPlaying();
         case AlbumLink(:final browseId):
           messenger.hideCurrentSnackBar();
           _openRemote(RemotePlaylist(id: browseId, browseId: browseId, title: tr.album, count: 0));

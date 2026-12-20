@@ -39,6 +39,8 @@ import 'lyrics_translation.dart';
 import 'media_session.dart';
 import 'lock_screen_lyrics.dart';
 import 'connection.dart';
+import 'data_usage.dart';
+import 'playback_log.dart';
 import 'metadata.dart';
 import 'download_files.dart' show nameDownload;
 import 'mv_sidecar.dart';
@@ -1043,7 +1045,10 @@ class PlayerController extends ChangeNotifier {
       _retryingIndex = index;
       _retries = 0;
     }
-    if (_retries >= playbackRetryDelays.length) return false;
+    if (_retries >= playbackRetryDelays.length) {
+      PlaybackLog.instance.add(track.videoId ?? track.title, PlaybackProblem.gaveUp);
+      return false;
+    }
     // Each try already fell back to YouTube Music: more tries only keep the player waiting at 0:00.
     if (track.spotifyId != null && _retries >= 2) return false;
     final delay = playbackRetryDelays[_retries++];
@@ -1058,6 +1063,7 @@ class PlayerController extends ChangeNotifier {
     // Keep mpv from audibly moving on while this song is reconnecting.
     player.pause().ignore();
     debugPrint('Retrying playback ($attempt/${playbackRetryDelays.length})');
+    PlaybackLog.instance.add(track.videoId ?? track.title, PlaybackProblem.retried);
     _playbackRetryTimer = Timer(delay, () async {
       _playbackRetryTimer = null;
       if (_disposed || generation != _playbackRetryGeneration) return;
@@ -2363,6 +2369,7 @@ class PlayerController extends ChangeNotifier {
     Connection.instance.online.addListener(_onlineChanged);
     Connection.instance.start();
     if (!Host.isWeb) unawaited(YoutubeAudioSource.tidyUp());
+    unawaited(DataUsage.instance.load());
     unawaited(AudioAnalysis.load());
     unawaited(LyricsService.loadBetterLyricsKey());
     audio.addListener(notifyListeners);
@@ -3781,6 +3788,7 @@ class PlayerController extends ChangeNotifier {
     final since = _waitingSince;
     if (since == null || DateTime.now().difference(since) < const Duration(seconds: 3)) return false;
     debugPrint('Play on a song still loading: opening it afresh');
+    PlaybackLog.instance.add(t.videoId ?? t.title, PlaybackProblem.reopened);
     _cancelPlaybackRetry(); // a press is a fresh start: tries used up before don't count
     // Pause cancelled the opening; Play wants it again, so mpv letting go of the dead source is heard and tried again.
     _cancelledOpening = false;

@@ -68,6 +68,7 @@ object MusicAlarmHost {
                         prefs(app).edit()
                             .putString("times", JSONArray(times.map { it.toLong() }).toString())
                             .putString("bodies", JSONArray(bodies).toString())
+                            .putString("challenges", JSONArray(call.argument<List<Boolean>>("challenges") ?: emptyList<Boolean>()).toString())
                             .putString("title", call.argument<String>("title"))
                             .putString("stop", call.argument<String>("stop"))
                             .putString("snooze", call.argument<String>("snooze"))
@@ -200,13 +201,14 @@ object MusicAlarmHost {
         val skip = skipped(context)
         val times = p.getString("times", null)?.let { JSONArray(it) }
         val bodies = p.getString("bodies", null)?.let { JSONArray(it) }
+        val challenges = p.getString("challenges", null)?.let { JSONArray(it) }
         // Before there could be several alarms: one time, kept as "at".
         val next = if (times == null) {
-            p.getLong("at", 0).takeIf { it > now }?.let { it to p.getString("body", null) }
+            p.getLong("at", 0).takeIf { it > now }?.let { Triple(it, p.getString("body", null), false) }
         } else {
             (0 until times.length())
-                .map { times.getLong(it) to bodies?.optString(it) }
-                .firstOrNull { (t, _) -> t > now && t !in skip }
+                .map { Triple(times.getLong(it), bodies?.optString(it), challenges?.optBoolean(it) ?: false) }
+                .firstOrNull { (t, _, _) -> t > now && t !in skip }
         }
         val am = alarms(context)
         if (next == null) {
@@ -214,8 +216,8 @@ object MusicAlarmHost {
             am.cancel(broadcast(context, REQUEST_SOON, ACTION_SOON))
             return
         }
-        val (at, body) = next
-        p.edit().putLong("at", at).putString("body", body).apply()
+        val (at, body, challenge) = next
+        p.edit().putLong("at", at).putString("body", body).putBoolean("challenge", challenge).apply()
         set(context, at, REQUEST_ALARM)
         val soon = at - p.getInt("soonMinutes", 10) * 60_000L
         if (soon > now) {
@@ -351,7 +353,8 @@ object MusicAlarmHost {
             .setContentIntent(opening(context))
             .setFullScreenIntent(opening(context), true)
             .addAction(action(ACTION_SNOOZE, 7303, p.getString("snooze", null)))
-            .addAction(action(ACTION_STOP, 7304, p.getString("stop", null)))
+            // An alarm with sums to stop it has no Stop here: a tap opens the wake screen.
+            .apply { if (!p.getBoolean("challenge", false)) addAction(action(ACTION_STOP, 7304, p.getString("stop", null))) }
             .build()
         nm.notify(NOTIFICATION_ID, note)
     }

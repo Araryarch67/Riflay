@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -105,7 +106,7 @@ class _AlarmWakePageState extends State<AlarmWakePage> {
                               label: Text(tr.musicAlarmSnooze(MusicAlarm.snoozeMinutes)),
                             ),
                             const SizedBox(height: 20),
-                            SlideToStop(label: tr.musicAlarmSlideToStop, onDone: alarm.stop),
+                            SlideToStop(label: tr.musicAlarmSlideToStop, onDone: () => stopAlarm(context)),
                           ],
                         ),
                       ),
@@ -117,6 +118,98 @@ class _AlarmWakePageState extends State<AlarmWakePage> {
           },
         ),
       ),
+    );
+  }
+}
+
+/// Stops the ringing alarm; one with a challenge only once its two sums are solved.
+Future<void> stopAlarm(BuildContext context) async {
+  final alarm = MusicAlarm.instance;
+  if (!(alarm.ringingAlarm?.challenge ?? false)) return alarm.stop();
+  final solved = await showDialog<bool>(context: context, builder: (_) => const AlarmSums());
+  if (solved == true) await alarm.stop();
+}
+
+/// Two sums of two-digit numbers in a row, answered on a number pad: awake enough to add up is awake.
+class AlarmSums extends StatefulWidget {
+  const AlarmSums({super.key, this.random});
+  final math.Random? random;
+
+  @override
+  State<AlarmSums> createState() => _AlarmSumsState();
+}
+
+class _AlarmSumsState extends State<AlarmSums> {
+  late final _random = widget.random ?? math.Random();
+  late (int, int) _sum = _next();
+  int _solved = 0;
+  String _answer = '';
+  bool _wrong = false;
+
+  String get _shown => _answer.isEmpty ? '?' : _answer;
+
+  (int, int) _next() => (10 + _random.nextInt(90), 10 + _random.nextInt(90));
+
+  void _press(String key) {
+    setState(() {
+      _wrong = false;
+      if (key == '⌫') {
+        if (_answer.isNotEmpty) _answer = _answer.substring(0, _answer.length - 1);
+        return;
+      }
+      if (key != '✓') {
+        if (_answer.length < 3) _answer += key;
+        return;
+      }
+      if (int.tryParse(_answer) == _sum.$1 + _sum.$2) {
+        if (++_solved == 2) return Navigator.pop(context, true);
+        _sum = _next();
+      } else {
+        _wrong = true;
+      }
+      _answer = '';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text(tr.musicAlarmSolve(_solved + 1)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${_sum.$1} + ${_sum.$2} = $_shown', style: text.headlineMedium),
+          if (_wrong) Text(tr.musicAlarmWrong, style: TextStyle(color: scheme.error)),
+          const SizedBox(height: 12),
+          for (final row in const [
+            ['1', '2', '3'],
+            ['4', '5', '6'],
+            ['7', '8', '9'],
+            ['⌫', '0', '✓'],
+          ])
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final k in row)
+                  Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: SizedBox(
+                      width: 64,
+                      height: 52,
+                      child: FilledButton.tonal(
+                        key: ValueKey('sum-$k'),
+                        onPressed: () => _press(k),
+                        child: Text(k, style: text.titleLarge),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr.cancel))],
     );
   }
 }

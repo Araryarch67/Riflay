@@ -14,6 +14,8 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import 'audio_stream_cache.dart';
 import 'connection.dart';
+import 'data_usage.dart';
+import 'playback_log.dart';
 import 'kept_audio.dart';
 import 'youtube_importer.dart';
 import 'youtube_stream.dart';
@@ -67,19 +69,44 @@ class YoutubeAudioSource extends StreamAudioSource {
   /// Off in tests, which would otherwise find each other's songs on the next run.
   static final kept = KeptAudio()..maxBytes = Platform.environment.containsKey('FLUTTER_TEST') ? 0 : 512 << 20;
 
-  static void _keepWhole(String key, CachedAudio<ResolvedAudio> entry) {
-    final r = entry.metadata;
-    kept.keep(key, entry.file, {
-      'size': entry.length,
-      'formatId': r.formatId,
-      'ext': r.ext,
-      'codec': r.codec,
-      'kbps': r.kbps,
-      'via': r.via,
-      'loudness': r.loudness,
-      'loudnessTarget': r.loudnessTarget,
-      'url': r.url.toString(),
-    }).ignore();
+  static void _keepWhole(String key, CachedAudio<ResolvedAudio> entry) =>
+      kept.keep(key, entry.file, _keptMeta(entry.metadata, entry.length)).ignore();
+
+  static Map<String, dynamic> _keptMeta(ResolvedAudio r, int size) => {
+    'size': size,
+    'formatId': r.formatId,
+    'ext': r.ext,
+    'codec': r.codec,
+    'kbps': r.kbps,
+    'via': r.via,
+    'loudness': r.loudness,
+    'loudnessTarget': r.loudnessTarget,
+    'url': r.url.toString(),
+  };
+
+  /// Downloads [videoId] whole into [kept] (Get ready for offline), apart from the player's own cache: true once it
+  /// is kept, false when it already was or there is no room for songs. Throws when the download fails.
+  static Future<bool> keepWhole(String videoId, {required YoutubeExplode yt}) async {
+    await kept.warm();
+    if (kept.maxBytes <= 0 || kept.fileOf(videoId) != null) return false;
+    final source = YoutubeAudioSource(videoId, yt: yt);
+    final info = await source._resolve();
+    final size = info.size!;
+    final dir = await Directory.systemTemp.createTemp('riflay-offline-');
+    try {
+      final file = File('${dir.path}${Platform.pathSeparator}song');
+      final sink = file.openWrite();
+      try {
+        await sink.addStream(source._ranged(info, 0, size, size));
+      } finally {
+        await sink.close();
+      }
+      if (await file.length() != size) throw const HttpException('The song ended early');
+      await kept.keep(videoId, file, _keptMeta(info, size));
+      return kept.fileOf(videoId) != null;
+    } finally {
+      dir.delete(recursive: true).ignore();
+    }
   }
 
   static ResolvedAudio _keptInfo(Map<String, dynamic> m) => ResolvedAudio(
@@ -209,6 +236,7 @@ class YoutubeAudioSource extends StreamAudioSource {
       // Volume leveling reads YouTube's loudness from here, as for a song looked up.
       _statsFor(videoId).stream = info;
       _resolved.add(videoId);
+      DataUsage.instance.played(info.size!);
       return _cache.adopt(key, file, info.size!, info);
     }
     final info = await _resolve();
@@ -460,6 +488,7 @@ class YoutubeAudioSource extends StreamAudioSource {
           final bytes = await next;
           if (bytes != null && !cancel.cancelled) {
             stats.received += bytes.length;
+            DataUsage.instance.streamed(bytes.length);
             pos += bytes.length;
             dropped = 0;
             fetchAhead(pos);
@@ -477,9 +506,11 @@ class YoutubeAudioSource extends StreamAudioSource {
         if (res.statusCode != 200 && res.statusCode != 206) {
           await res.stream.drain<void>();
           if (res.statusCode == 408 || res.statusCode == 429 || res.statusCode >= 500) {
+            PlaybackLog.instance.add(videoId, PlaybackProblem.serverBusy);
             throw http.ClientException('Temporary server response ${res.statusCode}', source);
           }
           // Usually an expired or throttled URL: resolve a fresh one and retry once.
+          PlaybackLog.instance.add(videoId, PlaybackProblem.linkRefused);
           if (!retried) {
             retried = true;
             try {
@@ -520,6 +551,7 @@ class YoutubeAudioSource extends StreamAudioSource {
           final chunk = begin == 0 && length == bytes.length ? bytes : bytes.sublist(begin, begin + length);
           got += length;
           stats.received += length;
+          DataUsage.instance.streamed(length);
           pos += length;
           took.stop();
           yield chunk;
@@ -541,6 +573,7 @@ class YoutubeAudioSource extends StreamAudioSource {
         // Several short-lived connections can still deliver the complete song.
         if (pos > before) dropped = 0;
         dropped++;
+        PlaybackLog.instance.add(videoId, PlaybackProblem.noData);
         if (dropped >= _maxFailedAttempts) {
           throw http.ClientException('Audio connection failed after $dropped attempts without receiving data', source);
         }
