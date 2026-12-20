@@ -28,12 +28,45 @@ class CachePolicy extends ChangeNotifier {
 
   static const _cellularKey = 'cache.cellularSongs';
   static const _minFreeKey = 'cache.minFreeMb';
+  static const _keepDaysKey = 'cache.keepDays';
 
   /// Songs held on mobile data: 1 (this one) or 2 (this one and the next).
   int cellularSongs = 2;
 
   /// Space to leave free on the phone, in MB: below it nothing more is kept and the oldest kept songs go.
   int minFreeMb = 1024;
+
+  /// Kept songs not played for this many days go; 0 keeps them with no limit (the default).
+  int keepDays = 0;
+
+  /// How long a kept song stays unplayed before it goes, or null (no limit).
+  Duration? get maxAge => keepDays > 0 ? Duration(days: keepDays) : null;
+
+  /// When a song last played at [used] goes, or null (no limit).
+  DateTime? expiresAt(DateTime used) => maxAge == null ? null : used.add(maxAge!);
+
+  /// Lets the kept songs past [maxAge] go (main frees them from both places songs are kept).
+  Future<void> Function(Duration maxAge)? onExpire;
+
+  /// Lets the songs past [maxAge] go: at start, when the limit changes, and every hour while there is one (the app
+  /// runs for days).
+  Future<void> expire() async {
+    _hourly?.cancel();
+    _hourly = null;
+    final age = maxAge;
+    if (age == null) return;
+    _hourly = Timer.periodic(const Duration(hours: 1), (_) => onExpire?.call(age).ignore());
+    await onExpire?.call(age);
+  }
+
+  Timer? _hourly;
+
+  Future<void> setKeepDays(int days) async {
+    keepDays = days;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setInt(_keepDaysKey, days);
+    await expire();
+  }
 
   /// Free space last read (null where it can't be: off Android, or not read yet).
   int? freeBytes;
@@ -64,7 +97,9 @@ class CachePolicy extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     cellularSongs = (prefs.getInt(_cellularKey) ?? 2).clamp(1, 2);
     minFreeMb = prefs.getInt(_minFreeKey) ?? 1024;
+    keepDays = prefs.getInt(_keepDaysKey) ?? 0;
     notifyListeners();
+    await expire();
     await refreshFree();
   }
 
@@ -102,6 +137,10 @@ class CachePolicy extends ChangeNotifier {
   void resetForTest() {
     cellularSongs = 2;
     minFreeMb = 1024;
+    keepDays = 0;
+    onExpire = null;
+    _hourly?.cancel();
+    _hourly = null;
     freeBytes = null;
     _readAt = null;
     onLowSpace = null;

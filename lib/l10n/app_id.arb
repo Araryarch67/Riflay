@@ -3218,5 +3218,15 @@
   "whatsNewCache": "Saat pakai kuota, Riflay sekarang hanya menyiapkan lagu ini dan 1 berikutnya, tanpa menyimpan apa pun. Atur itu dan sisa ruang kosong HP di Penyimpanan.",
   "whatsNewChannels": "Nama di video upload sekarang membuka channel pengunggahnya.",
   "whatsNewNotes": "Catatan di momen lagu, sesi privat, dan rak Hari ini, tahun lalu di Home.",
-  "whatsNewSyncLyrics": "Sinkronkan lirik sendiri dengan tap mengikuti lagu."
+  "whatsNewSyncLyrics": "Sinkronkan lirik sendiri dengan tap mengikuti lagu.",
+  "cacheExpiry": "Hapus lagu yang tidak diputar selama",
+  "cacheExpiryHint": "Dihitung dari terakhir diputar, jadi lagu yang sering diputar tetap ada.",
+  "cacheNoLimit": "Tanpa batas",
+  "cacheDays": "{count} hari",
+  "keptSongs": "Lagu tersimpan",
+  "keptSongsLine": "{count} lagu · {size}",
+  "keptSongsEmpty": "Belum ada lagu tersimpan.",
+  "keptExpiresIn": "Hangus dalam {time}",
+  "keptNoExpiry": "Tidak hangus",
+  "keptDeleteAll": "Hapus semua"
 }

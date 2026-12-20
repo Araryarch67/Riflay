@@ -43,6 +43,29 @@ void main() {
     expect(k.keys, ['ccccccccccc']);
   });
 
+  test('songs not played for the limit go, one played since stays; one or all can be deleted', () async {
+    final first = kept()..maxBytes = 1000;
+    for (final id in ['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc']) {
+      await first.keep(id, await song(id, 40), {'size': 40});
+    }
+    // 'a' and 'c' were last played 20 days ago; 'b' just now.
+    final old = DateTime.now().subtract(const Duration(days: 20));
+    for (final id in ['aaaaaaaaaaa', 'ccccccccccc']) {
+      await File('${dir.path}/kept/$id.json').setLastModified(old);
+    }
+    final k = kept()..maxBytes = 1000;
+    await k.warm();
+    expect(await k.expire(const Duration(days: 30)), 0);
+    expect(await k.expire(const Duration(days: 7)), 2);
+    expect(k.keys, ['bbbbbbbbbbb']);
+    await k.keep('ddddddddddd', await song('d', 40), {'size': 40});
+    await k.remove('bbbbbbbbbbb');
+    expect(k.keys, ['ddddddddddd']);
+    await k.clear();
+    expect(k.keys, isEmpty);
+    expect(k.bytes, 0);
+  });
+
   test('a copy cut off, or a file of the wrong length, is never taken for a whole song', () async {
     final first = kept();
     await first.keep('aaaaaaaaaaa', await song('a', 40), {'size': 40});

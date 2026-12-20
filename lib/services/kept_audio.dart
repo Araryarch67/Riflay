@@ -117,6 +117,33 @@ class KeptAudio {
     }
   }
 
+  /// Every kept song with its size and when it was last played, from the index alone.
+  List<({String key, int size, DateTime used})> get entries => [
+    for (final MapEntry(:key, :value) in (_loaded ?? const <String, _Kept>{}).entries)
+      (key: _keyOf(key), size: value.size, used: value.used),
+  ];
+
+  /// Lets the songs not played for [maxAge] go; how many went.
+  Future<int> expire(Duration maxAge, {DateTime? now}) async {
+    final index = await _load();
+    final before = (now ?? DateTime.now()).subtract(maxAge);
+    final old = [for (final MapEntry(:key, :value) in index.entries) if (value.used.isBefore(before)) key];
+    for (final name in old) {
+      await _drop(name);
+    }
+    return old.length;
+  }
+
+  /// Lets [key] go (Kept songs › delete).
+  Future<void> remove(String key) => _drop(_name(key));
+
+  /// Lets every kept song go.
+  Future<void> clear() async {
+    for (final name in (await _load()).keys.toList()) {
+      await _drop(name);
+    }
+  }
+
   /// Lets the least recently played go until [bytes] are freed (the phone is running out of space).
   Future<int> freeUp(int bytes) async {
     final index = await _load();

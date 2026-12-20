@@ -10453,4 +10453,40 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get whatsNewSyncLyrics => '曲に合わせてタップし、歌詞を自分で同期できます。';
+
+  @override
+  String get cacheExpiry => '再生されていない曲を削除';
+
+  @override
+  String get cacheExpiryHint => '最後に再生した時から数えるので、よく聴く曲は残ります。';
+
+  @override
+  String get cacheNoLimit => '無期限';
+
+  @override
+  String cacheDays(int count) {
+    return '$count日';
+  }
+
+  @override
+  String get keptSongs => '保存済みの曲';
+
+  @override
+  String keptSongsLine(int count, String size) {
+    return '$count曲 · $size';
+  }
+
+  @override
+  String get keptSongsEmpty => '保存済みの曲はまだありません。';
+
+  @override
+  String keptExpiresIn(String time) {
+    return 'あと$timeで削除';
+  }
+
+  @override
+  String get keptNoExpiry => '削除されません';
+
+  @override
+  String get keptDeleteAll => 'すべて削除';
 }

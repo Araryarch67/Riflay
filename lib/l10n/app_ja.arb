@@ -3211,5 +3211,15 @@
   "whatsNewCache": "モバイルデータではこの曲と次の曲だけを先読みし、何も保存しません。設定は「ストレージ」で、端末の空き容量も指定できます。",
   "whatsNewChannels": "アップロード動画の名前から、その投稿チャンネルを開けます。",
   "whatsNewNotes": "曲の瞬間へのメモ、プライベートセッション、ホームの「去年の今日」。",
-  "whatsNewSyncLyrics": "曲に合わせてタップし、歌詞を自分で同期できます。"
+  "whatsNewSyncLyrics": "曲に合わせてタップし、歌詞を自分で同期できます。",
+  "cacheExpiry": "再生されていない曲を削除",
+  "cacheExpiryHint": "最後に再生した時から数えるので、よく聴く曲は残ります。",
+  "cacheNoLimit": "無期限",
+  "cacheDays": "{count}日",
+  "keptSongs": "保存済みの曲",
+  "keptSongsLine": "{count}曲 · {size}",
+  "keptSongsEmpty": "保存済みの曲はまだありません。",
+  "keptExpiresIn": "あと{time}で削除",
+  "keptNoExpiry": "削除されません",
+  "keptDeleteAll": "すべて削除"
 }

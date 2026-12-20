@@ -10695,4 +10695,40 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get whatsNewSyncLyrics => 'Sinkronkan lirik sendiri dengan tap mengikuti lagu.';
+
+  @override
+  String get cacheExpiry => 'Hapus lagu yang tidak diputar selama';
+
+  @override
+  String get cacheExpiryHint => 'Dihitung dari terakhir diputar, jadi lagu yang sering diputar tetap ada.';
+
+  @override
+  String get cacheNoLimit => 'Tanpa batas';
+
+  @override
+  String cacheDays(int count) {
+    return '$count hari';
+  }
+
+  @override
+  String get keptSongs => 'Lagu tersimpan';
+
+  @override
+  String keptSongsLine(int count, String size) {
+    return '$count lagu · $size';
+  }
+
+  @override
+  String get keptSongsEmpty => 'Belum ada lagu tersimpan.';
+
+  @override
+  String keptExpiresIn(String time) {
+    return 'Hangus dalam $time';
+  }
+
+  @override
+  String get keptNoExpiry => 'Tidak hangus';
+
+  @override
+  String get keptDeleteAll => 'Hapus semua';
 }

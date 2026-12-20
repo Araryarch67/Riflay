@@ -628,6 +628,8 @@ abstract final class SettingsOptions {
     SettingsOption('playerGlassTint', .appearance, (t) => t.playerGlassTint),
     SettingsOption('lyricsTarget', .lyrics, (t) => t.lyricsTarget),
     SettingsOption('musicCacheLimit', .storage, (t) => t.musicCacheLimit),
+    SettingsOption('cacheExpiry', .storage, (t) => t.cacheExpiry, subtitle: (t) => t.cacheExpiryHint),
+    SettingsOption('keptSongs', .storage, (t) => t.keptSongs),
     SettingsOption('cacheCellularSongs', .storage, (t) => t.cacheCellularSongs, subtitle: (t) => t.cacheCellularSongsHint),
     SettingsOption(
       'cacheMinFree',

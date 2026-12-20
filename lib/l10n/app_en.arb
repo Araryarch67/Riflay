@@ -5178,5 +5178,18 @@
   "whatsNewCache": "On mobile data Riflay now fetches only this song and the next, and keeps nothing; set it, and how much space to leave free, in Storage.",
   "whatsNewChannels": "A video upload's name opens the channel that uploaded it.",
   "whatsNewNotes": "Notes at moments of a song, a private session, and On this day on Home.",
-  "whatsNewSyncLyrics": "Time lyrics yourself by tapping along with the song."
+  "whatsNewSyncLyrics": "Time lyrics yourself by tapping along with the song.",
+  "cacheExpiry": "Delete songs not played for",
+  "cacheExpiryHint": "Counted from the last play, so songs you play often stay.",
+  "cacheNoLimit": "No limit",
+  "cacheDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@cacheDays": {"placeholders": {"count": {"type": "int"}}},
+  "keptSongs": "Kept songs",
+  "keptSongsLine": "{count, plural, =1{1 song} other{{count} songs}} · {size}",
+  "@keptSongsLine": {"placeholders": {"count": {"type": "int"}, "size": {"type": "String"}}},
+  "keptSongsEmpty": "No songs kept yet.",
+  "keptExpiresIn": "Goes in {time}",
+  "@keptExpiresIn": {"placeholders": {"time": {"type": "String"}}},
+  "keptNoExpiry": "Doesn't expire",
+  "keptDeleteAll": "Delete all"
 }

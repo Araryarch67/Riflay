@@ -19292,6 +19292,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Time lyrics yourself by tapping along with the song.'**
   String get whatsNewSyncLyrics;
+
+  /// No description provided for @cacheExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete songs not played for'**
+  String get cacheExpiry;
+
+  /// No description provided for @cacheExpiryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted from the last play, so songs you play often stay.'**
+  String get cacheExpiryHint;
+
+  /// No description provided for @cacheNoLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get cacheNoLimit;
+
+  /// No description provided for @cacheDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String cacheDays(int count);
+
+  /// No description provided for @keptSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept songs'**
+  String get keptSongs;
+
+  /// No description provided for @keptSongsLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song} other{{count} songs}} · {size}'**
+  String keptSongsLine(int count, String size);
+
+  /// No description provided for @keptSongsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No songs kept yet.'**
+  String get keptSongsEmpty;
+
+  /// No description provided for @keptExpiresIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes in {time}'**
+  String keptExpiresIn(String time);
+
+  /// No description provided for @keptNoExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t expire'**
+  String get keptNoExpiry;
+
+  /// No description provided for @keptDeleteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all'**
+  String get keptDeleteAll;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

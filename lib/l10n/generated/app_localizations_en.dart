@@ -10765,4 +10765,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whatsNewSyncLyrics => 'Time lyrics yourself by tapping along with the song.';
+
+  @override
+  String get cacheExpiry => 'Delete songs not played for';
+
+  @override
+  String get cacheExpiryHint => 'Counted from the last play, so songs you play often stay.';
+
+  @override
+  String get cacheNoLimit => 'No limit';
+
+  @override
+  String cacheDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count days', one: '1 day');
+    return '$_temp0';
+  }
+
+  @override
+  String get keptSongs => 'Kept songs';
+
+  @override
+  String keptSongsLine(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count songs', one: '1 song');
+    return '$_temp0 · $size';
+  }
+
+  @override
+  String get keptSongsEmpty => 'No songs kept yet.';
+
+  @override
+  String keptExpiresIn(String time) {
+    return 'Goes in $time';
+  }
+
+  @override
+  String get keptNoExpiry => 'Doesn\'t expire';
+
+  @override
+  String get keptDeleteAll => 'Delete all';
 }

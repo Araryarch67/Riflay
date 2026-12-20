@@ -16,6 +16,8 @@ import 'sound_settings.dart' show SettingsCard, settingsMuted;
 import '../widgets/app_icon.dart';
 import '../../services/cache_policy.dart';
 import '../widgets/menus.dart' show OptionPicker;
+import '../../services/youtube_audio_source.dart';
+import '../widgets/kept_songs_sheet.dart';
 
 class StorageSettings extends StatefulWidget {
   const StorageSettings({super.key});
@@ -27,6 +29,7 @@ class _StorageSettingsState extends State<StorageSettings> {
   @override
   void initState() {
     super.initState();
+    YoutubeAudioSource.kept.warm().then((_) => mounted ? setState(() {}) : null).ignore();
     MusicSources.instance.load();
     CachePolicy.instance.refreshFree(force: true).ignore();
   }
@@ -66,6 +69,34 @@ class _StorageSettingsState extends State<StorageSettings> {
                   onChanged: CachePolicy.instance.setMinFreeMb,
                 ),
               ),
+            ListTile(
+              key: const ValueKey('cache-keep-days'),
+              leading: const AppIcon(Icons.timer_outlined),
+              title: Text(tr.cacheExpiry),
+              subtitle: Text(tr.cacheExpiryHint, style: settingsMuted(context)),
+              trailing: OptionPicker<int>(
+                value: CachePolicy.instance.keepDays,
+                options: [
+                  (0, tr.cacheNoLimit),
+                  for (final d in const [1, 3, 7, 30]) (d, tr.cacheDays(d)),
+                ],
+                onChanged: CachePolicy.instance.setKeepDays,
+              ),
+            ),
+            ListTile(
+              key: const ValueKey('kept-songs'),
+              leading: const AppIcon(Icons.library_music_outlined),
+              title: Text(tr.keptSongs),
+              subtitle: Text(
+                tr.keptSongsLine(YoutubeAudioSource.kept.entries.length, formatBytes(YoutubeAudioSource.kept.bytes)),
+                style: settingsMuted(context),
+              ),
+              trailing: const AppIcon(Icons.chevron_right_rounded),
+              onTap: () async {
+                await showKeptSongs(context);
+                if (mounted) setState(() {});
+              },
+            ),
             for (final (label, mb, save) in [
               (tr.musicCacheLimit, MusicSources.instance.smartMergeCacheMb, MusicSources.instance.setSmartMergeCacheMb),
               (tr.videoCacheLimit, MusicSources.instance.videoMb, MusicSources.instance.setVideoMb),

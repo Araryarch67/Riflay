@@ -427,6 +427,10 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
       final freed = await YoutubeAudioSource.kept.freeUp(bytes);
       if (freed < bytes) await MergedDownload.freeUp(bytes - freed);
     };
+    CachePolicy.instance.onExpire = (age) async {
+      await YoutubeAudioSource.kept.expire(age);
+      await MergedDownload.expireKept(age);
+    };
     CachePolicy.instance.load().ignore();
     _syncLiveNotch();
     VideoMode.instance.qualityChanged.addListener(_videoQuality);

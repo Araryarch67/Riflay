@@ -162,6 +162,22 @@ class MergedDownload {
     }
   }
 
+  /// Lets the kept songs not played for [maxAge] go (one being played stays).
+  static Future<void> expireKept(Duration maxAge) async {
+    try {
+      if (!await Directory(_keptPath).exists()) return;
+      final before = DateTime.now().subtract(maxAge);
+      await for (final e in Directory(_keptPath).list()) {
+        if (e is! File || !e.path.endsWith('.flac') || !(await e.lastModified()).isBefore(before)) continue;
+        if (_all.values.any((d) => d._spill?.path == e.path)) continue;
+        await File('${e.path.substring(0, e.path.length - 5)}.ok').delete().catchError((_) => e);
+        await e.delete().catchError((_) => e);
+      }
+    } catch (e) {
+      debugPrint('Smart merge download: not expired ($e)');
+    }
+  }
+
   static Future<void> trimKept() async {
     try {
       if (!await Directory(_keptPath).exists()) return;

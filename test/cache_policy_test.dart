@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/services/cache_policy.dart';
 import 'package:riflay/services/connection.dart';
 import 'package:riflay/services/youtube_stream.dart';
+import 'package:riflay/ui/widgets/kept_songs_sheet.dart' show daysLeft;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -12,6 +13,7 @@ void main() {
     YoutubeStream.saver = false;
   });
   tearDown(() {
+    policy.resetForTest();
     Connection.instance.cellularOnly = false;
     YoutubeStream.saver = false;
   });
@@ -57,5 +59,22 @@ void main() {
     expect(policy.minFreeMb, 2048);
     await policy.setCellularSongs(1);
     expect((await SharedPreferences.getInstance()).getInt('cache.cellularSongs'), 1);
+  });
+
+  test('kept songs keep with no limit by default; a limit is counted from the last play', () async {
+    SharedPreferences.setMockInitialValues({});
+    final asked = <Duration>[];
+    policy.onExpire = (age) async => asked.add(age);
+    await policy.load();
+    expect(policy.keepDays, 0);
+    expect(policy.expiresAt(DateTime(2026, 12, 1)), isNull);
+    expect(asked, isEmpty, reason: 'no limit deletes nothing');
+    await policy.setKeepDays(7);
+    expect(asked, [const Duration(days: 7)]);
+    expect(policy.expiresAt(DateTime(2026, 12, 1)), DateTime(2026, 12, 8));
+    final now = DateTime(2026, 12, 5, 12);
+    expect(daysLeft(DateTime(2026, 12, 1), const Duration(days: 7), now), 3);
+    expect(daysLeft(DateTime(2026, 12, 1, 13), const Duration(days: 4), now), 1);
+    expect(daysLeft(DateTime(2026, 11, 1), const Duration(days: 7), now), 0);
   });
 }
