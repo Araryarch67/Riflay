@@ -4416,20 +4416,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get whatsNewAlarms => 'Alarm musik: bisa banyak alarm, dan notifikasi 10 menit sebelumnya untuk melewatinya.';
-
-  @override
-  String get whatsNewRooms =>
-      'Room publik: minta izin sebelum orang masuk, atur batas, keluarkan atau blokir tamu, dan sembunyikan room dengan tekan lama.';
-
-  @override
-  String get whatsNewIsland =>
-      'Island sekarang hanya menampilkan notifikasi. Nyalakan lagi status langsungnya di Tampilan & navigasi.';
-
-  @override
-  String get whatsNewLeave => 'Keluar dari Listen Together mem-pause musik.';
-
-  @override
   String listeningCount(int count) {
     return '$count mendengarkan';
   }
@@ -10696,4 +10682,17 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get musicCacheWifiOnly => 'Lagu hanya disimpan utuh saat pakai Wi-Fi.';
+
+  @override
+  String get whatsNewCache =>
+      'Saat pakai kuota, Riflay sekarang hanya menyiapkan lagu ini dan 1 berikutnya, tanpa menyimpan apa pun. Atur itu dan sisa ruang kosong HP di Penyimpanan.';
+
+  @override
+  String get whatsNewChannels => 'Nama di video upload sekarang membuka channel pengunggahnya.';
+
+  @override
+  String get whatsNewNotes => 'Catatan di momen lagu, sesi privat, dan rak Hari ini, tahun lalu di Home.';
+
+  @override
+  String get whatsNewSyncLyrics => 'Sinkronkan lirik sendiri dengan tap mengikuti lagu.';
 }

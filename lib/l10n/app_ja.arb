@@ -1344,10 +1344,6 @@
   "blockFromRoom": "このセッション中はブロック",
   "hideRoom": "このルームを非表示",
   "whatsNewIn": "Riflay {version} の新機能",
-  "whatsNewAlarms": "ミュージックアラーム:アラームをいくつでも。10分前の通知でスキップもできます。",
-  "whatsNewRooms": "公開ルーム:入室の承認、人数制限、ゲストの退出・ブロック、長押しでルームを非表示。",
-  "whatsNewIsland": "アイランドは通知のみになりました。ページとナビゲーションでライブ表示を戻せます。",
-  "whatsNewLeave": "一緒に聴くを抜けると音楽が一時停止します。",
   "listeningCount": "{count}人が聴いてる",
   "couldntConnect": "接続できませんでした。もう一度試してください。",
   "listenTogetherIntro": "友だちと一緒に YouTube の曲を聴こう。",
@@ -3211,5 +3207,9 @@
   "cacheMinFree": "端末の空き容量を確保",
   "cacheMinFreeHint": "これを下回ると曲の保存を止め、古い保存曲から削除します。",
   "cacheFreeNow": "現在の空き：{size}",
-  "musicCacheWifiOnly": "曲を丸ごと保存するのは Wi-Fi のときだけです。"
+  "musicCacheWifiOnly": "曲を丸ごと保存するのは Wi-Fi のときだけです。",
+  "whatsNewCache": "モバイルデータではこの曲と次の曲だけを先読みし、何も保存しません。設定は「ストレージ」で、端末の空き容量も指定できます。",
+  "whatsNewChannels": "アップロード動画の名前から、その投稿チャンネルを開けます。",
+  "whatsNewNotes": "曲の瞬間へのメモ、プライベートセッション、ホームの「去年の今日」。",
+  "whatsNewSyncLyrics": "曲に合わせてタップし、歌詞を自分で同期できます。"
 }

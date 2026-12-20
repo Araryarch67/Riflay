@@ -1351,10 +1351,6 @@
   "blockFromRoom": "Blokir untuk sesi ini",
   "hideRoom": "Sembunyikan room ini",
   "whatsNewIn": "Baru di Riflay {version}",
-  "whatsNewAlarms": "Alarm musik: bisa banyak alarm, dan notifikasi 10 menit sebelumnya untuk melewatinya.",
-  "whatsNewRooms": "Room publik: minta izin sebelum orang masuk, atur batas, keluarkan atau blokir tamu, dan sembunyikan room dengan tekan lama.",
-  "whatsNewIsland": "Island sekarang hanya menampilkan notifikasi. Nyalakan lagi status langsungnya di Tampilan & navigasi.",
-  "whatsNewLeave": "Keluar dari Listen Together mem-pause musik.",
   "listeningCount": "{count} mendengarkan",
   "couldntConnect": "Tidak bisa tersambung. Coba lagi.",
   "listenTogetherIntro": "Putar lagu YouTube bersama teman.",
@@ -3218,5 +3214,9 @@
   "cacheMinFree": "Sisakan ruang kosong di HP",
   "cacheMinFreeHint": "Kalau kurang dari ini, Riflay berhenti menyimpan lagu dan menghapus simpanan yang paling lama.",
   "cacheFreeNow": "Kosong sekarang: {size}",
-  "musicCacheWifiOnly": "Lagu hanya disimpan utuh saat pakai Wi-Fi."
+  "musicCacheWifiOnly": "Lagu hanya disimpan utuh saat pakai Wi-Fi.",
+  "whatsNewCache": "Saat pakai kuota, Riflay sekarang hanya menyiapkan lagu ini dan 1 berikutnya, tanpa menyimpan apa pun. Atur itu dan sisa ruang kosong HP di Penyimpanan.",
+  "whatsNewChannels": "Nama di video upload sekarang membuka channel pengunggahnya.",
+  "whatsNewNotes": "Catatan di momen lagu, sesi privat, dan rak Hari ini, tahun lalu di Home.",
+  "whatsNewSyncLyrics": "Sinkronkan lirik sendiri dengan tap mengikuti lagu."
 }

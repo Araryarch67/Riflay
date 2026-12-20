@@ -2165,10 +2165,6 @@
       }
     }
   },
-  "whatsNewAlarms": "Music alarm: as many alarms as you like, and a notification 10 minutes before to skip one.",
-  "whatsNewRooms": "Public rooms: ask before letting people in, set a limit, remove or block a guest, and hide a room with a long press.",
-  "whatsNewIsland": "The island shows only notifications now. Turn its live status back on in Pages & navigation.",
-  "whatsNewLeave": "Leaving Listen together pauses the music.",
   "listeningCount": "{count} listening",
   "@listeningCount": {
     "placeholders": {
@@ -5178,5 +5174,9 @@
   "cacheMinFreeHint": "Below this, Riflay stops keeping songs and lets the oldest kept ones go.",
   "cacheFreeNow": "Free now: {size}",
   "@cacheFreeNow": {"placeholders": {"size": {"type": "String"}}},
-  "musicCacheWifiOnly": "Songs are kept whole on Wi-Fi only."
+  "musicCacheWifiOnly": "Songs are kept whole on Wi-Fi only.",
+  "whatsNewCache": "On mobile data Riflay now fetches only this song and the next, and keeps nothing; set it, and how much space to leave free, in Storage.",
+  "whatsNewChannels": "A video upload's name opens the channel that uploaded it.",
+  "whatsNewNotes": "Notes at moments of a song, a private session, and On this day on Home.",
+  "whatsNewSyncLyrics": "Time lyrics yourself by tapping along with the song."
 }

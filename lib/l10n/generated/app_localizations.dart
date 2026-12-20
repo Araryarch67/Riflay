@@ -8151,30 +8151,6 @@ abstract class AppLocalizations {
   /// **'New in Riflay {version}'**
   String whatsNewIn(String version);
 
-  /// No description provided for @whatsNewAlarms.
-  ///
-  /// In en, this message translates to:
-  /// **'Music alarm: as many alarms as you like, and a notification 10 minutes before to skip one.'**
-  String get whatsNewAlarms;
-
-  /// No description provided for @whatsNewRooms.
-  ///
-  /// In en, this message translates to:
-  /// **'Public rooms: ask before letting people in, set a limit, remove or block a guest, and hide a room with a long press.'**
-  String get whatsNewRooms;
-
-  /// No description provided for @whatsNewIsland.
-  ///
-  /// In en, this message translates to:
-  /// **'The island shows only notifications now. Turn its live status back on in Pages & navigation.'**
-  String get whatsNewIsland;
-
-  /// No description provided for @whatsNewLeave.
-  ///
-  /// In en, this message translates to:
-  /// **'Leaving Listen together pauses the music.'**
-  String get whatsNewLeave;
-
   /// No description provided for @listeningCount.
   ///
   /// In en, this message translates to:
@@ -19292,6 +19268,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Songs are kept whole on Wi-Fi only.'**
   String get musicCacheWifiOnly;
+
+  /// No description provided for @whatsNewCache.
+  ///
+  /// In en, this message translates to:
+  /// **'On mobile data Riflay now fetches only this song and the next, and keeps nothing; set it, and how much space to leave free, in Storage.'**
+  String get whatsNewCache;
+
+  /// No description provided for @whatsNewChannels.
+  ///
+  /// In en, this message translates to:
+  /// **'A video upload\'s name opens the channel that uploaded it.'**
+  String get whatsNewChannels;
+
+  /// No description provided for @whatsNewNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes at moments of a song, a private session, and On this day on Home.'**
+  String get whatsNewNotes;
+
+  /// No description provided for @whatsNewSyncLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Time lyrics yourself by tapping along with the song.'**
+  String get whatsNewSyncLyrics;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -4325,18 +4325,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get whatsNewAlarms => 'ミュージックアラーム:アラームをいくつでも。10分前の通知でスキップもできます。';
-
-  @override
-  String get whatsNewRooms => '公開ルーム:入室の承認、人数制限、ゲストの退出・ブロック、長押しでルームを非表示。';
-
-  @override
-  String get whatsNewIsland => 'アイランドは通知のみになりました。ページとナビゲーションでライブ表示を戻せます。';
-
-  @override
-  String get whatsNewLeave => '一緒に聴くを抜けると音楽が一時停止します。';
-
-  @override
   String listeningCount(int count) {
     return '$count人が聴いてる';
   }
@@ -10453,4 +10441,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get musicCacheWifiOnly => '曲を丸ごと保存するのは Wi-Fi のときだけです。';
+
+  @override
+  String get whatsNewCache => 'モバイルデータではこの曲と次の曲だけを先読みし、何も保存しません。設定は「ストレージ」で、端末の空き容量も指定できます。';
+
+  @override
+  String get whatsNewChannels => 'アップロード動画の名前から、その投稿チャンネルを開けます。';
+
+  @override
+  String get whatsNewNotes => '曲の瞬間へのメモ、プライベートセッション、ホームの「去年の今日」。';
+
+  @override
+  String get whatsNewSyncLyrics => '曲に合わせてタップし、歌詞を自分で同期できます。';
 }

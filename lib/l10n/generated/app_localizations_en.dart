@@ -4428,21 +4428,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get whatsNewAlarms =>
-      'Music alarm: as many alarms as you like, and a notification 10 minutes before to skip one.';
-
-  @override
-  String get whatsNewRooms =>
-      'Public rooms: ask before letting people in, set a limit, remove or block a guest, and hide a room with a long press.';
-
-  @override
-  String get whatsNewIsland =>
-      'The island shows only notifications now. Turn its live status back on in Pages & navigation.';
-
-  @override
-  String get whatsNewLeave => 'Leaving Listen together pauses the music.';
-
-  @override
   String listeningCount(int count) {
     return '$count listening';
   }
@@ -10767,4 +10752,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get musicCacheWifiOnly => 'Songs are kept whole on Wi-Fi only.';
+
+  @override
+  String get whatsNewCache =>
+      'On mobile data Riflay now fetches only this song and the next, and keeps nothing; set it, and how much space to leave free, in Storage.';
+
+  @override
+  String get whatsNewChannels => 'A video upload\'s name opens the channel that uploaded it.';
+
+  @override
+  String get whatsNewNotes => 'Notes at moments of a song, a private session, and On this day on Home.';
+
+  @override
+  String get whatsNewSyncLyrics => 'Time lyrics yourself by tapping along with the song.';
 }
