@@ -61,6 +61,7 @@ class Track {
     this.videoId,
     this.artworkUrl,
     this.artistId,
+    this.channelId,
     this.extensionData,
     this.downloadYoutubeId,
     this.audioQuality,
@@ -74,6 +75,7 @@ class Track {
     Duration? duration,
     String? artworkUrl,
     String? artistId,
+    String? channelId,
   }) => Track(
     id: 'yt:$videoId',
     uri: Uri.parse('https://music.youtube.com/watch?v=$videoId'),
@@ -85,6 +87,7 @@ class Track {
     videoId: videoId,
     artworkUrl: artworkUrl ?? 'https://i.ytimg.com/vi/$videoId/hqdefault.jpg',
     artistId: artistId,
+    channelId: channelId,
   );
 
   /// A SoundCloud track that streams. [permalink] is its page (`soundcloud.com/<user>/<track>`), kept for sharing;
@@ -280,6 +283,7 @@ class Track {
     videoId: json['videoId'] as String?,
     artworkUrl: json['artworkUrl'] as String?,
     artistId: json['artistId'] as String?,
+    channelId: json['channelId'] as String?,
     downloadYoutubeId: json['downloadYoutubeId'] as String?,
     audioQuality: json['audioQuality'] as String?,
     extensionData: json['extensionData'] is Map ? Map<String, dynamic>.from(json['extensionData']) : null,
@@ -336,6 +340,9 @@ class Track {
   /// The YouTube Music artist channel (`UC…`) of a streamed song, or the SoundCloud uploader's user id of a
   /// SoundCloud track, when known.
   final String? artistId;
+
+  /// The YouTube channel that uploaded a video with no artist page (a cover, a fan upload), for its channel page.
+  final String? channelId;
   final Map<String, dynamic>? extensionData;
   String? get extensionId => uri.scheme == 'spotiflac' ? uri.host : null;
 
@@ -407,7 +414,14 @@ class Track {
   Track? get onYoutube => isRemote
       ? this
       : switch (youtubeId) {
-          final id? => Track.youtube(videoId: id, title: title, artist: artist, duration: duration, artistId: artistId),
+          final id? => Track.youtube(
+            videoId: id,
+            title: title,
+            artist: artist,
+            duration: duration,
+            artistId: artistId,
+            channelId: channelId,
+          ),
           null => null,
         };
 
@@ -455,6 +469,7 @@ class Track {
     videoId: videoId,
     artworkUrl: artworkUrl,
     artistId: artistId,
+    channelId: channelId,
     downloadYoutubeId: downloadYoutubeId ?? this.downloadYoutubeId,
     audioQuality: audioQuality ?? this.audioQuality,
     extensionData: extensionData,
@@ -479,6 +494,7 @@ class Track {
     if (audioQuality != null) 'audioQuality': audioQuality,
     'artworkUrl': artworkUrl,
     if (artistId != null) 'artistId': artistId,
+    if (channelId != null) 'channelId': channelId,
     if (extensionData != null) 'extensionData': extensionData,
   };
 

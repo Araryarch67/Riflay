@@ -34,6 +34,7 @@ import 'lossless_check_page.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/controls.dart' show formatBytes;
+import '../../services/hearing_dose.dart';
 
 /// What [PlaybackLog] kept: when, which song, and why it stalled or was tried again; newest first.
 class PlaybackProblemsDialog extends StatelessWidget {
@@ -105,6 +106,7 @@ class PlaybackSettings extends StatelessWidget {
         DataUsage.instance,
         OfflinePrep.instance,
         PlaybackLog.instance,
+        HearingDose.instance,
       ]),
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -162,6 +164,18 @@ class PlaybackSettings extends StatelessWidget {
                       ),
                       style: muted,
                     ),
+                  ),
+                if (Host.isAndroid)
+                  SwitchListTile(
+                    key: const ValueKey('hearing-dose'),
+                    secondary: const AppIcon(Icons.hearing_rounded),
+                    title: Text(tr.hearingDose),
+                    subtitle: Text(
+                      tr.hearingDoseLine((HearingDose.instance.dose * 100).round()),
+                      style: muted,
+                    ),
+                    value: HearingDose.instance.enabled,
+                    onChanged: HearingDose.instance.setEnabled,
                   ),
               ],
             ),

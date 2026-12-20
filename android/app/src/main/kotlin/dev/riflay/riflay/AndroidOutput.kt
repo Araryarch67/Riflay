@@ -24,6 +24,8 @@ class AndroidOutput(private val context: Context, messenger: BinaryMessenger) {
                         null
                     }
                 )
+                // Space left where the music cache lives, for keeping some free on a full phone.
+                "freeBytes" -> result.success(context.cacheDir.usableSpace)
                 else -> result.notImplemented()
             }
         }
@@ -70,8 +72,18 @@ class AndroidOutput(private val context: Context, messenger: BinaryMessenger) {
             "volume" to audio.getStreamVolume(AudioManager.STREAM_MUSIC),
             "maxVolume" to audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
             "deviceBits" to deviceBits,
+            "headphones" to (device?.type in headphoneTypes),
         )
     }
+
+    /// Outputs worn on or in the ears (for the weekly hearing dose).
+    private val headphoneTypes = setOf(
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLE_HEADSET,
+    )
 
     /// Headphones and DACs over the phone's own speaker, as Android routes media.
     private fun rank(type: Int) = when (type) {

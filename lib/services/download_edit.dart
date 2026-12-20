@@ -74,5 +74,6 @@ abstract final class DownloadEdit {
           videoId: t.videoId,
           artworkUrl: t.artworkUrl,
           artistId: t.artistId,
+          channelId: t.channelId,
         );
 }

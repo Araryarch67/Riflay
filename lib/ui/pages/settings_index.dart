@@ -628,6 +628,14 @@ abstract final class SettingsOptions {
     SettingsOption('playerGlassTint', .appearance, (t) => t.playerGlassTint),
     SettingsOption('lyricsTarget', .lyrics, (t) => t.lyricsTarget),
     SettingsOption('musicCacheLimit', .storage, (t) => t.musicCacheLimit),
+    SettingsOption('cacheCellularSongs', .storage, (t) => t.cacheCellularSongs, subtitle: (t) => t.cacheCellularSongsHint),
+    SettingsOption(
+      'cacheMinFree',
+      .storage,
+      (t) => t.cacheMinFree,
+      subtitle: (t) => t.cacheMinFreeHint,
+      available: () => Host.isAndroid,
+    ),
     SettingsOption('videoCacheLimit', .storage, (t) => t.videoCacheLimit),
     SettingsOption('imageCacheLimit', .storage, (t) => t.imageCacheLimit),
     SettingsOption(
@@ -1084,7 +1092,9 @@ abstract final class SettingsOptions {
     SettingsOption('offlinePrep', .playback, (t) => t.offlinePrep),
     SettingsOption('dataUsageThisMonth', .playback, (t) => t.dataUsageThisMonth),
     SettingsOption('playbackProblems', .playback, (t) => t.playbackProblems),
+    SettingsOption('hearingDose', .playback, (t) => t.hearingDose, available: () => Host.isAndroid),
     SettingsOption('keepHistoryFor', .history, (t) => t.keepHistoryFor),
+    SettingsOption('privateSession', .history, (t) => t.privateSession, subtitle: (t) => t.privateSessionHint),
     SettingsOption(
       'keepHistory',
       .history,

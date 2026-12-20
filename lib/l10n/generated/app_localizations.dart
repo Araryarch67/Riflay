@@ -19142,6 +19142,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Every try failed; the song was skipped'**
   String get problemGaveUp;
+
+  /// No description provided for @onThisDay.
+  ///
+  /// In en, this message translates to:
+  /// **'On this day'**
+  String get onThisDay;
+
+  /// No description provided for @voiceSearchSay.
+  ///
+  /// In en, this message translates to:
+  /// **'Say it'**
+  String get voiceSearchSay;
+
+  /// No description provided for @voiceSearchListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Say a song or an artist…'**
+  String get voiceSearchListening;
+
+  /// No description provided for @voiceSearchNotHeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t hear that, try again.'**
+  String get voiceSearchNotHeard;
+
+  /// No description provided for @privateSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Private session'**
+  String get privateSession;
+
+  /// No description provided for @privateSessionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Until Riflay closes, songs aren\'t kept in your history or sent to Last.fm, ListenBrainz, YouTube Music or Spotify.'**
+  String get privateSessionHint;
+
+  /// No description provided for @songNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get songNotes;
+
+  /// No description provided for @songNotesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note at a moment of this song. Tap it later to jump back there.'**
+  String get songNotesEmpty;
+
+  /// No description provided for @songNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your note'**
+  String get songNoteHint;
+
+  /// No description provided for @songNoteAddAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at {time}'**
+  String songNoteAddAt(String time);
+
+  /// No description provided for @hearingDose.
+  ///
+  /// In en, this message translates to:
+  /// **'Hearing safety'**
+  String get hearingDose;
+
+  /// No description provided for @hearingDoseLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of a safe week on headphones (estimated from the volume)'**
+  String hearingDoseLine(int percent);
+
+  /// No description provided for @hearingDoseWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve had a safe week\'s worth of sound on headphones. Turning it down helps your ears.'**
+  String get hearingDoseWarning;
+
+  /// No description provided for @syncLyricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Time lyrics by tapping'**
+  String get syncLyricsTitle;
+
+  /// No description provided for @syncLyricsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Play the song and tap as each highlighted line starts. Undo goes back one line.'**
+  String get syncLyricsHint;
+
+  /// No description provided for @syncLyricsTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap: this line starts'**
+  String get syncLyricsTap;
+
+  /// No description provided for @syncLyricsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Every line is timed'**
+  String get syncLyricsDone;
+
+  /// No description provided for @cacheCellularSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'On mobile data'**
+  String get cacheCellularSongs;
+
+  /// No description provided for @cacheCellularSongsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs fetched ahead on mobile data. Nothing is kept afterwards; Wi-Fi does the rest.'**
+  String get cacheCellularSongsHint;
+
+  /// No description provided for @cacheThisSongOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This song only'**
+  String get cacheThisSongOnly;
+
+  /// No description provided for @cacheThisAndNext.
+  ///
+  /// In en, this message translates to:
+  /// **'This and the next'**
+  String get cacheThisAndNext;
+
+  /// No description provided for @cacheMinFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep free on the phone'**
+  String get cacheMinFree;
+
+  /// No description provided for @cacheMinFreeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Below this, Riflay stops keeping songs and lets the oldest kept ones go.'**
+  String get cacheMinFreeHint;
+
+  /// No description provided for @cacheFreeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Free now: {size}'**
+  String cacheFreeNow(String size);
+
+  /// No description provided for @musicCacheWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs are kept whole on Wi-Fi only.'**
+  String get musicCacheWifiOnly;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

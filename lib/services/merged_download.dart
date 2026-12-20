@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 
 import 'request_gate.dart';
+import 'cache_policy.dart';
 
 /// A song's better sound (Smart merge), fetched from its first byte over one connection and played from here.
 ///
@@ -104,7 +105,7 @@ class MergedDownload {
   /// Only an address that names the same file each time can be kept: one with a query (a signed, expiring link)
   /// can't.
   bool get _keepable {
-    if (kIsWeb || !keepsSongs) return false;
+    if (kIsWeb || !keepsSongs || !CachePolicy.instance.keepsSongs) return false;
     final uri = Uri.tryParse(url);
     return uri != null && uri.scheme == 'https' && uri.query.isEmpty && uri.host.isNotEmpty;
   }
@@ -147,6 +148,17 @@ class MergedDownload {
       await trimKept();
     } catch (e) {
       debugPrint('Smart merge download: not kept ($e)');
+    }
+  }
+
+  /// Lets the least recently played kept songs go until about [bytes] are freed (the phone is running out of space).
+  static Future<void> freeUp(int bytes) async {
+    final before = keptBytes;
+    try {
+      keptBytes = (await keptSize() - bytes).clamp(0, before);
+      await trimKept();
+    } finally {
+      keptBytes = before;
     }
   }
 

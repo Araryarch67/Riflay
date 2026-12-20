@@ -14,6 +14,8 @@ import '../widgets/app_dialog.dart';
 import '../widgets/controls.dart' show formatBytes;
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
 import '../widgets/app_icon.dart';
+import '../../services/cache_policy.dart';
+import '../widgets/menus.dart' show OptionPicker;
 
 class StorageSettings extends StatefulWidget {
   const StorageSettings({super.key});
@@ -26,21 +28,56 @@ class _StorageSettingsState extends State<StorageSettings> {
   void initState() {
     super.initState();
     MusicSources.instance.load();
+    CachePolicy.instance.refreshFree(force: true).ignore();
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: MusicSources.instance,
+    listenable: Listenable.merge([MusicSources.instance, CachePolicy.instance]),
     builder: (context, _) => Column(
       children: [
         SettingsCard(
           children: [
+            ListTile(
+              key: const ValueKey('cache-cellular-songs'),
+              leading: const AppIcon(Icons.signal_cellular_alt_rounded),
+              title: Text(tr.cacheCellularSongs),
+              subtitle: Text(tr.cacheCellularSongsHint, style: settingsMuted(context)),
+              trailing: OptionPicker<int>(
+                value: CachePolicy.instance.cellularSongs,
+                options: [(1, tr.cacheThisSongOnly), (2, tr.cacheThisAndNext)],
+                onChanged: CachePolicy.instance.setCellularSongs,
+              ),
+            ),
+            if (Host.isAndroid)
+              ListTile(
+                key: const ValueKey('cache-min-free'),
+                leading: const AppIcon(Icons.sd_storage_outlined),
+                title: Text(tr.cacheMinFree),
+                subtitle: Text(
+                  CachePolicy.instance.freeBytes == null
+                      ? tr.cacheMinFreeHint
+                      : '${tr.cacheMinFreeHint}\n${tr.cacheFreeNow(formatBytes(CachePolicy.instance.freeBytes!))}',
+                  style: settingsMuted(context),
+                ),
+                trailing: OptionPicker<int>(
+                  value: CachePolicy.instance.minFreeMb,
+                  options: [for (final mb in const [500, 1024, 2048, 4096]) (mb, formatBytes(mb << 20))],
+                  onChanged: CachePolicy.instance.setMinFreeMb,
+                ),
+              ),
             for (final (label, mb, save) in [
               (tr.musicCacheLimit, MusicSources.instance.smartMergeCacheMb, MusicSources.instance.setSmartMergeCacheMb),
               (tr.videoCacheLimit, MusicSources.instance.videoMb, MusicSources.instance.setVideoMb),
               (tr.imageCacheLimit, MusicSources.instance.imageMb, MusicSources.instance.setImageMb),
             ])
-              _CacheSlider(key: ValueKey((label, mb)), label: label, mb: mb, save: save),
+              _CacheSlider(
+                key: ValueKey((label, mb)),
+                label: label,
+                mb: mb,
+                save: save,
+                hint: label == tr.musicCacheLimit ? tr.musicCacheWifiOnly : null,
+              ),
           ],
         ),
         if (Features.smartMerge)
@@ -68,8 +105,9 @@ class _StorageSettingsState extends State<StorageSettings> {
 }
 
 class _CacheSlider extends StatefulWidget {
-  const _CacheSlider({super.key, required this.label, required this.mb, required this.save});
+  const _CacheSlider({super.key, required this.label, required this.mb, required this.save, this.hint});
   final String label;
+  final String? hint;
   final int mb;
   final Future<void> Function(int) save;
   @override
@@ -82,13 +120,19 @@ class _CacheSliderState extends State<_CacheSlider> {
   Widget build(BuildContext context) => ListTile(
     title: Text(widget.label),
     trailing: Text('${value.round()} MB'),
-    subtitle: Slider(
-      value: value,
-      max: 5120,
-      divisions: 160,
-      label: '${value.round()} MB',
-      onChanged: (v) => setState(() => value = v),
-      onChangeEnd: (v) => widget.save(v.round()),
+    subtitle: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.hint case final hint?) Text(hint, style: settingsMuted(context)),
+        Slider(
+          value: value,
+          max: 5120,
+          divisions: 160,
+          label: '${value.round()} MB',
+          onChanged: (v) => setState(() => value = v),
+          onChangeEnd: (v) => widget.save(v.round()),
+        ),
+      ],
     ),
   );
 }

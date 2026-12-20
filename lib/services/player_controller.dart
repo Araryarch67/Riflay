@@ -82,6 +82,7 @@ import 'ui_beat.dart';
 import 'video_mode.dart';
 import 'language.dart';
 import '../ui/debug_switches.dart';
+import 'cache_policy.dart';
 
 export '../ui/player_scope.dart';
 
@@ -1144,11 +1145,15 @@ class PlayerController extends ChangeNotifier {
     final seq = player.sequenceState;
     final at = seq.currentIndex;
     if (at == null) return;
+    // How far around this song is held depends on the network ([CachePolicy]): on mobile data at most the next.
+    final policy = CachePolicy.instance;
+    final before = policy.keepsPrevious && at > 0 ? 1 : 0;
+    final ahead = policy.songsAhead.clamp(0, 1);
     YoutubeAudioSource.retainCache({
-      for (final s in seq.sequence.skip(at > 0 ? at - 1 : 0).take(at > 0 ? 3 : 2))
+      for (final s in seq.sequence.skip(at - before).take(before + 1 + ahead))
         if (s.tag case final Track t) ?t.videoId,
     });
-    for (final s in seq.sequence.skip(at + 1).take(1)) {
+    for (final s in seq.sequence.skip(at + 1).take(ahead)) {
       if (s.tag case final Track t when t.isRemote && downloadedCopy(t) == null) {
         if (_manualAudio.choice(t.videoId!) case final choice?) {
           if (choice.track?.path == null) _resolveAhead(t.videoId!);
@@ -3449,10 +3454,14 @@ class PlayerController extends ChangeNotifier {
     audio.dopPlaying = source is DopAudioSource ? DsdPlayback(source.dsd.bitRate) : null;
   }
 
-  /// [first] followed by everything else in random order.
+  /// [first] followed by everything else in random order, songs often skipped tending to come later.
   List<Track> _shuffledFrom(List<Track> tracks, int first) => spreadArtists([
     tracks[first],
-    ...([...tracks]..removeAt(first))..shuffle(_random),
+    ...weightedShuffle(
+      [...tracks]..removeAt(first),
+      (t) => skipWeight(RecommendationEngine.instance.skipsOf(t.id)),
+      _random,
+    ),
   ]);
 
   Future<void> _load(List<Track> order, int index, {Duration? position}) async {
@@ -3966,14 +3975,14 @@ class PlayerController extends ChangeNotifier {
     // The next song is looked up and its download begun while this one plays, so it opens at once.
     final up = _crossfadeUpcoming();
     final next = up?.next;
-    if (next == null || next.id == _prefetched) return;
+    if (next == null || next.id == _prefetched || CachePolicy.instance.songsAhead < 1) return;
     _prefetched = next.id;
     if (next.videoId == null || _manualAudio.choice(next.videoId!) == null) _smartMerge.prefetch(next);
     // The one after it too, a little later and only while the service isn't limiting requests: two songs
     // skipped in a row still open at once (each got ready ahead is only its first 2 MB).
     _prefetchAfter?.cancel();
     final after = _neighbour(2);
-    if (after == null || after == up!.nextIndex) return;
+    if (after == null || after == up!.nextIndex || CachePolicy.instance.songsAhead < 2) return;
     final second = player.sequenceState.sequence[after].tag as Track;
     // Only a song Smart merge would play from elsewhere: nothing to get ready for the others.
     if (!_smartMerge.streams(second) || _manualAudio.choice(second.videoId!) != null) return;

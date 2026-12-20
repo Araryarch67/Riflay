@@ -47,6 +47,7 @@ import 'stats_for_nerds.dart';
 import 'track_selection.dart';
 import 'frosted.dart';
 import 'app_icon.dart';
+import '../pages/video_page.dart' show openChannel;
 
 /// How a row of [width] px shows its download button.
 enum RowDownload { full, compact, none }
@@ -526,6 +527,10 @@ VoidCallback? openArtist(BuildContext host, PlayerController c, Track track, {Sh
     shell: navigation,
     account: c.ytMusic,
   );
+  // A video upload with no artist page (a cover, a fan upload): the channel that uploaded it.
+  if (track.channelId case final channel? when id == null && who == names.firstOrNull) {
+    return () => openChannel(host, channel, who ?? track.artist);
+  }
   if (fromYoutube && who != null) {
     if (id != null) return () => remote(id, who);
     // Known by name only (a second artist, an older download): their channel is looked up, once per name.

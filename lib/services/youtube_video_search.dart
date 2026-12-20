@@ -254,7 +254,8 @@ class YoutubeVideoSearch {
           final live =
               _first(v, 'thumbnailOverlayTimeStatusRenderer')?['style'] == 'LIVE' ||
               _first(v, 'metadataBadgeRenderer')?['style'] == 'BADGE_STYLE_TYPE_LIVE_NOW';
-          add(_webTrack(v['videoId'], text(v['title']), text(v['ownerText']), text(v['lengthText']), live: live), v, [
+          final owner = _first(v['ownerText'], 'browseEndpoint')?['browseId'] as String?;
+          add(_webTrack(v['videoId'], text(v['title']), text(v['ownerText']), text(v['lengthText']), live: live, channelId: owner), v, [
             text(v['shortViewCountText'] ?? v['viewCountText']),
             text(v['publishedTimeText']),
           ]);
@@ -271,7 +272,12 @@ class YoutubeVideoSearch {
             for (final p in ((rows?.lastOrNull as Map?)?['metadataParts'] as List?) ?? const [])
               text((p as Map)['text']),
           ];
-          add(_webTrack(v['contentId'], text(meta?['title']), text(channel), clock, live: clock == 'LIVE'), v, about);
+          final owner = _first(meta, 'browseEndpoint')?['browseId'] as String?;
+          add(
+            _webTrack(v['contentId'], text(meta?['title']), text(channel), clock, live: clock == 'LIVE', channelId: owner),
+            v,
+            about,
+          );
           return;
         }
         if (n['continuationCommand'] case {'token': final String token}) next ??= token;
@@ -298,7 +304,7 @@ class YoutubeVideoSearch {
   }
 
   /// A [live] stream is kept, with no length; anything else without one (a premiere yet to come) is left out.
-  static Track? _webTrack(Object? id, String title, String channel, String clock, {bool live = false}) {
+  static Track? _webTrack(Object? id, String title, String channel, String clock, {bool live = false, String? channelId}) {
     final length = _clock(clock);
     if (id is! String || length == null && !live) return null;
     if (length != null && length <= shortsMaxLength && _shortsTag.hasMatch(title)) return null;
@@ -308,6 +314,7 @@ class YoutubeVideoSearch {
       artist: channel,
       duration: length,
       artworkUrl: 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
+      channelId: channelId != null && channelId.startsWith('UC') ? channelId : null,
     );
   }
 
@@ -355,6 +362,7 @@ class YoutubeVideoSearch {
           artist: v.author,
           duration: v.duration,
           artworkUrl: 'https://i.ytimg.com/vi/${v.id.value}/hqdefault.jpg',
+          channelId: v.channelId.value,
         ),
     ];
   }

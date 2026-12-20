@@ -14,6 +14,7 @@ import 'player_controller.dart';
 import 'private_files.dart';
 import 'ytmusic_play_report.dart';
 import 'language.dart';
+import 'private_session.dart';
 
 /// One song listened to, as the scrobbling services want it.
 @immutable
@@ -704,6 +705,7 @@ class Scrobbler extends ChangeNotifier {
 
   /// Hands [events] to every connected service.
   void handle(List<ScrobbleEvent> events) {
+    if (PrivateSession.on) return;
     var queued = false;
     for (final e in events) {
       for (final s in services) {

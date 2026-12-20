@@ -13,6 +13,7 @@ import 'player_controller.dart';
 import 'private_files.dart';
 import 'recommendation_engine.dart';
 import 'ytmusic_play_report.dart';
+import 'private_session.dart';
 
 /// What the history remembers about a song: enough to list it and play it again.
 @immutable
@@ -314,7 +315,7 @@ class PlayHistory extends ChangeNotifier {
 
   /// Keeps one play of [t]. [at] is for tests; it defaults to now.
   void record(Track t, Duration heard, {DateTime? at}) {
-    if (!_enabled || (t.title == '???' && t.artist == 'Tebak Lagu')) return;
+    if (!_enabled || PrivateSession.on || (t.title == '???' && t.artist == 'Tebak Lagu')) return;
     RecommendationEngine.instance.recordOutcome(t, heard, t.duration, now: at);
     final info = SongInfo.of(t);
     var i = _index[info.key];

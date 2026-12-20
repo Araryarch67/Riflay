@@ -32,6 +32,17 @@ void main() {
     },
   );
 
+  test('freeing space lets the least recently played go until enough is freed', () async {
+    final k = kept()..maxBytes = 1000;
+    await k.keep('aaaaaaaaaaa', await song('a', 40), {'size': 40});
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await k.keep('bbbbbbbbbbb', await song('b', 40), {'size': 40});
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await k.keep('ccccccccccc', await song('c', 40), {'size': 40});
+    expect(await k.freeUp(50), 80);
+    expect(k.keys, ['ccccccccccc']);
+  });
+
   test('a copy cut off, or a file of the wrong length, is never taken for a whole song', () async {
     final first = kept();
     await first.keep('aaaaaaaaaaa', await song('a', 40), {'size': 40});

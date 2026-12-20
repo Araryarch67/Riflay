@@ -17,6 +17,7 @@ import 'ytmusic_play_report.dart';
 import 'ytmusic_web.dart';
 import 'youtube_video_search.dart';
 import 'language.dart';
+import 'private_session.dart';
 
 class YoutubeMusicLibrary {
   const YoutubeMusicLibrary({
@@ -476,7 +477,7 @@ class YoutubeMusicAccount extends ChangeNotifier {
         playing: player.playing,
         ended: player.processingState == ProcessingState.completed,
       );
-      if (due && track != null) reportPlay(track).ignore();
+      if (due && track != null && !PrivateSession.on) reportPlay(track).ignore();
     });
   }
 
@@ -642,6 +643,7 @@ class YoutubeMusicAccount extends ChangeNotifier {
         duration: t.duration,
         artworkUrl: t.artworkUrl,
         artistId: t.artistId,
+        channelId: t.channelId,
       ),
   ];
 

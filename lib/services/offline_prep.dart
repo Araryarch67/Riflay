@@ -10,6 +10,7 @@ import 'play_history.dart';
 import 'player_controller.dart';
 import 'youtube_audio_source.dart';
 import 'youtube_stream.dart';
+import 'cache_policy.dart';
 
 /// Get ready for offline (Settings › Sound › Streaming & Bandwidth): on Wi-Fi, the next alarm's songs and the most
 /// played ones are downloaded whole into the kept songs, so an alarm rings and a favourite plays with no internet.
@@ -83,7 +84,7 @@ class OfflinePrep extends ChangeNotifier {
 
   Future<void> run({bool force = false}) async {
     final c = _player;
-    if (c == null || _running || !_allowed) return;
+    if (c == null || _running || !_allowed || CachePolicy.instance.lowSpace) return;
     final prefs = await SharedPreferences.getInstance();
     final last = DateTime.fromMillisecondsSinceEpoch(prefs.getInt(_lastKey) ?? 0);
     if (!force && DateTime.now().difference(last) < every) return;

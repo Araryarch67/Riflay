@@ -9,6 +9,8 @@ import '../../services/appearance.dart';
 import '../../services/daily_mix.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
+import '../../services/on_this_day.dart';
+import '../../services/play_history.dart';
 import '../../services/player_controller.dart';
 import '../../services/playlist_covers.dart';
 import '../../services/video_mode.dart';
@@ -267,6 +269,27 @@ class HomePage extends StatelessWidget {
               });
             },
           ),
+        ),
+      ],
+      HomeSection.onThisDay: [
+        ListenableBuilder(
+          key: const ValueKey(HomeSection.onThisDay),
+          listenable: PlayHistory.instance,
+          builder: (context, _) {
+            final songs = [for (final s in onThisDay(PlayHistory.instance)) s.toTrack()];
+            if (songs.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+            return _shelf(tr.onThisDay, icon: Icons.history_edu_rounded, songs.length, (i) {
+              final t = songs[i];
+              return MediaCard(
+                track: t,
+                title: t.title,
+                subtitle: t.artist,
+                online: !c.isOffline(t),
+                onTap: () => shell.playAndOpen(() => c.playList(songs, i, from: tr.onThisDay)),
+                onPlay: () => c.playList(songs, i, from: tr.onThisDay),
+              );
+            });
+          },
         ),
       ],
       HomeSection.playlists: [

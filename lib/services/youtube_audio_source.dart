@@ -20,6 +20,7 @@ import 'kept_audio.dart';
 import 'youtube_importer.dart';
 import 'youtube_stream.dart';
 import 'ytdlp.dart';
+import 'cache_policy.dart';
 
 /// How a YouTube song is being streamed, for Detail stats.
 class StreamStats {
@@ -69,8 +70,15 @@ class YoutubeAudioSource extends StreamAudioSource {
   /// Off in tests, which would otherwise find each other's songs on the next run.
   static final kept = KeptAudio()..maxBytes = Platform.environment.containsKey('FLUTTER_TEST') ? 0 : 512 << 20;
 
-  static void _keepWhole(String key, CachedAudio<ResolvedAudio> entry) =>
-      kept.keep(key, entry.file, _keptMeta(entry.metadata, entry.length)).ignore();
+  /// A song downloaded whole is kept for next time, on Wi-Fi and while the phone has room ([CachePolicy]).
+  static void _keepWhole(String key, CachedAudio<ResolvedAudio> entry) {
+    final policy = CachePolicy.instance;
+    if (!policy.keepsSongs) return;
+    policy
+        .refreshFree()
+        .then((_) => policy.keepsSongs ? kept.keep(key, entry.file, _keptMeta(entry.metadata, entry.length)) : null)
+        .ignore();
+  }
 
   static Map<String, dynamic> _keptMeta(ResolvedAudio r, int size) => {
     'size': size,
@@ -88,7 +96,7 @@ class YoutubeAudioSource extends StreamAudioSource {
   /// is kept, false when it already was or there is no room for songs. Throws when the download fails.
   static Future<bool> keepWhole(String videoId, {required YoutubeExplode yt}) async {
     await kept.warm();
-    if (kept.maxBytes <= 0 || kept.fileOf(videoId) != null) return false;
+    if (kept.maxBytes <= 0 || kept.fileOf(videoId) != null || CachePolicy.instance.lowSpace) return false;
     final source = YoutubeAudioSource(videoId, yt: yt);
     final info = await source._resolve();
     final size = info.size!;

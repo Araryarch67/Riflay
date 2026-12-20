@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/track.dart';
 
 /// [order] with songs by the same artist moved apart where it can be done, so a shuffle doesn't play two of theirs
@@ -49,3 +51,15 @@ String? _artist(Track t) {
   final a = t.artist.trim().toLowerCase();
   return a.isEmpty || a == Track.unknownArtist.toLowerCase() ? null : a;
 }
+
+/// [tracks] in a random order where each song's chance to come early is [weight] (above 0): a song weighted 0.25
+/// tends to land late, but can still come first. Weighted sampling without replacement (Efraimidis–Spirakis).
+List<Track> weightedShuffle(List<Track> tracks, double Function(Track) weight, math.Random random) {
+  final keyed = [
+    for (final t in tracks) (t, math.pow(1 - random.nextDouble(), 1 / math.max(weight(t), 1e-6)).toDouble()),
+  ]..sort((a, b) => b.$2.compareTo(a.$2));
+  return [for (final (t, _) in keyed) t];
+}
+
+/// How much a song that was skipped [skips] times is wanted early in a shuffle.
+double skipWeight(int skips) => 1 / (1 + skips);

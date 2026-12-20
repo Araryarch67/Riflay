@@ -196,6 +196,7 @@ Track movedTo(Track old, String newPath) {
     downloadYoutubeId: old.downloadYoutubeId,
     artworkUrl: old.artworkUrl,
     artistId: old.artistId,
+    channelId: old.channelId,
   );
 }
 

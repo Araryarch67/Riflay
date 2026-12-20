@@ -73,6 +73,7 @@ import 'widgets/over_video.dart';
 import 'widgets/title_bar.dart';
 import 'widgets/app_icon.dart';
 import 'widgets/whats_new.dart';
+import '../services/hearing_dose.dart';
 
 /// Root layout.
 ///  * < 700px: bottom tabs + floating mini player, full-screen now playing.
@@ -126,6 +127,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   late final _history = DesktopHistory(routeBuilder: (page, location) => _route(page, location: location));
 
   StreamSubscription<String>? _errors;
+  StreamSubscription<String>? _hearing;
   StreamSubscription<String>? _listenEvents;
   PlayerController? _player;
   SourceVerificationQueue? _sourceVerification;
@@ -244,6 +246,9 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     _listenEvents = ListenTogether.of(c).events.listen((message) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     });
+    _hearing ??= HearingDose.instance.warnings.stream.listen((message) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    });
   }
 
   /// All the shell needs from the player is whether a song is loaded (for the side panel): rebuilding on every
@@ -277,6 +282,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     DownloadNotifications.registerOpenWrap(null);
     IncomingLinks.instance.stopListening(_openIncoming);
     _errors?.cancel();
+    _hearing?.cancel();
     _listenEvents?.cancel();
     _bar.dispose();
     _playerExpansion.dispose();

@@ -10683,4 +10683,88 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get problemGaveUp => 'Every try failed; the song was skipped';
+
+  @override
+  String get onThisDay => 'On this day';
+
+  @override
+  String get voiceSearchSay => 'Say it';
+
+  @override
+  String get voiceSearchListening => 'Say a song or an artist…';
+
+  @override
+  String get voiceSearchNotHeard => 'Couldn\'t hear that, try again.';
+
+  @override
+  String get privateSession => 'Private session';
+
+  @override
+  String get privateSessionHint =>
+      'Until Riflay closes, songs aren\'t kept in your history or sent to Last.fm, ListenBrainz, YouTube Music or Spotify.';
+
+  @override
+  String get songNotes => 'Notes';
+
+  @override
+  String get songNotesEmpty => 'Write a note at a moment of this song. Tap it later to jump back there.';
+
+  @override
+  String get songNoteHint => 'Your note';
+
+  @override
+  String songNoteAddAt(String time) {
+    return 'Add at $time';
+  }
+
+  @override
+  String get hearingDose => 'Hearing safety';
+
+  @override
+  String hearingDoseLine(int percent) {
+    return '$percent% of a safe week on headphones (estimated from the volume)';
+  }
+
+  @override
+  String get hearingDoseWarning =>
+      'You\'ve had a safe week\'s worth of sound on headphones. Turning it down helps your ears.';
+
+  @override
+  String get syncLyricsTitle => 'Time lyrics by tapping';
+
+  @override
+  String get syncLyricsHint => 'Play the song and tap as each highlighted line starts. Undo goes back one line.';
+
+  @override
+  String get syncLyricsTap => 'Tap: this line starts';
+
+  @override
+  String get syncLyricsDone => 'Every line is timed';
+
+  @override
+  String get cacheCellularSongs => 'On mobile data';
+
+  @override
+  String get cacheCellularSongsHint =>
+      'Songs fetched ahead on mobile data. Nothing is kept afterwards; Wi-Fi does the rest.';
+
+  @override
+  String get cacheThisSongOnly => 'This song only';
+
+  @override
+  String get cacheThisAndNext => 'This and the next';
+
+  @override
+  String get cacheMinFree => 'Keep free on the phone';
+
+  @override
+  String get cacheMinFreeHint => 'Below this, Riflay stops keeping songs and lets the oldest kept ones go.';
+
+  @override
+  String cacheFreeNow(String size) {
+    return 'Free now: $size';
+  }
+
+  @override
+  String get musicCacheWifiOnly => 'Songs are kept whole on Wi-Fi only.';
 }

@@ -10610,4 +10610,90 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get problemGaveUp => 'Semua percobaan gagal; lagu dilewati';
+
+  @override
+  String get onThisDay => 'Hari ini, tahun lalu';
+
+  @override
+  String get voiceSearchSay => 'Ucapkan';
+
+  @override
+  String get voiceSearchListening => 'Sebutkan judul lagu atau artis…';
+
+  @override
+  String get voiceSearchNotHeard => 'Suaranya tidak terdengar, coba lagi.';
+
+  @override
+  String get privateSession => 'Sesi privat';
+
+  @override
+  String get privateSessionHint =>
+      'Sampai Riflay ditutup, lagu tidak masuk riwayat dan tidak dikirim ke Last.fm, ListenBrainz, YouTube Music, atau Spotify.';
+
+  @override
+  String get songNotes => 'Catatan';
+
+  @override
+  String get songNotesEmpty => 'Tulis catatan di momen lagu ini. Nanti tap catatannya untuk loncat ke situ.';
+
+  @override
+  String get songNoteHint => 'Catatanmu';
+
+  @override
+  String songNoteAddAt(String time) {
+    return 'Tambah di $time';
+  }
+
+  @override
+  String get hearingDose => 'Batas aman telinga';
+
+  @override
+  String hearingDoseLine(int percent) {
+    return '$percent% dari batas aman seminggu di headphone (perkiraan dari volume)';
+  }
+
+  @override
+  String get hearingDoseWarning =>
+      'Telingamu sudah dapat jatah suara aman seminggu di headphone. Kecilkan volumenya, ya.';
+
+  @override
+  String get syncLyricsTitle => 'Sinkronkan lirik dengan tap';
+
+  @override
+  String get syncLyricsHint =>
+      'Putar lagunya, lalu tap tepat saat baris yang disorot mulai dinyanyikan. Urungkan untuk mundur satu baris.';
+
+  @override
+  String get syncLyricsTap => 'Tap: baris ini mulai';
+
+  @override
+  String get syncLyricsDone => 'Semua baris sudah diberi waktu';
+
+  @override
+  String get cacheCellularSongs => 'Saat pakai data seluler';
+
+  @override
+  String get cacheCellularSongsHint =>
+      'Lagu yang disiapkan saat pakai kuota. Tidak ada yang disimpan setelahnya; sisanya hanya lewat Wi-Fi.';
+
+  @override
+  String get cacheThisSongOnly => 'Lagu ini saja';
+
+  @override
+  String get cacheThisAndNext => 'Lagu ini + 1 berikutnya';
+
+  @override
+  String get cacheMinFree => 'Sisakan ruang kosong di HP';
+
+  @override
+  String get cacheMinFreeHint =>
+      'Kalau kurang dari ini, Riflay berhenti menyimpan lagu dan menghapus simpanan yang paling lama.';
+
+  @override
+  String cacheFreeNow(String size) {
+    return 'Kosong sekarang: $size';
+  }
+
+  @override
+  String get musicCacheWifiOnly => 'Lagu hanya disimpan utuh saat pakai Wi-Fi.';
 }

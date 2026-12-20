@@ -36,6 +36,7 @@ import '../widgets/smooth_scroll.dart';
 import '../widgets/skeleton.dart';
 import 'chord_sheet_page.dart';
 import 'lyrics_vocab_page.dart';
+import 'lyrics_sync_editor.dart';
 import 'wrap_page.dart' show showLyricCard;
 import '../widgets/frosted.dart';
 import '../widgets/glass_toast.dart' show LinkedToast;

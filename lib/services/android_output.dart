@@ -18,6 +18,7 @@ class AndroidOutput {
     this.volume,
     this.maxVolume,
     this.deviceBits,
+    this.headphones = false,
   });
 
   /// The system mixer's rate (what every app is resampled to), e.g. 48000.
@@ -38,6 +39,9 @@ class AndroidOutput {
   /// Bit depth the device playing takes: the mixer format set for a USB DAC, else the best it lists.
   final int? deviceBits;
 
+  /// The sound goes to headphones or earbuds (wired, USB or Bluetooth).
+  final bool headphones;
+
   double? get bufferMs => switch ((framesPerBuffer, mixerRate)) {
     (final f?, final r?) when r > 0 => f * 1000 / r,
     _ => null,
@@ -53,12 +57,24 @@ class AndroidOutput {
     volume: (m['volume'] as num?)?.toInt(),
     maxVolume: (m['maxVolume'] as num?)?.toInt(),
     deviceBits: (m['deviceBits'] as num?)?.toInt(),
+    headphones: m['headphones'] == true,
   );
 
   static const _channel = MethodChannel('riflay/android_output');
 
   @visibleForTesting
   static Future<AndroidOutput?> Function()? readOverride;
+
+  /// Bytes free where the app's cache is; null off Android, or when the phone won't say.
+  static Future<int?> freeBytes() async {
+    if (!Host.isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<int>('freeBytes');
+    } catch (e) {
+      debugPrint('Reading free space: $e');
+      return null;
+    }
+  }
 
   /// Null off Android, or when the phone won't say.
   static Future<AndroidOutput?> read() async {

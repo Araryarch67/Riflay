@@ -35,6 +35,8 @@ import '../ytmusic_edit.dart';
 import 'player_parts.dart' show shareTrack;
 import '../widgets/frosted.dart';
 import '../widgets/app_icon.dart';
+import '../../services/song_notes.dart';
+import '../widgets/song_notes_sheet.dart';
 
 /// The player's "More" sheet: everything the phone's player keeps off its
 /// face, in labelled groups. Used by the full-screen player's ⋯ and by a
@@ -389,6 +391,15 @@ class PlayerMoreSheet extends StatelessWidget {
           ),
         ),
       ],
+      ListenableBuilder(
+        listenable: SongNotes.instance,
+        builder: (_, _) => cardRow(
+          Icons.sticky_note_2_outlined,
+          tr.songNotes,
+          then(showSongNotes),
+          on: SongNotes.instance.has(track.id),
+        ),
+      ),
     ];
 
     // Listening modes & device actions in a grouped M3 list card.

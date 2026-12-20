@@ -78,6 +78,7 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               'copy' => copyLyrics(context, l),
               'timing' => showLyricsTiming(context, widget.track),
               'use' => useMyLyricsFile(context, widget.track),
+              'sync' => syncLyricsByTapping(context, widget.track, l),
               'other' => showLyricsFromAnotherSong(context, widget.track),
               'chordFile' => useMyChordFile(context, widget.track),
               'editChords' => editChords(context, widget.track, l),
@@ -93,6 +94,7 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               if (has) PopupMenuItem(value: 'copy', child: Text(tr.copyLyrics)),
               if (l.synced) PopupMenuItem(value: 'timing', child: Text(tr.adjustTiming)),
               if (Features.userLyrics) PopupMenuItem(value: 'use', child: Text(tr.useMyLyricsFile)),
+              if (Features.userLyrics && has) PopupMenuItem(value: 'sync', child: Text(tr.syncLyricsTitle)),
               PopupMenuItem(value: 'other', child: Text(tr.lyricsFromAnotherSong)),
               if (l.source == _userLyricsSource) PopupMenuItem(value: 'remove', child: Text(tr.backToAutoLyrics)),
               if (Features.userLyrics && l.synced) PopupMenuItem(value: 'chordFile', child: Text(tr.useMyChordFile)),
@@ -223,6 +225,7 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           'copy' => copyLyrics(context, l!),
           'timing' => showLyricsTiming(context, widget.track),
           'use' => useMyLyricsFile(context, widget.track),
+          'sync' => syncLyricsByTapping(context, widget.track, l!),
           'other' => showLyricsFromAnotherSong(context, widget.track),
           'remove' => removeMyLyrics(context, widget.track),
           'kinetic' => LayoutPrefs.instance.setKineticLyrics(!LayoutPrefs.instance.kineticLyrics),
@@ -248,6 +251,7 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           if (has) option('copy', Icons.copy_rounded, tr.copyLyrics),
           if (l != null && l.synced) option('timing', Icons.timer_outlined, tr.adjustTiming),
           if (Features.userLyrics) option('use', Icons.upload_file_rounded, tr.useMyLyricsFile),
+          if (Features.userLyrics && has) option('sync', Icons.touch_app_rounded, tr.syncLyricsTitle),
           option('other', Icons.manage_search_rounded, tr.lyricsFromAnotherSong),
           if (l != null && l.source == _userLyricsSource)
             option('remove', Icons.settings_backup_restore_rounded, tr.backToAutoLyrics),
@@ -327,6 +331,15 @@ Future<void> useMyLyricsFile(BuildContext context, Track track) async {
   } catch (e) {
     debugPrint('Lyrics file: $e');
     say(tr.couldntReadFile);
+  }
+}
+
+/// Times [l]'s lines by tapping along with the song; kept as the song's own lyrics.
+Future<void> syncLyricsByTapping(BuildContext context, Track track, Lyrics l) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (await openLyricsSyncEditor(context, PlayerScope.read(context), track, _lyricLines(l))) {
+    _lyricsChanged.value++;
+    messenger?.showSnackBar(SnackBar(content: Text(tr.yourLyricsInUse)));
   }
 }
 

@@ -22,7 +22,7 @@ Future<String?> showHumSearchSheet(BuildContext context) {
   );
 }
 
-enum _HumMode { singLyrics, humAudio }
+enum _HumMode { singLyrics, humAudio, sayTitle }
 
 class _HumSearchSheet extends StatefulWidget {
   const _HumSearchSheet();
@@ -103,6 +103,30 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
       if (mounted) {
         setState(() => _status = id ? 'Gagal mendengarkan ($e). Coba ketik liriknya.' : 'Listening failed ($e).');
       }
+    }
+  }
+
+  /// A song or artist said out loud, searched for as if typed ("play" / "putar" in front left out).
+  Future<void> _startSayTitle(bool id) async {
+    if (!await _ensureMic(id)) return;
+    _setListening(true);
+    setState(() {
+      _status = tr.voiceSearchListening;
+      _matches = const [];
+    });
+    try {
+      final spoken = await HumSearch.listenLyrics(locale: id ? 'id-ID' : 'en-US');
+      _setListening(false);
+      if (!mounted) return;
+      final query = voiceQuery(spoken ?? '');
+      if (query.isEmpty) {
+        setState(() => _status = tr.voiceSearchNotHeard);
+        return;
+      }
+      Navigator.of(context).pop(query);
+    } catch (e) {
+      _setListening(false);
+      if (mounted) setState(() => _status = tr.voiceSearchNotHeard);
     }
   }
 
@@ -262,6 +286,11 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
                   icon: const AppIcon(Icons.music_note_rounded, size: 18),
                   label: Text(id ? 'Senandung / Lagu' : 'Hum / Identify'),
                 ),
+                ButtonSegment(
+                  value: _HumMode.sayTitle,
+                  icon: const AppIcon(Icons.keyboard_voice_rounded, size: 18),
+                  label: Text(tr.voiceSearchSay),
+                ),
               ],
               selected: {_mode},
               onSelectionChanged: busy
@@ -280,7 +309,11 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
                         unawaited(HumSearch.stop());
                         _setListening(false);
                       }
-                    : () => _mode == _HumMode.singLyrics ? _startSingLyrics(id) : _startHumAudio(id),
+                    : () => switch (_mode) {
+                        _HumMode.singLyrics => _startSingLyrics(id),
+                        _HumMode.humAudio => _startHumAudio(id),
+                        _HumMode.sayTitle => _startSayTitle(id),
+                      },
                 child: ValueListenableBuilder<double>(
                   valueListenable: _wave,
                   builder: (context, t, _) {
@@ -375,3 +408,10 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
     );
   }
 }
+
+/// What was said, without a leading "play" / "putar" / "mainkan" / "setel" and its trailing punctuation.
+String voiceQuery(String spoken) => spoken
+    .trim()
+    .replaceFirst(RegExp(r'^(play|putar(kan)?|mainkan|setel|puterin)\s+', caseSensitive: false), '')
+    .replaceAll(RegExp(r'[.!?]+$'), '')
+    .trim();

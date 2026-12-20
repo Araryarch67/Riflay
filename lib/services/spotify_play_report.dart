@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/track.dart';
 import 'play_history.dart' show PlayTracker;
 import 'spotify_bridge.dart';
+import 'private_session.dart';
 
 /// What happened to the last Spotify song's listen.
 enum SpotifyListenState {
@@ -83,7 +84,7 @@ class SpotifyPlayReport extends ChangeNotifier {
     required bool ended,
     required bool fromSpotify,
   }) {
-    if (!enabled) return const [];
+    if (!enabled || PrivateSession.on) return const [];
     // Paused counts as playing here: the clock only adds time when the position moves, and a pause must not
     // end the listen (Spotify reports one listen per play, pauses included).
     final over = _tracker.tick(track: track, position: position, playing: true, ended: ended);

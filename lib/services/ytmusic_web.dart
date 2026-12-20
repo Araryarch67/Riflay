@@ -19,6 +19,7 @@ class WebTrack {
     this.artworkUrl,
     this.setVideoId,
     this.artistId,
+    this.channelId,
     this.popularityCount,
   });
 
@@ -30,6 +31,9 @@ class WebTrack {
 
   /// The first artist's channel (`UC…`), when the row links to it.
   final String? artistId;
+
+  /// The channel that uploaded a video with no artist linked (a cover, a fan upload).
+  final String? channelId;
 
   /// This row's id inside a playlist (the same song can be in it twice);
   /// removing and moving songs refer to it.
@@ -46,6 +50,7 @@ class WebTrack {
     artworkUrl: artworkUrl,
     setVideoId: setVideoId,
     artistId: artistId,
+    channelId: channelId,
     popularityCount: popularityCount,
   );
 }
@@ -1127,6 +1132,7 @@ class YtMusicWeb {
       title: title,
       artist: by.names.join(', '),
       artistId: by.id,
+      channelId: by.channel,
       duration: _duration(_text(row['lengthText'])),
       artworkUrl: _lastThumb(_at(row, const ['thumbnail', 'thumbnails'])),
     );
@@ -1404,6 +1410,7 @@ class YtMusicWeb {
           artworkUrl: track.artworkUrl ?? headerArt,
           setVideoId: _at(row, const ['playlistItemData', 'playlistSetVideoId']) as String?,
           artistId: track.artistId,
+          channelId: track.channelId,
         );
       }),
     );
@@ -1707,7 +1714,14 @@ class YtMusicWeb {
       title: title,
       subtitle: subtitle,
       thumbnailUrl: thumb,
-      track: WebTrack(videoId: videoId, title: title, artist: by.names.join(', '), artworkUrl: thumb, artistId: by.id),
+      track: WebTrack(
+        videoId: videoId,
+        title: title,
+        artist: by.names.join(', '),
+        artworkUrl: thumb,
+        artistId: by.id,
+        channelId: by.channel,
+      ),
     );
   }
 
@@ -1850,6 +1864,7 @@ class YtMusicWeb {
       title: title,
       artist: by.names.join(', '),
       artistId: by.id,
+      channelId: by.channel,
       artworkUrl: _lastThumb(
         _at(data, const ['thumbnailRenderer', 'musicThumbnailRenderer', 'thumbnail', 'thumbnails']),
       ),
@@ -1969,7 +1984,7 @@ class YtMusicWeb {
     videoId ??= _at(data, const ['navigationEndpoint', 'watchEndpoint', 'videoId']);
 
     String? title;
-    var by = (names: const <String>[], id: null as String?);
+    var by = (names: const <String>[], id: null as String?, channel: null as String?);
     for (final (i, column) in _list(data['flexColumns']).indexed) {
       final runs = _list(_at(column, const ['musicResponsiveListItemFlexColumnRenderer', 'text', 'runs']))
           .whereType<Map<String, dynamic>>()
@@ -1997,6 +2012,7 @@ class YtMusicWeb {
           _flexDuration(data),
       artworkUrl: _lastThumb(_at(data, const ['thumbnail', 'musicThumbnailRenderer', 'thumbnail', 'thumbnails'])),
       artistId: by.id,
+      channelId: by.channel,
       popularityCount: _flexPopularity(data),
     );
   }
@@ -2082,9 +2098,9 @@ class YtMusicWeb {
   /// YouTube Music left unlinked. The kind of row, the album, counts, the
   /// year and the length are not names. [id] is the first artist with a page
   /// of songs (an uploader's channel has none in YouTube Music).
-  static ({List<String> names, String? id}) _byline(List<Map<String, dynamic>> runs) {
+  static ({List<String> names, String? id, String? channel}) _byline(List<Map<String, dynamic>> runs) {
     final names = <String>[];
-    String? id;
+    String? id, channel;
     var field = 0;
     for (final run in runs) {
       final text = run['text'];
@@ -2112,8 +2128,10 @@ class YtMusicWeb {
       if (browseId is! String || browseId.startsWith('MPRE') || (page is String && page.contains('ALBUM'))) continue;
       names.add(name);
       if (page == 'MUSIC_PAGE_TYPE_ARTIST' || page == 'MUSIC_PAGE_TYPE_UNKNOWN') id ??= browseId;
+      // An uploader's own channel (a cover, a fan upload): no artist page, but a channel page on YouTube.
+      if (page == 'MUSIC_PAGE_TYPE_USER_CHANNEL') channel ??= browseId;
     }
-    return (names: names, id: id);
+    return (names: names, id: id, channel: id == null ? channel : null);
   }
 
   static List<Map<String, dynamic>> _runs(Object? text) =>

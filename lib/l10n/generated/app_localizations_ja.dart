@@ -10372,4 +10372,85 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get problemGaveUp => 'すべての試行が失敗し、曲をスキップ';
+
+  @override
+  String get onThisDay => '去年の今日';
+
+  @override
+  String get voiceSearchSay => '話す';
+
+  @override
+  String get voiceSearchListening => '曲名かアーティスト名を話してください…';
+
+  @override
+  String get voiceSearchNotHeard => '聞き取れませんでした。もう一度どうぞ。';
+
+  @override
+  String get privateSession => 'プライベートセッション';
+
+  @override
+  String get privateSessionHint => 'Riflay を閉じるまで、再生した曲を履歴に残さず、Last.fm・ListenBrainz・YouTube Music・Spotify にも送りません。';
+
+  @override
+  String get songNotes => 'メモ';
+
+  @override
+  String get songNotesEmpty => 'この曲の好きな瞬間にメモを残せます。タップするとそこへ移動します。';
+
+  @override
+  String get songNoteHint => 'メモ';
+
+  @override
+  String songNoteAddAt(String time) {
+    return '$time に追加';
+  }
+
+  @override
+  String get hearingDose => '聴覚の安全';
+
+  @override
+  String hearingDoseLine(int percent) {
+    return 'ヘッドホンでの安全な1週間の $percent%（音量からの推定）';
+  }
+
+  @override
+  String get hearingDoseWarning => '今週のヘッドホンの安全な音量の上限に達しました。音量を下げると耳にやさしいです。';
+
+  @override
+  String get syncLyricsTitle => 'タップで歌詞を同期';
+
+  @override
+  String get syncLyricsHint => '曲を再生し、ハイライトされた行が始まる瞬間にタップしてください。元に戻すで1行戻ります。';
+
+  @override
+  String get syncLyricsTap => 'タップ：この行が始まる';
+
+  @override
+  String get syncLyricsDone => 'すべての行に時間が付きました';
+
+  @override
+  String get cacheCellularSongs => 'モバイルデータ使用時';
+
+  @override
+  String get cacheCellularSongsHint => 'モバイルデータで先読みする曲数。再生後は保存せず、それ以外は Wi-Fi のときだけです。';
+
+  @override
+  String get cacheThisSongOnly => 'この曲だけ';
+
+  @override
+  String get cacheThisAndNext => 'この曲と次の曲';
+
+  @override
+  String get cacheMinFree => '端末の空き容量を確保';
+
+  @override
+  String get cacheMinFreeHint => 'これを下回ると曲の保存を止め、古い保存曲から削除します。';
+
+  @override
+  String cacheFreeNow(String size) {
+    return '現在の空き：$size';
+  }
+
+  @override
+  String get musicCacheWifiOnly => '曲を丸ごと保存するのは Wi-Fi のときだけです。';
 }

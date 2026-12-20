@@ -36,6 +36,7 @@ import 'mini_window.dart';
 import 'player_common.dart';
 import 'player_parts.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/song_notes_sheet.dart';
 
 /// Desktop controls, full width or presented as a dock over the current page.
 class DesktopPlayerBar extends StatelessWidget {
@@ -846,6 +847,7 @@ class DesktopMorePopover extends StatelessWidget {
               on: c.abLoop.active || c.abLoop.hasA,
               subtitle: abLoopLabel(c.abLoop),
             ),
+            segRow(Icons.sticky_note_2_outlined, tr.songNotes, hasTrack ? run(() => showSongNotes(host)) : null),
             segRow(Icons.graphic_eq_rounded, tr.signalPath, hasTrack ? run(() => showSignalPath(host)) : null),
             segRow(Icons.query_stats_rounded, tr.detailStats, hasTrack ? run(() => showDetailStats(host)) : null),
             segRow(

@@ -117,6 +117,19 @@ class KeptAudio {
     }
   }
 
+  /// Lets the least recently played go until [bytes] are freed (the phone is running out of space).
+  Future<int> freeUp(int bytes) async {
+    final index = await _load();
+    var freed = 0;
+    final oldest = index.keys.toList()..sort((a, b) => index[a]!.used.compareTo(index[b]!.used));
+    for (final name in oldest) {
+      if (freed >= bytes) break;
+      freed += index[name]!.size;
+      await _drop(name);
+    }
+    return freed;
+  }
+
   Future<void> _trim(Map<String, _Kept> index, {String? keep}) async {
     var total = index.values.fold<int>(0, (n, k) => n + k.size);
     if (total <= maxBytes) return;

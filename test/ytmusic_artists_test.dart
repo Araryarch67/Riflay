@@ -153,6 +153,7 @@ void main() {
     expect(rows.map((t) => t.artist), ['Tomazacre', 'Swissbeatbox']);
     expect(rows.first.duration, const Duration(minutes: 2, seconds: 51));
     expect(rows.map((t) => t.artistId), [null, null], reason: 'an uploader has no artist page to open');
+    expect(rows.map((t) => t.channelId), ['UCtoma', 'UCswiss'], reason: 'its channel page opens instead');
   });
 
   test('songs under an artist\'s top result get that artist', () async {
@@ -244,6 +245,7 @@ void main() {
     final tracks = (await web.shelves('FEmusic_explore')).single.tracks;
     expect(tracks.map((t) => t.artist), ['Adrian, Astrid', 'FireVolk', 'Codfish']);
     expect(tracks.map((t) => t.artistId), ['UCastrid', null, 'UCcod']);
+    expect(tracks.map((t) => t.channelId), [null, 'UCfire', null]);
   });
 
   test('a row without any artist (a suggested video) gets the uploader\'s name, never none', () async {

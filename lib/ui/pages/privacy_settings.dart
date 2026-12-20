@@ -12,6 +12,7 @@ import 'sound_settings.dart' show SettingsCard, settingsMuted;
 import '../widgets/app_dialog.dart';
 import '../widgets/menus.dart';
 import '../widgets/app_icon.dart';
+import '../../services/private_session.dart';
 
 /// Settings › Library & downloads › Listening history & Wrap: the listening history kept on this device.
 class PrivacySettings extends StatefulWidget {
@@ -78,6 +79,16 @@ class _PrivacySettingsState extends State<PrivacySettings> {
       listenable: _history,
       builder: (context, _) => SettingsCard(
         children: [
+          ValueListenableBuilder<bool>(
+            valueListenable: PrivateSession.instance,
+            builder: (context, on, _) => SwitchListTile(
+              key: const ValueKey('private-session'),
+              title: Text(tr.privateSession),
+              subtitle: Text(tr.privateSessionHint, style: muted),
+              value: on,
+              onChanged: (v) => PrivateSession.instance.value = v,
+            ),
+          ),
           SwitchListTile(
             title: Text(tr.keepHistory),
             subtitle: Text(tr.keepHistorySubtitle, style: muted),

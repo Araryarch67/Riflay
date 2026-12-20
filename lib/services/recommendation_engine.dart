@@ -172,6 +172,9 @@ class RecommendationEngine {
 
   /// Persistent cross-session skip counts (decayed when user listens to the track fully).
   final Map<String, int> _persistentTrackSkips = {};
+
+  /// How often [trackId] was skipped quickly, lately (0–10).
+  int skipsOf(String trackId) => _persistentTrackSkips[trackId] ?? 0;
   final Map<String, int> _persistentArtistSkips = {};
 
   /// Persistent explicit user likes & dislikes (from YouTube Music, About Music, Discovery Swipe).
