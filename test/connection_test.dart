@@ -59,6 +59,10 @@ void main() {
     changes.add([ConnectivityResult.wifi]);
     await Future<void>.delayed(Duration.zero);
     expect(c.online.value, isFalse, reason: 'connected to Wi-Fi, but no internet behind it');
+    expect(c.networkChanges, 1);
+    changes.add([ConnectivityResult.wifi]);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.networkChanges, 1, reason: 'the same network, reported again');
 
     internet = true;
     expect(await c.check(), isTrue);

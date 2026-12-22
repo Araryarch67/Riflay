@@ -12,9 +12,11 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
+import '../platform/network.dart';
 import 'audio_stream_cache.dart';
 import 'connection.dart';
 import 'data_usage.dart';
+import 'hedged.dart';
 import 'playback_log.dart';
 import 'kept_audio.dart';
 import 'youtube_importer.dart';
@@ -211,6 +213,13 @@ class YoutubeAudioSource extends StreamAudioSource {
   static const _chunkSize = 1 << 20;
   static const _maxFailedAttempts = 6;
 
+  /// The chunks ahead wait until this much of the first one is here (about 13 s of sound): on a weak signal they took
+  /// most of the connection from the very bytes the song was starting with.
+  static const _aheadAfter = 256 << 10;
+
+  /// The next song is looked up once this much of the playing one is here (about 3 s of sound).
+  static const _startedAfter = 64 << 10;
+
   static final _preloads = <String, Future<void>>{};
 
   static final _stats = <String, StreamStats>{};
@@ -229,11 +238,36 @@ class YoutubeAudioSource extends StreamAudioSource {
 
   /// Start one temporary background download of the next song. Playback reads
   /// that same growing file, so prefetch and playback never download it twice.
-  static Future<void> preload(String videoId, {required YoutubeExplode yt}) {
+  /// [after] is the song being played: this one waits until that has a start on it ([_started]).
+  static Future<void> preload(String videoId, {required YoutubeExplode yt, String? after}) {
     if (_cache.find(videoId) != null) return Future.value();
-    return _preloads[videoId] ??= YoutubeAudioSource(videoId, yt: yt)._entry().then<void>((_) {}).whenComplete(() {
-      _preloads.remove(videoId);
-    });
+    return _preloads[videoId] ??=
+        () async {
+          if (after != null) await _started(after);
+          await YoutubeAudioSource(videoId, yt: yt)._entry();
+        }().whenComplete(() {
+          _preloads.remove(videoId);
+        });
+  }
+
+  /// Waits until [videoId] has enough sound to play on from ([_startedAfter]), so the next song's lookup doesn't take
+  /// the open connection, and its download the bandwidth, from a song still starting. At most 20 s: a song too big
+  /// for the cache, or one that failed, never gets there.
+  static Future<void> _started(String videoId) async {
+    // shortcut: looks ten times a second rather than being woken by the download; it is over within a second or so.
+    for (var n = 0; n < 200; n++) {
+      if (_cache.find(videoId) case final entry? when entry.complete || entry.available >= _startedAfter) return;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// Looks the stream's address up and connects to its server without fetching any sound, so Play on it only has to
+  /// ask for the bytes.
+  Future<void> lookUp() async {
+    await kept.warm();
+    if (kept.fileOf(_key(videoId, aac)) != null) return;
+    final info = await YoutubeStream.resolve(videoId, aac: aac);
+    await _http.head(info.url).timeout(const Duration(seconds: 15));
   }
 
   Future<CachedAudio<ResolvedAudio>?> _entry() async {
@@ -277,7 +311,7 @@ class YoutubeAudioSource extends StreamAudioSource {
 
   /// One connection pool for every song, not one per queued song that was
   /// never closed: a whole playlist is queued at once.
-  static final _http = http.Client();
+  static final _http = lingeringClient();
 
   /// YouTube's player API (yt-dlp on desktop if refused), with
   /// youtube_explode as a last resort on phones. Always has a size.
@@ -343,8 +377,11 @@ class YoutubeAudioSource extends StreamAudioSource {
 
   @override
   Future<StreamAudioResponse> request([int? start, int? end]) async {
+    final clock = Stopwatch()..start();
     final cached = cacheAudio ? await _entry() : null;
     final info = cached?.metadata ?? await _resolve();
+    // Where a slow start went, in the log.
+    if ((start ?? 0) == 0) debugPrint('Song start: $videoId address after ${clock.elapsedMilliseconds} ms');
     final total = info.size!;
     final from = start ?? 0;
     final to = (end ?? total).clamp(from, total);
@@ -378,12 +415,12 @@ class YoutubeAudioSource extends StreamAudioSource {
     }
   }
 
-  Future<http.StreamedResponse> _send(Uri uri, StreamCancellation cancel, {String? range}) async {
+  Future<http.StreamedResponse> _send(Uri uri, StreamCancellation cancel, {String? range, http.Client? on}) async {
     final timeout = Completer<void>();
     final abort = Future.any([cancel.whenCancelled, timeout.future]);
     final request = http.AbortableRequest('GET', uri, abortTrigger: abort);
     if (range != null) request.headers['Range'] = range;
-    return (client ?? _http)
+    return (client ?? on ?? _http)
         .send(request)
         .timeout(
           const Duration(seconds: 15),
@@ -510,7 +547,18 @@ class YoutubeAudioSource extends StreamAudioSource {
         // Runs only while waiting for the network, not while the player isn't reading.
         final took = Stopwatch()..start();
         var got = 0;
-        final res = await _send(source, cancel, range: 'bytes=$pos-$last');
+        // Nothing to play yet: a connection that stays silent gets another beside it, not its whole timeout.
+        final opening = pos == from;
+        final res = opening
+            ? await hedged(
+                (attempt) => _send(source, cancel, range: 'bytes=$pos-$last', on: attempt == 0 ? null : http.Client()),
+                retryFailed: false,
+                unused: (late) => late.stream.listen(null, onError: (_) {}).cancel().ignore(),
+              )
+            : await _send(source, cancel, range: 'bytes=$pos-$last');
+        if (from == 0 && opening) {
+          debugPrint('Song start: $videoId server answered after ${took.elapsedMilliseconds} ms');
+        }
         if (res.statusCode != 200 && res.statusCode != 206) {
           await res.stream.drain<void>();
           if (res.statusCode == 408 || res.statusCode == 429 || res.statusCode >= 500) {
@@ -541,13 +589,13 @@ class YoutubeAudioSource extends StreamAudioSource {
             await res.stream.drain<void>();
             throw const HttpException('The server returned a different byte range');
           }
-          fetchAhead(last + 1);
         }
         // A 200 response ignores Range and starts at byte zero. Discard its
         // prefix and stop at the requested end, rather than duplicate audio.
         var discard = res.statusCode == 200 ? pos : 0;
         // A connection that stops sending is dropped soon enough to resume before the player's read-ahead runs out.
-        await for (final bytes in res.stream.timeout(const Duration(seconds: 10))) {
+        // Sooner still while there is hardly any.
+        await for (final bytes in res.stream.timeout(Duration(seconds: opening ? 4 : 10))) {
           if (discard >= bytes.length) {
             discard -= bytes.length;
             continue;
@@ -561,6 +609,7 @@ class YoutubeAudioSource extends StreamAudioSource {
           stats.received += length;
           DataUsage.instance.streamed(length);
           pos += length;
+          if (res.statusCode == 206 && (pos - from >= _aheadAfter || pos > last)) fetchAhead(last + 1);
           took.stop();
           yield chunk;
           took.start();

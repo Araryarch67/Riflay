@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:riflay/services/youtube_audio_source.dart';
+import 'package:riflay/services/youtube_stream.dart';
 import 'package:riflay/services/ytdlp.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
@@ -200,6 +202,116 @@ void main() {
     most = 0;
     expect(await read(source(data.length, calm)), data);
     expect(most, greaterThan(1), reason: 'the chunks after the first are fetched at the same time');
+  });
+
+  test('chunks ahead leave the connection to the first one until the song has a start on it', () async {
+    const size = 3 << 20;
+    final asked = <int>[];
+    final first = StreamController<List<int>>();
+    final client = MockClient.streaming((request, _) async {
+      final m = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(request.headers['Range']!)!;
+      final from = int.parse(m[1]!), end = int.parse(m[2]!);
+      asked.add(from);
+      return http.StreamedResponse(
+        from == 0 ? first.stream : Stream.value(Uint8List(end + 1 - from)),
+        206,
+        headers: {'content-range': 'bytes $from-$end/$size'},
+      );
+    });
+    final received = read(source(size, client));
+    first.add(Uint8List(200 << 10));
+    await pumpEventQueue();
+    expect(asked, [0]);
+    first.add(Uint8List(100 << 10));
+    await pumpEventQueue();
+    expect(asked, [0, 1 << 20, 2 << 20]);
+    first.add(Uint8List(size ~/ 3 - (300 << 10)));
+    unawaited(first.close());
+    expect(await received, hasLength(size));
+  });
+
+  test('the next song is looked up only once the one being played has a start', () async {
+    const size = 1 << 20;
+    final lookups = <String>[];
+    final bytes = StreamController<List<int>>();
+    addTearDown(YoutubeAudioSource.clearCache);
+    YoutubeAudioSource.retainCache({'playing-now', 'up-next'});
+    final yt = YoutubeExplode();
+    addTearDown(yt.close);
+    final playing = YoutubeAudioSource(
+      'playing-now',
+      yt: yt,
+      client: MockClient.streaming(
+        (_, _) async =>
+            http.StreamedResponse(bytes.stream, 206, headers: {'content-range': 'bytes 0-${size - 1}/$size'}),
+      ),
+      resolveAudio: () async => ResolvedAudio(
+        url: Uri.parse('https://audio.example/song'),
+        formatId: '251',
+        ext: 'webm',
+        codec: 'opus',
+        kbps: 128,
+        size: size,
+        resolvedAt: DateTime.now(),
+        via: 'test',
+      ),
+    );
+    await http.runWithClient(
+      () async {
+        YoutubeStream.warmUp();
+        final next = YoutubeAudioSource.preload('up-next', yt: yt, after: 'playing-now');
+        final heard = (await playing.request()).stream.listen((_) {});
+        bytes.add(Uint8List(32 << 10));
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        expect(lookups, isEmpty);
+        bytes.add(Uint8List(size - (32 << 10)));
+        unawaited(bytes.close());
+        await next;
+        expect(lookups, ['up-next']);
+        await heard.cancel();
+      },
+      () => MockClient((request) async {
+        if (request.url.path.endsWith('visitor_id')) {
+          return http.Response('{"responseContext":{"visitorData":"v"}}', 200);
+        }
+        if (request.url.path.endsWith('player')) {
+          lookups.add((jsonDecode(request.body) as Map)['videoId'] as String);
+          return http.Response(
+            jsonEncode({
+              'playabilityStatus': {'status': 'OK'},
+              'streamingData': {
+                'adaptiveFormats': [
+                  {
+                    'itag': 251,
+                    'mimeType': 'audio/webm; codecs="opus"',
+                    'bitrate': 128000,
+                    'contentLength': '3',
+                    'url': 'https://audio.example/next',
+                  },
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('', 204);
+      }),
+    );
+  });
+
+  test('a song whose connection stays silent opens on another one', () async {
+    final data = List<int>.generate(1000, (i) => i % 251);
+    var asked = 0;
+    final client = MockClient.streaming((request, body) {
+      if (asked++ == 0) return Completer<http.StreamedResponse>().future;
+      return Future.value(
+        http.StreamedResponse(Stream.value(data), 206, headers: {'content-range': 'bytes 0-999/1000'}),
+      );
+    });
+    final took = Stopwatch()..start();
+    expect(await read(source(data.length, client)), data);
+    expect(asked, 2);
+    expect(took.elapsed, lessThan(const Duration(seconds: 6)));
   });
 
   test('a connection error resumes without losing or duplicating bytes', () async {

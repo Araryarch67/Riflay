@@ -5,6 +5,7 @@ import 'dart:ui' as ui show ParagraphBuilder, ParagraphConstraints, ParagraphSty
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -392,6 +393,10 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
       );
   }
 
+  void _touched(PointerEvent event) {
+    if (event is PointerDownEvent) widget.controller.touched();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -401,6 +406,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     DesktopVisibility.instance.start();
     DesktopVisibility.instance.addListener(_windowVisibilityChanged);
     WidgetsBinding.instance.addObserver(this);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
     _appearance.addListener(_restyle);
     _layout.addListener(_onLayoutChanged);
     Language.instance.addListener(_relanguage);
@@ -481,6 +487,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     DesktopVisibility.instance.removeListener(_windowVisibilityChanged);
     DesktopVisibility.instance.stop();
     WidgetsBinding.instance.removeObserver(this);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_touched);
     _appearance.removeListener(_restyle);
     _layout.removeListener(_onLayoutChanged);
     Language.instance.removeListener(_relanguage);

@@ -48,6 +48,7 @@ void main() {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         var available = false;
         var hang = false;
+        var slowRequests = 0;
         var requests = 0;
         var failures = 0;
         final rawErrors = controller.player.errorStream.listen((error) {
@@ -60,6 +61,10 @@ void main() {
           requests++;
           // A connection that never answers: the song waits at loading for good.
           if (hang) return;
+          if (request.uri.path == '/slow.flac') {
+            slowRequests++;
+            await Future<void>.delayed(const Duration(seconds: 7));
+          }
           if (!available) {
             request.response.statusCode = HttpStatus.serviceUnavailable;
           } else {
@@ -146,6 +151,15 @@ void main() {
           expect(identical(controller.player.sequenceState.currentSource, stuck), isFalse);
           expect(controller.currentTrack?.id, 'first');
           expect(errors, isEmpty);
+
+          // A weak signal: the first byte takes longer than media_kit's five seconds. The song starts then, from that
+          // one request, rather than failing and being asked for all over again.
+          final beforeSlow = failures;
+          final slow = Uri.parse('http://127.0.0.1:${server.port}/slow.flac');
+          await controller.playList([Track(id: 'slow', uri: slow, title: 'Slow', artist: 'Test')], 0);
+          await until(() => controller.player.playing && controller.player.position > Duration.zero);
+          expect(failures, beforeSlow);
+          expect(slowRequests, 1);
 
           PlayerController.playbackRetryDelays = [const Duration(milliseconds: 300)];
           available = false;

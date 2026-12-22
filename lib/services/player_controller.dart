@@ -1081,9 +1081,12 @@ class PlayerController extends ChangeNotifier {
         // Merged sound that failed isn't tried again: the retry plays the song's own stream.
         _smartMerge.giveUp(id);
         // The first try keeps the bytes already downloaded (a download that failed is resumed, see
-        // [AudioStreamCache.find]); one that failed again starts over from a new lookup.
-        if (attempt > 1) YoutubeAudioSource.forget(id);
-        YoutubeStream.invalidateEverywhere(id);
+        // [AudioStreamCache.find]) and the address found: a refused or silent one is replaced by the download itself.
+        // One that failed again starts over from a new lookup.
+        if (attempt > 1) {
+          YoutubeAudioSource.forget(id);
+          YoutubeStream.invalidateEverywhere(id);
+        }
       }
       // This try's own failure must be heard, not taken for a repeat of the last one.
       _lastError = null;
@@ -1178,7 +1181,23 @@ class PlayerController extends ChangeNotifier {
 
   /// Looks a song's stream up in advance and fetches its first seconds, so it
   /// starts right away.
-  void _resolveAhead(String videoId) => YoutubeAudioSource.preload(videoId, yt: youtube.client).ignore();
+  void _resolveAhead(String videoId) => YoutubeAudioSource.preload(
+    videoId,
+    yt: youtube.client,
+    // A queue only restored, or paused, takes nothing from the connection: nothing to wait for.
+    after: switch (player.sequenceState.currentSource) {
+      final YoutubeAudioSource playing when (_starting || player.playing) && playing.videoId != videoId =>
+        playing.videoId,
+      _ => null,
+    },
+  ).ignore();
+
+  /// The listener touched the screen: what the next song played needs is kept open ([YoutubeStream.keepReady]), as
+  /// is the restored song's while it waits for Play.
+  void touched() {
+    if (Host.isWeb || !YoutubeStream.keepReady() || !_restoredIdle) return;
+    if (player.sequenceState.currentSource case final YoutubeAudioSource source) source.lookUp().ignore();
+  }
 
   /// Whether the play button has something to start: the queue, or the local library.
   bool get canPlay => player.audioSources.isNotEmpty || _library.isNotEmpty;
@@ -3184,7 +3203,7 @@ class PlayerController extends ChangeNotifier {
     } on TypeError catch (error) {
       debugPrint('Long playback positions unreadable: $error');
     }
-    _queueLifecycle ??= AppLifecycleListener(onPause: _saveQueue, onHide: _saveQueue);
+    _queueLifecycle ??= AppLifecycleListener(onPause: _saveQueue, onHide: _saveQueue, onShow: YoutubeStream.warmUp);
     final raw = prefs.getString(_queuePrefsKey);
     if (raw == null || player.audioSources.isNotEmpty) return;
     _restoringQueue = true;
@@ -3199,7 +3218,10 @@ class PlayerController extends ChangeNotifier {
       _shuffled = saved['shuffled'] == true && ordered != null;
       playingFrom = saved['from'] as String?;
       // Populate the idle playlist. The media engine opens it only when the listener presses Play.
-      await player.setAudioSources([for (final track in tracks) _sourceFor(track)], preload: false);
+      final sources = [for (final track in tracks) _sourceFor(track)];
+      await player.setAudioSources(sources, preload: false);
+      // Most likely the first song played: its address is ready by then, its sound is not fetched unasked.
+      if (sources[index] case final YoutubeAudioSource source) source.lookUp().ignore();
       await player.seek(position, index: index);
       _restoredIdle = true;
     } catch (e) {
@@ -3539,6 +3561,7 @@ class PlayerController extends ChangeNotifier {
       _starting = true;
       notifyListeners();
       _retryingId = null;
+      final opening = Stopwatch()..start();
       final loaded =
           await Future.any([
             _load(
@@ -3549,6 +3572,7 @@ class PlayerController extends ChangeNotifier {
             failed.future,
             cancelled.future,
           ]).timeout(openTimeout, onTimeout: () => false).whenComplete(() {
+            debugPrint('Song start: ${tracks[index].videoId} opening ended after ${opening.elapsedMilliseconds} ms');
             if (generation == _playbackRetryGeneration) _starting = false;
             if (identical(_openingCancelled, cancelled)) _openingCancelled = null;
             return sub.cancel();

@@ -909,6 +909,11 @@ class AudioEngine extends ChangeNotifier {
 
   bool _visualizerWasOn = false;
 
+  /// Seconds mpv waits for a stream's next bytes; it asks twice before it gives up. media_kit's 5 ended a song on a
+  /// weak mobile signal while its address was still being looked up, and each retry started the lookup over. Twice 10
+  /// covers [PlayerController.openTimeout]. Not longer: another song chosen waits for mpv to let go of a dead connection.
+  static const _networkTimeout = '10';
+
   /// The RAM cap for each mpv audio demuxer, including a second player during a crossfade.
   static int get audioCacheBytes => switch (LayoutPrefs.instance.performance) {
     PerformanceMode.heavy => 16 << 20,
@@ -2076,6 +2081,7 @@ class AudioEngine extends ChangeNotifier {
       // Smooth over brief stalls from remote lossless sources such as Monochrome.
       'cache': 'yes',
       'cache-secs': '20',
+      'network-timeout': _networkTimeout,
       'cache-pause': 'yes',
       'cache-pause-wait': '2',
       'gapless-audio': gapless ? 'weak' : 'no',
@@ -2217,6 +2223,7 @@ class AudioEngine extends ChangeNotifier {
           'demuxer-max-back-bytes': '${2 << 20}',
           'cache': 'yes',
           'cache-secs': '30',
+          'network-timeout': _networkTimeout,
           'cache-pause': 'yes',
           'cache-pause-wait': '2',
           'gapless-audio': 'no',

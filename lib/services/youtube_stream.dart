@@ -6,7 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../platform/host.dart';
+import '../platform/network.dart';
+import 'connection.dart';
 import 'download_prefs.dart';
+import 'hedged.dart';
 import 'video_download.dart';
 import 'youtube_player_api.dart';
 import 'ytdlp.dart';
@@ -18,7 +21,7 @@ import 'ytdlp.dart';
 /// The requests and the stream choice are in `youtube_player_api.dart` (the web proxy sends the same ones). URLs
 /// from the Android clients youtube_explode uses stop after the first megabyte (HTTP 403).
 abstract final class YoutubeStream {
-  static final _http = http.Client();
+  static http.Client _http = lingeringClient();
 
   static Future<String?>? _visitor;
 
@@ -67,16 +70,16 @@ abstract final class YoutubeStream {
   static Future<void> _saveVisitor(String id) async =>
       (await SharedPreferences.getInstance()).setString(_visitorKey, '${DateTime.now().millisecondsSinceEpoch} $id');
 
-  /// InnerTube's visitor_id endpoint (~1 KB); the watch page (~1.4 MB) if that fails.
+  /// InnerTube's visitor_id endpoint (~1 KB); the watch page (~1.4 MB) if it answers with none. Not when it doesn't
+  /// answer: on a signal that drops the small one, every song waited 15 s for a page that never arrived.
   static Future<String?> _fetchVisitor(String videoId) async {
+    final res = await _ask(
+      YoutubePlayerApi.visitorUrl,
+      YoutubePlayerApi.visitorHeaders,
+      jsonEncode(YoutubePlayerApi.visitorBody),
+      const Duration(seconds: 10),
+    );
     try {
-      final res = await _http
-          .post(
-            YoutubePlayerApi.visitorUrl,
-            headers: YoutubePlayerApi.visitorHeaders,
-            body: jsonEncode(YoutubePlayerApi.visitorBody),
-          )
-          .timeout(const Duration(seconds: 10));
       final id = YoutubePlayerApi.visitorFrom(jsonDecode(res.body));
       if (res.statusCode == 200 && id != null) return id;
     } catch (e) {
@@ -93,8 +96,40 @@ abstract final class YoutubeStream {
     return RegExp(r'"VISITOR_DATA":"([^"]+)"').firstMatch(page.body)?.group(1);
   }
 
-  /// Fetches the visitor id in the background, so the first song starts fast.
-  static void warmUp() => _visitorData('dQw4w9WgXcQ').ignore();
+  /// Gets the visitor id and an open connection to YouTube ready in the background, so the first song starts fast:
+  /// on a weak signal opening one takes longer than the lookup itself. A new client each time: a connection from
+  /// before the phone slept can be dead without saying so.
+  static void warmUp() {
+    _usedAt = DateTime.now();
+    _http = lingeringClient();
+    _visitorData('dQw4w9WgXcQ').then<void>((_) async {
+      if (!Host.isWeb) await _http.head(_connectUrl).timeout(const Duration(seconds: 20));
+    }).ignore();
+  }
+
+  static DateTime _usedAt = DateTime(0);
+
+  /// The listener is using the app: [warmUp] again if the open connection is about to be closed for being idle, or
+  /// was already. True when it did.
+  static bool keepReady() {
+    if (DateTime.now().difference(_usedAt) < const Duration(seconds: 60)) return false;
+    warmUp();
+    return true;
+  }
+
+  /// Posts to YouTube, on a connection of its own beside the first when that one stays silent ([hedged]). The client
+  /// that answered is used from then on.
+  static Future<http.Response> _ask(Uri url, Map<String, String> headers, String body, Duration timeout) {
+    _usedAt = DateTime.now();
+    return hedged((attempt) async {
+      final client = attempt == 0 ? _http : lingeringClient();
+      final res = await client.post(url, headers: headers, body: body).timeout(timeout);
+      if (attempt > 0) _http = client;
+      return res;
+    });
+  }
+
+  static final _connectUrl = Uri.parse('https://www.youtube.com/generate_204');
 
   /// The stream to play or download: the player API first, then yt-dlp where
   /// there is one (much slower: a process per song, but it keeps up with
@@ -132,9 +167,15 @@ abstract final class YoutubeStream {
   }
 
   static final _resolved = <String, Future<ResolvedAudio>>{};
+  static int _network = 0;
 
   /// The best original audio stream of [videoId], cached while its URL is fresh.
   static Future<ResolvedAudio> resolve(String videoId, {bool aac = false}) {
+    // A link only works from the address it was made for: one looked up on Wi-Fi is refused on mobile data.
+    if (_network != Connection.instance.networkChanges) {
+      _network = Connection.instance.networkChanges;
+      _resolved.clear();
+    }
     final cached = _resolved[aac ? 'aac:$videoId' : videoId];
     if (cached != null) return cached.then((r) => r.isFresh ? r : _refresh(videoId, aac));
     return _refresh(videoId, aac);
@@ -408,13 +449,12 @@ abstract final class YoutubeStream {
 
   static Future<Map<String, dynamic>> _playerResponse(String videoId, {bool freshVisitor = false}) async {
     final visitor = await _visitorData(videoId, fresh: freshVisitor);
-    final res = await _http
-        .post(
-          YoutubePlayerApi.playerUrl,
-          headers: YoutubePlayerApi.playerHeaders(visitor),
-          body: jsonEncode(YoutubePlayerApi.playerBody(videoId, visitor)),
-        )
-        .timeout(const Duration(seconds: 20));
+    final res = await _ask(
+      YoutubePlayerApi.playerUrl,
+      YoutubePlayerApi.playerHeaders(visitor),
+      jsonEncode(YoutubePlayerApi.playerBody(videoId, visitor)),
+      const Duration(seconds: 20),
+    );
     if (res.statusCode != 200) throw StateError('YouTube replied ${res.statusCode}');
     final j = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     if (YoutubePlayerApi.unplayable(j) case final reason?) throw StateError(reason);

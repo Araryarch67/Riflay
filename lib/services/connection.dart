@@ -22,6 +22,10 @@ class Connection {
   /// On mobile data alone (no Wi-Fi or cable): downloads ahead take fewer connections.
   bool cellularOnly = false;
 
+  /// How many times the device moved to another network (Wi-Fi to mobile data and back) since the app opened.
+  int networkChanges = 0;
+  List<ConnectivityResult>? _network;
+
   void start() {
     if (_sub != null) return;
     if (_changes == null && (Host.isWeb || Host.environment.containsKey('FLUTTER_TEST'))) return;
@@ -31,6 +35,8 @@ class Connection {
   }
 
   Future<void> _changed(List<ConnectivityResult> now) async {
+    if (_network != null && !listEquals(_network, now)) networkChanges++;
+    _network = now;
     cellularOnly =
         now.contains(ConnectivityResult.mobile) &&
         !now.any((c) => c == ConnectivityResult.wifi || c == ConnectivityResult.ethernet);
