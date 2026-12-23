@@ -117,6 +117,14 @@ void main() {
     expect(lyricCode(words).any((t) => t.said.isNotEmpty), isFalse);
   });
 
+  test('a comment keeps its words apart, also when they come without spaces', () {
+    const line = 'Walaupun diludahi zaman seribu kali';
+    final words = [
+      for (final (i, w) in line.split(' ').indexed) LyricWord(Duration(seconds: i), Duration(seconds: i + 1), w),
+    ];
+    expect(lyricCode(words).join(), '// $line');
+  });
+
   test('humming is told from words', () {
     for (final l in ['', '♪', 'Hmmm...', 'Ooh, ooh', 'ohohoh', 'ウウウ〜', 'ンー']) {
       expect(isHummed(l), isTrue, reason: l);

@@ -178,8 +178,9 @@ List<CodeToken> lyricCode(List<LyricWord> words, {String? said}) {
 
 List<CodeToken> _comment(List<LyricWord> words) => [
   CodeToken('// ', CodeKind.comment, words.first.start, words.first.start),
+  // Words put together from syllables come without their space.
   for (final (i, w) in words.indexed)
-    CodeToken(i == words.length - 1 ? w.text.trimRight() : w.text, CodeKind.comment, w.start, w.end),
+    CodeToken(i == words.length - 1 ? w.text.trim() : '${w.text.trim()} ', CodeKind.comment, w.start, w.end),
 ];
 
 /// A word, or what stands between two of them.
