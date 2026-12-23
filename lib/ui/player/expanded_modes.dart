@@ -51,7 +51,7 @@ enum ExpandedMode {
   /// The modes there are to pick here.
   static List<ExpandedMode> get offered => [
     for (final m in values)
-      if (Features.lyricScenes || (m != stage && m != code)) m,
+      if (Features.lyricStage || m != stage) m,
   ];
 
   /// The number key that picks it: 1 to 9, then 0; null for those after, which the menu alone picks.

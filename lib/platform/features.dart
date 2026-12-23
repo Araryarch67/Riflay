@@ -86,8 +86,8 @@ abstract final class Features {
   /// use it) and browsers; never a phone, which keeps the phone layout even turned sideways.
   static bool get desktopLayout => !_mobile || _tablet;
 
-  /// The expanded player's Lyric stage and Lyric code: made for a computer's wide screen, poor on a phone or tablet.
-  static bool get lyricScenes => !_mobile;
+  /// The expanded player's Lyric stage: made for a computer's wide screen, poor on a phone or tablet.
+  static bool get lyricStage => !_mobile;
 
   // The platform the layout follows (the shell's own check, which tests can set).
   static bool get _mobile =>

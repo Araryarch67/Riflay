@@ -26,6 +26,11 @@ typedef CodeCursor = ({int line, int characters, bool cursor, CodeHint hint, boo
 /// What the player calls itself as a plugin: a name, the same in every language.
 const _plugin = 'riflay.nvim';
 
+/// Narrower than this the Lyric code mode is laid out for a phone.
+const codeNarrow = 600.0;
+
+bool _narrow(BuildContext context) => MediaQuery.sizeOf(context).width < codeNarrow;
+
 /// The type of the Lyric code mode.
 TextStyle codeStyle(double size) => TextStyle(
   fontFamily: 'monospace',
@@ -45,6 +50,8 @@ class NvimFrame extends StatelessWidget {
     required this.color,
     required this.background,
     required this.cursor,
+    this.leading,
+    this.trailing,
     required this.child,
   });
 
@@ -53,6 +60,9 @@ class NvimFrame extends StatelessWidget {
   final Color Function(CodeKind kind) color;
   final Color background;
   final ValueListenable<CodeCursor> cursor;
+
+  /// Buttons at the ends of the row of tabs.
+  final Widget? leading, trailing;
   final Widget child;
 
   @override
@@ -61,7 +71,7 @@ class NvimFrame extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ExcludeSemantics(child: _tabs()),
+        _tabs(),
         Expanded(child: child),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
@@ -74,7 +84,7 @@ class NvimFrame extends StatelessWidget {
           ),
         ),
         ExcludeSemantics(child: _statusLine()),
-        ExcludeSemantics(child: _commandLine()),
+        ExcludeSemantics(child: _commandLine(_narrow(context))),
       ],
     ),
   );
@@ -98,8 +108,19 @@ class NvimFrame extends StatelessWidget {
       color: call.withValues(alpha: 0.05),
       child: Row(
         children: [
-          Flexible(child: tab('$file ●', open: true)),
-          Flexible(child: tab(_plugin, open: false)),
+          ?leading,
+          Expanded(
+            child: ExcludeSemantics(
+              child: Row(
+                children: [
+                  Flexible(child: tab('$file ●', open: true)),
+                  // With buttons in the row the song's name needs the room.
+                  if (leading == null) Flexible(child: tab(_plugin, open: false)),
+                ],
+              ),
+            ),
+          ),
+          ?trailing,
         ],
       ),
     );
@@ -138,16 +159,20 @@ class NvimFrame extends StatelessWidget {
   );
 
   /// The file is written each time a line is done.
-  Widget _commandLine() => Padding(
+  Widget _commandLine(bool narrow) => Padding(
     padding: const EdgeInsets.fromLTRB(10, 3, 10, 5),
     child: ValueListenableBuilder(
       valueListenable: cursor,
-      builder: (context, at, _) => Text(
-        at.saved ? ':w  "$file" ${at.line + 1}L written' : (at.normal ? '' : '-- INSERT --'),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: codeStyle(12.5).copyWith(color: color(CodeKind.comment)),
-      ),
+      builder: (context, at, _) {
+        // No room for it beside the code on a phone.
+        final error = narrow ? at.hint.error : null;
+        return Text(
+          error ?? (at.saved ? ':w  "$file" ${at.line + 1}L written' : (at.normal ? '' : '-- INSERT --')),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: codeStyle(12.5).copyWith(color: error == null ? color(CodeKind.comment) : codeError),
+        );
+      },
     ),
   );
 }
@@ -164,6 +189,7 @@ class _PlayerWindow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = PlayerScope.read(context);
     final text = codeStyle(13.5);
+    final narrow = _narrow(context);
     Widget key(String label, String tooltip, VoidCallback? onPressed, {bool on = false}) => Tooltip(
       message: tooltip,
       child: Semantics(
@@ -175,14 +201,14 @@ class _PlayerWindow extends StatelessWidget {
         child: TextButton(
           onPressed: onPressed,
           style: TextButton.styleFrom(
-            minimumSize: const Size(44, 36),
+            minimumSize: narrow ? const Size(48, 48) : const Size(44, 36),
             padding: const EdgeInsets.symmetric(horizontal: 6),
             shape: const RoundedRectangleBorder(),
             foregroundColor: color(on ? CodeKind.string : CodeKind.call),
             disabledForegroundColor: color(CodeKind.comment).withValues(alpha: 0.5),
-            textStyle: text.copyWith(fontWeight: FontWeight.w700),
+            textStyle: text.copyWith(fontWeight: FontWeight.w700, fontSize: narrow ? 16 : null),
           ),
-          child: Text('[$label]'),
+          child: FittedBox(child: Text('[$label]', maxLines: 1)),
         ),
       ),
     );
@@ -230,47 +256,46 @@ class _PlayerWindow extends StatelessWidget {
                   volume: p.volume,
                   level: p.canSetVolume,
                 ),
-                builder: (context, now, _) => Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Wrap(
-                      children: [
-                        key('<<', tr.previous, now.queue ? c.previous : null),
-                        key(
-                          now.playing ? '||' : '|>',
-                          now.playing ? tr.pause : tr.play,
-                          c.canPlay ? c.togglePlay : null,
-                        ),
-                        key('>>', tr.next, now.next ? c.next : null),
-                        key('~', now.shuffle ? tr.disableShuffle : tr.enableShuffle, c.toggleShuffle, on: now.shuffle),
-                        key(
-                          now.loop == LoopMode.one ? 'o1' : 'o',
-                          switch (now.loop) {
-                            LoopMode.off => tr.enableRepeat,
-                            LoopMode.all => tr.enableRepeatOne,
-                            LoopMode.one => tr.disableRepeat,
-                          },
-                          c.cycleLoopMode,
-                          on: now.loop != LoopMode.off,
-                        ),
-                      ],
+                builder: (context, now, _) {
+                  final keys = [
+                    key('<<', tr.previous, now.queue ? c.previous : null),
+                    key(now.playing ? '||' : '|>', now.playing ? tr.pause : tr.play, c.canPlay ? c.togglePlay : null),
+                    key('>>', tr.next, now.next ? c.next : null),
+                    key('~', now.shuffle ? tr.disableShuffle : tr.enableShuffle, c.toggleShuffle, on: now.shuffle),
+                    key(
+                      now.loop == LoopMode.one ? 'o1' : 'o',
+                      switch (now.loop) {
+                        LoopMode.off => tr.enableRepeat,
+                        LoopMode.all => tr.enableRepeatOne,
+                        LoopMode.one => tr.disableRepeat,
+                      },
+                      c.cycleLoopMode,
+                      on: now.loop != LoopMode.off,
                     ),
-                    _Bar(
-                      label: tr.volume,
-                      value: now.volume,
-                      say: (v) => '${(v * 100).round()}%',
-                      cells: 10,
-                      full: '|',
-                      knob: '|',
-                      rest: '.',
-                      color: color,
-                      before: 'vol ',
-                      step: 0.05,
-                      onChanged: now.level ? (v) => c.setVolume(v) : null,
-                    ),
-                  ],
-                ),
+                  ];
+                  // A phone has keys of its own for the volume.
+                  if (narrow) return Row(children: [for (final key in keys) Expanded(child: key)]);
+                  return Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Wrap(children: keys),
+                      _Bar(
+                        label: tr.volume,
+                        value: now.volume,
+                        say: (v) => '${(v * 100).round()}%',
+                        cells: 10,
+                        full: '|',
+                        knob: '|',
+                        rest: '.',
+                        color: color,
+                        before: 'vol ',
+                        step: 0.05,
+                        onChanged: now.level ? (v) => c.setVolume(v) : null,
+                      ),
+                    ],
+                  );
+                },
               ),
             ],
           ),

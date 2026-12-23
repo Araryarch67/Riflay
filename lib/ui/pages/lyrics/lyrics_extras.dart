@@ -84,10 +84,13 @@ class LyricsExtrasButtonsState extends State<LyricsExtrasButtons> {
               'editChords' => editChords(context, widget.track, l),
               'noChordFile' => removeMyChordFile(context, widget.track),
               'kinetic' => LayoutPrefs.instance.setKineticLyrics(!LayoutPrefs.instance.kineticLyrics),
+              'code' => LayoutPrefs.instance.setLyricCode(!LayoutPrefs.instance.lyricCode),
               _ => removeMyLyrics(context, widget.track),
             },
             itemBuilder: (_) => [
               if (has) _kineticItem(l.synced),
+              // On a computer it is a mode of the expanded player.
+              if (has && _isCompact(context)) _codeItem(l.synced),
               if (has && l.synced) PopupMenuItem(value: 'chordSheet', child: Text(tr.chordSheetMetronome)),
               if (has) PopupMenuItem(value: 'vocab', child: Text(tr.learnVocab)),
               PopupMenuItem(value: 'flashcards', child: Text(tr.vocabFlashcards)),
@@ -116,6 +119,13 @@ PopupMenuItem<String> _kineticItem(bool synced) => CheckedPopupMenuItem(
   child: synced ? Text(tr.kineticLyrics) : _withHint(tr.kineticLyrics, tr.kineticLyricsNeedsTiming),
 );
 
+PopupMenuItem<String> _codeItem(bool synced) => CheckedPopupMenuItem(
+  value: 'code',
+  enabled: synced,
+  checked: synced && LayoutPrefs.instance.lyricCode,
+  child: synced ? Text(tr.modeLyricCode) : _withHint(tr.modeLyricCode, tr.kineticLyricsNeedsTiming),
+);
+
 Widget _withHint(String label, String hint) => Column(
   mainAxisSize: MainAxisSize.min,
   crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,9 +138,12 @@ Widget _withHint(String label, String hint) => Column(
 /// A round ⋯ button for the lyrics page's header on a phone: Pronunciation, Translation, Copy, timing, my own lyrics
 /// file, and the player's own options, so the header needs no second row.
 class LyricsMoreMenu extends StatefulWidget {
-  const LyricsMoreMenu({super.key, required this.track});
+  const LyricsMoreMenu({super.key, required this.track, this.color});
 
   final Track track;
+
+  /// Of the button, on a page that is dark in a light theme too; else the theme's text colour.
+  final Color? color;
 
   @override
   State<LyricsMoreMenu> createState() => _LyricsMoreMenuState();
@@ -190,14 +203,16 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           ],
         ),
       );
+      final code = LayoutPrefs.instance.lyricCode, codes = code || (l?.synced ?? false);
+      final color = widget.color ?? AppColors.textPrimary;
       final glass = LayoutPrefs.instance.playerGlassControls;
       // Glass like the close button beside it under Liquid Glass controls.
       final menu = PopupMenuButton<String>(
         tooltip: tr.more,
         useRootNavigator: true,
         style: IconButton.styleFrom(
-          backgroundColor: glass ? Colors.transparent : AppColors.textPrimary.withValues(alpha: 0.1),
-          foregroundColor: AppColors.textPrimary,
+          backgroundColor: glass ? Colors.transparent : color.withValues(alpha: 0.1),
+          foregroundColor: color,
           fixedSize: const Size.square(44),
           minimumSize: const Size.square(44),
           maximumSize: const Size.square(44),
@@ -229,6 +244,7 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
           'other' => showLyricsFromAnotherSong(context, widget.track),
           'remove' => removeMyLyrics(context, widget.track),
           'kinetic' => LayoutPrefs.instance.setKineticLyrics(!LayoutPrefs.instance.kineticLyrics),
+          'code' => LayoutPrefs.instance.setLyricCode(!LayoutPrefs.instance.lyricCode),
           _ => showPlayerMore(context, closePlayer: true),
         },
         itemBuilder: (_) => [
@@ -244,6 +260,16 @@ class _LyricsMoreMenuState extends State<LyricsMoreMenu> {
               on: l.synced && LayoutPrefs.instance.kineticLyrics,
               enabled: l.synced,
               hint: l.synced ? null : tr.kineticLyricsNeedsTiming,
+            ),
+          // On a computer it is a mode of the expanded player. While it is on it can always be turned off.
+          if (_isCompact(context) && (has || code))
+            option(
+              'code',
+              Icons.code_rounded,
+              tr.modeLyricCode,
+              on: code,
+              enabled: codes,
+              hint: codes ? null : tr.kineticLyricsNeedsTiming,
             ),
           if (has && l.synced) option('chordSheet', Icons.queue_music_rounded, 'Chord sheet & metronome'),
           if (has) option('vocab', Icons.school_outlined, 'Learn vocab'),

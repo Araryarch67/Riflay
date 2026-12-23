@@ -17,6 +17,7 @@ import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/desktop_visibility.dart';
 import '../player/player_glass.dart';
+import '../../services/lyric_code.dart' show CodeKind;
 import '../../services/lyrics.dart';
 import '../../services/chords.dart';
 import '../../services/lyrics_translation.dart';
@@ -28,6 +29,7 @@ import '../shell_scope.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/faded_cover.dart';
+import '../player/lyric_code_mode.dart' show CodeColors, LyricCodeMode;
 import '../widgets/kinetic_motion.dart';
 import '../widgets/live_preview.dart';
 import '../widgets/marquee_text.dart';
@@ -74,6 +76,7 @@ class LyricsPage extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final canPop = ModalRoute.of(context)?.canPop ?? false;
     final prefs = LayoutPrefs.instance;
+    if (fullScreen && track != null && prefs.lyricCode) return _code(context, track);
     final layout = track != null ? prefs.lyricsLayout : LyricsLayout.classic;
     final desktopCover =
         !fullScreen && !LayoutPrefs.lightweight && prefs.desktopLyricsBackground == LyricsBackground.blurredCover;
@@ -168,6 +171,31 @@ class LyricsPage extends StatelessWidget {
       ),
     );
   }
+
+  /// The phone's Lyric code: the whole screen, its close button and options in the editor's row of tabs.
+  Widget _code(BuildContext context, Track track) => AccentBuilder(
+    morph: true,
+    track: track,
+    builder: (context, accent) {
+      final colors = CodeColors.of(accent);
+      return Material(
+        color: colors.background,
+        child: SafeArea(
+          child: LyricCodeMode(
+            track: track,
+            accent: accent,
+            leading: IconButton(
+              tooltip: tr.close,
+              color: colors[CodeKind.plain],
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const AppIcon(Icons.keyboard_arrow_down_rounded),
+            ),
+            trailing: LyricsMoreMenu(key: ValueKey(track.id), track: track, color: colors[CodeKind.plain]),
+          ),
+        ),
+      );
+    },
+  );
 
   Widget _behind(Track? cover, Color background, bool lighten, Widget page) => cover == null
       ? page

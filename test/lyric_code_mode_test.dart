@@ -8,10 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:riflay/models/track.dart';
+import 'package:riflay/services/layout_prefs.dart';
 import 'package:riflay/services/lyrics.dart';
 import 'package:riflay/services/lyrics_translation.dart';
 import 'package:riflay/services/player_controller.dart';
 import 'package:riflay/ui/pages/lyrics_page.dart';
+import 'package:riflay/ui/shell_scope.dart';
 import 'package:riflay/ui/player/expanded_modes.dart';
 import 'package:riflay/ui/player/lyric_code_mode.dart';
 import 'package:riflay/services/lyric_code.dart';
@@ -20,6 +22,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _Player extends PlayerController {
   final ticks = StreamController<Duration>.broadcast(sync: true);
   bool playing = true;
+  Track? song;
+  @override
+  Track? get currentTrack => song ?? super.currentTrack;
   Duration at = Duration.zero;
   @override
   bool get showsPlaying => playing;
@@ -35,11 +40,32 @@ const _google = '[[["x",null],[null,null,null,"tada oikakete"]],null,"ja"]';
 
 const _long = 'I know the river runs along the sleeping city and nobody remembers where it goes';
 
-Future<_Player> _show(WidgetTester tester, Lyrics lyrics, {Size size = const Size(900, 500)}) async {
+/// The app's shell on a phone around [child].
+Widget _phone(double width, Widget child) => ShellScope(
+  compact: true,
+  width: width,
+  open: (_, {location}) {},
+  openCollection: (_) {},
+  openQueue: () {},
+  openNowPlaying: () {},
+  openLyrics: () {},
+  openDownloads: () {},
+  importFromYoutube: ({url}) {},
+  addFiles: () {},
+  addFolder: null,
+  child: child,
+);
+
+Future<_Player> _show(
+  WidgetTester tester,
+  Lyrics lyrics, {
+  Size size = const Size(900, 500),
+  bool phone = false,
+}) async {
   final track = _song('code-${lyrics.hashCode}');
   LyricsService.remember(track, lyrics);
   SharedPreferences.setMockInitialValues({'library.v1': jsonEncode(<Object>[]), 'discord.enabled': false});
-  final c = _Player();
+  final c = _Player()..song = phone ? track : null;
   await tester.runAsync(c.load);
   tester.view
     ..physicalSize = size
@@ -50,7 +76,9 @@ Future<_Player> _show(WidgetTester tester, Lyrics lyrics, {Size size = const Siz
       controller: c,
       child: MaterialApp(
         home: Scaffold(
-          body: LyricCodeMode(track: track, accent: Colors.pink),
+          body: phone
+              ? _phone(size.width, const LyricsPage(fullScreen: true))
+              : LyricCodeMode(track: track, accent: Colors.pink),
         ),
       ),
     ),
@@ -59,7 +87,7 @@ Future<_Player> _show(WidgetTester tester, Lyrics lyrics, {Size size = const Siz
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() async {
-      await c.ticks.close();
+      unawaited(c.ticks.close()); // the Lyrics view only pauses its listening, which this would wait for
       c.dispose();
     });
   });
@@ -200,6 +228,42 @@ void main() {
     }
   });
 
+  for (final size in const [Size(390, 844), Size(320, 568), Size(844, 390)]) {
+    testWidgets('on a phone of $size the Lyrics page turns it on and off in its menu, and it fits', (tester) async {
+      addTearDown(() => LayoutPrefs.instance.lyricCode = false);
+      final lyrics = Lyrics(source: 'test', lines: [..._timed.lines, const LyricLine(Duration(seconds: 10), _long)]);
+      final c = await _show(tester, lyrics, size: size, phone: true);
+      Future<void> pick(String tooltip) async {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+        await tester.tap(find.byTooltip(tooltip).first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('Lyric code'));
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      expect(find.byType(LyricCodeMode), findsNothing);
+      await pick('More');
+      expect(find.byType(LyricCodeMode), findsOneWidget);
+      for (var ms = 1000; ms < 16000; ms += 100) {
+        c.at = Duration(milliseconds: ms);
+        c.ticks.add(c.at);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull, reason: '$ms ms');
+      }
+      for (final button in ['Close', 'More', 'Previous', 'Pause', 'Next']) {
+        final at = tester.getRect(find.byTooltip(button).first);
+        expect((Offset.zero & size).contains(at.center), isTrue, reason: button);
+      }
+      expect(tester.getRect(find.byTooltip('More').first).right, greaterThan(size.width - 12));
+      await pick('More');
+      expect(find.byType(LyricCodeMode), findsNothing);
+    });
+  }
+
   testWidgets('a paused song asks for no frames, and follows a seek', (tester) async {
     final c = await _show(tester, _timed);
     c
@@ -293,14 +357,14 @@ void main() {
     }
   });
 
-  test('the two lyric scenes are for computers', () {
+  test('Lyrics only is for computers, Lyric code for tablets too', () {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     expect(ExpandedMode.offered, ExpandedMode.values);
     for (final phone in [TargetPlatform.android, TargetPlatform.iOS]) {
       debugDefaultTargetPlatformOverride = phone;
       expect(ExpandedMode.offered, isNot(contains(ExpandedMode.stage)));
-      expect(ExpandedMode.offered, isNot(contains(ExpandedMode.code)));
+      expect(ExpandedMode.offered, contains(ExpandedMode.code));
       expect(ExpandedMode.offered, contains(ExpandedMode.queue));
     }
   });

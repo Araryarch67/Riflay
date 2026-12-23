@@ -11,6 +11,7 @@ import '../../services/player_controller.dart';
 import '../../services/ui_beat.dart';
 import '../pages/lyrics_page.dart' show LyricsView;
 import 'lyric_stage.dart' show SungLyrics;
+import '../theme.dart' show AppColors;
 import 'nvim_frame.dart';
 
 /// Something that glides to where it should be: no jerk when that jumps, no swinging past it, and the same path at any
@@ -44,7 +45,10 @@ typedef _Camera = ({double x, double zoom, double turn, double pitch, double rol
 /// by a camera that chases the cursor: near while a line is typed, leaning into its moves, back for a look when it is
 /// done. What isn't sung yet isn't there yet. Lyrics without times show as the Lyrics view does.
 class LyricCodeMode extends StatefulWidget {
-  const LyricCodeMode({super.key, required this.track, required this.accent});
+  const LyricCodeMode({super.key, required this.track, required this.accent, this.leading, this.trailing});
+
+  /// Buttons beside the file's tab, where the page has no row of its own for them (a phone).
+  final Widget? leading, trailing;
 
   final Track track;
   final Color accent;
@@ -149,7 +153,7 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
     final at = _position + _ahead;
     final lines = lyrics?.lines ?? const [];
     final line = lyrics?.lineAt(at) ?? -1;
-    if (line < 0 || _code[line].isEmpty) return (x: 0.5, y: page.topOf(math.max(0, line), 0), zoom: 1.12);
+    if (line < 0 || _code[line].isEmpty) return (x: 0.5, y: page.topOf(math.max(0, line), 0), zoom: page.rest);
     final cursor = page.cursor(line, _code[line], _charactersAt(line, at));
     final y = page.topOf(line, cursor.row);
     // Back for a look when a line is done, unless the next is about to begin.
@@ -157,10 +161,10 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
     final next = line + 1 < lines.length ? lines[line + 1].time : null;
     if (at > end + const Duration(milliseconds: 400) &&
         (next == null || next - end > const Duration(milliseconds: 1800))) {
-      return (x: 0.5, y: y, zoom: 1.12);
+      return (x: 0.5, y: y, zoom: page.rest);
     }
     // Never far past the page's sides.
-    const near = 1.5, side = 0.42 / near;
+    final near = page.near, side = 0.42 / near;
     return (x: (cursor.x / page.width).clamp(side, 1 - side), y: y, zoom: near);
   }
 
@@ -367,16 +371,24 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
       color: (kind) => colors[kind],
       background: colors.background,
       cursor: _typed,
-      child: lyrics == null || !lyrics.synced ? LyricsView(track: widget.track) : _editor(lyrics, colors),
+      leading: widget.leading,
+      trailing: widget.trailing,
+      child: lyrics == null || !lyrics.synced ? _plain() : _editor(lyrics, colors),
     );
   }
+
+  /// Lyrics without times, as they always show: dark text in a light theme, so on its own colour there.
+  Widget _plain() => ColoredBox(
+    color: AppColors.light ? AppColors.sink(widget.accent, 0.75) : Colors.transparent,
+    child: LyricsView(track: widget.track),
+  );
 
   Widget _editor(Lyrics lyrics, CodeColors colors) {
     final scaler = MediaQuery.textScalerOf(context);
     return ClipRect(
       child: LayoutBuilder(
         builder: (context, box) {
-          final font = scaler.scale((box.maxWidth * 0.036).clamp(17.0, 44.0));
+          final font = scaler.scale((box.maxWidth * (box.maxWidth < codeNarrow ? 0.052 : 0.036)).clamp(17.0, 44.0));
           var page = _page;
           if (page == null || page.width != box.maxWidth || page.font != font) {
             page?.dispose();
@@ -476,7 +488,12 @@ class _Page {
   void dispose() => _painter.dispose();
 
   /// Kept free at each side, so the turning camera cuts nothing off.
-  double get margin => width * 0.075;
+  double get margin => width * (narrow ? 0.045 : 0.075);
+
+  /// A phone's: less beside the code, and a camera that stays further back so a word fits.
+  bool get narrow => width < codeNarrow;
+  double get near => narrow ? 1.25 : 1.5;
+  double get rest => narrow ? 1.0 : 1.12;
 
   /// How many the longest line number has.
   final int digits;
@@ -488,8 +505,11 @@ class _Page {
   final _spoken = <bool>[];
 
   double get rowHeight => (font * 1.65).roundToDouble();
-  double get gutter => character * (digits + 3);
-  double get indent => character * 4;
+  double get gutter => character * (narrow ? digits + 0.8 : digits + 3);
+
+  /// Between the line's number and its code.
+  double get gap => character * (narrow ? 0.8 : 1.5);
+  double get indent => character * (narrow ? 2 : 4);
   double get saidFont => math.max(11, font * 0.42);
 
   /// From one row of [line] to the next.
@@ -789,7 +809,7 @@ class _CodeLineState extends State<_CodeLine> {
               ),
             Positioned(
               left: page.margin,
-              width: page.gutter - page.character * 1.5,
+              width: page.gutter - page.gap,
               height: page.rowHeight,
               child: Align(
                 alignment: Alignment.centerRight,
@@ -799,12 +819,15 @@ class _CodeLineState extends State<_CodeLine> {
                   textScaler: TextScaler.noScaling,
                   style: page.style.copyWith(
                     fontSize: page.font * 0.7,
-                    color: colors[CodeKind.comment].withValues(alpha: active ? 1 : _past),
+                    // No room for the error's sign there: the number turns red.
+                    color: page.narrow && error != null
+                        ? codeError
+                        : colors[CodeKind.comment].withValues(alpha: active ? 1 : _past),
                   ),
                 ),
               ),
             ),
-            if (error != null)
+            if (error != null && !page.narrow)
               Positioned(
                 left: page.margin,
                 height: page.rowHeight,
@@ -830,7 +853,8 @@ class _CodeLineState extends State<_CodeLine> {
                           text: ')' * open,
                           style: TextStyle(color: colors[CodeKind.punctuation].withValues(alpha: 0.45)),
                         ),
-                        if (error != null)
+                        // A phone says it in the command line.
+                        if (error != null && !page.narrow)
                           TextSpan(
                             text: '   ■ $error',
                             style: TextStyle(color: codeError.withValues(alpha: 0.8), fontSize: page.font * 0.55),
