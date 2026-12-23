@@ -46,8 +46,6 @@ class KineticLyricsMode extends StatefulWidget {
 }
 
 class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProviderStateMixin {
-  static final _trailingSpace = RegExp(r'\s$');
-
   late final AnimationController _lineAnim = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 460),
@@ -158,7 +156,7 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
   }
 
   void _cacheRows() {
-    _mergedRows = [for (final l in _lines) l.words.isEmpty ? const <List<LyricWord>>[] : _mergeSyllableRows(l.words)];
+    _mergedRows = [for (final l in _lines) l.words.isEmpty ? const <List<LyricWord>>[] : mergeSyllableRows(l.words)];
     _lineWordEndMs = [
       for (final rows in _mergedRows)
         rows.isEmpty
@@ -231,62 +229,6 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
     _unlistenFrames = null;
     _lineAnim.dispose();
     super.dispose();
-  }
-
-  /// Combines consecutive syllable-timed [LyricWord]s that lack trailing whitespace
-  /// into complete words, while preserving explicit `\n` line breaks as separate rows
-  /// so top lines finish animating before bottom lines start.
-  static List<List<LyricWord>> _mergeSyllableRows(List<LyricWord> raw) {
-    if (raw.isEmpty) return const [];
-    final rows = <List<LyricWord>>[];
-    var currentRow = <LyricWord>[];
-    final buf = StringBuffer();
-    Duration? start;
-    var end = Duration.zero;
-
-    void flushWord() {
-      if (buf.isNotEmpty && start != null) {
-        final combined = buf.toString().trim();
-        if (combined.isNotEmpty) {
-          currentRow.add(LyricWord(start!, end, combined));
-        }
-      }
-      buf.clear();
-      start = null;
-      end = Duration.zero;
-    }
-
-    void flushRow() {
-      flushWord();
-      if (currentRow.isNotEmpty) {
-        rows.add(currentRow);
-        currentRow = <LyricWord>[];
-      }
-    }
-
-    for (final w in raw) {
-      if (w.text.isEmpty) continue;
-      if (w.text.contains('\n')) {
-        final parts = w.text.split('\n');
-        for (var p = 0; p < parts.length; p++) {
-          final part = parts[p];
-          if (part.isNotEmpty) {
-            start ??= w.start;
-            end = w.end > end ? w.end : end;
-            buf.write(part);
-            if (_trailingSpace.hasMatch(part)) flushWord();
-          }
-          if (p < parts.length - 1) flushRow();
-        }
-        continue;
-      }
-      start ??= w.start;
-      end = w.end > end ? w.end : end;
-      buf.write(w.text);
-      if (_trailingSpace.hasMatch(w.text)) flushWord();
-    }
-    flushRow();
-    return rows.isEmpty ? [raw] : rows;
   }
 
   /// Splits plain lyric text into explicit `\n` rows so each row animates sequentially top-to-bottom.
@@ -679,6 +621,64 @@ class _KineticLyricsModeState extends State<KineticLyricsMode> with TickerProvid
       },
     );
   }
+}
+
+final _trailingSpace = RegExp(r'\s$');
+
+/// Combines consecutive syllable-timed [LyricWord]s that lack trailing whitespace
+/// into complete words, while preserving explicit `\n` line breaks as separate rows
+/// so top lines finish animating before bottom lines start.
+List<List<LyricWord>> mergeSyllableRows(List<LyricWord> raw) {
+  if (raw.isEmpty) return const [];
+  final rows = <List<LyricWord>>[];
+  var currentRow = <LyricWord>[];
+  final buf = StringBuffer();
+  Duration? start;
+  var end = Duration.zero;
+
+  void flushWord() {
+    if (buf.isNotEmpty && start != null) {
+      final combined = buf.toString().trim();
+      if (combined.isNotEmpty) {
+        currentRow.add(LyricWord(start!, end, combined));
+      }
+    }
+    buf.clear();
+    start = null;
+    end = Duration.zero;
+  }
+
+  void flushRow() {
+    flushWord();
+    if (currentRow.isNotEmpty) {
+      rows.add(currentRow);
+      currentRow = <LyricWord>[];
+    }
+  }
+
+  for (final w in raw) {
+    if (w.text.isEmpty) continue;
+    if (w.text.contains('\n')) {
+      final parts = w.text.split('\n');
+      for (var p = 0; p < parts.length; p++) {
+        final part = parts[p];
+        if (part.isNotEmpty) {
+          start ??= w.start;
+          end = w.end > end ? w.end : end;
+          buf.write(part);
+          if (_trailingSpace.hasMatch(part)) flushWord();
+        }
+        if (p < parts.length - 1) flushRow();
+      }
+      continue;
+    }
+    start ??= w.start;
+    end = w.end > end ? w.end : end;
+    buf.write(w.text);
+    if (_trailingSpace.hasMatch(w.text)) flushWord();
+  }
+  flushRow();
+  return rows.isEmpty ? [raw] : rows;
 }
 
 class _TimedKineticWord extends StatelessWidget {

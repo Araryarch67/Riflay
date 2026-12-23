@@ -80,6 +80,7 @@ riflay-tui --plain-icons   # plain symbols instead of a Nerd Font's icons
 | `/` | search (`Tab` while typing: library, YouTube Music, SoundCloud) |
 | `v` `c` | visualizer / cover |
 | `o` `t` | lyrics: pronunciation (for lines in another script) / translation |
+| `e` | lyrics as code: typed into Neovim as they are sung (timed lyrics) |
 | `R` | radio: the selected song's (or the current one's) similar songs |
 | `A` | autoplay: similar songs when the queue runs out |
 | `D` | show what plays on Discord |
@@ -93,7 +94,8 @@ These CLI commands exist for live clients (and `radio`, `autoplay` and `discord`
 - `subscribe` keeps the connection open and sends a JSON line for each change: a `status` event (with `at`, the app's
   clock, to count the position on from: no position ticks are sent), and with `levels on` the visualizer's levels
   about 20 times a second while a song plays.
-- `lyrics` returns the current song's timed lines (or plain text); `lyrics.extras` each line's pronunciation and
+- `lyrics` returns the current song's timed lines (or plain text), with each word's times (`words`: from, to and text)
+  where the source has them; `lyrics.extras` each line's pronunciation and
   translation (Google Translate, as the app shows them).
 - `cover --size N` returns the current song's cover, cropped square, as base64 RGB pixels: the terminal needs no
   image decoder.

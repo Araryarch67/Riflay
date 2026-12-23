@@ -4,9 +4,11 @@
 
 mod app;
 mod client;
+mod code;
 mod discord;
 mod local;
 mod mpv;
+mod nvim;
 mod ui;
 mod viz;
 

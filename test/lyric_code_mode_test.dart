@@ -1,0 +1,208 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:riflay/models/track.dart';
+import 'package:riflay/services/lyrics.dart';
+import 'package:riflay/services/player_controller.dart';
+import 'package:riflay/ui/pages/lyrics_page.dart';
+import 'package:riflay/ui/player/expanded_modes.dart';
+import 'package:riflay/ui/player/lyric_code_mode.dart';
+import 'package:riflay/services/lyric_code.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Player extends PlayerController {
+  final ticks = StreamController<Duration>.broadcast(sync: true);
+  bool playing = true;
+  Duration at = Duration.zero;
+  @override
+  bool get showsPlaying => playing;
+  @override
+  Duration get position => at;
+  @override
+  Stream<Duration> lyricsPosition() => ticks.stream;
+}
+
+Track _song(String id) => Track(id: id, uri: Uri.parse('file:///$id.mp3'), title: 'Code', artist: 'Artist');
+
+const _long = 'I know the river runs along the sleeping city and nobody remembers where it goes';
+
+Future<_Player> _show(WidgetTester tester, Lyrics lyrics, {Size size = const Size(900, 500)}) async {
+  final track = _song('code-${lyrics.hashCode}');
+  LyricsService.remember(track, lyrics);
+  SharedPreferences.setMockInitialValues({'library.v1': jsonEncode(<Object>[]), 'discord.enabled': false});
+  final c = _Player();
+  await tester.runAsync(c.load);
+  tester.view
+    ..physicalSize = size
+    ..devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    PlayerScope(
+      controller: c,
+      child: MaterialApp(
+        home: Scaffold(
+          body: LyricCodeMode(track: track, accent: Colors.pink),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      await c.ticks.close();
+      c.dispose();
+    });
+  });
+  return c;
+}
+
+const _timed = Lyrics(
+  source: 'test',
+  lines: [
+    LyricLine(
+      Duration(seconds: 1),
+      'I love you',
+      words: [
+        LyricWord(Duration(seconds: 1), Duration(milliseconds: 1400), 'I '),
+        LyricWord(Duration(milliseconds: 1400), Duration(seconds: 2), 'love '),
+        LyricWord(Duration(seconds: 2), Duration(seconds: 3), 'you'),
+      ],
+    ),
+    LyricLine(Duration(seconds: 4), _long),
+    LyricLine(Duration(seconds: 9), ''),
+  ],
+);
+
+/// The characters of the lines' code that are fully bright, so typed.
+String _bright(WidgetTester tester) {
+  final out = StringBuffer();
+  final lines = find.byWidgetPredicate((w) => '${w.key}'.contains('code-line-'));
+  for (final text in tester.widgetList<RichText>(find.descendant(of: lines, matching: find.byType(RichText)))) {
+    text.text.visitChildren((span) {
+      final style = span.style;
+      if (span is TextSpan &&
+          style?.color?.a == 1 &&
+          style?.backgroundColor == null &&
+          !RegExp(r'^\d*$').hasMatch(span.text ?? '')) {
+        out.write(span.text);
+      }
+      return true;
+    });
+  }
+  return '$out';
+}
+
+void main() {
+  testWidgets('types the line as it is sung, and a screen reader says the lyrics', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final c = await _show(tester, _timed);
+    expect(_bright(tester), '');
+    c.ticks.add(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 500));
+    final early = _bright(tester);
+    expect('i.love(you)', startsWith(early));
+    expect(find.textContaining('river', findRichText: true), findsNothing, reason: 'not sung yet');
+    expect(early.length, inInclusiveRange(2, 5));
+    // Half a word: the editor doesn't know it yet, and offers the whole.
+    expect(find.textContaining("Cannot find name '", findRichText: true), findsOneWidget);
+    expect(find.text('love'), findsOneWidget);
+    expect(find.text('E:1'), findsOneWidget);
+    c.ticks.add(const Duration(milliseconds: 3200));
+    await tester.pump();
+    expect(_bright(tester), 'i.love(you)');
+    expect(find.textContaining("Cannot find name '", findRichText: true), findsNothing);
+    expect(find.text('E:0'), findsOneWidget);
+    expect(find.textContaining('written'), findsOneWidget);
+    expect(find.bySemanticsLabel('I love you'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'i\.love')), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('a long line goes on indented rows, whole, at any width', (tester) async {
+    for (final size in const [Size(900, 500), Size(320, 400), Size(260, 340)]) {
+      final c = await _show(tester, _timed, size: size);
+      // Paused, so the camera is still and shows the whole page.
+      c
+        ..playing = false
+        ..at = const Duration(milliseconds: 8800)
+        ..notifyListeners();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(_bright(tester).replaceAll(RegExp(r'\W'), ''), startsWith('iknowtheriver'), reason: '$size');
+      final line = find.byKey(const ValueKey('code-line-1'));
+      final rows = <int>{};
+      for (final text in tester.renderObjectList<RenderBox>(
+        find.descendant(of: line, matching: find.byType(RichText)),
+      )) {
+        rows.add(text.localToGlobal(Offset.zero).dy.round());
+        expect(text.localToGlobal(Offset(text.size.width, 0)).dx, lessThanOrEqualTo(size.width + 0.1), reason: '$size');
+      }
+      if (size.width < 900) expect(rows.length, greaterThan(2), reason: '$size');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a paused song asks for no frames, and follows a seek', (tester) async {
+    final c = await _show(tester, _timed);
+    c
+      ..playing = false
+      ..at = const Duration(milliseconds: 3200)
+      ..notifyListeners();
+    await tester.pumpAndSettle();
+    expect(_bright(tester), 'i.love(you)');
+    c.notifyListeners();
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  test('the tab is named after the song', () {
+    expect(codeFileName('In Another Life'), 'inAnotherLife.ts');
+    expect(codeFileName("Don't (Remix) 2"), 'dontRemix2.ts');
+    expect(codeFileName('夜に駆ける'), '夜に駆ける.ts');
+    expect(codeFileName('???'), 'song.ts');
+  });
+
+  testWidgets('lyrics without times show as the Lyrics view does', (tester) async {
+    await _show(tester, const Lyrics(source: 'test', plain: 'just words'));
+    expect(find.byType(LyricsView), findsOneWidget);
+  });
+
+  test('every colour reads on the page, for bright, dark and grey covers', () {
+    for (final cover in const [
+      Colors.white,
+      Colors.black,
+      Colors.yellow,
+      Color(0xFF1A0033),
+      Colors.grey,
+      Colors.blue,
+    ]) {
+      final colors = CodeColors.of(cover);
+      for (final kind in CodeKind.values) {
+        final contrast = (colors[kind].computeLuminance() + 0.05) / (colors.background.computeLuminance() + 0.05);
+        expect(contrast, greaterThanOrEqualTo(4.5), reason: '$cover $kind');
+      }
+    }
+  });
+
+  test('the two lyric scenes are for computers', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(ExpandedMode.offered, ExpandedMode.values);
+    for (final phone in [TargetPlatform.android, TargetPlatform.iOS]) {
+      debugDefaultTargetPlatformOverride = phone;
+      expect(ExpandedMode.offered, isNot(contains(ExpandedMode.stage)));
+      expect(ExpandedMode.offered, isNot(contains(ExpandedMode.code)));
+      expect(ExpandedMode.offered, contains(ExpandedMode.queue));
+    }
+  });
+
+  test('the first ten modes have a number key each, this one only the menu', () {
+    final digits = [for (final m in ExpandedMode.values) ?m.digit];
+    expect(digits.toSet(), hasLength(digits.length));
+    expect(ExpandedMode.code.digit, isNull);
+  });
+}

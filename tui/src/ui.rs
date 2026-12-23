@@ -474,6 +474,11 @@ fn lyrics(f: &mut Frame, app: &App, area: Rect) {
         );
         return;
     }
+    if app.code_mode {
+        let times: Vec<u64> = l.lines.iter().map(|l| l.0).collect();
+        crate::nvim::draw(f, app, &app.code, &times, area);
+        return;
+    }
     // The line sung now in the middle, the ones around it fading; each with its pronunciation and translation under
     // it, so a line takes as many rows as it has.
     let now = app.position();
@@ -799,7 +804,7 @@ fn footer(f: &mut Frame, app: &App, area: Rect) {
         )
     } else {
         Line::styled(
-            " space play/pause · n/p next/prev · ←/→ seek · / search · R radio · A autoplay · o/t lyrics · ? help · q quit",
+            " space play/pause · n/p next/prev · ←/→ seek · / search · R radio · A autoplay · o/t/e lyrics · ? help · q quit",
             Style::default().fg(DIM),
         )
     };
@@ -821,6 +826,7 @@ fn help(f: &mut Frame, app: &App, area: Rect) {
         ("/", "search (Tab: library, YouTube, SoundCloud)"),
         ("v  c", "visualizer / cover"),
         ("o  t", "lyrics: pronunciation / translation"),
+        ("e", "lyrics as code, typed in Neovim as they are sung"),
         ("R", "radio from the selected (or current) song"),
         ("A", "autoplay: similar songs when the queue ends"),
         ("D", "show what plays on Discord"),

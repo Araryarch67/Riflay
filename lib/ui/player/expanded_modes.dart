@@ -10,6 +10,7 @@ import '../../services/audio_engine.dart';
 import '../../services/audio_lab.dart';
 import '../../services/auto_eq.dart';
 import '../../services/language.dart';
+import '../../platform/features.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/player_controller.dart';
 import '../../services/ui_beat.dart';
@@ -24,6 +25,8 @@ import '../widgets/signal_path.dart';
 import '../widgets/stats_for_nerds.dart';
 import 'desktop_card_deck.dart';
 import 'kinetic_lyrics_mode.dart';
+import 'lyric_code_mode.dart';
+import 'lyric_stage.dart';
 import '../widgets/app_icon.dart';
 
 /// What the desktop's expanded player shows: the cover (with lyrics or the equalizer beside it), or one of the
@@ -37,11 +40,22 @@ enum ExpandedMode {
   visualizer(Icons.graphic_eq_rounded),
   ambient(Icons.schedule_rounded),
   hifi(Icons.tune_rounded),
-  queue(Icons.queue_music_rounded);
+  queue(Icons.queue_music_rounded),
+  stage(Icons.blur_on_rounded),
+  code(Icons.code_rounded);
 
   const ExpandedMode(this.icon);
 
   final IconData icon;
+
+  /// The modes there are to pick here.
+  static List<ExpandedMode> get offered => [
+    for (final m in values)
+      if (Features.lyricScenes || (m != stage && m != code)) m,
+  ];
+
+  /// The number key that picks it: 1 to 9, then 0; null for those after, which the menu alone picks.
+  int? get digit => index < 10 ? (index + 1) % 10 : null;
 
   String get label => switch (this) {
     cover => tr.modeCover,
@@ -53,6 +67,8 @@ enum ExpandedMode {
     ambient => tr.modeAmbient,
     hifi => tr.modeHifi,
     queue => tr.upNext,
+    stage => tr.modeLyricStage,
+    code => tr.modeLyricCode,
   };
 }
 
@@ -69,7 +85,7 @@ class _ModeNotifier extends ValueNotifier<ExpandedMode> {
   Future<void> _load() async {
     try {
       final saved = ExpandedMode.values.asNameMap()[(await SharedPreferences.getInstance()).getString(_key)];
-      if (saved != null) value = saved;
+      if (saved != null && ExpandedMode.offered.contains(saved)) value = saved;
     } catch (_) {
       // No saved settings (tests): the cover.
     }
@@ -83,7 +99,7 @@ class _ModeNotifier extends ValueNotifier<ExpandedMode> {
   }
 }
 
-/// The mode picker: the mode's icon, a menu of the modes with their keys (1-7).
+/// The mode picker: the mode's icon, a menu of the modes with their keys (1-9, 0).
 class ExpandedModeButton extends StatelessWidget {
   const ExpandedModeButton({super.key});
 
@@ -102,7 +118,7 @@ class ExpandedModeButton extends StatelessWidget {
           padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
         ),
         menuChildren: [
-          for (final (i, m) in ExpandedMode.values.indexed)
+          for (final m in ExpandedMode.offered)
             MenuItemButton(
               onPressed: () => expandedMode.value = m,
               style: MenuItemButton.styleFrom(
@@ -111,7 +127,9 @@ class ExpandedModeButton extends StatelessWidget {
                 foregroundColor: m == mode ? AppColors.accent : AppColors.textPrimary,
               ),
               leadingIcon: AppIcon(m.icon, size: 20, color: m == mode ? AppColors.accent : AppColors.textSecondary),
-              trailingIcon: Text('${i + 1}', style: text.labelMedium?.copyWith(color: AppColors.textMuted)),
+              trailingIcon: m.digit == null
+                  ? null
+                  : Text('${m.digit}', style: text.labelMedium?.copyWith(color: AppColors.textMuted)),
               child: Text(
                 m.label,
                 style: text.bodyMedium?.copyWith(fontWeight: m == mode ? FontWeight.w700 : FontWeight.w500),
@@ -139,6 +157,8 @@ Widget expandedModeView(ExpandedMode mode, Track track, {required Color accent})
   ExpandedMode.ambient => _AmbientMode(track: track),
   ExpandedMode.hifi => _HifiMode(track: track, accent: accent),
   ExpandedMode.queue => const _QueueMode(),
+  ExpandedMode.stage => LyricStage(track: track),
+  ExpandedMode.code => LyricCodeMode(track: track, accent: accent),
 };
 
 /// The song in one line: its cover, title and artist.

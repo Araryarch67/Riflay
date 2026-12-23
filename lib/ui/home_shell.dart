@@ -1496,7 +1496,13 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               // Card Deck expanded mode renders its own floating Liquid Glass pill dock player.
               bottomNavigationBar: ValueListenableBuilder(
                 valueListenable: expandedMode,
-                builder: (context, mode, child) => full && mode == ExpandedMode.deck ? const SizedBox.shrink() : child!,
+                builder: (context, mode, child) =>
+                    full &&
+                        (mode == ExpandedMode.deck ||
+                            mode == ExpandedMode.code ||
+                            (mode == ExpandedMode.stage && windowFullScreen.value))
+                    ? const SizedBox.shrink()
+                    : child!,
                 child: AutoHideBar(
                   edge: AxisDirection.down,
                   enabled: playerBarHides,

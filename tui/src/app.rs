@@ -8,6 +8,8 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::style::Color;
 use serde_json::{Value, json};
 
+use crate::code::{Sung, Token, lyric_code, non_latin};
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Queue,
@@ -63,6 +65,8 @@ pub type LineExtras = (Option<String>, Option<String>);
 pub struct Lyrics {
     pub track_id: String,
     pub lines: Vec<(u64, String)>,
+    /// Each line's words with their times: the song's own, else guessed from their lengths.
+    words: Vec<Vec<Sung>>,
     pub plain: Vec<String>,
     pub source: String,
 }
@@ -118,6 +122,9 @@ pub struct App {
     extras_for: Option<String>,
     pub show_romanized: bool,
     pub show_translation: bool,
+    /// The timed lyrics show as code being typed, and each line of it.
+    pub code_mode: bool,
+    pub code: Vec<Vec<Token>>,
     lyrics_for: Option<String>,
 
     pub search_query: String,
@@ -198,6 +205,8 @@ impl App {
             extras_for: None,
             show_romanized: true,
             show_translation: false,
+            code_mode: false,
+            code: vec![],
             search_query: String::new(),
             search_editing: false,
             search_source: 1,
@@ -258,7 +267,9 @@ impl App {
     pub fn next_tick(&self) -> Option<Duration> {
         let mut tick = None;
         if self.playing && !self.buffering && self.track.is_some() {
-            tick = Some(Duration::from_millis(250));
+            // Letters are typed one by one; a line of lyrics or the clock needs no more than this.
+            let typing = self.code_mode && self.tab == Tab::Lyrics && !self.code.is_empty();
+            tick = Some(Duration::from_millis(if typing { 50 } else { 250 }));
         }
         if let Some((_, at)) = &self.toast {
             let left = Duration::from_secs(3).saturating_sub(at.elapsed());
@@ -344,6 +355,7 @@ impl App {
         if self.tab == Tab::Lyrics && id != self.lyrics_for {
             self.lyrics_for = id.clone();
             self.lyrics = None;
+            self.code.clear();
             if let Some(id) = id {
                 self.send("lyrics", json!({}), Purpose::Lyrics(id));
             }
@@ -418,7 +430,7 @@ impl App {
                 if self.track.as_ref().map(|t| &t.id) != Some(&id) {
                     return;
                 }
-                let lines = v["lines"].as_array().map_or(vec![], |a| {
+                let lines: Vec<(u64, String)> = v["lines"].as_array().map_or(vec![], |a| {
                     a.iter()
                         .map(|l| {
                             (
@@ -432,12 +444,26 @@ impl App {
                     .as_str()
                     .map_or(vec![], |p| p.lines().map(str::to_string).collect());
                 let source = v["source"].as_str().unwrap_or("").to_string();
+                let words = lines
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (ms, text))| {
+                        let sung = sung_words(&v["lines"][i]["words"]);
+                        if sung.is_empty() {
+                            guessed_words(text, *ms, lines.get(i + 1).map(|l| l.0))
+                        } else {
+                            sung
+                        }
+                    })
+                    .collect();
                 self.lyrics = Some(Lyrics {
                     track_id: id,
                     lines,
+                    words,
                     plain,
                     source,
                 });
+                self.write_code();
                 self.want_extras();
             }
             Purpose::Extras(id) => {
@@ -452,6 +478,7 @@ impl App {
                         .collect()
                 });
                 self.extras = Some((id, lines));
+                self.write_code();
             }
             Purpose::Cover(id) => {
                 if self.track.as_ref().map(|t| &t.id) != Some(&id) {
@@ -498,6 +525,22 @@ impl App {
             }
             Purpose::Action => {}
         }
+    }
+
+    /// The lyrics as code; a line in another script needs its pronunciation (when that is on), and comes again with it.
+    fn write_code(&mut self) {
+        let Some(l) = &self.lyrics else { return };
+        let extras = self
+            .extras
+            .as_ref()
+            .filter(|(id, _)| self.show_romanized && *id == l.track_id)
+            .map_or(&[][..], |(_, e)| e);
+        self.code = l
+            .words
+            .iter()
+            .enumerate()
+            .map(|(i, words)| lyric_code(words, extras.get(i).and_then(|e| e.0.as_deref())))
+            .collect();
     }
 
     /// The pronunciation and translation of the lyrics shown, asked once per song while either is on.
@@ -651,7 +694,19 @@ impl App {
                 } else {
                     "Pronunciation off"
                 });
+                self.write_code();
                 self.want_extras();
+            }
+            KeyCode::Char('e') => {
+                self.code_mode = !self.code_mode;
+                if self.code_mode {
+                    self.set_tab(Tab::Lyrics);
+                }
+                self.say(if self.code_mode {
+                    "Lyrics as code"
+                } else {
+                    "Lyrics as they are"
+                });
             }
             KeyCode::Char('t') => {
                 self.show_translation = !self.show_translation;
@@ -789,6 +844,66 @@ impl App {
             Tab::Lyrics => {}
         }
     }
+}
+
+/// The words the source times itself, `[from, to, text]` each; its syllables put together to words.
+fn sung_words(v: &Value) -> Vec<Sung> {
+    let mut out: Vec<Sung> = vec![];
+    for w in v.as_array().into_iter().flatten() {
+        let (Some(start), Some(end), Some(text)) = (w[0].as_u64(), w[1].as_u64(), w[2].as_str())
+        else {
+            continue;
+        };
+        match out.last_mut() {
+            Some(before) if !before.text.ends_with(char::is_whitespace) && !non_latin(text) => {
+                before.text.push_str(text);
+                before.end = end;
+            }
+            _ => out.push(Sung {
+                text: text.to_string(),
+                start,
+                end,
+            }),
+        }
+    }
+    out
+}
+
+/// The words of a line that only starts at a known time: as long as they are to sing, done before the [next] line.
+fn guessed_words(text: &str, start: u64, next: Option<u64>) -> Vec<Sung> {
+    let mut words: Vec<String> = vec![];
+    for c in text.trim().chars() {
+        // Japanese and Chinese have no spaces: a character each.
+        let alone = unicode_width::UnicodeWidthChar::width(c) == Some(2);
+        let fresh = words
+            .last()
+            .is_none_or(|w| alone || (w.ends_with(' ') && !c.is_whitespace()));
+        if fresh {
+            words.push(String::new());
+        }
+        if let Some(w) = words.last_mut() {
+            w.push(if c.is_whitespace() { ' ' } else { c });
+        }
+    }
+    let weight = |w: &String| w.trim().chars().count().clamp(1, 16) as u64;
+    let total = words.iter().map(weight).sum::<u64>().max(1);
+    let natural = (total * 165).clamp(1200, 7500);
+    let span = next.map_or(natural, |n| {
+        natural.min(n.saturating_sub(start).saturating_sub(150))
+    });
+    let mut done = 0;
+    words
+        .into_iter()
+        .map(|text| {
+            let from = start + span * done / total;
+            done += weight(&text);
+            Sung {
+                text,
+                start: from,
+                end: start + span * done / total,
+            }
+        })
+        .collect()
 }
 
 /// The cover's lively colour: the average of its more saturated pixels, lifted so it reads on a dark terminal.

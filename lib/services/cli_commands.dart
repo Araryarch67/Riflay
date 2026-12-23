@@ -227,7 +227,16 @@ class CliCommands {
           'instrumental': found.instrumental,
           'source': found.source,
           'lines': [
-            for (final line in found.lines) {'ms': line.time.inMilliseconds, 'text': line.text},
+            for (final line in found.lines)
+              {
+                'ms': line.time.inMilliseconds,
+                'text': line.text,
+                // Where the source times each word.
+                if (line.words.isNotEmpty)
+                  'words': [
+                    for (final w in line.words) [w.start.inMilliseconds, w.end.inMilliseconds, w.text],
+                  ],
+              },
           ],
           'plain': found.synced ? null : found.plain,
         };

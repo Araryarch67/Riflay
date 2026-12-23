@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/models/track.dart';
@@ -157,14 +158,26 @@ void main() {
     SharedPreferences.setMockInitialValues({'library.v1': jsonEncode(<Object>[])});
     final player = _SongPlayer();
     await tester.runAsync(() => UserLyrics.save(player.track, '[00:00.00]Some words'));
+    // As on a computer: tests run as a phone, which isn't offered the two lyric scenes.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     final c = await _show(tester, const Scaffold(body: FullScreenPlayer()), const Size(1400, 800), compact: false);
     tester.takeException();
-    for (final (i, mode) in ExpandedMode.values.indexed) {
-      await tester.sendKeyEvent(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i));
+    final offered = ExpandedMode.offered;
+    expect(offered, ExpandedMode.values);
+    for (final mode in offered) {
+      if (mode.digit case final digit?) {
+        await tester.sendKeyEvent(LogicalKeyboardKey(LogicalKeyboardKey.digit0.keyId + digit));
+      } else {
+        expandedMode.value = mode; // only in the menu
+      }
       await tester.pump(const Duration(milliseconds: 300));
-      expect(expandedMode.value, mode, reason: 'key ${i + 1}');
+      expect(expandedMode.value, mode, reason: 'key ${mode.digit}');
       expect(tester.takeException(), isNull, reason: '$mode');
     }
+    debugDefaultTargetPlatformOverride = null;
+    expandedMode.value = ExpandedMode.queue;
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.byType(LyricsView), findsNothing, reason: 'Up next, with no panel');
 
     expandedMode.value = ExpandedMode.vinyl;

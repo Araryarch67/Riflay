@@ -155,6 +155,10 @@ flutter:
     # Mobile launch animation follows the selected launcher icon.
     - assets/icon/launcher/
 
+  shaders:
+    # Behind the Lyric stage (lib/ui/player/lyric_stage.dart).
+    - assets/shaders/liquid_cover.frag
+
   fonts:
     # Riflay's typefaces (SIL Open Font License, see assets/fonts/*OFL.txt): bundled, never fetched at runtime.
     # Space Grotesk is the default (one variable font, every weight); Figtree stays as a choice in Settings.

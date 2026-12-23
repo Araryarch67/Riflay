@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
@@ -22,6 +23,8 @@ import '../widgets/stats_for_nerds.dart';
 import '../widgets/video_mode.dart';
 import 'now_playing_page.dart' show BlurredCover;
 import 'expanded_modes.dart';
+import 'lyric_code_mode.dart' show CodeColors;
+import 'lyric_stage.dart' show LiquidCover;
 import 'player_common.dart';
 import 'player_glass.dart';
 import 'player_parts.dart';
@@ -175,10 +178,12 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
       morph: true,
       track: track,
       builder: (context, accent) => CallbackShortcuts(
-        // 1-7 pick the mode, as the mode menu lists them.
+        // 1-9 and 0 pick the mode, as the mode menu lists them.
         bindings: {
-          for (final (i, m) in ExpandedMode.values.indexed)
-            SingleActivator(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i)): () => expandedMode.value = m,
+          for (final m in ExpandedMode.offered)
+            if (m.digit case final digit?)
+              SingleActivator(LogicalKeyboardKey(LogicalKeyboardKey.digit0.keyId + digit)): () =>
+                  expandedMode.value = m,
         },
         child: Focus(
           autofocus: true,
@@ -192,52 +197,54 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                   // Music video: the blurred cover first, the video over it once it plays, then a dimming for the text.
                   // Card Deck mode always shows the track's MV as its ambient background whenever available.
                   // Lightweight keeps the plain colour.
-                  if (!LayoutPrefs.lightweight)
-                    Positioned.fill(
-                      child: ValueListenableBuilder<ExpandedMode>(
-                        valueListenable: expandedMode,
-                        builder: (context, mode, _) {
-                          final isVideoBg = Appearance.instance.nowPlaying == NowPlayingBackground.video;
-                          final isDeck = mode == ExpandedMode.deck;
-                          if (!isVideoBg && !isDeck) return const SizedBox.shrink();
-                          return Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (isVideoBg && track != null && LayoutPrefs.instance.playerCover != PlayerCover.logo)
-                                _UnlessVideo(
-                                  track: track,
-                                  child: RepaintBoundary(child: BlurredCover(track: track)),
-                                ),
-                              VideoBackground(track: track),
-                              ListenableBuilder(
-                                listenable: VideoMode.instance,
-                                builder: (context, _) {
-                                  if (!isVideoBg && !VideoMode.instance.coversBackground(track)) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return IgnorePointer(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            AppColors.solidBackground.withValues(alpha: 0.55),
-                                            AppColors.solidBackground.withValues(alpha: 0.82),
-                                            AppColors.solidBackground,
-                                          ],
-                                          stops: const [0, 0.6, 1],
-                                        ),
+                  Positioned.fill(
+                    child: ValueListenableBuilder<ExpandedMode>(
+                      valueListenable: expandedMode,
+                      builder: (context, mode, _) {
+                        if (mode == ExpandedMode.stage && track != null) return _StageBackground(track: track);
+                        if (mode == ExpandedMode.code) return ColoredBox(color: CodeColors.of(accent).background);
+                        if (LayoutPrefs.lightweight) return const SizedBox.shrink();
+                        final isVideoBg = Appearance.instance.nowPlaying == NowPlayingBackground.video;
+                        final isDeck = mode == ExpandedMode.deck;
+                        if (!isVideoBg && !isDeck) return const SizedBox.shrink();
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (isVideoBg && track != null && LayoutPrefs.instance.playerCover != PlayerCover.logo)
+                              _UnlessVideo(
+                                track: track,
+                                child: RepaintBoundary(child: BlurredCover(track: track)),
+                              ),
+                            VideoBackground(track: track),
+                            ListenableBuilder(
+                              listenable: VideoMode.instance,
+                              builder: (context, _) {
+                                if (!isVideoBg && !VideoMode.instance.coversBackground(track)) {
+                                  return const SizedBox.shrink();
+                                }
+                                return IgnorePointer(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          AppColors.solidBackground.withValues(alpha: 0.55),
+                                          AppColors.solidBackground.withValues(alpha: 0.82),
+                                          AppColors.solidBackground,
+                                        ],
+                                        stops: const [0, 0.6, 1],
                                       ),
                                     ),
-                                  );
-                                },
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        );
+                      },
                     ),
+                  ),
                   Padding(
                     // Top: the title bar that slides in over the window; the picture behind still fills it.
                     padding: EdgeInsets.only(
@@ -246,7 +253,7 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                     ),
                     child: Column(
                       children: [
-                        Padding(
+                        _StageChrome(
                           padding: const EdgeInsets.fromLTRB(32, 20, 20, 0),
                           child: Row(
                             children: [
@@ -259,7 +266,8 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                               // Always there (but in the Lyrics mode), even with nothing playing: Lyrics is never hidden.
                               ValueListenableBuilder(
                                 valueListenable: expandedMode,
-                                builder: (context, mode, _) => mode == ExpandedMode.lyrics
+                                builder: (context, mode, _) =>
+                                    const {ExpandedMode.lyrics, ExpandedMode.stage, ExpandedMode.code}.contains(mode)
                                     ? const SizedBox.shrink()
                                     : _PanelButtons(hasTrack: track != null),
                               ),
@@ -316,6 +324,8 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                                       final panel =
                                           mode == ExpandedMode.lyrics ||
                                               mode == ExpandedMode.kinetic ||
+                                              mode == ExpandedMode.stage ||
+                                              mode == ExpandedMode.code ||
                                               (mode == ExpandedMode.deck &&
                                                   expandedPlayerPanel.value == ExpandedPanel.lyrics)
                                           ? ExpandedPanel.none
@@ -369,6 +379,8 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                                   ExpandedMode.ambient,
                                   ExpandedMode.deck,
                                   ExpandedMode.kinetic,
+                                  ExpandedMode.stage,
+                                  ExpandedMode.code,
                                 }.contains(mode)
                                 ? const SizedBox(height: 16)
                                 : const Padding(
@@ -406,6 +418,64 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
       ),
     );
   }
+}
+
+/// The expanded player's top row. The Lyric stage and Lyric code show only the words: there it fades out until the pointer moves;
+/// it keeps its place and its buttons, for the keyboard and screen readers.
+class _StageChrome extends StatefulWidget {
+  const _StageChrome({required this.padding, required this.child});
+
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  State<_StageChrome> createState() => _StageChromeState();
+}
+
+class _StageChromeState extends State<_StageChrome> {
+  Timer? _idle;
+  bool _shown = true;
+
+  @override
+  void initState() {
+    super.initState();
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    expandedMode.addListener(_wake);
+    _wake();
+  }
+
+  void _onPointer(PointerEvent event) {
+    if (event is PointerHoverEvent || event is PointerDownEvent) _wake();
+  }
+
+  void _wake() {
+    _idle?.cancel();
+    if (!_shown) setState(() => _shown = true);
+    if (!const {ExpandedMode.stage, ExpandedMode.code}.contains(expandedMode.value)) return;
+    _idle = Timer(const Duration(milliseconds: 2500), () => setState(() => _shown = false));
+  }
+
+  @override
+  void dispose() {
+    _idle?.cancel();
+    expandedMode.removeListener(_wake);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: _shown ? 1 : 0,
+    alwaysIncludeSemantics: true,
+    duration: LayoutPrefs.dur(const Duration(milliseconds: 400)),
+    child: Focus(
+      canRequestFocus: false,
+      onFocusChange: (focused) {
+        if (focused) _wake();
+      },
+      child: Padding(padding: widget.padding, child: widget.child),
+    ),
+  );
 }
 
 /// Lyrics and Equalizer: a toggle pair for the panel beside the cover.
@@ -521,6 +591,27 @@ class _PanelSwitch extends StatelessWidget {
     );
     return PlayerGlassSurface(radius: _height / 2 + _pad, child: capsule);
   }
+}
+
+/// Behind the Lyric stage: the song's music video when it plays, else its cover, as dark as white words
+/// need.
+class _StageBackground extends StatelessWidget {
+  const _StageBackground({required this.track});
+
+  final Track track;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      _UnlessVideo(
+        track: track,
+        child: LiquidCover(track: track),
+      ),
+      if (!LayoutPrefs.lightweight) VideoBackground(track: track),
+      const IgnorePointer(child: ColoredBox(color: Color(0x8C000000))),
+    ],
+  );
 }
 
 /// [child], until the background music video of [track] plays over it.
