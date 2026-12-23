@@ -146,37 +146,41 @@ class _DesktopIntroState extends State<DesktopIntro> with TickerProviderStateMix
                 child: Transform.scale(
                   // Alone on the desktop it is drawn larger: the window around it is all there is to see.
                   scale: (widget.transparent ? DesktopIntro.desktopScale : 1) * (1 + 0.14 * exit),
-                  child: SizedBox(
-                    width: 360,
-                    height: 360,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      alignment: Alignment.center,
-                      children: [
-                        CustomPaint(
-                          painter: _IntroPainter(
-                            ms: ms,
-                            breath: breathe,
-                            light: colors.textPrimary,
-                            accent: LauncherLogo.accentFor(widget.iconStyle, colors.accent),
-                            shadow: widget.transparent,
-                            chevron: chevron,
-                          ),
-                        ),
-                        if (chevron == null)
-                          Center(
-                            child: _ArtIntro(
-                              style: widget.iconStyle,
+                  // A narrow tile or a small window shrinks it instead of cutting the ring and mark.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: 360,
+                      height: 360,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        alignment: Alignment.center,
+                        children: [
+                          CustomPaint(
+                            painter: _IntroPainter(
                               ms: ms,
                               breath: breathe,
-                              shine: Color.lerp(
-                                Colors.white,
-                                LauncherLogo.accentFor(widget.iconStyle, colors.accent),
-                                0.3,
-                              )!,
+                              light: colors.textPrimary,
+                              accent: LauncherLogo.accentFor(widget.iconStyle, colors.accent),
+                              shadow: widget.transparent,
+                              chevron: chevron,
                             ),
                           ),
-                      ],
+                          if (chevron == null)
+                            Center(
+                              child: _ArtIntro(
+                                style: widget.iconStyle,
+                                ms: ms,
+                                breath: breathe,
+                                shine: Color.lerp(
+                                  Colors.white,
+                                  LauncherLogo.accentFor(widget.iconStyle, colors.accent),
+                                  0.3,
+                                )!,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

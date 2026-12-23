@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -7,11 +6,12 @@ import 'package:window_manager/window_manager.dart';
 
 import '../platform/host.dart';
 import 'layout_prefs.dart';
+import 'tiling_window.dart';
 
 /// The frameless, see-through desktop intro. Windows uses the runner's island
 /// mode, macOS switches to a borderless shadowless transparent NSWindow, and
-/// Linux keeps the same mapped window (clearing Hyprland's compositor border
-/// while the intro plays).
+/// Linux keeps the same mapped window. Tiling window managers get no intro
+/// window: it would be a hole in the layout ([TilingWindow]).
 abstract final class SplashWindow {
   /// The intro window's size, in logical pixels: room for the mark, its shock ring and the wordmark, drawn
   /// `DesktopIntro.desktopScale` times larger here, and for it to grow as it leaves.
@@ -22,8 +22,6 @@ abstract final class SplashWindow {
 
   static const _channel = MethodChannel('riflay/window');
   static final _appShown = Completer<void>();
-  static int? _hyprSavedBorderSize;
-  static bool _hyprActive = false;
 
   /// Completes once the app's own window is up, at once when there was no intro window. What needs the window's
   /// taskbar button (Windows' thumbnail buttons) waits for it: the intro window has none.
@@ -33,58 +31,13 @@ abstract final class SplashWindow {
 
   /// Whether this launch opens in the intro window: Windows, macOS or Linux with full motion (Reduced, Off and
   /// Lightweight open the app directly, with the plain mark).
-  static bool get wanted => (Host.isWindows || Host.isLinux || Host.isMacOS) && LayoutPrefs.effectiveMotion == Motion.full;
+  static bool get wanted =>
+      (Host.isWindows || Host.isLinux || Host.isMacOS) && LayoutPrefs.effectiveMotion == Motion.full;
 
-  static bool get _isHyprland => Host.isLinux && Platform.environment.containsKey('HYPRLAND_INSTANCE_SIGNATURE');
-
-  static Future<void> _setHyprlandSplash(bool on) async {
-    if (!_isHyprland) return;
-    try {
-      if (on) {
-        if (_hyprSavedBorderSize == null) {
-          final opt = await Process.run('hyprctl', const ['getoption', 'general:border_size']);
-          if (opt.exitCode == 0) {
-            final m = RegExp(r'int:\s*(\d+)').firstMatch('${opt.stdout}');
-            if (m != null) _hyprSavedBorderSize = int.tryParse(m.group(1)!);
-          }
-        }
-        final target = 'pid:$pid';
-        await Process.run('hyprctl', [
-          '--batch',
-          'dispatch setprop $target noborder 1 ; '
-              'dispatch setprop $target bordersize 0 ; '
-              'dispatch setprop $target border_size 0 ; '
-              'dispatch setprop $target noshadow 1 ; '
-              'dispatch setprop $target noblur 1',
-        ]);
-        _hyprActive = true;
-      } else if (_hyprActive) {
-        _hyprActive = false;
-        final target = 'pid:$pid';
-        final restoreBorder = _hyprSavedBorderSize != null
-            ? ' ; dispatch setprop $target bordersize $_hyprSavedBorderSize'
-                ' ; dispatch setprop $target border_size $_hyprSavedBorderSize'
-            : '';
-        await Process.run('hyprctl', [
-          '--batch',
-          'dispatch setprop $target noborder 0 ; '
-              'dispatch setprop $target noshadow 0 ; '
-              'dispatch setprop $target noblur 0$restoreBorder',
-        ]);
-      }
-    } catch (e) {
-      debugPrint('Hyprland splash props skipped: $e');
-    }
-  }
-
-  /// Turns the not yet shown window into the intro window. False if the runner couldn't clear it: the app then opens
-  /// at [appSize] as usual (the intro plays inside it).
+  /// Turns the not yet shown window into the intro window. False if the runner couldn't clear it or the window is
+  /// tiled: the app then opens at [appSize] as usual (the intro plays inside it).
   static Future<bool> open({required Size appSize, required Size appMinimum}) async {
-    if (Host.isLinux) {
-      active.value = true;
-      unawaited(_setHyprlandSplash(true));
-      return true;
-    }
+    if (Host.isLinux) return active.value = !TilingWindow.active;
     _appSize = appSize;
     _appMinimum = appMinimum;
     try {
@@ -111,15 +64,7 @@ abstract final class SplashWindow {
 
   /// Shows the intro window once its first frame is drawn (never an empty rectangle before it).
   static Future<void> show() async {
-    if (!active.value) return;
-    if (Host.isLinux) {
-      // Hyprland only knows the window by PID once mapped on the first frame.
-      await _setHyprlandSplash(true);
-      Future<void>.delayed(const Duration(milliseconds: 80), () {
-        if (active.value) unawaited(_setHyprlandSplash(true));
-      });
-      return;
-    }
+    if (!active.value || Host.isLinux) return;
     try {
       await windowManager.show();
     } catch (e) {
@@ -131,9 +76,7 @@ abstract final class SplashWindow {
   /// compositor deliver the frame that replaces the intro.
   static Future<void> close() async {
     if (!active.value) return;
-    if (Host.isLinux) {
-      await _setHyprlandSplash(false);
-    } else {
+    if (!Host.isLinux) {
       try {
         await windowManager.hide();
       } catch (e) {

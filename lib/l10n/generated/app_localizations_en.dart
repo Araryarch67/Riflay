@@ -2581,6 +2581,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modeVinyl => 'Vinyl';
 
   @override
+  String get modeLyricCode => 'Lyric code';
+
+  @override
+  String get modeLyricStage => 'Lyrics only';
+
+  @override
   String get modeAmbient => 'Clock';
 
   @override
@@ -6843,6 +6849,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupWelcome => 'Welcome to Riflay';
+
+  @override
+  String get setupSpotifyHint =>
+      'Browse your playlists and liked songs. Songs play from Spotify only with Premium, otherwise from YouTube Music.';
+
+  @override
+  String get setupSpotifyHintYt => 'Browse your playlists and liked songs. Songs play from YouTube Music.';
 
   @override
   String get setupImportHint => 'Bring playlists from a link or a local M3U file.';

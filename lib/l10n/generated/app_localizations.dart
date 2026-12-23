@@ -4827,6 +4827,18 @@ abstract class AppLocalizations {
   /// **'Vinyl'**
   String get modeVinyl;
 
+  /// No description provided for @modeLyricCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyric code'**
+  String get modeLyricCode;
+
+  /// No description provided for @modeLyricStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics only'**
+  String get modeLyricStage;
+
   /// No description provided for @modeAmbient.
   ///
   /// In en, this message translates to:
@@ -12254,6 +12266,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Welcome to Riflay'**
   String get setupWelcome;
+
+  /// No description provided for @setupSpotifyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse your playlists and liked songs. Songs play from Spotify only with Premium, otherwise from YouTube Music.'**
+  String get setupSpotifyHint;
+
+  /// No description provided for @setupSpotifyHintYt.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse your playlists and liked songs. Songs play from YouTube Music.'**
+  String get setupSpotifyHintYt;
 
   /// No description provided for @setupImportHint.
   ///

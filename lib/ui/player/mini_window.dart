@@ -17,6 +17,7 @@ import '../../services/layout_prefs.dart';
 import '../../services/lyrics.dart';
 import '../../services/lyrics_translation.dart';
 import '../../services/player_controller.dart';
+import '../../services/tiling_window.dart';
 import '../../services/visualizer_levels.dart';
 import '../theme.dart';
 import '../widgets/audio_reactive_view.dart';
@@ -69,7 +70,9 @@ Future<void> refreshMiniPlayer() => _enqueue(() async {
   if (!miniPlayer.value) return;
   try {
     await windowManager.setAlwaysOnTop(LayoutPrefs.instance.miniOnTop);
-    if (miniPlayerStyle.value == DesktopMiniStyle.island) {
+    if (TilingWindow.active) {
+      await _floatTiled(island: miniPlayerStyle.value == DesktopMiniStyle.island);
+    } else if (miniPlayerStyle.value == DesktopMiniStyle.island) {
       await windowManager.setBounds(await _islandBounds(_islandWindow));
     }
   } catch (e) {
@@ -77,9 +80,21 @@ Future<void> refreshMiniPlayer() => _enqueue(() async {
   }
 });
 
+/// A tiling window manager is asked to float the window in the place each shape has first.
+Future<void> _floatTiled({required bool island}) async {
+  final placed = await TilingWindow.float(
+    island ? _islandWindow : _windowSize,
+    at: island ? Alignment.topCenter : Alignment.bottomRight,
+    gap: island ? (_islandDocked ? 0 : 8) : 24,
+    pin: LayoutPrefs.instance.miniOnTop,
+  );
+  if (!placed) await windowManager.setBounds(island ? await _islandBounds(_islandWindow) : await _windowBounds());
+}
+
 /// Docked, the island goes back to the top edge after it was dragged (it slides only sideways).
 Future<void> _snapDocked() => _enqueue(() async {
   if (!miniPlayer.value || miniPlayerStyle.value != DesktopMiniStyle.island || !_islandDocked) return;
+  if (TilingWindow.active) return;
   final b = await windowManager.getBounds();
   final top = (await _workArea())?.top ?? 0;
   if ((b.top - top).abs() < 1) return;
@@ -124,7 +139,8 @@ Future<void> _switch(bool on, DesktopMiniStyle style) async {
       // island, it was drawn squeezed into the pill for a moment).
       if (island) miniPlayerStyle.value = style;
       miniPlayer.value = true;
-      await windowManager.setResizable(false);
+      // Under a tiling manager this would lock it at its tile's size (GTK's minimum becomes the current one).
+      if (!TilingWindow.active) await windowManager.setResizable(false);
       await windowManager.setMinimumSize(island ? _islandWindow : _windowSize);
       // The island's view tells the window where it takes clicks once it has its size.
       if (!island) await _islandHit(null);
@@ -134,6 +150,7 @@ Future<void> _switch(bool on, DesktopMiniStyle style) async {
       // may have sent its pill after the first, and the window then showed only a pill-shaped strip of itself.
       if (!island) await _islandHit(null);
       await windowManager.setAlwaysOnTop(LayoutPrefs.instance.miniOnTop);
+      if (TilingWindow.active) await _floatTiled(island: island);
       await _followTaskbar();
     } else {
       await _rememberSpot();
@@ -147,6 +164,7 @@ Future<void> _switch(bool on, DesktopMiniStyle style) async {
         await windowManager.setBounds(b.bounds);
         if (b.maximized) await windowManager.maximize();
       }
+      if (TilingWindow.active) await TilingWindow.restore();
       _before = null;
     }
   } catch (e) {
@@ -880,7 +898,8 @@ class _IslandViewState extends State<_IslandView> with TickerProviderStateMixin,
   }
 }
 
-/// Dragging the closed island: docked it slides along the top edge ([_SlideAlongTop]), floating it goes anywhere.
+/// Dragging the closed island: docked it slides along the top edge ([_SlideAlongTop]), floating it goes anywhere, as
+/// it does under a tiling window manager, where a window can't place itself.
 class _IslandDrag extends StatelessWidget {
   const _IslandDrag({required this.docked, required this.child});
 
@@ -888,7 +907,8 @@ class _IslandDrag extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => docked ? _SlideAlongTop(child: child) : DragToMoveArea(child: child);
+  Widget build(BuildContext context) =>
+      docked && !TilingWindow.active ? _SlideAlongTop(child: child) : DragToMoveArea(child: child);
 }
 
 /// The docked island follows the pointer across displays and stays on that monitor's top edge.

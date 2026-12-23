@@ -10,6 +10,7 @@ import 'package:riflay/services/layout_prefs.dart';
 import 'package:riflay/services/player_controller.dart';
 import 'package:riflay/services/player_presets.dart';
 import 'package:riflay/ui/pages/device_setup_page.dart';
+import 'package:riflay/ui/pages/spotify_login_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _gb = 1 << 30;
@@ -125,7 +126,31 @@ void main() {
     expect((await SharedPreferences.getInstance()).getBool('deviceSetup.v1'), isTrue);
   });
 
-  testWidgets('after the welcome the look is picked: a layout and a player preset, applied on Continue', (tester) async {
+  testWidgets('Spotify sign-in without a WebView says why instead of opening a page that cannot build', (tester) async {
+    SharedPreferences.setMockInitialValues({'library.v1': '[]', 'discord.enabled': false});
+    tester.view.physicalSize = const Size(1200, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final c = PlayerController();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(
+      PlayerScope(
+        controller: c,
+        child: MaterialApp(home: DeviceSetupPage(specs: Future.value(const DeviceSpecs(threads: 4)))),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Sign in to Spotify'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(SpotifyLoginPage), findsNothing);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('after the welcome the look is picked: a layout and a player preset, applied on Continue', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({'library.v1': '[]', 'discord.enabled': false});
     await LayoutPrefs.instance.reset();
     addTearDown(LayoutPrefs.instance.reset);

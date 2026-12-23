@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:riflay/platform/app_icons.dart';
 import 'package:riflay/platform/host.dart';
 import 'package:riflay/services/layout_prefs.dart';
 import 'package:riflay/services/splash_window.dart';
+import 'package:riflay/services/tiling_window.dart';
 import 'package:riflay/ui/widgets/desktop_intro.dart';
 import 'package:riflay/ui/widgets/startup_splash.dart';
 
@@ -161,7 +163,26 @@ void main() {
     expect(find.byKey(_home), findsOneWidget);
     expect(SplashWindow.active.value, isFalse);
     expect(nativeCalls, isEmpty);
-  }, skip: !Host.isLinux);
+  }, skip: !Host.isLinux || TilingWindow.active);
+
+  for (final tile in const [Size(200, 900), Size(1900, 160), Size(1280, 820)]) {
+    testWidgets('the intro fits a ${tile.width.toInt()}x${tile.height.toInt()} tile and hands off', (tester) async {
+      await tester.binding.setSurfaceSize(tile);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_app(Future<void>.value()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1000));
+      final mark = find.descendant(of: find.byType(FittedBox), matching: find.byType(CustomPaint)).first;
+      final drawn = tester.getRect(mark);
+      expect(drawn.center, tile.center(Offset.zero));
+      expect(drawn.width, moreOrLessEquals(math.min(360, tile.shortestSide)));
+      expect(drawn.height, moreOrLessEquals(drawn.width));
+      await tester.pumpAndSettle();
+      expect(find.byKey(_home), findsOneWidget);
+      expect(find.byKey(const ValueKey('intro')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('without the intro the plain mark shows instead', (tester) async {
     await tester.pumpWidget(_app(Future<void>.value(), intro: false));

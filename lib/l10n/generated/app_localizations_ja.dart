@@ -2526,6 +2526,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get modeVinyl => 'レコード';
 
   @override
+  String get modeLyricCode => '歌詞コード';
+
+  @override
+  String get modeLyricStage => '歌詞だけ';
+
+  @override
   String get modeAmbient => '時計';
 
   @override
@@ -6631,6 +6637,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get setupWelcome => 'Riflay へようこそ';
+
+  @override
+  String get setupSpotifyHint => 'プレイリストとお気に入りの曲を表示。Spotify から再生できるのは Premium のみで、それ以外は YouTube Music から再生します。';
+
+  @override
+  String get setupSpotifyHintYt => 'プレイリストとお気に入りの曲を表示。曲は YouTube Music から再生します。';
 
   @override
   String get setupImportHint => 'リンクまたはローカルの M3U ファイルからプレイリストを取り込めます。';

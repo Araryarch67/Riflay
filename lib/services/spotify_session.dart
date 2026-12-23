@@ -74,6 +74,9 @@ abstract final class SpotifyLogin {
   static const _name = 'riflay_spotify';
   static const _closedByUser = 3;
   static const _signedOut = 4;
+
+  /// The loader's exit code when a library the helper needs (WebKitGTK) isn't installed.
+  static const _missingLibrary = 127;
   static const _origin = 'https://open.spotify.com';
   static const _timeout = Duration(seconds: 45);
   static const _anonymousGrace = Duration(seconds: 5);
@@ -203,7 +206,7 @@ abstract final class SpotifyLogin {
     final session = code == 0 ? _fromHelperOutput(out) : null;
     if (session == null) {
       debugPrint('Spotify sign-in window exited $code: ${_lastLine(err)}');
-      throw SpotifyLoginException(tr.spotifySignInWindowClosed);
+      throw SpotifyLoginException(code == _missingLibrary ? tr.needsWebkit : tr.spotifySignInWindowClosed);
     }
     return session;
   }

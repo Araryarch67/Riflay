@@ -25,6 +25,9 @@ abstract final class DesktopLogin {
   /// Exit code when the user closed the window before finishing.
   static const _closedByUser = 3;
 
+  /// The loader's exit code when a library the helper needs (WebKitGTK) isn't installed.
+  static const _missingLibrary = 127;
+
   /// Opens the window and waits. Null when the user closed it before finishing;
   /// throws [DesktopLoginException] when the window failed (crashed, no display...).
   static Future<({String cookies, String visitorData, String authUser})?> run() async {
@@ -41,7 +44,7 @@ abstract final class DesktopLogin {
           .where((l) => l.trim().isNotEmpty && !l.contains('CRITICAL') && !l.contains('MESA'))
           .lastOrNull;
       debugPrint('Sign-in window exited $code: $reason');
-      throw DesktopLoginException(tr.signInWindowClosed);
+      throw DesktopLoginException(code == _missingLibrary ? tr.needsWebkit : tr.signInWindowClosed);
     }
     final line = const LineSplitter().convert(out).lastWhere((l) => l.startsWith('{'), orElse: () => '');
     if (line.isEmpty) return null;

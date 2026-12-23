@@ -32,6 +32,7 @@ import 'services/incoming_links.dart';
 import 'platform/cli_server.dart';
 import 'services/appearance.dart';
 import 'services/splash_window.dart';
+import 'services/tiling_window.dart';
 import 'services/language.dart';
 import 'services/network_settings.dart';
 import 'services/video_mode.dart';
@@ -225,6 +226,8 @@ Future<void> _showWindow(Size? size) async {
   // Not in waitUntilReadyToShow's callback: it isn't awaited, and the app must not start before the window is the
   // intro's (StartupSplash reads SplashWindow.active once, at its first build).
   if (splash && await SplashWindow.open(appSize: appSize, appMinimum: minimum) && smallSplash) return;
+  // The Linux runner shows it with the first frame: shown now, it is an empty see-through tile until then.
+  if (TilingWindow.active) return;
   await windowManager.show();
   await windowManager.focus();
 }

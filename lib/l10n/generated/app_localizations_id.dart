@@ -2577,6 +2577,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get modeVinyl => 'Vinyl';
 
   @override
+  String get modeLyricCode => 'Lirik kode';
+
+  @override
+  String get modeLyricStage => 'Lirik saja';
+
+  @override
   String get modeAmbient => 'Jam';
 
   @override
@@ -6779,6 +6785,13 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get setupWelcome => 'Selamat datang di Riflay';
+
+  @override
+  String get setupSpotifyHint =>
+      'Buka playlist dan lagu yang kamu suka. Lagu diputar dari Spotify hanya dengan akun Premium, selain itu dari YouTube Music.';
+
+  @override
+  String get setupSpotifyHintYt => 'Buka playlist dan lagu yang kamu suka. Lagu diputar dari YouTube Music.';
 
   @override
   String get setupImportHint => 'Impor playlist dari tautan atau file M3U lokal.';

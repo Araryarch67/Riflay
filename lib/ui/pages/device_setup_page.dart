@@ -8,12 +8,12 @@ import '../../services/player_presets.dart';
 import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/spotify_account.dart';
-import '../../services/spotify_session.dart';
+import '../../services/spotify_bridge.dart';
 import '../theme.dart';
 import '../../services/player_controller.dart';
 import '../playlist_import.dart';
 import 'local_file_explorer.dart' show runLocalAutoScan;
-import 'spotify_login_page.dart';
+import 'spotify_page.dart' show signInToSpotify;
 import 'youtube_music_page.dart';
 import '../widgets/title_bar.dart';
 import 'player_presets_page.dart' show PresetSchematic;
@@ -108,19 +108,14 @@ class _DeviceSetupPageState extends State<DeviceSetupPage> {
                             subtitle: Text(
                               SpotifyAccount.instance.isSignedIn
                                   ? tr.connected
-                                  : 'Stream and browse your Spotify playlists & liked songs',
+                                  : SpotifyBridge.supported
+                                  ? tr.setupSpotifyHint
+                                  : tr.setupSpotifyHintYt,
                             ),
                             trailing: AppIcon(SpotifyAccount.instance.isSignedIn ? Icons.check : Icons.chevron_right),
                             onTap: SpotifyAccount.instance.isSignedIn
                                 ? null
-                                : () async {
-                                    final session = await Navigator.of(context).push<SpotifySession>(
-                                      MaterialPageRoute(builder: (_) => const SpotifyLoginPage()),
-                                    );
-                                    if (session != null) {
-                                      await SpotifyAccount.instance.connect(session);
-                                    }
-                                  },
+                                : () => signInToSpotify(context, SpotifyAccount.instance, fullscreen: true),
                           ),
                         ),
                       ),

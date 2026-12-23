@@ -29,6 +29,30 @@ import '../widgets/app_icon.dart';
 /// Builds the importer for a run. The default one writes to YouTube Music / Riflay.
 typedef SpotifyImporterBuilder = SpotifyImporter Function(BuildContext context, SpotifyLibraryClient client);
 
+/// The one sign-in: Spotify's own page, in a window on Linux (WebKitGTK helper, there is no in-app WebView) and inside
+/// the app everywhere else. [fullscreen]: opened from outside the shell.
+Future<void> signInToSpotify(BuildContext context, SpotifyAccount account, {bool fullscreen = false}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  if (!SpotifyLogin.canSignIn) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(SpotifyLogin.signsInWithHelper ? tr.needsWebkit : tr.spotifySignInUnavailable)),
+    );
+    return;
+  }
+  if (SpotifyLogin.signsInWithHelper) {
+    final ok = await account.signInWithWindow();
+    // The Spotify page shows the error itself.
+    if (fullscreen && !ok && account.error != null) messenger.showSnackBar(SnackBar(content: Text(account.error!)));
+  } else {
+    // On a phone, above the tab bar and mini player, which float over a tab's own pages.
+    final session = await Navigator.of(
+      context,
+      rootNavigator: fullscreen || ShellScope.of(context).compact,
+    ).push<SpotifySession>(MaterialPageRoute(builder: (_) => const SpotifyLoginPage()));
+    if (session != null) await account.connect(session);
+  }
+}
+
 /// Opens a Spotify playlist, Liked Songs, or album in [RemoteCollectionPage] so its songs can be played directly.
 void openSpotifyCollection(BuildContext context, SpotifyAccount account, SpotifyItem item) {
   final client = account.client;
@@ -190,26 +214,6 @@ class _SpotifyPageState extends State<SpotifyPage> {
     }
   }
 
-  Future<void> _signIn() async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (!SpotifyLogin.canSignIn) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(SpotifyLogin.signsInWithHelper ? tr.needsWebkit : tr.spotifySignInUnavailable)),
-      );
-      return;
-    }
-    if (SpotifyLogin.signsInWithHelper) {
-      await account.signInWithWindow();
-    } else {
-      // On a phone, above the tab bar and mini player, which float over a tab's own pages.
-      final session = await Navigator.of(
-        context,
-        rootNavigator: ShellScope.of(context).compact,
-      ).push<SpotifySession>(MaterialPageRoute(builder: (_) => const SpotifyLoginPage()));
-      if (session != null) await account.connect(session);
-    }
-  }
-
   void _selectTab(_Tab tab) {
     setState(() => _tab = tab);
     _ensureLoaded(tab);
@@ -319,7 +323,7 @@ class _SpotifyPageState extends State<SpotifyPage> {
                     width: double.infinity,
                     child: FilledButton(
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                      onPressed: _signIn,
+                      onPressed: () => signInToSpotify(context, account),
                       child: Text(tr.signInWithSpotify),
                     ),
                   ),
@@ -447,7 +451,10 @@ class _SpotifyPageState extends State<SpotifyPage> {
       ),
       if (Soloist.supported)
         SliverToBoxAdapter(
-          child: Padding(padding: EdgeInsets.symmetric(horizontal: pad), child: const _SoloistSettings()),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: const _SoloistSettings(),
+          ),
         ),
       SliverToBoxAdapter(
         child: Padding(
@@ -470,9 +477,7 @@ class _SpotifyPageState extends State<SpotifyPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                SpotifyBridge.supported
-                    ? tr.spotifyTapToPlay
-                    : '${tr.spotifyTapToPlay} (YouTube Music / Smart merge)',
+                SpotifyBridge.supported ? tr.spotifyTapToPlay : '${tr.spotifyTapToPlay} (YouTube Music / Smart merge)',
                 style: muted,
               ),
               const SizedBox(height: 2),
