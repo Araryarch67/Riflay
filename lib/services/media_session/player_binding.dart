@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../models/track.dart';
+import '../../platform/host.dart';
 import '../media_session.dart';
 import '../player_controller.dart';
 import 'media_session_service.dart';
@@ -94,13 +95,18 @@ class PlayerControllerBinding implements MediaSessionPlayer {
     artist: t.artist,
     album: t.album,
     duration: duration ?? t.duration,
-    artUri: t.streams && t.artworkUrl != null ? Uri.tryParse(t.artworkUrl!) : null,
+    // Android's cover is always a file made for it ([artworkFor]), so each lyric line carries it from memory.
+    artUri: Host.isAndroid ? null : _coverUrl(t),
   );
+
+  static Uri? _coverUrl(Track t) => t.streams && t.artworkUrl != null ? Uri.tryParse(t.artworkUrl!) : null;
 
   @override
   Future<Uri?> artworkFor(MediaTrackInfo track) async {
     final t = _c.currentTrack;
     if (t == null || t.id != track.id) return null;
+    // One that didn't load is left to audio_service, which asks again with every line.
+    if (Host.isAndroid) return await MediaSession.sessionCover(t) ?? _coverUrl(t);
     return (await MediaSession.artFile(t))?.uri;
   }
 

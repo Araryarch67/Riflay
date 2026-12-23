@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/track.dart';
 import '../platform/host.dart';
 import '../platform/network.dart';
+import 'cover_art.dart';
 import 'language.dart';
 import 'lyrics.dart';
 import 'lyrics_translation.dart';
@@ -311,7 +314,20 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
     lyricNext.value = follow ? upcomingFor(l, at) : null;
     if (!force && line == _shownLine && mediaItem.value?.id == item.id) return;
     _shownLine = line;
-    mediaItem.add(line == null ? item : item.copyWith(artist: line, album: item.artist));
+    // The artist moves to the album's field, before the album.
+    final by = [item.artist, item.album].nonNulls.where((s) => s.isNotEmpty).join(' • ');
+    _show(line == null ? item : item.copyWith(artist: line, album: by));
+  }
+
+  void _show(MediaItem item) {
+    if (kDebugMode && Host.isAndroid) {
+      final side = _coverSides[item.artUri];
+      debugPrint(
+        'Media session sent: "${item.title}" / "${item.artist}" / "${item.album}", ${item.duration?.inSeconds} s, '
+        'cover ${side == null ? item.artUri ?? 'none yet' : '${side}x$side'}',
+      );
+    }
+    mediaItem.add(item);
   }
 
   /// The words of the line sung at [position], or null between lines (an empty or ♪ line, or before the first).
@@ -381,8 +397,8 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
     // player is idle for a moment between or after songs.
     final over = _closed || s.track == null;
     // Back from over too: the service that comes up again has no song either.
-    if (playing && (_shownPlaying != true || _shownOver) && !over && mediaItem.value != null) {
-      mediaItem.add(mediaItem.value);
+    if (playing && (_shownPlaying != true || _shownOver) && !over) {
+      if (mediaItem.value case final item?) _show(item);
     }
     _shownPlaying = playing;
     _shownOver = over;
@@ -464,18 +480,58 @@ class MediaSession extends BaseAudioHandler with SeekHandler {
   static Future<File?> artFile(Track t) async {
     final bytes = Metadata.cachedArtwork(t) ?? await Metadata.artwork(t);
     if (bytes == null) return null;
+    return _artNamed('${_artName(t, bytes)}.img', () async => bytes);
+  }
+
+  // Named after the album and the cover's size, not a hash of the picture:
+  // hashing a hi-res cover on every song change took tens of milliseconds.
+  static String _artName(Track t, Uint8List bytes) =>
+      '${sha1.convert(utf8.encode('${t.albumKey ?? t.id}\u0000${bytes.length}'))}';
+
+  static Future<File> _artNamed(String name, Future<Uint8List> Function() bytes) async {
     final dir = await (_artDir ??= _openArtDir());
-    // Named after the album and the cover's size, not a hash of the picture:
-    // hashing a hi-res cover on every song change took tens of milliseconds.
-    final name = sha1.convert(utf8.encode('${t.albumKey ?? t.id}\u0000${bytes.length}'));
-    final file = File(p.join(dir.path, '$name.img'));
+    final file = File(p.join(dir.path, name));
     if (!file.existsSync()) {
       final part = File('${file.path}.part');
-      await part.writeAsBytes(bytes);
+      await part.writeAsBytes(await bytes());
       await part.rename(file.path);
     }
     return file;
   }
+
+  /// Longest side of the cover in Android's session.
+  static const _coverSide = 512;
+
+  /// Pixels a side of each cover [sessionCover] gave, for the log.
+  static final _coverSides = <Uri, int>{};
+
+  /// The cover for Android's session, whose bitmap a car's display gets over Bluetooth: a square file, as Bluetooth
+  /// squeezes any other shape into 200 x 200. Riflay's own cover for a song without one. Null while there may still
+  /// be a real one (a cover online that didn't load): Bluetooth ignores a picture that replaces another in a song.
+  static Future<Uri?> sessionCover(Track t) async {
+    final bytes = Metadata.cachedArtwork(t) ?? await Metadata.artwork(t);
+    if (bytes == null && t.artworkUrl != null) return null;
+    File file;
+    try {
+      file = bytes == null
+          ? await _defaultCover()
+          : await _artNamed(
+              '${_artName(t, bytes)}-$_coverSide.jpg',
+              () => CoverArt.squareJpeg(bytes, size: _coverSide),
+            );
+    } catch (e) {
+      // A picture that can't be read.
+      debugPrint('Media session cover: $e');
+      file = await _defaultCover();
+    }
+    _coverSides[file.uri] = img.JpegDecoder().startDecode(await file.readAsBytes())?.width ?? 0;
+    return file.uri;
+  }
+
+  static Future<File> _defaultCover() => _artNamed('default-$_coverSide.jpg', () async {
+    final icon = await rootBundle.load('assets/icon/launcher/amber.png');
+    return CoverArt.squareJpeg(Uint8List.sublistView(icon), size: _coverSide);
+  });
 
   // Every button goes to MediaSessionService, which runs it on PlayerController (once, in order).
 
