@@ -879,7 +879,7 @@ class LayoutPrefs extends ChangeNotifier {
   VolumeSliderShape volumeSlider = VolumeSliderShape.pill;
 
   /// The Classic preset uses the Capsule navigation surface.
-  TabBarStyle tabBar = TabBarStyle.glass;
+  TabBarStyle tabBar = TabBarStyle.capsule;
   bool keepPhoneNavOpen = false;
   bool hidePhoneNavLabels = false;
 

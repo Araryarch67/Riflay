@@ -60,12 +60,12 @@ void main() {
     expect(p.showPlayerClose, isTrue);
   });
 
-  test('defaults are the arc-wave player with glass navigation', () {
+  test('defaults are the arc-wave player with Capsule navigation', () {
     expect(p.visualizer, isFalse);
     expect(p.visualizerStyle, VisualizerStyle.wave);
     expect(p.playerCover, PlayerCover.arcWave);
     expect(p.visualizerCoverShape, VisualizerCoverShape.flower);
-    expect(p.tabBar, TabBarStyle.glass);
+    expect(p.tabBar, TabBarStyle.capsule);
     expect(p.corners, CornerStyle.rounded);
     expect(p.density, Density.comfortable);
     expect(p.coverSize, CoverSize.medium);
@@ -105,16 +105,16 @@ void main() {
   test('fresh player matches Crescent and explicit saved bar styles survive', () {
     p.restore({});
     expect(PlayerPreset.arcWave.changesTo(p), 0);
-    p.restore({'tabBar': 'capsule'});
-    expect(p.tabBar, TabBarStyle.capsule);
+    p.restore({'tabBar': 'glass'});
+    expect(p.tabBar, TabBarStyle.glass);
   });
 
   test('Centre button is removed and old preferences fall back to the default', () {
     expect(TabBarStyle.values.map((style) => style.name), isNot(contains('centre')));
     expect(TabBarStyle.values, hasLength(4));
     p.restore({'tabBar': 'centre'});
-    expect(p.tabBar, TabBarStyle.glass);
-    expect(p.toJson()['tabBar'], 'glass');
+    expect(p.tabBar, TabBarStyle.capsule);
+    expect(p.toJson()['tabBar'], 'capsule');
   });
 
   test('picking a tab bar brings its mini player, which can still be changed after', () async {
