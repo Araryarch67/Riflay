@@ -1497,12 +1497,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               bottomNavigationBar: ValueListenableBuilder(
                 valueListenable: expandedMode,
                 builder: (context, mode, child) =>
-                    full &&
-                        (mode == ExpandedMode.deck ||
-                            mode == ExpandedMode.code ||
-                            (mode == ExpandedMode.stage && windowFullScreen.value))
-                    ? const SizedBox.shrink()
-                    : child!,
+                    full && (mode == ExpandedMode.deck || _wordsAlone(mode)) ? const SizedBox.shrink() : child!,
                 child: AutoHideBar(
                   edge: AxisDirection.down,
                   enabled: playerBarHides,
@@ -1542,13 +1537,22 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                                   // Both bars float over the player and slide away: its picture always fills
                                   // the window, and its content makes room for a bar only while it is in sight.
                                   child: ListenableBuilder(
-                                    listenable: Listenable.merge([_titleBarShown, _playerBarShown, _playerBarHeight]),
+                                    listenable: Listenable.merge([
+                                      _titleBarShown,
+                                      _playerBarShown,
+                                      _playerBarHeight,
+                                      expandedMode,
+                                      windowFullScreen,
+                                    ]),
                                     builder: (context, player) => _Insets(
                                       top: hasCustomTitleBar && (barHides ? _titleBarShown.value : barFloats)
                                           ? barHeight
                                           : 0,
                                       topShown: barHides ? _titleBarShown.value : barFloats,
-                                      bottom: _playerBarShown.value ? _playerBarHeight.value : 0,
+                                      // A mode without the bar needs no room for it.
+                                      bottom: _playerBarShown.value && !_wordsAlone(expandedMode.value)
+                                          ? _playerBarHeight.value
+                                          : 0,
                                       bottomShown: _playerBarShown.value,
                                       child: player!,
                                     ),
@@ -2062,3 +2066,7 @@ class _ReportHeightState extends State<_ReportHeight> {
     ),
   );
 }
+
+/// Whether [mode] has the window to itself, without the player bar: Lyric code draws its own player.
+bool _wordsAlone(ExpandedMode mode) =>
+    mode == ExpandedMode.code || (mode == ExpandedMode.stage && windowFullScreen.value);

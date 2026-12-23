@@ -8,7 +8,7 @@ use ratatui::style::{Color, Modifier, Style};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::app::App;
-use crate::code::{Kind, Token, file_name};
+use crate::code::{Kind, Token, file_name, hummed};
 
 const ERROR: Color = Color::Rgb(255, 107, 107);
 /// What is heard left the player a moment ago.
@@ -151,6 +151,9 @@ fn rows(code: &[Token], at: u64, width: usize) -> Vec<Vec<Glyph>> {
 
 const INDENT: usize = 4;
 
+/// Not a row of code: how the line above it is said.
+const SAID: usize = usize::MAX;
+
 /// How many characters of a line are typed.
 fn typed(code: &[Token], at: u64) -> usize {
     let mut n = 0;
@@ -261,6 +264,22 @@ fn put(buf: &mut Buffer, x: u16, y: u16, end: u16, text: &str, style: Style) -> 
     buf.set_stringn(x, y, text, (end - x) as usize, style).0
 }
 
+/// Whether nothing is sung for a while at [now], so there is nothing to insert: an intro, a break, humming.
+fn rests(app: &App, lines: &[Vec<Token>], times: &[u64], line: Option<usize>, now: u64) -> bool {
+    let sung = |i: &usize| {
+        let text = app.lyrics.as_ref().and_then(|l| l.lines.get(*i));
+        !lines[*i].is_empty() && !text.is_some_and(|l| hummed(&l.1))
+    };
+    let from = line.map_or(0, |l| l + 1);
+    let end = (0..from)
+        .rev()
+        .find(sung)
+        .map_or(0, |i| lines[i].last().map_or(0, |t| t.end));
+    // Not between any two lines, or it would flicker.
+    let next = (from..lines.len()).find(sung);
+    now >= end && next.is_none_or(|i| times[i].saturating_sub(end) >= 2500)
+}
+
 pub fn draw(f: &mut Frame, app: &App, lines: &[Vec<Token>], times: &[u64], area: Rect) {
     if area.height < 5 || area.width < 20 {
         return;
@@ -294,12 +313,13 @@ pub fn draw(f: &mut Frame, app: &App, lines: &[Vec<Token>], times: &[u64], area:
     let mut said = Hint::default();
     let mut column = 0;
     let mut saved = false;
+    let normal = !app.playing || rests(app, lines, times, line, now);
     if let Some(line) = line {
         let code = &lines[line];
         let count = typed(code, now);
         column = count;
         saved = code.last().is_some_and(|t| now >= t.end);
-        if app.playing {
+        if !normal {
             said = hint(lines, line, now);
         }
         // The row the cursor is in, then the rows above it, up to the middle.
@@ -320,6 +340,9 @@ pub fn draw(f: &mut Frame, app: &App, lines: &[Vec<Token>], times: &[u64], area:
         for i in (0..line).rev() {
             if above.len() > body.height as usize / 2 {
                 break;
+            }
+            if let Some(said) = app.said(i) {
+                above.push((i, SAID, said.chars().map(|c| (c, 0)).collect()));
             }
             let shown = rows(&lines[i], u64::MAX, width);
             above.extend(shown.into_iter().enumerate().map(|(r, g)| (i, r, g)).rev());
@@ -349,10 +372,20 @@ pub fn draw(f: &mut Frame, app: &App, lines: &[Vec<Token>], times: &[u64], area:
                 let shade = if active { comment } else { dim(comment, 0.6) };
                 put(buf, body.x + 2, y, end, &number, Style::default().fg(shade));
             }
-            let mut x = left + if *r > 0 { INDENT as u16 } else { 0 };
+            let said_row = *r == SAID;
+            let mut x = left
+                + if *r > 0 && !said_row {
+                    INDENT as u16
+                } else {
+                    0
+                };
             let shown = if up == 0 { rest } else { glyphs.len() };
             for (c, token) in glyphs.iter().take(shown) {
-                let color = colors.get(lines[*i][*token].kind);
+                let color = if said_row {
+                    comment
+                } else {
+                    colors.get(lines[*i][*token].kind)
+                };
                 let mut style = Style::default().fg(if active { color } else { dim(color, 0.6) });
                 if active && said.error.is_some() && *token >= said.from {
                     style = style.add_modifier(Modifier::UNDERLINED);
@@ -396,7 +429,16 @@ pub fn draw(f: &mut Frame, app: &App, lines: &[Vec<Token>], times: &[u64], area:
                     .remove_modifier(Modifier::UNDERLINED),
             );
         }
-        for y in bottom + 1..body.bottom() {
+        // How it is said, along with the typing.
+        let mut below = bottom + 1;
+        if let Some(text) = app.said(line).filter(|_| below < body.bottom()) {
+            let all = code.iter().map(|t| t.text.chars().count()).sum::<usize>();
+            let part = (text.chars().count() * count).div_ceil(all.max(1));
+            let text: String = text.chars().take(part).collect();
+            put(buf, left, below, end, &text, Style::default().fg(comment));
+            below += 1;
+        }
+        for y in below..body.bottom() {
             put(
                 buf,
                 body.x,
@@ -406,16 +448,16 @@ pub fn draw(f: &mut Frame, app: &App, lines: &[Vec<Token>], times: &[u64], area:
                 Style::default().fg(dim(comment, 0.5)),
             );
         }
-        menu(buf, &said.names, &colors, cursor, bottom + 1, body);
+        menu(buf, &said.names, &colors, cursor, below, body);
     }
 
-    status(buf, app, &colors, &file, line, column, &said, area);
+    status(buf, normal, &colors, &file, line, column, &said, area);
     let last = if saved {
         format!(
             ":w  \"{file}\" {}L written",
             line.map_or(0, |line| line + 1)
         )
-    } else if app.playing {
+    } else if !normal {
         "-- INSERT --".into()
     } else {
         String::new()
@@ -478,7 +520,7 @@ fn menu(buf: &mut Buffer, names: &[String], colors: &Colors, cursor: u16, y: u16
 #[allow(clippy::too_many_arguments)]
 fn status(
     buf: &mut Buffer,
-    app: &App,
+    normal: bool,
     colors: &Colors,
     file: &str,
     line: Option<usize>,
@@ -487,7 +529,7 @@ fn status(
     area: Rect,
 ) {
     let y = area.bottom() - 2;
-    let mode = colors.get(if app.playing { Kind::Call } else { Kind::Str });
+    let mode = colors.get(if normal { Kind::Str } else { Kind::Call });
     let on = Style::default()
         .bg(mode)
         .fg(Color::Black)
@@ -501,7 +543,7 @@ fn status(
     buf.set_style(row, Style::default().bg(dim(mode, 0.16)));
     let at = format!(" {}:{} ", line.map_or(0, |l| l + 1), column + 1);
     let end = area.right() - at.len() as u16;
-    let name = if app.playing { " INSERT " } else { " NORMAL " };
+    let name = if normal { " NORMAL " } else { " INSERT " };
     let x = put(buf, area.x, y, end, name, on);
     put(buf, end, y, area.right(), &at, on);
     let from = end.saturating_sub(16).max(x);
@@ -543,6 +585,16 @@ mod tests {
                 {"ms": 20000, "text": ""},
             ]})),
         );
+        let tag = app
+            .outbox
+            .iter()
+            .find(|r| r.1 == "lyrics.extras")
+            .unwrap()
+            .0;
+        app.reply(
+            tag,
+            Ok(json!({"lines": [{}, {}, {}, {"romanized": "sono saki ni"}, {}]})),
+        );
         app.event(status(ms));
         let mut terminal = Terminal::new(TestBackend::new(width, 20)).unwrap();
         terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
@@ -575,6 +627,9 @@ mod tests {
             "{paused}"
         );
         assert!(screen(4500, true, 80).contains("la*4"));
+        // Nothing to insert after the last words.
+        assert!(screen(4500, true, 80).contains("INSERT"));
+        assert!(screen(40000, true, 80).contains("NORMAL"));
     }
 
     #[test]
@@ -582,10 +637,14 @@ mod tests {
         let long = screen(15900, true, 44);
         assert!(long.contains("  3 i.dontKnow(where =>"), "{long}");
         assert!(long.contains("allTheCity"), "{long}");
+        let japanese = screen(18900, true, 80);
+        // Two columns a character: the terminal's buffer holds an empty one after each.
         assert!(
-            screen(18900, true, 80).contains("// その")
-                || screen(18900, true, 80).contains("// そ")
+            japanese.replace(' ', "").contains("4その先に()"),
+            "{japanese}"
         );
+        assert!(japanese.contains("\n    sono saki ni "), "{japanese}");
+        assert!(screen(21000, true, 80).contains("\n    sono saki ni "));
         for width in [1, 12, 31, 200] {
             for ms in [0, 1700, 12000, 21000] {
                 screen(ms, true, width);

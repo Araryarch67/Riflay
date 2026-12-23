@@ -13,21 +13,26 @@ import '../pages/lyrics_page.dart' show LyricsView;
 import 'lyric_stage.dart' show SungLyrics;
 import 'nvim_frame.dart';
 
-/// Something that is pulled to where it should be with a little swing, as a camera on an arm.
-class _Spring {
-  _Spring(this.at, {this.pull = 24, this.drag = 7.5});
+/// Something that glides to where it should be: no jerk when that jumps, no swinging past it, and the same path at any
+/// frame rate.
+class _Glide {
+  _Glide(this.at, this.pace) : _aim = at;
 
-  /// How hard it is pulled and slowed: [drag] under twice the root of [pull] swings past a little.
-  final double pull, drag;
-  double at, speed = 0;
+  /// How quickly it gets there: about 5 / [pace] seconds.
+  final double pace;
+  double at, speed = 0, _aim;
 
   void to(double target, double seconds) {
-    speed += ((target - at) * pull - speed * drag) * seconds;
-    at += speed * seconds;
+    // The aim itself moves over softly, so that even the pull begins gently.
+    _aim += (target - _aim) * (1 - math.exp(-9 * seconds));
+    // A critically damped spring, solved exactly.
+    final away = at - _aim, push = (speed + pace * away) * seconds, fade = math.exp(-pace * seconds);
+    speed = (speed - pace * push) * fade;
+    at = _aim + (away + push) * fade;
   }
 
   void rest(double where) {
-    at = where;
+    at = _aim = where;
     speed = 0;
   }
 }
@@ -54,22 +59,23 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
 
   final _scroll = ScrollController();
   final _typed = ValueNotifier<CodeCursor>(_nowhere);
-  static const CodeCursor _nowhere = (line: -1, characters: 0, cursor: false, hint: noHint, saved: false);
+  static const CodeCursor _nowhere = (line: -1, characters: 0, cursor: false, hint: noHint, saved: false, normal: true);
   ({int line, int token, List<String> names})? _completed;
   static const _Camera _still = (x: 0.5, zoom: 1, turn: 0, pitch: 0, roll: 0);
   final _camera = ValueNotifier<_Camera>(_still);
-  final _x = _Spring(0.5), _y = _Spring(0, pull: 30, drag: 8.5), _zoom = _Spring(1, pull: 11, drag: 5);
-  final _jolt = _Spring(0, pull: 90, drag: 11);
-  VoidCallback? _unlistenFrames;
-  final _sinceTick = Stopwatch()..start();
-  Duration _ticked = Duration.zero;
-  double _swayed = 0;
-  int _lastFrame = 0;
+  final _x = _Glide(0.5, 5), _y = _Glide(0, 5), _zoom = _Glide(1, 2.6);
 
-  /// The row of its line the cursor is in, how far along the page it is (0 to 1), and the words typed so far.
-  int _row = 0, _wordsTyped = 0;
-  double _along = 0.5;
-  bool _lineDone = false;
+  /// How much a hand holds the camera: not at all while the song is paused.
+  final _hand = _Glide(0, 4);
+
+  /// The camera looks at where the cursor will be by the time it gets there, so it turns to a new line in time.
+  static const _ahead = Duration(milliseconds: 480);
+  VoidCallback? _unlistenFrames;
+  Duration _ticked = Duration.zero, _sinceTick = Duration.zero;
+  double _swayed = 0;
+
+  /// The row of its line the cursor is in.
+  int _row = 0;
   PlayerController? _player;
   StreamSubscription<Duration>? _ticks;
   Duration _position = Duration.zero;
@@ -95,67 +101,95 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
     _settle();
   }
 
-  /// Between two ticks the letters and the camera go on with the frames, only while a song plays.
+  bool get _playing => _ticks != null && _player!.showsPlaying;
+
+  /// Between two ticks the letters and the camera go on with the frames, only while a song plays; paused, the camera
+  /// still glides to rest.
   void _settle() {
-    final playing = _ticks != null && _player!.showsPlaying;
-    if (playing && LayoutPrefs.moves && _code.isNotEmpty) {
-      if (_unlistenFrames == null) {
-        _lastFrame = _sinceTick.elapsedMicroseconds;
-        _unlistenFrames = UiBeat.listenFrames(_frame);
-      }
+    if (_playing && LayoutPrefs.moves && _code.isNotEmpty) {
+      _unlistenFrames ??= UiBeat.listenFrames(_frame);
       return;
     }
+    if (_ticks == null || !LayoutPrefs.moves || _code.isEmpty) _stop();
+    // A paused song still moves when it is sought.
+    if (_ticks != null && !_playing) _at(_player!.position);
+  }
+
+  void _stop() {
     _unlistenFrames?.call();
     _unlistenFrames = null;
-    // A paused song still moves when it is sought.
-    if (_ticks != null && !playing) _at(_player!.position);
   }
 
   void _tick(Duration position) {
     _ticked = position;
-    _lastFrame -= _sinceTick.elapsedMicroseconds;
-    _sinceTick.reset();
+    _sinceTick = Duration.zero;
     _at(position);
   }
 
-  void _frame(Duration _) {
-    final now = _sinceTick.elapsedMicroseconds;
-    final passed = ((now - _lastFrame) / Duration.microsecondsPerSecond).clamp(0.0, 0.1);
-    _lastFrame = now;
-    // A tick that stays away is a stall: nothing is sung then.
-    _at(_ticked + Duration(microseconds: math.min(now, 250000)));
-    _swayed += passed;
-    _film(math.min(passed, 0.04));
+  /// [passed] is the display's own time from frame to frame: any other clock makes even steps uneven.
+  void _frame(Duration passed) {
+    final seconds = math.min(passed.inMicroseconds / Duration.microsecondsPerSecond, 0.1);
+    if (_playing) {
+      // A tick that stays away is a stall: nothing is sung then.
+      _sinceTick += passed;
+      _at(_ticked + (_sinceTick < const Duration(milliseconds: 250) ? _sinceTick : const Duration(milliseconds: 250)));
+    }
+    _swayed += seconds * _hand.at;
+    _film(seconds);
+    if (_playing) return;
+    final still = _hand.at < 0.004 && (_x.at - 0.5).abs() < 0.001 && _zoom.at < 1.001 && _y.speed.abs() < 0.5;
+    if (!still) return;
+    _stop();
+    _follow();
+  }
+
+  /// Where the camera should look: along the page (0 to 1), down it, and from how near.
+  ({double x, double y, double zoom}) _view(_Page page) {
+    if (!_playing) return (x: 0.5, y: page.topOf(math.max(0, _typed.value.line), _row), zoom: 1);
+    final at = _position + _ahead;
+    final lines = lyrics?.lines ?? const [];
+    final line = lyrics?.lineAt(at) ?? -1;
+    if (line < 0 || _code[line].isEmpty) return (x: 0.5, y: page.topOf(math.max(0, line), 0), zoom: 1.12);
+    final cursor = page.cursor(line, _code[line], _charactersAt(line, at));
+    final y = page.topOf(line, cursor.row);
+    // Back for a look when a line is done, unless the next is about to begin.
+    final end = _code[line].last.end;
+    final next = line + 1 < lines.length ? lines[line + 1].time : null;
+    if (at > end + const Duration(milliseconds: 400) &&
+        (next == null || next - end > const Duration(milliseconds: 1800))) {
+      return (x: 0.5, y: y, zoom: 1.12);
+    }
+    // Never far past the page's sides.
+    const near = 1.5, side = 0.42 / near;
+    return (x: (cursor.x / page.width).clamp(side, 1 - side), y: y, zoom: near);
   }
 
   /// Moves the camera on by [seconds].
   void _film(double seconds) {
-    final page = _page, line = _typed.value.line;
+    final page = _page;
     if (page == null || !_scroll.hasClients) return;
-    final near = line < 0 || _lineDone ? 1.12 : 1.5;
-    _zoom.to(near, seconds);
-    // It looks a little ahead of the cursor, but never far past the page's sides.
-    final side = 0.42 / _zoom.at;
-    _x.to(line < 0 || _lineDone ? 0.5 : (_along + 0.07).clamp(side, 1 - side), seconds);
-    _y.to(line < 0 ? 0 : page.topOf(line, _row), seconds);
-    _jolt.to(0, seconds);
-    final height = _scroll.position.viewportDimension;
-    final to = _y.at.clamp(0.0, _scroll.position.maxScrollExtent);
-    if ((to - _scroll.offset).abs() > 0.2) _scroll.jumpTo(to);
-    double sway(double pace, double phase) => math.sin(_swayed * pace + phase);
+    final view = _view(page);
+    _x.to(view.x, seconds);
+    _y.to(view.y, seconds);
+    _zoom.to(view.zoom, seconds);
+    _hand.to(_playing ? 1 : 0, seconds);
+    _scroll.jumpTo(_y.at.clamp(0.0, _scroll.position.maxScrollExtent));
+    double sway(double pace, double phase) => _hand.at * math.sin(_swayed * pace + phase);
+    // Leans into where it goes, ever less the faster: a hard limit would show as a jolt.
+    double lean(double speed) => speed / (1 + speed.abs());
+    final across = lean(_x.speed), down = lean(_y.speed / _scroll.position.viewportDimension);
     _camera.value = (
       x: _x.at,
-      zoom: _zoom.at + _jolt.at.abs() * 0.5,
-      // Leans into where it goes, on top of a hand's slow sway.
-      turn: (_x.speed * 0.42).clamp(-0.38, 0.38) + 0.13 * sway(0.47, 0),
-      pitch: (_y.speed / height * -0.3).clamp(-0.3, 0.3) + 0.07 * sway(0.39, 2),
-      roll: (_x.speed * -0.07).clamp(-0.09, 0.09) + 0.035 * sway(0.33, 1) + _jolt.at,
+      zoom: _zoom.at,
+      turn: across * 0.34 + 0.12 * sway(0.47, 0),
+      pitch: down * -0.26 + 0.06 * sway(0.39, 2),
+      roll: across * -0.07 + 0.03 * sway(0.33, 1),
     );
   }
 
   @override
   void lyricsChanged() {
-    _code = [for (var i = 0; i < words.length; i++) lyricCode(words[i], said: said(i))];
+    _code = [for (var i = 0; i < words.length; i++) lyricCode(words[i], said: spoken(i))];
     _page?.dispose();
     _page = null;
     _typed.value = _nowhere;
@@ -164,46 +198,59 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
     _settle();
   }
 
+  /// How much of [line] is typed at [position].
+  int _charactersAt(int line, Duration position) {
+    var characters = 0;
+    for (final t in _code[line]) {
+      if (position < t.start) break;
+      final text = t.textAt(position);
+      if (position >= t.end) {
+        characters += text.length;
+        continue;
+      }
+      final part = (position - t.start).inMicroseconds / (t.end - t.start).inMicroseconds;
+      return characters + (LayoutPrefs.moves && t.counts.isEmpty ? (text.length * part).ceil() : text.length);
+    }
+    return characters;
+  }
+
   void _at(Duration heard) {
     final position = _position = heard + _lead;
     final line = lyrics?.lineAt(position) ?? -1;
-    var characters = 0;
+    final characters = line < 0 ? 0 : _charactersAt(line, position);
     var row = 0;
-    if (line >= 0) {
-      for (final t in _code[line]) {
-        final text = t.textAt(position);
-        if (position >= t.end) {
-          characters += text.length;
-        } else if (position >= t.start) {
-          final part = (position - t.start).inMicroseconds / (t.end - t.start).inMicroseconds;
-          characters += LayoutPrefs.moves && t.counts.isEmpty ? (text.length * part).ceil() : text.length;
-          break;
-        } else {
-          break;
-        }
-      }
-    }
     if (_page case final page? when line >= 0) {
-      final cursor = page.cursor(line, _code[line], characters);
-      row = cursor.row;
-      _along = (cursor.x / page.width).clamp(0.0, 1.0);
-      final typedWords = _code[line].where((t) => t.kind != CodeKind.punctuation && t.start <= position).length;
-      // Each word lands with a small knock, one way and then the other.
-      if (typedWords > _wordsTyped && _unlistenFrames != null) _jolt.speed += typedWords.isEven ? 0.16 : -0.16;
-      _wordsTyped = typedWords;
-      _lineDone = _code[line].isEmpty || position > _code[line].last.end + const Duration(milliseconds: 500);
+      row = page.cursor(line, _code[line], characters).row;
     }
     final blinks = LayoutPrefs.moves && (_player?.showsPlaying ?? false);
     final moved = line != _typed.value.line || row != _row;
+    final normal = !(_player?.showsPlaying ?? false) || _rests(line, position);
     _row = row;
     _typed.value = (
       line: line,
       characters: characters,
       cursor: !blinks || position.inMilliseconds ~/ 530 % 2 == 0,
-      hint: line < 0 || !blinks ? noHint : _hint(line, position),
+      hint: normal || line < 0 || !blinks ? noHint : _hint(line, position),
       saved: line >= 0 && _code[line].isNotEmpty && position >= _code[line].last.end,
+      normal: normal,
     );
     if (moved && _unlistenFrames == null) WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+  }
+
+  /// Whether nothing is sung for a while at [position], so there is nothing to insert: an intro, a break, humming.
+  bool _rests(int line, Duration position) {
+    bool silent(int i) => _code[i].isEmpty || isHummed(lyrics!.lines[i].text);
+    var last = line, next = line + 1;
+    while (last >= 0 && silent(last)) {
+      last--;
+    }
+    while (next < _code.length && silent(next)) {
+      next++;
+    }
+    final end = last < 0 ? Duration.zero : _code[last].last.end;
+    // Not between any two lines, or it would flicker.
+    return position >= end &&
+        (next == _code.length || lyrics!.lines[next].time - end >= const Duration(milliseconds: 2500));
   }
 
   /// What an editor would say of [line] as far as it is typed at [position].
@@ -287,6 +334,7 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
     _camera.value = _still;
     _x.rest(0.5);
     _zoom.rest(1);
+    _hand.rest(0);
     _y.rest(page.topOf(math.max(0, line), _row));
     final to = page.topOf(math.max(0, line), _row).clamp(0.0, _scroll.position.maxScrollExtent);
     final time = LayoutPrefs.dur(const Duration(milliseconds: 380));
@@ -299,7 +347,7 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
 
   @override
   void dispose() {
-    _unlistenFrames?.call();
+    _stop();
     _camera.dispose();
     _page?.dispose();
     _ticks?.cancel();
@@ -404,11 +452,12 @@ class _Page {
     final room = math.max(character * 6, width - margin * 2 - gutter - font);
     for (final line in code) {
       rows.add(_rowsOf(line, room));
+      _spoken.add(line.any((t) => t.said.isNotEmpty));
     }
     var top = 0.0;
-    for (final r in rows) {
+    for (final (i, r) in rows.indexed) {
       _tops.add(top);
-      top += r.length * rowHeight;
+      top += r.length * stepOf(i);
     }
   }
 
@@ -435,13 +484,20 @@ class _Page {
   final rows = <List<List<_Run>>>[];
   final _tops = <double>[];
 
+  /// Whether a line has its pronunciation under each row.
+  final _spoken = <bool>[];
+
   double get rowHeight => (font * 1.65).roundToDouble();
   double get gutter => character * (digits + 3);
   double get indent => character * 4;
-  double heightOf(int line) => rows[line].length * rowHeight;
+  double get saidFont => math.max(11, font * 0.42);
+
+  /// From one row of [line] to the next.
+  double stepOf(int line) => _spoken[line] ? rowHeight + saidFont * 0.95 : rowHeight;
+  double heightOf(int line) => rows[line].length * stepOf(line);
 
   /// How far to scroll for [row] of [line] to be in the middle.
-  double topOf(int line, int row) => line >= rows.length ? 0 : _tops[line] + row * rowHeight;
+  double topOf(int line, int row) => line >= rows.length ? 0 : _tops[line] + row * stepOf(line);
 
   double startOf(int row) => margin + gutter + (row > 0 ? indent : 0);
 
@@ -674,6 +730,7 @@ class _CodeLineState extends State<_CodeLine> {
     final page = widget.page, colors = widget.colors;
     final active = _shown.line == widget.number;
     final rows = page.rows[widget.number];
+    final step = page.stepOf(widget.number);
     // Not typed yet: only a screen reader finds it, and its place is kept.
     if (_shown.line < widget.number) return Semantics(label: widget.original, child: const SizedBox.expand());
     final glows = active && !LayoutPrefs.lightweight;
@@ -727,7 +784,7 @@ class _CodeLineState extends State<_CodeLine> {
                 left: -page.margin * 3,
                 right: -page.margin * 3,
                 top: 0,
-                height: (cursor.row + 1) * page.rowHeight,
+                height: (cursor.row + 1) * step,
                 child: ColoredBox(color: colors[CodeKind.call].withValues(alpha: 0.09)),
               ),
             Positioned(
@@ -762,7 +819,7 @@ class _CodeLineState extends State<_CodeLine> {
             if (cursor != null && (open > 0 || error != null))
               Positioned(
                 left: cursor.x + page.character * 0.3,
-                top: cursor.row * page.rowHeight,
+                top: cursor.row * step,
                 height: page.rowHeight,
                 child: Align(
                   alignment: Alignment.centerLeft,
@@ -793,7 +850,7 @@ class _CodeLineState extends State<_CodeLine> {
               Positioned(
                 left: page.startOf(i),
                 right: 0,
-                top: i * page.rowHeight,
+                top: i * step,
                 height: page.rowHeight,
                 child: Align(
                   alignment: Alignment.centerLeft,
@@ -808,6 +865,7 @@ class _CodeLineState extends State<_CodeLine> {
                   ),
                 ),
               ),
+            for (final (i, runs) in rows.indexed) ..._said(i, runs, starts, step, active: active),
             if (cursor != null && hint.names.isNotEmpty)
               Positioned(
                 left: math.max(
@@ -817,15 +875,16 @@ class _CodeLineState extends State<_CodeLine> {
                     page.width - page.margin - _Completions.widthOf(hint.names, page),
                   ),
                 ),
-                top: (cursor.row + 1) * page.rowHeight + page.font * 0.15,
+                top: (cursor.row + 1) * step + page.font * 0.15,
                 width: math.min(page.width, _Completions.widthOf(hint.names, page)),
                 child: _Completions(names: hint.names, page: page, colors: colors),
               ),
             if (cursor != null && _shown.cursor)
               Positioned(
                 left: cursor.x,
-                top: cursor.row * page.rowHeight + page.rowHeight * 0.14,
-                width: math.max(2, page.font * 0.1),
+                top: cursor.row * step + page.rowHeight * 0.14,
+                // A block in Normal mode, a bar in Insert.
+                width: _shown.normal ? page.character : math.max(2, page.font * 0.1),
                 height: page.rowHeight * 0.72,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -845,6 +904,54 @@ class _CodeLineState extends State<_CodeLine> {
         ),
       ),
     );
+  }
+
+  /// How the words in [row] are said, each small under its word and typed along with it.
+  Iterable<Widget> _said(int row, List<_Run> runs, List<int> starts, double step, {required bool active}) sync* {
+    final page = widget.page;
+    final places = <({CodeToken token, int start, double x})>[];
+    var x = page.startOf(row);
+    for (final r in runs) {
+      final t = widget.code[r.token];
+      if (t.said.isNotEmpty && r.from == 0) places.add((token: t, start: starts[r.token], x: x));
+      x += page.measure(t.text.substring(r.from, r.to));
+    }
+    for (final (i, p) in places.indexed) {
+      final typed = active ? ((_shown.characters - p.start) / p.token.text.length).clamp(0.0, 1.0) : 1.0;
+      if (typed == 0) continue;
+      final end = i + 1 < places.length ? places[i + 1].x - page.character * 0.3 : page.width;
+      yield Positioned(
+        left: p.x,
+        width: math.max(page.character, end - p.x),
+        top: row * step + page.rowHeight * 0.9,
+        height: page.saidFont * 1.2,
+        // Smaller where the next word is too near.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: p.token.said.substring(0, (p.token.said.length * typed).ceil())),
+                // Its room is kept, so its size is the same from the first letter on.
+                TextSpan(
+                  text: p.token.said.substring((p.token.said.length * typed).ceil()),
+                  style: const TextStyle(color: Colors.transparent),
+                ),
+              ],
+            ),
+            maxLines: 1,
+            softWrap: false,
+            textScaler: TextScaler.noScaling,
+            textDirection: TextDirection.ltr,
+            style: page.style.copyWith(
+              fontSize: page.saidFont,
+              color: widget.colors[CodeKind.plain].withValues(alpha: active ? 0.85 : _past * 0.9),
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   /// [text] from [from] to [to], which starts [offset] characters into the line, as far as it is typed.

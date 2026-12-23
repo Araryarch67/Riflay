@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/lyrics.dart';
+import 'package:riflay/services/lyrics_translation.dart';
 import 'package:riflay/services/player_controller.dart';
 import 'package:riflay/ui/pages/lyrics_page.dart';
 import 'package:riflay/ui/player/expanded_modes.dart';
@@ -26,6 +30,8 @@ class _Player extends PlayerController {
 }
 
 Track _song(String id) => Track(id: id, uri: Uri.parse('file:///$id.mp3'), title: 'Code', artist: 'Artist');
+
+const _google = '[[["x",null],[null,null,null,"tada oikakete"]],null,"ja"]';
 
 const _long = 'I know the river runs along the sleeping city and nobody remembers where it goes';
 
@@ -102,7 +108,7 @@ void main() {
     final c = await _show(tester, _timed);
     expect(_bright(tester), '');
     c.ticks.add(const Duration(milliseconds: 1500));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 50));
     final early = _bright(tester);
     expect('i.love(you)', startsWith(early));
     expect(find.textContaining('river', findRichText: true), findsNothing, reason: 'not sung yet');
@@ -146,6 +152,54 @@ void main() {
     }
   });
 
+  testWidgets('Japanese stays Japanese, with its pronunciation small under each word', (tester) async {
+    const line = 'ただ追いかけて';
+    await tester.runAsync(
+      () => LyricsTranslation.of(const [line], client: MockClient((_) async => http.Response(_google, 200))),
+    );
+    final c = await _show(tester, const Lyrics(source: 'test', lines: [LyricLine(Duration(seconds: 1), line)]));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero)); // the pronunciation comes in
+    await tester.pump();
+    c
+      ..playing = false
+      ..at = const Duration(seconds: 9)
+      ..notifyListeners();
+    await tester.pumpAndSettle();
+    expect(_bright(tester), 'ただ.追いかけて()');
+    final word = find.text('ただ.追いかけて()', findRichText: true), said = find.text('tada', findRichText: true);
+    expect(find.text('oikakete', findRichText: true), findsOneWidget);
+    expect(tester.getTopLeft(said).dx, closeTo(tester.getTopLeft(word).dx, 1));
+    expect(tester.getCenter(said).dy, greaterThan(tester.getCenter(word).dy + 10));
+    expect(tester.getSize(said).height, lessThan(tester.getSize(word).height * 0.6));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Insert mode while words are sung, Normal in an intro, a long break and humming', (tester) async {
+    LyricLine line(int s, String text) => LyricLine(
+      Duration(seconds: s),
+      text,
+      words: [LyricWord(Duration(seconds: s), Duration(seconds: s + 1), text)],
+    );
+    final c = await _show(
+      tester,
+      Lyrics(source: 'test', lines: [line(5, 'hello'), line(7, 'again'), line(14, 'Hmm'), line(20, 'back')]),
+    );
+    for (final (ms, mode) in [
+      (1000, 'NORMAL'),
+      (5500, 'INSERT'),
+      (6500, 'INSERT'), // a short gap
+      (7500, 'INSERT'),
+      (9000, 'NORMAL'),
+      (14500, 'NORMAL'),
+      (20500, 'INSERT'),
+      (25000, 'NORMAL'),
+    ]) {
+      c.ticks.add(Duration(milliseconds: ms));
+      await tester.pump();
+      expect(find.text(mode), findsOneWidget, reason: '$ms ms');
+    }
+  });
+
   testWidgets('a paused song asks for no frames, and follows a seek', (tester) async {
     final c = await _show(tester, _timed);
     c
@@ -157,6 +211,57 @@ void main() {
     c.notifyListeners();
     await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('the camera glides: over words, a long line, a new line and a pause no frame jolts', (tester) async {
+    final c = await _show(tester, _timed);
+    Matrix4 camera() => tester
+        .widget<Transform>(find.ancestor(of: find.byType(ListView), matching: find.byType(Transform)).first)
+        .transform;
+    double scroll() => tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
+    // Where the middle of the page and a point beside it are on the screen, and how far it is scrolled.
+    List<double> seen() {
+      final m = camera();
+      final a = MatrixUtils.transformPoint(m, Offset.zero), b = MatrixUtils.transformPoint(m, const Offset(300, 100));
+      return [a.dx, a.dy, b.dx, b.dy, scroll()];
+    }
+
+    const frame = Duration(microseconds: 16667);
+    var before = seen(), steps = List.filled(5, 0.0), worst = 0.0, went = 0.0, left = 900.0, right = 0.0;
+    for (var i = 0; i < 660; i++) {
+      final at = frame * i;
+      if (i % 3 == 0 && i < 540) c.ticks.add(at);
+      if (i == 540) {
+        c
+          ..playing = false
+          ..at = at
+          ..notifyListeners();
+      }
+      await tester.pump(frame);
+      final now = seen();
+      for (var k = 0; k < 5; k++) {
+        final step = now[k] - before[k];
+        worst = math.max(worst, (step - steps[k]).abs());
+        went = math.max(went, now[k].abs());
+        steps[k] = step;
+      }
+      before = now;
+      final cursor = find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).color == Colors.white,
+      );
+      if (i > 60 && cursor.evaluate().isNotEmpty) {
+        final x = tester.getCenter(cursor.first).dx;
+        left = math.min(left, x);
+        right = math.max(right, x);
+      }
+    }
+    expect(left, greaterThan(20), reason: 'the cursor stays in view');
+    expect(right, lessThan(880), reason: 'the cursor stays in view');
+    expect(went, greaterThan(100), reason: 'it does move');
+    expect(worst, lessThan(2), reason: 'pixels a frame may speed up from one to the next');
+    await tester.pumpAndSettle();
+    expect(camera().isIdentity() || (camera().getTranslation().x).abs() < 0.01, isTrue);
   });
 
   test('the tab is named after the song', () {

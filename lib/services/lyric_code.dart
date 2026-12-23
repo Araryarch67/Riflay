@@ -1,11 +1,22 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'lyrics.dart';
+import 'romanized_words.dart';
 
 /// What a [CodeToken] is, for its colour.
 enum CodeKind { call, argument, string, keyword, operator, punctuation, number, comment, plain }
 
 /// A piece of a lyric line written as code. A sign takes the time of the word it belongs to.
 class CodeToken {
-  const CodeToken(this.text, this.kind, this.start, this.end, {this.counts = const [], this.joined = false});
+  const CodeToken(
+    this.text,
+    this.kind,
+    this.start,
+    this.end, {
+    this.counts = const [],
+    this.joined = false,
+    this.said = '',
+  });
 
   final String text;
   final CodeKind kind;
@@ -16,6 +27,9 @@ class CodeToken {
 
   /// Goes on from the token before it, as `Know` in `dontKnow`: no row breaks between them.
   final bool joined;
+
+  /// How a word in another script is said, to show under it.
+  final String said;
 
   /// [text] at [position]: a repeat's number has only got as far as the singer has.
   String textAt(Duration position) {
@@ -117,35 +131,47 @@ const _leaning = {
 };
 
 final _nonLatin = RegExp(r'(?!\p{Script=Latin})\p{L}', unicode: true);
+const _hanRun = r'[\p{Script=Han}ヵヶ]+',
+    _katakanaRun = r'[\p{Script=Katakana}ー～]+',
+    _hiraganaRun = r'[\p{Script=Hiragana}ー～]+';
+const _unspacedRun = r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー～]+';
+final _unspaced = RegExp(r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]', unicode: true);
+final _kana = RegExp(r'[\p{Script=Hiragana}\p{Script=Katakana}]', unicode: true);
+final _alone = RegExp(r'^(?:今(?![日夜年宵月朝度更回])|[僕君私俺誰](?![達等自]))(?=.)');
+final _digit = RegExp(r'\p{N}', unicode: true);
+final _opens = RegExp(r'[\p{Ps}\p{Pi}]$', unicode: true);
+final _named = RegExp(r'\p{L}', unicode: true);
 final _bracket = RegExp(r'[\p{Ps}\p{Pe}]', unicode: true);
 final _punctuation = RegExp(r'\p{P}', unicode: true);
 final _apostrophe = RegExp("['’‘]");
 final _comma = RegExp(r'[,，、]');
 final _question = RegExp(r'[?？]');
 final _pause = RegExp(r'[.;:!…。！；：–—-]');
-final _tail = RegExp(r'[,，、?？.;:!…。！；：]+\s*$');
 
 /// Writes a sung line as code: `I love you` is `i.love(you)`, and a longer one nests and chains: `I don't know where the
 /// river goes` is `i.dontKnow(where => theRiver.goes())`. Only letter case, spaces and punctuation change; the words
 /// stay, in order, except the few that are a sign or keyword and a word sung three times or more in a row (`la.repeat(4)`).
 ///
-/// [words]: the line's words with their times. A line in another script is written as it is said ([said]: each word's
-/// part of the pronunciation) with the original as a comment. What can't be code is a comment whole: another script
-/// whose pronunciation isn't known, and a long run of words with nothing in it to build on.
-List<CodeToken> lyricCode(List<LyricWord> words, {List<String> said = const []}) {
+/// [words]: the line's words with their times. A line in another script stays in it, each word with its part of how the line is [said].
+/// What can't be code is a comment whole: a long run of words with nothing in it to build on.
+List<CodeToken> lyricCode(List<LyricWord> words, {String? said}) {
   final foreign = words.any((w) => _nonLatin.hasMatch(w.text));
-  if (foreign && !said.any((s) => s.trim().isNotEmpty)) {
-    return _comment(words);
-  }
   final writer = _Writer();
-  for (final part in _parts(words, foreign ? said : const [])) {
+  for (final part in words.any((w) => _unspaced.hasMatch(w.text)) ? _unspacedParts(words) : _spacedParts(words)) {
     writer.add(part);
   }
   final code = writer.finish();
   if (!foreign && writer.shapeless) return _comment(words);
-  if (foreign && code.isNotEmpty) {
-    final original = words.map((w) => w.text).join().trim();
-    code.add(CodeToken('  // $original', CodeKind.comment, code.last.end, code.last.end));
+  if (!foreign || said == null || said.trim().isEmpty) return code;
+  final names = [
+    for (final (i, t) in code.indexed)
+      if (_named.hasMatch(t.text) && t.kind != CodeKind.keyword && t.kind != CodeKind.operator) i,
+  ];
+  final parts = romanizedWords([for (final i in names) code[i].text], said);
+  for (final (n, i) in names.indexed) {
+    final t = code[i];
+    if (!_nonLatin.hasMatch(t.text)) continue;
+    code[i] = CodeToken(t.text, t.kind, t.start, t.end, counts: t.counts, joined: t.joined, said: parts[n]);
   }
   return code;
 }
@@ -160,16 +186,13 @@ List<CodeToken> _comment(List<LyricWord> words) => [
 sealed class _Part {}
 
 class _Word extends _Part {
-  _Word(this.text, this.start, this.end, {this.own = true});
+  _Word(this.text, this.start, this.end);
 
   final String text;
   final Duration start, end;
 
   /// Without its apostrophes, as a name in code has none.
   late final key = text.replaceAll(_apostrophe, '');
-
-  /// In the song's own letters: a pronunciation that happens to read "dan" or "is" is no sign.
-  final bool own;
 }
 
 /// Ordered by strength: of several in a row the strongest counts.
@@ -180,26 +203,234 @@ class _Between extends _Part {
   final _Break kind;
 }
 
-List<_Part> _parts(List<LyricWord> words, List<String> said) {
+List<_Part> _spacedParts(List<LyricWord> words) {
   final parts = <_Part>[];
-  for (final (i, w) in words.indexed) {
-    final own = i >= said.length || !_nonLatin.hasMatch(w.text);
-    // The pronunciation carries no punctuation at its end: the word's own does.
-    final text = own ? w.text : '${said[i]}${_tail.stringMatch(w.text) ?? ''}';
-    final chunks = text.split(RegExp(r'\s+')).where((c) => c.isNotEmpty).toList();
+  for (final w in words) {
+    final chunks = w.text.split(RegExp(r'\s+')).where((c) => c.isNotEmpty).toList();
     final letters = chunks.fold(0, (n, c) => n + c.length);
     var before = 0;
     for (final chunk in chunks) {
       // Several words in one timed piece share its time by their length.
       final from = w.start + (w.end - w.start) * (before / letters);
       before += chunk.length;
-      _chunk(parts, chunk, from, w.start + (w.end - w.start) * (before / letters), own);
+      _chunk(parts, chunk, from, w.start + (w.end - w.start) * (before / letters));
     }
   }
   return parts;
 }
 
-void _chunk(List<_Part> parts, String chunk, Duration start, Duration end, bool own) {
+/// A line in Japanese or Chinese, a space in it ending a phrase.
+List<_Part> _unspacedParts(List<LyricWord> words) {
+  final parts = <_Part>[];
+  final pieces = _cut(words);
+  for (final (i, p) in pieces.indexed) {
+    if (p.text.trim().isNotEmpty) {
+      _chunk(parts, p.text, p.start, p.end);
+    } else if (i > 0 && i + 1 < pieces.length) {
+      final before = pieces[i - 1].text;
+      if (_unspaced.hasMatch(before[before.length - 1]) && _unspaced.hasMatch(pieces[i + 1].text[0])) {
+        parts.add(_Between(_Break.comma));
+      }
+    }
+  }
+  return parts;
+}
+
+/// A Japanese or Chinese line's [words], which the source times by the syllable or the phrase, as whole words: 大好きな, 人.
+/// Signs stay with the word they belong to. Other languages come back as they are.
+List<LyricWord> wholeWords(List<LyricWord> words) {
+  if (!words.any((w) => _unspaced.hasMatch(w.text))) return words;
+  final out = <LyricWord>[];
+  var opening = '';
+  for (final p in _cut(words)) {
+    if (_named.hasMatch(p.text) || _digit.hasMatch(p.text)) {
+      out.add(LyricWord(p.start, p.end, '$opening${p.text}'));
+      opening = '';
+    } else if (out.isEmpty || _opens.hasMatch(p.text)) {
+      opening += p.text;
+    } else {
+      out.add(LyricWord(out.last.start, out.last.end, '${out.removeLast().text}${p.text}'));
+    }
+  }
+  return out.isEmpty ? words : out;
+}
+
+/// The line of [words] cut into words here, as it has no spaces between them, and what stands between those.
+List<LyricWord> _cut(List<LyricWord> words) {
+  final line = words.map((w) => w.text).join();
+  final kana = _kana.hasMatch(line);
+  // When the character at [index] begins, or with [ends] when the one before it is over: not when the next one
+  // begins after a rest.
+  Duration time(int index, {bool ends = false}) {
+    for (final w in words) {
+      if (index < w.text.length || (ends && index == w.text.length)) {
+        return w.start + (w.end - w.start) * (index / w.text.length);
+      }
+      index -= w.text.length;
+    }
+    return words.last.end;
+  }
+
+  final out = <LyricWord>[];
+  for (final m in RegExp('($_unspacedRun)|\\s+|(?:(?!$_unspacedRun)\\S)+', unicode: true).allMatches(line)) {
+    var at = m.start;
+    for (final text in m.group(1) == null ? [m.group(0)!] : unspacedWords(m.group(0)!, kana: kana)) {
+      out.add(LyricWord(time(at), time(at + text.length, ends: true), text));
+      at += text.length;
+    }
+  }
+  return out;
+}
+
+const _hums = [
+  'hm', 'm', 'oh', 'o', 'ah', 'uh', 'u', 'eh', 'woah', 'whoa', //
+  'ン', 'ん', 'ウ', 'う', 'オ', 'お', 'ア', 'あ',
+];
+
+/// Whether [line] has no words to type: empty, a ♪, or only hummed (Hmm, ooh). La la la is typed: it is la*3.
+bool isHummed(String line) {
+  final sounds = line
+      .toLowerCase()
+      .split(RegExp(r'[^\p{L}]+|[ー～]+', unicode: true))
+      .where((w) => w.isNotEmpty)
+      .map((w) => w.replaceAllMapped(RegExp(r'(.)\1+', unicode: true), (m) => m[1]!));
+  return sounds.every((w) => _hums.any((hum) => w.replaceAll(hum, '').isEmpty));
+}
+
+/// Hiragana words that stand on their own after a particle, and the particles.
+const _kanaWords = [
+  'その',
+  'この',
+  'あの',
+  'どの',
+  'そこ',
+  'ここ',
+  'どこ',
+  'それ',
+  'これ',
+  'あれ',
+  'どれ',
+  'そう',
+  'こう',
+  'どう',
+  'あなた',
+  'わたし',
+  'ぼく',
+  'きみ',
+  'いつも',
+  'いつか',
+  'いつ',
+  'ずっと',
+  'もっと',
+  'きっと',
+  'やっと',
+  'ただ',
+  'まだ',
+  'また',
+  'もう',
+  'もし',
+  'まま',
+  'よう',
+  'こと',
+  'もの',
+  'とき',
+  'ため',
+  'なに',
+  'なんて',
+  'そば',
+  'ほら',
+  'さよなら',
+  'ありがとう',
+  'すべて',
+  'みんな',
+  'ひとり',
+  'ふたり',
+  'ひとつ',
+  'ない',
+  'いない',
+  'いる',
+  'いて',
+  'いた',
+  'いたい',
+  'ある',
+  'あって',
+  'あった',
+  'なる',
+  'なって',
+  'なった',
+  'する',
+  'した',
+  'して',
+  'だから',
+  'そして',
+  'だって',
+  'とても',
+  'いい',
+  'みたい',
+  'いく',
+  'いこう', //
+];
+const _particles = ['から', 'まで', 'だけ', 'を', 'は', 'が', 'に', 'の', 'で', 'と', 'も', 'へ', 'や'];
+const _pointers = {'その', 'この', 'あの', 'どの'};
+
+/// [run] of Japanese ([kana]) or Chinese cut into words, each with the particle after it: 君の, そばに, いて.
+///
+/// shortcut: by kinds of letters and a short list, so a rare one is cut wrong; a real dictionary would be megabytes.
+@visibleForTesting
+List<String> unspacedWords(String run, {bool kana = true}) {
+  if (!kana) return [for (final m in RegExp('[^的]*的|[^的]+').allMatches(run)) m.group(0)!];
+  final out = <String>[];
+  var carried = '';
+  final all = RegExp(
+    '($_hanRun|$_katakanaRun)?($_hiraganaRun)?',
+    unicode: true,
+  ).allMatches(run).where((m) => m.group(0)!.isNotEmpty).toList();
+  for (final (i, m) in all.indexed) {
+    var head = m.group(1) ?? '';
+    final tail = m.group(2) ?? '';
+    // A pronoun or "now" right before another kanji word.
+    if (carried.isEmpty && _alone.hasMatch(head)) {
+      out.add(head[0]);
+      head = head.substring(1);
+    }
+    final pieces = _kanaPieces(tail);
+    final first = '$carried$head${pieces.first}';
+    carried = '';
+    final before = out.length;
+    if (first.isNotEmpty) out.add(first);
+    out.addAll(pieces.skip(1));
+    // 立ち上がる, 思い出 and その先 are one word.
+    final next = i + 1 < all.length ? all[i + 1].group(1) ?? '' : '';
+    if (next.isNotEmpty && out.length > before) {
+      final compound = tail.length == 1 && head.isNotEmpty && 'ちりきびみしぎえけせれめげねべ'.contains(tail);
+      final memory = tail == 'い' && (head.endsWith('思') || head.endsWith('想')) && next.startsWith('出');
+      if (compound || memory || _pointers.contains(out.last)) carried = out.removeLast();
+    }
+  }
+  if (carried.isNotEmpty) out.add(carried);
+  return out;
+}
+
+/// [kana] cut after each を, and after another particle where a known word follows.
+List<String> _kanaPieces(String kana) {
+  bool wordAt(int i) => _kanaWords.any((w) {
+    if (!kana.startsWith(w, i)) return false;
+    final end = i + w.length;
+    return end == kana.length || [..._particles, ..._kanaWords].any((n) => kana.startsWith(n, end));
+  });
+  final out = <String>[];
+  var from = 0;
+  for (var i = 1; i < kana.length; i++) {
+    final before = kana.substring(from, i);
+    if (before.endsWith('を') || (_particles.any(before.endsWith) && wordAt(i))) {
+      out.add(before);
+      from = i;
+    }
+  }
+  return [...out, kana.substring(from)];
+}
+
+void _chunk(List<_Part> parts, String chunk, Duration start, Duration end) {
   var word = '';
   void flush() {
     if (word.isEmpty) return;
@@ -221,7 +452,7 @@ void _chunk(List<_Part> parts, String chunk, Duration start, Duration end, bool 
       _breaks(parts, word);
     } else {
       _breaks(parts, word.substring(0, lead));
-      parts.add(_Word(core.toLowerCase(), start, end, own: own));
+      parts.add(_Word(core.toLowerCase(), start, end));
       _breaks(parts, word.substring(tail));
     }
     word = '';
@@ -315,7 +546,7 @@ class _Writer {
       if (phrase.isEmpty) return;
       final bare = phrase.length == 1 && (beforeSign || _besideSign);
       _separate(phrase.first.start);
-      if (phrase.length > 4 || phrase.length > 2 && phrase.skip(1).any((w) => w.own && _things.contains(w.key))) {
+      if (phrase.length > 4 || phrase.length > 2 && phrase.skip(1).any((w) => _things.contains(w.key))) {
         _statement(phrase);
       } else {
         _phrase(phrase, bare: bare);
@@ -348,8 +579,8 @@ class _Writer {
         i = _parts.indexOf(repeats.last, i);
         continue;
       }
-      final keyword = word.own ? _keywords[word.text] : null;
-      final sign = word.own ? _signs[word.text] : null;
+      final keyword = _keywords[word.text];
+      final sign = _signs[word.text];
       if (keyword != null) {
         endPhrase();
         if (!(_open && _emptyOpen)) _separate(word.start);
@@ -396,7 +627,7 @@ class _Writer {
   /// Whether && or || is the next word after [i].
   bool _signNext(int i) {
     final next = _parts.skip(i).whereType<_Word>().firstOrNull;
-    return next != null && next.own && const {'&&', '||'}.contains(_signs[next.text]);
+    return next != null && const {'&&', '||'}.contains(_signs[next.text]);
   }
 
   /// The same word from [i] on, whatever commas are between.
@@ -429,7 +660,7 @@ class _Writer {
   /// A longer phrase, taken apart by its little words: who does what (`i.dontKnow`), with whatever leans on a word in one
   /// name, things as strings, what links chained and clauses nested as functions. No call takes more than two things.
   void _statement(List<_Word> words) {
-    bool among(Set<String> set, int i) => i < words.length && words[i].own && set.contains(words[i].key);
+    bool among(Set<String> set, int i) => i < words.length && set.contains(words[i].key);
     if (![for (var i = 0; i < words.length; i++) i]
         .any((i) => [_clauses, _links, _subjects, _things, _leaning].any((set) => among(set, i)))) {
       shapeless = true;

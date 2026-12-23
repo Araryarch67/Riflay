@@ -24,7 +24,6 @@ import '../widgets/video_mode.dart';
 import 'now_playing_page.dart' show BlurredCover;
 import 'expanded_modes.dart';
 import 'lyric_code_mode.dart' show CodeColors;
-import 'lyric_stage.dart' show LiquidCover;
 import 'player_common.dart';
 import 'player_glass.dart';
 import 'player_parts.dart';
@@ -372,16 +371,17 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                         if (track != null)
                           ValueListenableBuilder(
                             valueListenable: expandedMode,
-                            builder: (context, mode, _) =>
-                                const {
-                                  ExpandedMode.visualizer,
-                                  ExpandedMode.hifi,
-                                  ExpandedMode.ambient,
-                                  ExpandedMode.deck,
-                                  ExpandedMode.kinetic,
-                                  ExpandedMode.stage,
-                                  ExpandedMode.code,
-                                }.contains(mode)
+                            builder: (context, mode, _) => mode == ExpandedMode.code
+                                // Its last line is the window's, as in a terminal.
+                                ? const SizedBox.shrink()
+                                : const {
+                                    ExpandedMode.visualizer,
+                                    ExpandedMode.hifi,
+                                    ExpandedMode.ambient,
+                                    ExpandedMode.deck,
+                                    ExpandedMode.kinetic,
+                                    ExpandedMode.stage,
+                                  }.contains(mode)
                                 ? const SizedBox(height: 16)
                                 : const Padding(
                                     padding: EdgeInsets.fromLTRB(32, 8, 32, 16),
@@ -606,10 +606,10 @@ class _StageBackground extends StatelessWidget {
     children: [
       _UnlessVideo(
         track: track,
-        child: LiquidCover(track: track),
+        child: Artwork(track: track, radius: 0, keepsGrain: true),
       ),
       if (!LayoutPrefs.lightweight) VideoBackground(track: track),
-      const IgnorePointer(child: ColoredBox(color: Color(0x8C000000))),
+      const IgnorePointer(child: ColoredBox(color: Color(0x73000000))),
     ],
   );
 }

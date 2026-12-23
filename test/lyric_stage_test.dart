@@ -74,6 +74,7 @@ void main() {
       ], client: MockClient((_) async => http.Response.bytes(utf8.encode(_google), 200))),
     );
     final c = await _show(tester, track);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero)); // the pronunciation comes in
     final semantics = tester.ensureSemantics();
     for (final size in const [Size(1280, 720), Size(320, 200), Size(2400, 500)]) {
       tester.view
@@ -87,6 +88,9 @@ void main() {
       }
       c.ticks.add(const Duration(milliseconds: 5200));
       await tester.pump();
+      // Well into a line without words, also when the mode opens there.
+      c.ticks.add(const Duration(milliseconds: 9000));
+      await tester.pump();
       expect(tester.takeException(), isNull, reason: '$size');
     }
     LyricsTranslation.romanize.value = false;
@@ -94,6 +98,16 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     semantics.dispose();
+  });
+
+  test('pieces timed without the spaces get back those the line is written with', () {
+    List<LyricWord> pieces(String text) => [
+      for (final c in text.split('')) LyricWord(Duration.zero, const Duration(seconds: 1), c),
+    ];
+    String spaced(String text, String timed) =>
+        spacedAsWritten(LyricLine(Duration.zero, text, words: pieces(timed))).map((w) => w.text).join('|');
+    expect(spaced('好きな人　大切', '好きな人大切'), '好|き|な|人 |大|切');
+    expect(spaced('君 と', '僕と'), '僕|と');
   });
 
   testWidgets('lyrics without times show as the Lyrics view does', (tester) async {

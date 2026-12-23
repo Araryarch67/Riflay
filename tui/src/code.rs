@@ -167,8 +167,6 @@ struct Word {
     text: String,
     start: u64,
     end: u64,
-    /// In the song's own letters: a pronunciation that happens to read "dan" or "is" is no sign.
-    own: bool,
 }
 
 impl Word {
@@ -177,7 +175,7 @@ impl Word {
         self.text.chars().filter(|c| !apostrophe(*c)).collect()
     }
     fn among(&self, set: &[&str]) -> bool {
-        self.own && set.contains(&self.key().as_str())
+        set.contains(&self.key().as_str())
     }
 }
 
@@ -195,25 +193,16 @@ enum Part {
     Between(Break),
 }
 
-/// A line as code. One in another script is written as it is said ([said]) with the original as a comment; what can't be
-/// code is a comment whole.
-pub fn lyric_code(words: &[Sung], said: Option<&str>) -> Vec<Token> {
-    let original = words.iter().map(|w| w.text.as_str()).collect::<String>();
-    let foreign = non_latin(&original);
-    let said = said.filter(|s| foreign && !s.trim().is_empty());
-    let (Some(first), Some(last)) = (words.first(), words.last()) else {
-        return vec![];
-    };
-    if foreign && said.is_none() {
-        return comment(words);
-    }
+/// A line as code. One in another script stays in it; what can't be code is a comment whole.
+pub fn lyric_code(words: &[Sung]) -> Vec<Token> {
+    let line = words.iter().map(|w| w.text.as_str()).collect::<String>();
+    let foreign = non_latin(&line);
     let mut parts = vec![];
-    match said {
-        Some(s) => chunks(&mut parts, s, first.start, last.end, false),
-        None => {
-            for w in words {
-                chunks(&mut parts, &w.text, w.start, w.end, true);
-            }
+    if line.chars().any(unspaced) {
+        unspaced_parts(&mut parts, words, &line);
+    } else {
+        for w in words {
+            chunks(&mut parts, &w.text, w.start, w.end);
         }
     }
     let mut writer = Writer::new(parts);
@@ -221,18 +210,268 @@ pub fn lyric_code(words: &[Sung], said: Option<&str>) -> Vec<Token> {
     if !foreign && writer.shapeless {
         return comment(words);
     }
-    let mut code = writer.out;
-    if foreign && let Some(end) = code.last().map(|t| t.end) {
-        code.push(Token {
-            text: format!("  // {}", original.trim()),
-            kind: Kind::Comment,
-            start: end,
-            end,
-            counts: vec![],
-            joined: false,
-        });
+    writer.out
+}
+
+fn han(c: char) -> bool {
+    matches!(c, '々' | '〆' | '〇' | 'ヵ' | 'ヶ' | '\u{3400}'..='\u{4dbf}' | '\u{4e00}'..='\u{9fff}'
+        | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{323af}')
+}
+
+fn hiragana(c: char) -> bool {
+    matches!(c, '\u{3041}'..='\u{3096}' | '\u{309d}'..='\u{309f}')
+}
+
+fn katakana(c: char) -> bool {
+    matches!(c, '\u{30a1}'..='\u{30fa}' | '\u{30fd}'..='\u{30ff}' | '\u{31f0}'..='\u{31ff}'
+        | '\u{ff66}'..='\u{ff6f}' | '\u{ff71}'..='\u{ff9d}')
+}
+
+fn unspaced(c: char) -> bool {
+    han(c) || hiragana(c) || katakana(c)
+}
+
+/// A sound drawn out, in either kana.
+fn long(c: char) -> bool {
+    matches!(c, 'ー' | '～')
+}
+
+/// A line in Japanese or Chinese: cut into words here, as it has no spaces between them; a space it does have ends a
+/// phrase.
+fn unspaced_parts(parts: &mut Vec<Part>, words: &[Sung], line: &str) {
+    let kana = line.chars().any(|c| hiragana(c) || katakana(c));
+    // When each character begins and ends.
+    let times: Vec<(u64, u64)> = words
+        .iter()
+        .flat_map(|w| {
+            let n = w.text.chars().count() as u64;
+            let span = w.end.saturating_sub(w.start);
+            (0..n).map(move |i| (w.start + span * i / n, w.start + span * (i + 1) / n))
+        })
+        .collect();
+    let letters: Vec<char> = line.chars().collect();
+    let kind = |c: char| match c {
+        c if c.is_whitespace() => 0,
+        c if unspaced(c) || long(c) => 1,
+        _ => 2,
+    };
+    let mut at = 0;
+    for run in letters.chunk_by(|a, b| kind(*a) == kind(*b)) {
+        let to = at + run.len();
+        match kind(run[0]) {
+            0 => {
+                if at > 0
+                    && to < letters.len()
+                    && unspaced(letters[at - 1])
+                    && unspaced(letters[to])
+                {
+                    parts.push(Part::Between(Break::Comma));
+                }
+            }
+            1 => {
+                let mut from = at;
+                for word in unspaced_words(run, kana) {
+                    let end = from + word.chars().count();
+                    chunks(parts, &word, times[from].0, times[end - 1].1);
+                    from = end;
+                }
+            }
+            _ => {
+                let text: String = run.iter().collect();
+                chunks(parts, &text, times[at].0, times[to - 1].1);
+            }
+        }
+        at = to;
     }
-    code
+}
+
+const HUMS: &[&str] = &[
+    "hm", "m", "oh", "o", "ah", "uh", "u", "eh", "woah", "whoa", "ン", "ん", "ウ", "う", "オ",
+    "お", "ア", "あ",
+];
+
+/// Whether [line] has no words to type: empty, a ♪, or only hummed (Hmm, ooh). La la la is typed: it is la*3.
+pub fn hummed(line: &str) -> bool {
+    line.to_lowercase()
+        .split(|c: char| !c.is_alphabetic() || long(c))
+        .all(|word| {
+            let mut sound: Vec<char> = word.chars().collect();
+            sound.dedup();
+            let sound: String = sound.into_iter().collect();
+            HUMS.iter().any(|hum| sound.replace(hum, "").is_empty())
+        })
+}
+
+/// Hiragana words that stand on their own after a particle, and the particles.
+const KANA_WORDS: &[&str] = &[
+    "その",
+    "この",
+    "あの",
+    "どの",
+    "そこ",
+    "ここ",
+    "どこ",
+    "それ",
+    "これ",
+    "あれ",
+    "どれ",
+    "そう",
+    "こう",
+    "どう",
+    "あなた",
+    "わたし",
+    "ぼく",
+    "きみ",
+    "いつも",
+    "いつか",
+    "いつ",
+    "ずっと",
+    "もっと",
+    "きっと",
+    "やっと",
+    "ただ",
+    "まだ",
+    "また",
+    "もう",
+    "もし",
+    "まま",
+    "よう",
+    "こと",
+    "もの",
+    "とき",
+    "ため",
+    "なに",
+    "なんて",
+    "そば",
+    "ほら",
+    "さよなら",
+    "ありがとう",
+    "すべて",
+    "みんな",
+    "ひとり",
+    "ふたり",
+    "ひとつ",
+    "ない",
+    "いない",
+    "いる",
+    "いて",
+    "いた",
+    "いたい",
+    "ある",
+    "あって",
+    "あった",
+    "なる",
+    "なって",
+    "なった",
+    "する",
+    "した",
+    "して",
+    "だから",
+    "そして",
+    "だって",
+    "とても",
+    "いい",
+    "みたい",
+    "いく",
+    "いこう",
+];
+const PARTICLES: &[&str] = &[
+    "から", "まで", "だけ", "を", "は", "が", "に", "の", "で", "と", "も", "へ", "や",
+];
+
+/// [run] of Japanese ([kana]) or Chinese cut into words, each with the particle after it: 君の, そばに, いて.
+fn unspaced_words(run: &[char], kana: bool) -> Vec<String> {
+    if !kana {
+        return run
+            .split_inclusive(|c| *c == '的')
+            .map(|w| w.iter().collect())
+            .collect();
+    }
+    let take = |from: usize, of: &dyn Fn(char) -> bool| {
+        from + run[from..].iter().take_while(|c| of(**c)).count()
+    };
+    // Kanji or katakana, and the hiragana after it.
+    let mut all: Vec<(&[char], &[char])> = vec![];
+    let mut at = 0;
+    while at < run.len() {
+        let mut head = take(at, &han);
+        if head == at {
+            head = take(at, &|c| katakana(c) || long(c));
+        }
+        let tail = take(head, &|c| hiragana(c) || long(c));
+        all.push((&run[at..head], &run[head..tail]));
+        at = tail;
+    }
+    let mut out: Vec<String> = vec![];
+    let mut carried = String::new();
+    for (i, (head, tail)) in all.iter().enumerate() {
+        let mut head = *head;
+        // A pronoun or "now" right before another kanji word.
+        if carried.is_empty()
+            && let [first, second, ..] = head
+            && match first {
+                '今' => !"日夜年宵月朝度更回".contains(*second),
+                '僕' | '君' | '私' | '俺' | '誰' => !"達等自".contains(*second),
+                _ => false,
+            }
+        {
+            out.push(first.to_string());
+            head = &head[1..];
+        }
+        let mut pieces = kana_pieces(&tail.iter().collect::<String>()).into_iter();
+        let mut first = std::mem::take(&mut carried);
+        first.extend(head);
+        first.push_str(&pieces.next().unwrap_or_default());
+        let before = out.len();
+        if !first.is_empty() {
+            out.push(first);
+        }
+        out.extend(pieces);
+        // 立ち上がる, 思い出 and その先 are one word.
+        let next = all.get(i + 1).and_then(|n| n.0.first());
+        if next.is_some() && out.len() > before {
+            let compound = !head.is_empty()
+                && matches!(tail, [c] if "ちりきびみしぎえけせれめげねべ".contains(*c));
+            let memory =
+                matches!(head, [.., '思' | '想']) && *tail == ['い'] && next == Some(&'出');
+            let points = |w: &String| ["その", "この", "あの", "どの"].contains(&w.as_str());
+            if compound || memory || out.last().is_some_and(points) {
+                carried = out.pop().unwrap_or_default();
+            }
+        }
+    }
+    if !carried.is_empty() {
+        out.push(carried);
+    }
+    out
+}
+
+/// [kana] cut after each を, and after another particle where a known word follows.
+fn kana_pieces(kana: &str) -> Vec<String> {
+    let known = |rest: &str| {
+        KANA_WORDS.iter().any(|w| {
+            rest.strip_prefix(w).is_some_and(|rest| {
+                rest.is_empty()
+                    || PARTICLES
+                        .iter()
+                        .chain(KANA_WORDS)
+                        .any(|n| rest.starts_with(n))
+            })
+        })
+    };
+    let mut out = vec![];
+    let mut from = 0;
+    for (i, _) in kana.char_indices().skip(1) {
+        let before = &kana[from..i];
+        if before.ends_with('を')
+            || (PARTICLES.iter().any(|p| before.ends_with(p)) && known(&kana[i..]))
+        {
+            out.push(before.to_string());
+            from = i;
+        }
+    }
+    out.push(kana[from..].to_string());
+    out
 }
 
 fn comment(words: &[Sung]) -> Vec<Token> {
@@ -257,7 +496,7 @@ fn comment(words: &[Sung]) -> Vec<Token> {
 }
 
 /// Several words in one timed piece share its time by their length.
-fn chunks(parts: &mut Vec<Part>, text: &str, start: u64, end: u64, own: bool) {
+fn chunks(parts: &mut Vec<Part>, text: &str, start: u64, end: u64) {
     let letters = text
         .split_whitespace()
         .map(|c| c.chars().count() as u64)
@@ -273,12 +512,12 @@ fn chunks(parts: &mut Vec<Part>, text: &str, start: u64, end: u64, own: bool) {
             if i > 0 {
                 parts.push(Part::Between(Break::Space));
             }
-            word(parts, piece, from, time(before), own);
+            word(parts, piece, from, time(before));
         }
     }
 }
 
-fn word(parts: &mut Vec<Part>, text: &str, start: u64, end: u64, own: bool) {
+fn word(parts: &mut Vec<Part>, text: &str, start: u64, end: u64) {
     let loose = |c: char| punctuation(c) && !apostrophe(c) && c != '&';
     let mut core = text.trim_matches(loose);
     // 'quoted', but not 'cause or lovin'.
@@ -298,7 +537,6 @@ fn word(parts: &mut Vec<Part>, text: &str, start: u64, end: u64, own: bool) {
         text: core.to_lowercase(),
         start,
         end,
-        own,
     }));
     breaks(parts, &text[text.trim_end_matches(loose).len()..]);
 }
@@ -437,9 +675,9 @@ impl Writer {
         while i < parts.len() {
             let word = match &parts[i] {
                 Part::Between(kind) => {
-                    let joins = (i..parts.len()).find_map(word_at).is_some_and(|w| {
-                        w.own && matches!(sign_of(&w.text), Some("&&") | Some("||"))
-                    });
+                    let joins = (i..parts.len())
+                        .find_map(word_at)
+                        .is_some_and(|w| matches!(sign_of(&w.text), Some("&&") | Some("||")));
                     self.end_phrase(&mut phrase, *kind != Break::Question && joins);
                     if *kind == Break::Question {
                         if !self.out.is_empty()
@@ -473,8 +711,8 @@ impl Writer {
                 continue;
             }
             i += 1;
-            let sign = sign_of(&word.text).filter(|_| word.own);
-            if let Some(keyword) = keyword_of(&word.text).filter(|_| word.own) {
+            let sign = sign_of(&word.text);
+            if let Some(keyword) = keyword_of(&word.text) {
                 self.end_phrase(&mut phrase, false);
                 if !(self.open && self.empty_open) {
                     self.separate(word.start);
@@ -717,18 +955,31 @@ mod tests {
             serde_json::from_str(include_str!("../../test/fixtures/lyric_code.json")).unwrap();
         assert!(cases.len() > 40);
         for (line, code) in &cases {
-            assert_eq!(joined(&lyric_code(&sung(line), None)), *code, "{line}");
+            assert_eq!(joined(&lyric_code(&sung(line))), *code, "{line}");
         }
     }
 
     #[test]
-    fn another_script_is_written_as_it_is_said() {
+    fn humming_is_told_from_words() {
+        for line in ["", "♪", "Hmmm...", "Ooh, ooh", "ohohoh", "ウウウ〜", "ンー"] {
+            assert!(hummed(line), "{line}");
+        }
+        for line in [
+            "Oh my love",
+            "mama",
+            "La la la",
+            "あなた",
+            "la vida",
+            "Nada",
+        ] {
+            assert!(!hummed(line), "{line}");
+        }
+    }
+
+    #[test]
+    fn another_script_stays_in_it() {
         let words = sung("君の 名は、");
-        assert_eq!(
-            joined(&lyric_code(&words, Some("kimi no na wa"))),
-            "kimi.no(na, wa)  // 君の 名は、"
-        );
-        assert_eq!(joined(&lyric_code(&words, None)), "// 君の 名は、");
+        assert_eq!(joined(&lyric_code(&words)), "君の()->名は()");
         assert_eq!(file_name("Don't (Remix) 2"), "dontRemix2.ts");
         assert_eq!(file_name("???"), "song.ts");
     }

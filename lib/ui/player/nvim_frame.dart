@@ -21,7 +21,7 @@ const codeError = Color(0xFFFF6B6B);
 
 /// Where the cursor of the Lyric code mode is: its line (-1 before the first), how much of it is typed, whether the
 /// cursor shows, what the editor says, and whether the line is done.
-typedef CodeCursor = ({int line, int characters, bool cursor, CodeHint hint, bool saved});
+typedef CodeCursor = ({int line, int characters, bool cursor, CodeHint hint, bool saved, bool normal});
 
 /// What the player calls itself as a plugin: a name, the same in every language.
 const _plugin = 'riflay.nvim';
@@ -105,10 +105,10 @@ class NvimFrame extends StatelessWidget {
     );
   }
 
-  Widget _statusLine() => PlayerSelect<bool>(
-    select: (c) => c.showsPlaying,
-    builder: (context, playing, _) {
-      final mode = color(playing ? CodeKind.call : CodeKind.string);
+  Widget _statusLine() => ValueListenableBuilder(
+    valueListenable: cursor,
+    builder: (context, at, _) {
+      final mode = color(at.normal ? CodeKind.string : CodeKind.call);
       Widget part(String label, {Color? on, Color? text}) => Container(
         color: on,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -126,18 +126,11 @@ class NvimFrame extends StatelessWidget {
         color: mode.withValues(alpha: 0.08),
         child: Row(
           children: [
-            part(playing ? 'INSERT' : 'NORMAL', on: mode),
+            part(at.normal ? 'NORMAL' : 'INSERT', on: mode),
             Expanded(child: part(file)),
-            ValueListenableBuilder(
-              valueListenable: cursor,
-              builder: (context, at, _) => Row(
-                children: [
-                  part(at.hint.error == null ? 'E:0' : 'E:1', text: at.hint.error == null ? null : codeError),
-                  if (MediaQuery.sizeOf(context).width > 480) part('tsserver'),
-                  part('${at.line + 1}:${at.characters + 1}', on: mode),
-                ],
-              ),
-            ),
+            part(at.hint.error == null ? 'E:0' : 'E:1', text: at.hint.error == null ? null : codeError),
+            if (MediaQuery.sizeOf(context).width > 480) part('tsserver'),
+            part('${at.line + 1}:${at.characters + 1}', on: mode),
           ],
         ),
       );
@@ -150,7 +143,7 @@ class NvimFrame extends StatelessWidget {
     child: ValueListenableBuilder(
       valueListenable: cursor,
       builder: (context, at, _) => Text(
-        at.saved ? ':w  "$file" ${at.line + 1}L written' : '-- INSERT --',
+        at.saved ? ':w  "$file" ${at.line + 1}L written' : (at.normal ? '' : '-- INSERT --'),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: codeStyle(12.5).copyWith(color: color(CodeKind.comment)),

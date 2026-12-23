@@ -65,8 +65,6 @@ pub type LineExtras = (Option<String>, Option<String>);
 pub struct Lyrics {
     pub track_id: String,
     pub lines: Vec<(u64, String)>,
-    /// Each line's words with their times: the song's own, else guessed from their lengths.
-    words: Vec<Vec<Sung>>,
     pub plain: Vec<String>,
     pub source: String,
 }
@@ -444,7 +442,8 @@ impl App {
                     .as_str()
                     .map_or(vec![], |p| p.lines().map(str::to_string).collect());
                 let source = v["source"].as_str().unwrap_or("").to_string();
-                let words = lines
+                // The song's own times for each word, else guessed from their lengths.
+                let words: Vec<Vec<Sung>> = lines
                     .iter()
                     .enumerate()
                     .map(|(i, (ms, text))| {
@@ -456,14 +455,13 @@ impl App {
                         }
                     })
                     .collect();
+                self.code = words.iter().map(|w| lyric_code(w)).collect();
                 self.lyrics = Some(Lyrics {
                     track_id: id,
                     lines,
-                    words,
                     plain,
                     source,
                 });
-                self.write_code();
                 self.want_extras();
             }
             Purpose::Extras(id) => {
@@ -478,7 +476,6 @@ impl App {
                         .collect()
                 });
                 self.extras = Some((id, lines));
-                self.write_code();
             }
             Purpose::Cover(id) => {
                 if self.track.as_ref().map(|t| &t.id) != Some(&id) {
@@ -527,20 +524,15 @@ impl App {
         }
     }
 
-    /// The lyrics as code; a line in another script needs its pronunciation (when that is on), and comes again with it.
-    fn write_code(&mut self) {
-        let Some(l) = &self.lyrics else { return };
-        let extras = self
-            .extras
-            .as_ref()
-            .filter(|(id, _)| self.show_romanized && *id == l.track_id)
-            .map_or(&[][..], |(_, e)| e);
-        self.code = l
-            .words
-            .iter()
-            .enumerate()
-            .map(|(i, words)| lyric_code(words, extras.get(i).and_then(|e| e.0.as_deref())))
-            .collect();
+    /// How lyric line [i] is said, when it is in another script and that is on.
+    pub fn said(&self, i: usize) -> Option<&str> {
+        let (id, lines) = self.extras.as_ref()?;
+        let l = self.lyrics.as_ref()?;
+        let other = l.lines.get(i).is_some_and(|l| non_latin(&l.1));
+        if !self.show_romanized || *id != l.track_id || !other {
+            return None;
+        }
+        lines.get(i)?.0.as_deref()
     }
 
     /// The pronunciation and translation of the lyrics shown, asked once per song while either is on.
@@ -694,7 +686,6 @@ impl App {
                 } else {
                     "Pronunciation off"
                 });
-                self.write_code();
                 self.want_extras();
             }
             KeyCode::Char('e') => {

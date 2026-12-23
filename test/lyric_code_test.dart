@@ -103,22 +103,44 @@ void main() {
     );
   });
 
-  test('another script: its pronunciation is the code and the line a comment; a comment without one', () {
+  test('another script stays in it, timed by its own pieces, with how each word is said', () {
     const words = [
-      LyricWord(Duration.zero, Duration(seconds: 1), '君の'),
-      LyricWord(Duration(seconds: 1), Duration(seconds: 2), '名は、'),
-      LyricWord(Duration(seconds: 2), Duration(seconds: 3), 'dan '),
-      LyricWord(Duration(seconds: 3), Duration(seconds: 4), '但'),
+      LyricWord(Duration.zero, Duration(seconds: 1), '君'),
+      LyricWord(Duration(seconds: 1), Duration(seconds: 2), 'の'),
+      LyricWord(Duration(seconds: 3), Duration(seconds: 4), '名は'),
     ];
-    final code = lyricCode(words, said: ['kimi no', 'na wa', 'dan', 'dan']);
-    expect(code.join(), 'kimi.no(na, wa) && dan  // 君の名は、dan 但');
-    expect(code.last.kind, CodeKind.comment);
+    final code = lyricCode(words, said: 'kimi no na wa');
+    expect(code.join(), '君の.名は()');
+    expect([for (final t in code) t.said], ['kimi no', '', 'na wa', '']);
+    expect((code.first.end, code[2].start), (const Duration(seconds: 2), const Duration(seconds: 3)));
     _wellFormed(code, 'Japanese');
-    for (final said in [
-      const <String>[],
-      const ['', '', '', ''],
-    ]) {
-      expect(lyricCode(words, said: said).join(), '// 君の名は、dan 但');
+    expect(lyricCode(words).any((t) => t.said.isNotEmpty), isFalse);
+  });
+
+  test('humming is told from words', () {
+    for (final l in ['', '♪', 'Hmmm...', 'Ooh, ooh', 'ohohoh', 'ウウウ〜', 'ンー']) {
+      expect(isHummed(l), isTrue, reason: l);
     }
+    for (final l in ['Oh my love', 'mama', 'La la la', 'あなた', 'la vida', 'Nada']) {
+      expect(isHummed(l), isFalse, reason: l);
+    }
+  });
+
+  test('a line timed by the syllable comes back in whole words, signs with their word', () {
+    List<LyricWord> timed(List<String> pieces) => [
+      for (final (i, p) in pieces.indexed) LyricWord(Duration(seconds: i), Duration(seconds: i + 1), p),
+    ];
+    final words = wholeWords(timed(['大', '好', 'き', 'な', '人 ', '「', '大', '切', 'な', '人', '」']));
+    expect([for (final w in words) w.text], ['大好きな', '人 ', '「大切な', '人」']);
+    expect((words[0].start, words[0].end), (Duration.zero, const Duration(seconds: 4)));
+    expect((words[2].start, words[2].end), (const Duration(seconds: 6), const Duration(seconds: 9)));
+    final english = timed(['one ', 'two']);
+    expect(wholeWords(english), same(english));
+    expect(
+      [
+        for (final w in wholeWords(timed(['！？']))) w.text,
+      ],
+      ['！？'],
+    );
   });
 }

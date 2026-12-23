@@ -6,14 +6,13 @@ import 'package:flutter/material.dart';
 
 import '../../models/track.dart';
 import '../../services/layout_prefs.dart';
+import '../../services/lyric_code.dart' show wholeWords;
 import '../../services/lyrics.dart';
 import '../../services/lyrics_translation.dart';
-import '../../services/metadata.dart';
 import '../../services/player_controller.dart';
 import '../../services/romanized_words.dart';
 import '../../services/ui_beat.dart';
 import '../pages/lyrics_page.dart' show LyricsView, estimateLineWords;
-import '../widgets/controls.dart' show Artwork;
 import 'kinetic_lyrics_mode.dart' show mergeSyllableRows;
 
 /// How a word looks [posMs] into the song: it flies in small, blurred and tilted just before it is sung, swells and
@@ -32,6 +31,22 @@ import 'kinetic_lyrics_mode.dart' show mergeSyllableRows;
     fly: 1 - sharp,
     glow: sharp * (1 - settle),
   );
+}
+
+/// [line]'s timed pieces with the spaces it is written with: some sources leave them out of the pieces.
+@visibleForTesting
+List<LyricWord> spacedAsWritten(LyricLine line) {
+  final own = line.words.where((w) => w.text.trim().isNotEmpty).toList();
+  final out = <LyricWord>[];
+  var rest = line.text.trimLeft();
+  for (final w in own) {
+    final text = w.text.trim();
+    if (!rest.startsWith(text)) return own;
+    final after = rest.substring(text.length);
+    rest = after.trimLeft();
+    out.add(LyricWord(w.start, w.end, rest.length < after.length ? '$text ' : text));
+  }
+  return out;
 }
 
 /// [track]'s lyrics for a view that moves with each word: every line's words with their times (estimated where the song
@@ -103,22 +118,20 @@ mixin SungLyrics<T extends StatefulWidget> on State<T> {
     }, onError: (_) {}); // The words show without it.
   }
 
-  /// Each word's own part of how line [i] is said; empty when that isn't known, needed or wanted.
-  List<String> said(int i) {
-    final said = LyricsTranslation.romanize.value && i < _extras.length ? _extras[i].romanized : null;
-    return said == null ? const [] : romanizedWords([for (final w in words[i]) w.text], said);
-  }
+  /// How line [i] is said; null when that isn't known, needed or wanted.
+  String? spoken(int i) => LyricsTranslation.romanize.value && i < _extras.length ? _extras[i].romanized : null;
 
   /// Languages without spaces keep the source's own pieces; the rest have their syllables put together into words.
   static List<LyricWord> _wordsOf(LyricLine line, Duration? next) {
     if (line.words.isEmpty) return estimateLineWords(line, next);
-    if (_cjk.hasMatch(line.text)) return line.words.where((w) => w.text.trim().isNotEmpty).toList();
+    if (_cjk.hasMatch(line.text)) return spacedAsWritten(line);
     return [for (final row in mergeSyllableRows(line.words)) ...row];
   }
 }
 
-/// The Lyric stage mode: only the words, thrown across the whole space as they are sung, over [LiquidCover] or the
-/// song's music video (drawn behind the expanded player). Untimed lyrics can't move with the song and show as the Lyrics view does.
+/// The Lyric stage mode: only the words, thrown across the whole space as they are sung, over the cover or the
+/// song's music video (drawn behind the expanded player). Untimed lyrics can't move with the song and show as the Lyrics
+/// view does.
 class LyricStage extends StatefulWidget {
   const LyricStage({super.key, required this.track});
 
@@ -199,7 +212,7 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
     if (_index < 0) return false;
     if (ms - lyrics!.lines[_index].time.inMilliseconds <= _leaveMs) return true;
     final sung = words[_index];
-    return words.isNotEmpty && ms <= math.max(sung.last.end.inMilliseconds, sung.last.start.inMilliseconds + 220) + 450;
+    return sung.isNotEmpty && ms <= math.max(sung.last.end.inMilliseconds, sung.last.start.inMilliseconds + 220) + 450;
   }
 
   void _sync() {
@@ -224,7 +237,18 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
 
   _StageLine? _line(int i, TextStyle style, TextDirection direction) => i < 0 || words[i].isEmpty
       ? null
-      : _laidOut.putIfAbsent(i, () => _StageLine(words[i], said(i), _laidSize, style, direction, i));
+      : _laidOut.putIfAbsent(i, () {
+          final line = wholeWords(words[i]);
+          final said = spoken(i);
+          return _StageLine(
+            line,
+            said == null ? const [] : romanizedWords([for (final w in line) w.text], said),
+            _laidSize,
+            style,
+            direction,
+            i,
+          );
+        });
 
   @override
   Widget build(BuildContext context) {
@@ -323,14 +347,13 @@ class _StageLine {
         direction,
       );
       final width = word.size.width;
-      final gap = w.text.endsWith(' ') || !SungLyrics._cjk.hasMatch(text) ? font * 0.36 : font * 0.16;
       if (row.isNotEmpty && x + width > room.width) {
         endRow();
         x = 0;
         y += rowHeight;
       }
       word.centre = Offset(x + width / 2, y + rowHeight / 2);
-      x += width + gap;
+      x += width + font * 0.36;
       words.add(word);
       row.add(word);
     }
@@ -506,137 +529,4 @@ class _StagePainter extends CustomPainter {
   @override
   bool shouldRepaint(_StagePainter old) =>
       old.line != line || old.leaving != leaving || old.blurs != blurs || old.moves != moves;
-}
-
-/// [track]'s cover, filling the space and moving as if painted on water while the song plays. Lightweight, reduced
-/// motion and a device that can't run the shader get the cover as it is.
-class LiquidCover extends StatefulWidget {
-  const LiquidCover({super.key, required this.track});
-
-  final Track track;
-
-  @override
-  State<LiquidCover> createState() => _LiquidCoverState();
-}
-
-class _LiquidCoverState extends State<LiquidCover> {
-  static Future<ui.FragmentProgram>? _program;
-
-  final _time = ValueNotifier(0.0);
-  ui.FragmentShader? _shader;
-  ui.Image? _cover;
-  String? _for;
-  PlayerController? _player;
-  UiBeatListener? _beat;
-
-  @override
-  void initState() {
-    super.initState();
-    _prepare();
-  }
-
-  Future<void> _prepare() async {
-    try {
-      final program = await (_program ??= ui.FragmentProgram.fromAsset('assets/shaders/liquid_cover.frag'));
-      if (mounted) setState(() => _shader = program.fragmentShader());
-    } catch (e) {
-      debugPrint('Liquid cover: $e');
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final c = PlayerScope.read(context);
-    if (!identical(c, _player)) {
-      _player?.removeListener(_sync);
-      _player = c..addListener(_sync);
-    }
-    _load();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(LiquidCover oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _load();
-  }
-
-  Future<void> _load() async {
-    final track = widget.track;
-    if (_for == track.id) return;
-    _for = track.id;
-    try {
-      final bytes = await Metadata.artwork(track);
-      if (!mounted || _for != track.id) return;
-      ui.Image? image;
-      if (bytes != null) {
-        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1024, allowUpscaling: false);
-        image = (await codec.getNextFrame()).image;
-        codec.dispose();
-      }
-      if (!mounted || _for != track.id) return image?.dispose();
-      final old = _cover;
-      setState(() => _cover = image);
-      // The frame being drawn may still read it.
-      if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-    } catch (e) {
-      debugPrint('Liquid cover: $e');
-    }
-  }
-
-  void _sync() {
-    if (TickerMode.valuesOf(context).enabled && LayoutPrefs.moves && (_player?.showsPlaying ?? false)) {
-      _beat ??= UiBeat.listen(
-        const Duration(milliseconds: 33),
-        (elapsed) => _time.value += elapsed.inMicroseconds / Duration.microsecondsPerSecond,
-      );
-    } else {
-      _beat?.cancel();
-      _beat = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _beat?.cancel();
-    _player?.removeListener(_sync);
-    _shader?.dispose();
-    _cover?.dispose();
-    _time.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final shader = _shader, cover = _cover;
-    return RepaintBoundary(
-      child: shader == null || cover == null || !LayoutPrefs.moves
-          ? Artwork(track: widget.track, radius: 0, keepsGrain: true)
-          : CustomPaint(size: Size.infinite, painter: _LiquidPainter(shader, cover, _time)),
-    );
-  }
-}
-
-class _LiquidPainter extends CustomPainter {
-  _LiquidPainter(this.shader, this.cover, this.time) : super(repaint: time);
-
-  final ui.FragmentShader shader;
-  final ui.Image cover;
-  final ValueNotifier<double> time;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    shader
-      ..setFloat(0, size.width)
-      ..setFloat(1, size.height)
-      ..setFloat(2, cover.width.toDouble())
-      ..setFloat(3, cover.height.toDouble())
-      ..setFloat(4, time.value)
-      ..setImageSampler(0, cover, filterQuality: FilterQuality.medium);
-    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
-  }
-
-  @override
-  bool shouldRepaint(_LiquidPainter old) => old.cover != cover || old.shader != shader;
 }
