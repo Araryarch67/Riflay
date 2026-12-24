@@ -91,6 +91,9 @@ include(flutter/generated_plugins.cmake)
 # marks deprecated; with -Werror that warning would stop the build.
 if(TARGET tray_manager_plugin)
   target_compile_options(tray_manager_plugin PRIVATE -Wno-deprecated-declarations)
+  # Ubuntu's pkg-config file also names libayatana-indicator3 and libayatana-ido3, which the plugin never calls.
+  # Arch's libayatana-appindicator comes without them, and the app then couldn't start there.
+  target_link_options(tray_manager_plugin PRIVATE "LINKER:--as-needed")
 endif()
 # flutter_webrtc sets a global it never reads; newer clang warns about it.
 if(TARGET flutter_webrtc_plugin)
