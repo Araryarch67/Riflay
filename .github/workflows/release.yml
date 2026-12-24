@@ -123,9 +123,9 @@ jobs:
         run: |
           repo="$RUNNER_TEMP/kotlin-maven"
           mkdir -p "$HOME/.gradle/init.d"
-          for version in 2.4.0 2.2.21; do
+          for version in 2.4.20 2.2.21; do
             case "$version" in
-              2.4.0) checksum=c2b25e8c1c93ec416ba4327f5e31eaec0f0c8847241b9353e294b8db9dce564f ;;
+              2.4.20) checksum=cf97161430683fb9af96dc6a7017ffae1fe8737b80d12eee11f2fe3e76f8ded8 ;;
               2.2.21) checksum=9588fa696ac5507af764fd5660df6894185e12704ec1bc3f5cb772af4987f295 ;;
             esac
             module="$repo/org/jetbrains/kotlin/kotlin-compiler-embeddable/$version"
