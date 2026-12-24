@@ -3,7 +3,7 @@
 ///
 /// Nightly builds pass their version through `RIFLAY_VERSION` (tool/ci_version.sh), so About shows the
 /// exact nightly they run while a local build keeps the value below.
-const appVersion = String.fromEnvironment('RIFLAY_VERSION', defaultValue: '2.2.6');
+const appVersion = String.fromEnvironment('RIFLAY_VERSION', defaultValue: '2.2.7');
 
 /// The build after the version in `pubspec.yaml` (1.9.0+126 → 126): a release rebuilt under the same version gets a
 /// higher one, and the update check offers it. Release builds pass it through `tool/ci_version.sh`.
