@@ -87,6 +87,15 @@ file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/mimalloc/mimalloc-2.1.2.ta
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
+# Riflay's own copy of two of the video plugin's sources (third_party/media_kit_video_linux/README.md).
+if(TARGET media_kit_video_plugin)
+  set(RIFLAY_VIDEO_SRC "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/media_kit_video_linux")
+  get_target_property(RIFLAY_VIDEO_DIR media_kit_video_plugin SOURCE_DIR)
+  get_target_property(RIFLAY_VIDEO_SOURCES media_kit_video_plugin SOURCES)
+  list(TRANSFORM RIFLAY_VIDEO_SOURCES REPLACE "^(video_output|texture_gl)\\.cc$" "${RIFLAY_VIDEO_SRC}/\\1.cc")
+  set_property(TARGET media_kit_video_plugin PROPERTY SOURCES "${RIFLAY_VIDEO_SOURCES}")
+  target_include_directories(media_kit_video_plugin PRIVATE "${RIFLAY_VIDEO_DIR}")
+endif()
 # tray_manager still calls app_indicator_new, which newer libayatana-appindicator
 # marks deprecated; with -Werror that warning would stop the build.
 if(TARGET tray_manager_plugin)
