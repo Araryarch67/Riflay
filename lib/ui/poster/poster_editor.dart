@@ -37,6 +37,7 @@ import 'poster_card.dart';
 import 'poster_decoration.dart';
 import 'poster_presets.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Opens the poster editor with [songs] on it; [pool] (a playlist's songs, say) comes first when adding more.
 Future<void> showPosterEditor(BuildContext context, {List<Track> songs = const [], List<Track> pool = const []}) {
@@ -1043,7 +1044,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       final t = _backsoundTrack;
       String? audioPath;
       YoutubeAudioSource? audioSource;
-      var audioStart = t?.duration == null ? _backsoundStart : clipStartIn(_backsoundStart, _videoDurationSec, t!.duration!);
+      var audioStart = t?.duration == null
+          ? _backsoundStart
+          : clipStartIn(_backsoundStart, _videoDurationSec, t!.duration!);
       if (t != null) {
         final local = t.path != null && t.extensionId == null ? t : c.downloadedCopy(t);
         audioPath = local?.path;
@@ -1165,7 +1168,11 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                                       : scheme.surfaceContainerHighest,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
-                                child: AppIcon(icon, size: 20, color: selected ? scheme.primary : scheme.onSurfaceVariant),
+                                child: AppIcon(
+                                  icon,
+                                  size: 20,
+                                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                                ),
                               ),
                               const Spacer(),
                               if (selected)
@@ -1785,7 +1792,9 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
                       },
                     ),
                   if (_grain)
-                    IgnorePointer(child: CustomPaint(painter: _PosterGrain(), size: Size.infinite)),
+                    IgnorePointer(
+                      child: CustomPaint(painter: _PosterGrain(), size: Size.infinite),
+                    ),
                   if (_selected case final PosterItem item when item.visible && !_zoomMode)
                     _cardSelectionOutline(item, size, unit),
                   if (_guideX)
@@ -2566,158 +2575,159 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     _backsoundStart = clipStartIn(_backsoundStart, _videoDurationSec, trackDur);
     _wantClipBars(track);
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 12),
-      children: [
-        // Selected Backsound card
-        Material(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                if (track != null)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Artwork(track: track, size: 42),
-                  )
-                else
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
+    return SmoothWheel(
+      builder: (_, wheel) => ListView(
+        controller: wheel,
+        padding: const EdgeInsets.only(bottom: 12),
+        children: [
+          // Selected Backsound card
+          Material(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  if (track != null)
+                    ClipRRect(
                       borderRadius: BorderRadius.circular(10),
+                      child: Artwork(track: track, size: 42),
+                    )
+                  else
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: AppIcon(Icons.music_off_rounded, color: scheme.onSurfaceVariant, size: 20),
                     ),
-                    child: AppIcon(Icons.music_off_rounded, color: scheme.onSurfaceVariant, size: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          track?.title ?? 'Tanpa Backsound',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          track != null
+                              ? (track.artist.isEmpty ? 'Audio MP4 Story' : track.artist)
+                              : 'Pilih lagu untuk video MP4 IG Story',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
                   ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        track?.title ?? 'Tanpa Backsound',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        track != null
-                            ? (track.artist.isEmpty ? 'Audio MP4 Story' : track.artist)
-                            : 'Pilih lagu untuk video MP4 IG Story',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                    ],
+                  const SizedBox(width: 8),
+                  FilledButton.tonal(
+                    onPressed: () async {
+                      final picked = await _pickSong();
+                      if (picked != null && mounted) {
+                        setState(() {
+                          _backsoundTrack = picked;
+                          _backsoundStart = Duration.zero;
+                          unawaited(_stopClip());
+                        });
+                      }
+                    },
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      minimumSize: const Size(0, 34),
+                    ),
+                    child: Text(track == null ? 'Pilih' : 'Ganti'),
                   ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonal(
-                  onPressed: () async {
-                    final picked = await _pickSong();
-                    if (picked != null && mounted) {
-                      setState(() {
-                        _backsoundTrack = picked;
+                  if (track != null) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: tr.posterRemoveBacksound,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        unawaited(_stopClip());
+                        setState(() => _backsoundTrack = null);
+                      },
+                      icon: const AppIcon(Icons.close_rounded, size: 18),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (_items.length > 1) ...[
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final item in _items) ...[
+                    ChoiceChip(
+                      selected: track?.id == item.track.id,
+                      label: Text(item.track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onSelected: (_) => setState(() {
+                        _backsoundTrack = item.track;
                         _backsoundStart = Duration.zero;
                         unawaited(_stopClip());
-                      });
-                    }
-                  },
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                    minimumSize: const Size(0, 34),
-                  ),
-                  child: Text(track == null ? 'Pilih' : 'Ganti'),
-                ),
-                if (track != null) ...[
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: tr.posterRemoveBacksound,
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () {
-                      unawaited(_stopClip());
-                      setState(() => _backsoundTrack = null);
-                    },
-                    icon: const AppIcon(Icons.close_rounded, size: 18),
-                  ),
+                      }),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                 ],
-              ],
-            ),
-          ),
-        ),
-        if (_items.length > 1) ...[
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final item in _items) ...[
-                  ChoiceChip(
-                    selected: track?.id == item.track.id,
-                    label: Text(item.track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    onSelected: (_) => setState(() {
-                      _backsoundTrack = item.track;
-                      _backsoundStart = Duration.zero;
-                      unawaited(_stopClip());
-                    }),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        if (track != null)
-          Row(
-            children: [
-              Text(tr.posterAudioClip, style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-              const Spacer(),
-              Text(
-                '${_mmss(_backsoundStart)} → ${_mmss(_backsoundStart + Duration(seconds: _videoDurationSec))}',
-                style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
               ),
-            ],
-          ),
-        const SizedBox(height: 10),
-        StreamBuilder<Duration>(
-          stream: _clipPlayer?.positionStream,
-          builder: (context, snap) {
-            final played = (snap.data ?? Duration.zero) - _clipFrom;
-            return ClipPicker(
-              lengthSec: _videoDurationSec,
-              onLength: (sec) {
-                setState(() => _videoDurationSec = sec);
-                if (_clipPlaying) unawaited(_playClip());
-              },
-              total: track == null ? null : trackDur,
-              start: _backsoundStart,
-              bars: _clipBars,
-              onStart: (at) => setState(() => _backsoundStart = at),
-              onSettled: () {
-                if (_clipPlaying) unawaited(_playClip());
-              },
-              progress: _clipPlaying
-                  ? (played.inMilliseconds / (_videoDurationSec * 1000)).clamp(0.0, 1.0)
-                  : null,
-            );
-          },
-        ),
-        if (track != null) ...[
-          const SizedBox(height: 10),
-          Center(
-            child: FilledButton.tonalIcon(
-              key: const ValueKey('posterClipPreview'),
-              onPressed: _clipPlaying ? _stopClip : _playClip,
-              icon: AppIcon(_clipPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded),
-              label: Text(_clipPlaying ? tr.stop : tr.settingsPreview),
             ),
+          ],
+          const SizedBox(height: 12),
+          if (track != null)
+            Row(
+              children: [
+                Text(tr.posterAudioClip, style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+                const Spacer(),
+                Text(
+                  '${_mmss(_backsoundStart)} → ${_mmss(_backsoundStart + Duration(seconds: _videoDurationSec))}',
+                  style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          const SizedBox(height: 10),
+          StreamBuilder<Duration>(
+            stream: _clipPlayer?.positionStream,
+            builder: (context, snap) {
+              final played = (snap.data ?? Duration.zero) - _clipFrom;
+              return ClipPicker(
+                lengthSec: _videoDurationSec,
+                onLength: (sec) {
+                  setState(() => _videoDurationSec = sec);
+                  if (_clipPlaying) unawaited(_playClip());
+                },
+                total: track == null ? null : trackDur,
+                start: _backsoundStart,
+                bars: _clipBars,
+                onStart: (at) => setState(() => _backsoundStart = at),
+                onSettled: () {
+                  if (_clipPlaying) unawaited(_playClip());
+                },
+                progress: _clipPlaying ? (played.inMilliseconds / (_videoDurationSec * 1000)).clamp(0.0, 1.0) : null,
+              );
+            },
           ),
+          if (track != null) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: FilledButton.tonalIcon(
+                key: const ValueKey('posterClipPreview'),
+                onPressed: _clipPlaying ? _stopClip : _playClip,
+                icon: AppIcon(_clipPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded),
+                label: Text(_clipPlaying ? tr.stop : tr.settingsPreview),
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -3265,56 +3275,59 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   /// The photo's panel in a wide window: its source and zoom, the presets, then light, colour and effects.
   Widget _lightroomPhoto(List<_Knob> k) {
     final text = Theme.of(context).textTheme;
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        _section(tr.posterSectionImage, [
-          Text(
-            _photo == null
-                ? tr.posterStepPhoto
-                : _cutting
-                ? tr.posterFindingYou
-                : _cutout == null
-                ? tr.posterNoCutout
-                : tr.posterFoundYou,
-            style: text.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          FilledButton.tonalIcon(
-            onPressed: _cutting ? null : _pickPhoto,
-            icon: AppIcon(_photo == null ? Icons.add_photo_alternate_outlined : Icons.swap_horiz_rounded),
-            label: Text(_photo == null ? tr.choosePhoto : tr.posterReplacePhoto),
-          ),
-          if (_photo != null) ...[const SizedBox(height: 6), _lrSlider(k[0])],
-          const SizedBox(height: 10),
-          _modelChooser(),
-          const SizedBox(height: 14),
-          _hdChooser(),
-        ]),
-        if (_photo != null) ...[
-          _section(tr.posterPresets, [
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final filter in PhotoFilter.values)
-                  ChoiceChip(
-                    label: Text(filter.label),
-                    selected: _filter == filter,
-                    onSelected: (_) => setState(() {
-                      _remember();
-                      _filter = filter;
-                      _grade = filter.grade;
-                    }),
-                  ),
-              ],
+    return SmoothWheel(
+      builder: (_, wheel) => ListView(
+        controller: wheel,
+        padding: EdgeInsets.zero,
+        children: [
+          _section(tr.posterSectionImage, [
+            Text(
+              _photo == null
+                  ? tr.posterStepPhoto
+                  : _cutting
+                  ? tr.posterFindingYou
+                  : _cutout == null
+                  ? tr.posterNoCutout
+                  : tr.posterFoundYou,
+              style: text.bodySmall,
             ),
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(
+              onPressed: _cutting ? null : _pickPhoto,
+              icon: AppIcon(_photo == null ? Icons.add_photo_alternate_outlined : Icons.swap_horiz_rounded),
+              label: Text(_photo == null ? tr.choosePhoto : tr.posterReplacePhoto),
+            ),
+            if (_photo != null) ...[const SizedBox(height: 6), _lrSlider(k[0])],
+            const SizedBox(height: 10),
+            _modelChooser(),
+            const SizedBox(height: 14),
+            _hdChooser(),
           ]),
-          _section(tr.posterSectionLight, [_lrSlider(k[1]), _lrSlider(k[2]), _lrSlider(k[5])]),
-          _section(tr.posterSectionColor, [_lrSlider(k[3]), _lrSlider(k[4])]),
-          _section(tr.posterSectionEffects, [_lrSlider(k[6])]),
+          if (_photo != null) ...[
+            _section(tr.posterPresets, [
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final filter in PhotoFilter.values)
+                    ChoiceChip(
+                      label: Text(filter.label),
+                      selected: _filter == filter,
+                      onSelected: (_) => setState(() {
+                        _remember();
+                        _filter = filter;
+                        _grade = filter.grade;
+                      }),
+                    ),
+                ],
+              ),
+            ]),
+            _section(tr.posterSectionLight, [_lrSlider(k[1]), _lrSlider(k[2]), _lrSlider(k[5])]),
+            _section(tr.posterSectionColor, [_lrSlider(k[3]), _lrSlider(k[4])]),
+            _section(tr.posterSectionEffects, [_lrSlider(k[6])]),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -3322,127 +3335,130 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
   Widget _lightroomCard(PosterItem item, List<_Knob> k) {
     final text = Theme.of(context).textTheme;
     final locked = item.locked;
-    return ListView(
-      key: ObjectKey(item),
-      padding: EdgeInsets.zero,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
-          child: Row(
-            children: [
-              Artwork(track: item.track, size: 40, radius: 8),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
-                    Text(
-                      locked ? tr.posterLockedHint : item.track.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall,
-                    ),
-                  ],
+    return SmoothWheel(
+      builder: (_, wheel) => ListView(
+        controller: wheel,
+        key: ObjectKey(item),
+        padding: EdgeInsets.zero,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+            child: Row(
+              children: [
+                Artwork(track: item.track, size: 40, radius: 8),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                      Text(
+                        locked ? tr.posterLockedHint : item.track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              FilledButton(onPressed: () => setState(() => _selected = null), child: Text(tr.done)),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              IconButton(
-                tooltip: tr.posterReplaceSong,
-                onPressed: () => _replaceSong(item),
-                icon: const AppIcon(Icons.swap_horiz_rounded),
-              ),
-              IconButton(
-                tooltip: tr.posterDuplicate,
-                onPressed: () => _duplicate(item),
-                icon: const AppIcon(Icons.copy_rounded),
-              ),
-              IconButton(
-                tooltip: tr.posterForward,
-                onPressed: () => _move(item, 1),
-                icon: const AppIcon(Icons.flip_to_front_rounded),
-              ),
-              IconButton(
-                tooltip: tr.posterBackward,
-                onPressed: () => _move(item, -1),
-                icon: const AppIcon(Icons.flip_to_back_rounded),
-              ),
-              IconButton(
-                tooltip: locked ? tr.posterUnlock : tr.posterLock,
-                isSelected: locked,
-                onPressed: () => setState(() {
-                  _remember();
-                  item.locked = !item.locked;
-                }),
-                icon: AppIcon(locked ? Icons.lock_rounded : Icons.lock_open_rounded),
-              ),
-              IconButton(
-                tooltip: tr.remove,
-                onPressed: () => _remove(item),
-                icon: const AppIcon(Icons.delete_outline_rounded),
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        _section(tr.posterSectionTransform, [_lrSlider(k[0], locked: locked), _lrSlider(k[1], locked: locked)]),
-        _section(
-          '3D',
-          [_lrSlider(k[2], locked: locked), _lrSlider(k[3], locked: locked), _lrSlider(k[4], locked: locked)],
-          actions: [
-            TextButton(
-              onPressed: locked
-                  ? null
-                  : () => setState(() {
-                      _remember();
-                      item
-                        ..pitch = 0
-                        ..yaw = 0;
-                    }),
-              child: Text(tr.posterFlat),
+                FilledButton(onPressed: () => setState(() => _selected = null), child: Text(tr.done)),
+              ],
             ),
-          ],
-        ),
-        _section(tr.posterSectionCard, [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final style in PosterCardStyle.values)
-                ChoiceChip(
-                  label: Text(switch (style) {
-                    PosterCardStyle.light => tr.posterLight,
-                    PosterCardStyle.dark => tr.posterDark,
-                    PosterCardStyle.glass => tr.posterGlass,
-                    PosterCardStyle.liquid => tr.styleLiquidGlass,
-                    PosterCardStyle.cover => tr.posterCoverColour,
-                  }),
-                  selected: item.style == style,
-                  onSelected: locked
-                      ? null
-                      : (_) => setState(() {
-                          _remember();
-                          item.style = _style = style;
-                        }),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                IconButton(
+                  tooltip: tr.posterReplaceSong,
+                  onPressed: () => _replaceSong(item),
+                  icon: const AppIcon(Icons.swap_horiz_rounded),
                 ),
+                IconButton(
+                  tooltip: tr.posterDuplicate,
+                  onPressed: () => _duplicate(item),
+                  icon: const AppIcon(Icons.copy_rounded),
+                ),
+                IconButton(
+                  tooltip: tr.posterForward,
+                  onPressed: () => _move(item, 1),
+                  icon: const AppIcon(Icons.flip_to_front_rounded),
+                ),
+                IconButton(
+                  tooltip: tr.posterBackward,
+                  onPressed: () => _move(item, -1),
+                  icon: const AppIcon(Icons.flip_to_back_rounded),
+                ),
+                IconButton(
+                  tooltip: locked ? tr.posterUnlock : tr.posterLock,
+                  isSelected: locked,
+                  onPressed: () => setState(() {
+                    _remember();
+                    item.locked = !item.locked;
+                  }),
+                  icon: AppIcon(locked ? Icons.lock_rounded : Icons.lock_open_rounded),
+                ),
+                IconButton(
+                  tooltip: tr.remove,
+                  onPressed: () => _remove(item),
+                  icon: const AppIcon(Icons.delete_outline_rounded),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          _section(tr.posterSectionTransform, [_lrSlider(k[0], locked: locked), _lrSlider(k[1], locked: locked)]),
+          _section(
+            '3D',
+            [_lrSlider(k[2], locked: locked), _lrSlider(k[3], locked: locked), _lrSlider(k[4], locked: locked)],
+            actions: [
+              TextButton(
+                onPressed: locked
+                    ? null
+                    : () => setState(() {
+                        _remember();
+                        item
+                          ..pitch = 0
+                          ..yaw = 0;
+                      }),
+                child: Text(tr.posterFlat),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-          _lrSlider(k[5], locked: locked),
-          ..._controlChips(item, locked: locked),
-          const SizedBox(height: 8),
-          _lrSlider(k[6], locked: locked),
-        ]),
-        _motionSection(item),
-      ],
+          _section(tr.posterSectionCard, [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final style in PosterCardStyle.values)
+                  ChoiceChip(
+                    label: Text(switch (style) {
+                      PosterCardStyle.light => tr.posterLight,
+                      PosterCardStyle.dark => tr.posterDark,
+                      PosterCardStyle.glass => tr.posterGlass,
+                      PosterCardStyle.liquid => tr.styleLiquidGlass,
+                      PosterCardStyle.cover => tr.posterCoverColour,
+                    }),
+                    selected: item.style == style,
+                    onSelected: locked
+                        ? null
+                        : (_) => setState(() {
+                            _remember();
+                            item.style = _style = style;
+                          }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _lrSlider(k[5], locked: locked),
+            ..._controlChips(item, locked: locked),
+            const SizedBox(height: 8),
+            _lrSlider(k[6], locked: locked),
+          ]),
+          _motionSection(item),
+        ],
+      ),
     );
   }
 
@@ -3608,62 +3624,65 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       ),
     ];
     if (_wide) return _lightroomPhoto(knobs);
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_photo == null || _cutting) ...[
-            _say(_photo == null ? tr.posterStepPhoto : tr.posterFindingYou),
-            FilledButton.icon(
-              onPressed: _cutting ? null : _pickPhoto,
-              icon: const AppIcon(Icons.add_photo_alternate_outlined),
-              label: Text(tr.choosePhoto),
-              style: FilledButton.styleFrom(minimumSize: const Size(220, 48)),
-            ),
-            if (!_cutting) ...[const SizedBox(height: 12), _modelChooser()],
-          ] else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _cutout == null ? tr.posterNoCutout : tr.posterFoundYou,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: _pickPhoto,
-                  icon: const AppIcon(Icons.swap_horiz_rounded),
-                  label: Text(tr.posterReplacePhoto),
-                ),
-              ],
-            ),
-            _modelChooser(),
-            const SizedBox(height: 14),
-            _hdChooser(),
-            const SizedBox(height: 10),
-            // Colour: a filter in one tap, then a setting at a time.
-            _row(
-              height: 40,
-              children: [
-                for (final filter in PhotoFilter.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(filter.label),
-                      selected: _filter == filter,
-                      onSelected: (_) => setState(() {
-                        _remember();
-                        _filter = filter;
-                        _grade = filter.grade;
-                      }),
+    return SmoothWheel(
+      builder: (_, wheel) => SingleChildScrollView(
+        controller: wheel,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_photo == null || _cutting) ...[
+              _say(_photo == null ? tr.posterStepPhoto : tr.posterFindingYou),
+              FilledButton.icon(
+                onPressed: _cutting ? null : _pickPhoto,
+                icon: const AppIcon(Icons.add_photo_alternate_outlined),
+                label: Text(tr.choosePhoto),
+                style: FilledButton.styleFrom(minimumSize: const Size(220, 48)),
+              ),
+              if (!_cutting) ...[const SizedBox(height: 12), _modelChooser()],
+            ] else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _cutout == null ? tr.posterNoCutout : tr.posterFoundYou,
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _adjuster(knobs, _photoKnob, (i) => setState(() => _photoKnob = i)),
+                  TextButton.icon(
+                    onPressed: _pickPhoto,
+                    icon: const AppIcon(Icons.swap_horiz_rounded),
+                    label: Text(tr.posterReplacePhoto),
+                  ),
+                ],
+              ),
+              _modelChooser(),
+              const SizedBox(height: 14),
+              _hdChooser(),
+              const SizedBox(height: 10),
+              // Colour: a filter in one tap, then a setting at a time.
+              _row(
+                height: 40,
+                children: [
+                  for (final filter in PhotoFilter.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(filter.label),
+                        selected: _filter == filter,
+                        onSelected: (_) => setState(() {
+                          _remember();
+                          _filter = filter;
+                          _grade = filter.grade;
+                        }),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _adjuster(knobs, _photoKnob, (i) => setState(() => _photoKnob = i)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -3685,59 +3704,62 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
         ],
       ),
     );
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _say(tr.posterStepSongs),
-          _grid(
-            children: [
-              if (_items.length < PosterEditor.maxCards)
-                tile(
-                  picture: SizedBox.square(
-                    dimension: 80,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    return SmoothWheel(
+      builder: (_, wheel) => SingleChildScrollView(
+        controller: wheel,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _say(tr.posterStepSongs),
+            _grid(
+              children: [
+                if (_items.length < PosterEditor.maxCards)
+                  tile(
+                    picture: SizedBox.square(
+                      dimension: 80,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: _addSong,
+                        child: const AppIcon(Icons.add_rounded, size: 30),
                       ),
-                      onPressed: _addSong,
-                      child: const AppIcon(Icons.add_rounded, size: 30),
                     ),
+                    label: tr.posterAddSong,
                   ),
-                  label: tr.posterAddSong,
-                ),
-              for (final item in _items)
-                tile(
-                  picture: Stack(
-                    children: [
-                      Artwork(track: item.track, size: 80, radius: 14),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: Material(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () => _remove(item),
-                            child: Tooltip(
-                              message: tr.remove,
-                              child: const Padding(
-                                padding: EdgeInsets.all(4),
-                                child: AppIcon(Icons.close_rounded, size: 16, color: Colors.white),
+                for (final item in _items)
+                  tile(
+                    picture: Stack(
+                      children: [
+                        Artwork(track: item.track, size: 80, radius: 14),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: Material(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => _remove(item),
+                              child: Tooltip(
+                                message: tr.remove,
+                                child: const Padding(
+                                  padding: EdgeInsets.all(4),
+                                  child: AppIcon(Icons.close_rounded, size: 16, color: Colors.white),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    label: item.track.title,
                   ),
-                  label: item.track.title,
-                ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3848,35 +3870,38 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       );
     }
 
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _row(height: 182, children: [for (final s in PosterShape.values) tile(s)]),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const AppIcon(Icons.branding_watermark_outlined),
-            title: Text(tr.posterWatermark),
-            subtitle: Text(tr.posterWatermarkHint),
-            value: _watermark,
-            onChanged: (v) => setState(() {
-              _remember();
-              _watermark = v;
-            }),
-          ),
-          SwitchListTile(
-            key: const ValueKey('posterGrain'),
-            contentPadding: EdgeInsets.zero,
-            secondary: const AppIcon(Icons.grain_rounded),
-            title: Text(tr.grainTexture),
-            subtitle: Text(tr.posterGrainHint),
-            value: _grain,
-            onChanged: (v) => setState(() {
-              _remember();
-              _grain = v;
-            }),
-          ),
-        ],
+    return SmoothWheel(
+      builder: (_, wheel) => SingleChildScrollView(
+        controller: wheel,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _row(height: 182, children: [for (final s in PosterShape.values) tile(s)]),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const AppIcon(Icons.branding_watermark_outlined),
+              title: Text(tr.posterWatermark),
+              subtitle: Text(tr.posterWatermarkHint),
+              value: _watermark,
+              onChanged: (v) => setState(() {
+                _remember();
+                _watermark = v;
+              }),
+            ),
+            SwitchListTile(
+              key: const ValueKey('posterGrain'),
+              contentPadding: EdgeInsets.zero,
+              secondary: const AppIcon(Icons.grain_rounded),
+              title: Text(tr.grainTexture),
+              subtitle: Text(tr.posterGrainHint),
+              value: _grain,
+              onChanged: (v) => setState(() {
+                _remember();
+                _grain = v;
+              }),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -4180,20 +4205,23 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       onPressed: () => _addDecoration(kind),
       icon: AppIcon(kind.icon),
     );
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _say(tr.posterStepDecor),
-          _grid(
-            children: [
-              choice(DecorationKind.text),
-              for (final kind in DecorationKind.values)
-                if (kind != DecorationKind.text) choice(kind),
-            ],
-          ),
-        ],
+    return SmoothWheel(
+      builder: (_, wheel) => SingleChildScrollView(
+        controller: wheel,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _say(tr.posterStepDecor),
+            _grid(
+              children: [
+                choice(DecorationKind.text),
+                for (final kind in DecorationKind.values)
+                  if (kind != DecorationKind.text) choice(kind),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -4208,106 +4236,113 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
       _Knob(Icons.opacity_rounded, tr.posterOpacity, d.opacity, 0, 1, (v) => d.opacity = v, neutral: 1, percent: true),
     ];
     final front = _inFront(d);
-    return ListView(
-      key: ObjectKey(d),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      children: [
-        Row(
-          children: [
-            AppIcon(d.kind.icon, color: d.colour, shadows: const [Shadow(blurRadius: 4)]),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                d.kind == DecorationKind.text ? d.text : tr.posterDecoration,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleSmall,
+    return SmoothWheel(
+      builder: (_, wheel) => ListView(
+        controller: wheel,
+        key: ObjectKey(d),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        children: [
+          Row(
+            children: [
+              AppIcon(d.kind.icon, color: d.colour, shadows: const [Shadow(blurRadius: 4)]),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  d.kind == DecorationKind.text ? d.text : tr.posterDecoration,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall,
+                ),
               ),
-            ),
-            FilledButton(onPressed: () => setState(() => _selected = null), child: Text(tr.done)),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            if (d.kind == DecorationKind.text)
+              FilledButton(onPressed: () => setState(() => _selected = null), child: Text(tr.done)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              if (d.kind == DecorationKind.text)
+                IconButton(
+                  tooltip: tr.posterEditText,
+                  onPressed: () async {
+                    final typed = await _askText(d.text);
+                    if (typed == null || typed.trim().isEmpty || !mounted) return;
+                    setState(() {
+                      _remember();
+                      d.text = typed.trim();
+                    });
+                  },
+                  icon: const AppIcon(Icons.edit_rounded),
+                ),
+              if (_cutout != null)
+                IconButton(
+                  tooltip: front ? tr.posterBehind : tr.posterInFront,
+                  isSelected: front,
+                  onPressed: () => _toggleFront(d),
+                  icon: AppIcon(front ? Icons.person_rounded : Icons.person_outline_rounded),
+                ),
               IconButton(
-                tooltip: tr.posterEditText,
-                onPressed: () async {
-                  final typed = await _askText(d.text);
-                  if (typed == null || typed.trim().isEmpty || !mounted) return;
-                  setState(() {
-                    _remember();
-                    d.text = typed.trim();
-                  });
-                },
-                icon: const AppIcon(Icons.edit_rounded),
+                tooltip: tr.posterDuplicate,
+                onPressed: () => _duplicateDecoration(d),
+                icon: const AppIcon(Icons.copy_rounded),
               ),
-            if (_cutout != null)
               IconButton(
-                tooltip: front ? tr.posterBehind : tr.posterInFront,
-                isSelected: front,
-                onPressed: () => _toggleFront(d),
-                icon: AppIcon(front ? Icons.person_rounded : Icons.person_outline_rounded),
+                tooltip: locked ? tr.posterUnlock : tr.posterLock,
+                isSelected: locked,
+                onPressed: () => setState(() {
+                  _remember();
+                  d.locked = !d.locked;
+                }),
+                icon: AppIcon(locked ? Icons.lock_rounded : Icons.lock_open_rounded),
               ),
-            IconButton(
-              tooltip: tr.posterDuplicate,
-              onPressed: () => _duplicateDecoration(d),
-              icon: const AppIcon(Icons.copy_rounded),
-            ),
-            IconButton(
-              tooltip: locked ? tr.posterUnlock : tr.posterLock,
-              isSelected: locked,
-              onPressed: () => setState(() {
-                _remember();
-                d.locked = !d.locked;
-              }),
-              icon: AppIcon(locked ? Icons.lock_rounded : Icons.lock_open_rounded),
-            ),
-            IconButton(tooltip: tr.remove, onPressed: () => _remove(d), icon: const AppIcon(Icons.delete_outline_rounded)),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(tr.posterColour, style: text.labelLarge),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final c in decorationColours)
-              Semantics(
-                button: true,
-                selected: d.colour.toARGB32() == c.toARGB32(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: locked
-                      ? null
-                      : () => setState(() {
-                          _remember();
-                          d.colour = c;
-                        }),
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: c,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: d.colour.toARGB32() == c.toARGB32()
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.outlineVariant,
-                        width: d.colour.toARGB32() == c.toARGB32() ? 3 : 1,
+              IconButton(
+                tooltip: tr.remove,
+                onPressed: () => _remove(d),
+                icon: const AppIcon(Icons.delete_outline_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(tr.posterColour, style: text.labelLarge),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in decorationColours)
+                Semantics(
+                  button: true,
+                  selected: d.colour.toARGB32() == c.toARGB32(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: locked
+                        ? null
+                        : () => setState(() {
+                            _remember();
+                            d.colour = c;
+                          }),
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: d.colour.toARGB32() == c.toARGB32()
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.outlineVariant,
+                          width: d.colour.toARGB32() == c.toARGB32() ? 3 : 1,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        for (final k in knobs) _lrSlider(k, locked: locked),
-      ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final k in knobs) _lrSlider(k, locked: locked),
+        ],
+      ),
     );
   }
 
@@ -4362,77 +4397,80 @@ class _PosterEditorState extends State<PosterEditor> with SingleTickerProviderSt
     return Padding(
       key: ObjectKey(item),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: SingleChildScrollView(
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    item.track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
-                IconButton(
-                  tooltip: tr.posterReplaceSong,
-                  onPressed: () => _replaceSong(item),
-                  icon: const AppIcon(Icons.swap_horiz_rounded),
-                ),
-                IconButton(
-                  tooltip: tr.posterDuplicate,
-                  onPressed: () => _duplicate(item),
-                  icon: const AppIcon(Icons.copy_rounded),
-                ),
-                IconButton(
-                  tooltip: tr.posterForward,
-                  onPressed: () => _move(item, 1),
-                  icon: const AppIcon(Icons.flip_to_front_rounded),
-                ),
-                IconButton(
-                  tooltip: tr.remove,
-                  onPressed: () => _remove(item),
-                  icon: const AppIcon(Icons.delete_outline_rounded),
-                ),
-                const SizedBox(width: 4),
-                FilledButton(onPressed: () => setState(() => _selected = null), child: Text(tr.done)),
-              ],
-            ),
-            const SizedBox(height: 6),
-            if (item.locked)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(tr.posterLockedHint, style: Theme.of(context).textTheme.bodySmall),
-              ),
-            _adjuster(knobs, _cardKnob, (i) => setState(() => _cardKnob = i), locked: item.locked),
-            const SizedBox(height: 4),
-            _row(
-              height: 40,
-              children: [
-                for (final style in PosterCardStyle.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(switch (style) {
-                        PosterCardStyle.light => tr.posterLight,
-                        PosterCardStyle.dark => tr.posterDark,
-                        PosterCardStyle.glass => tr.posterGlass,
-                        PosterCardStyle.liquid => tr.styleLiquidGlass,
-                        PosterCardStyle.cover => tr.posterCoverColour,
-                      }),
-                      selected: item.style == style,
-                      onSelected: (_) => setState(() {
-                        _remember();
-                        item.style = _style = style;
-                      }),
+      child: SmoothWheel(
+        builder: (_, wheel) => SingleChildScrollView(
+          controller: wheel,
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
-              ],
-            ),
-            ..._controlChips(item, locked: item.locked),
-            _motionSection(item),
-          ],
+                  IconButton(
+                    tooltip: tr.posterReplaceSong,
+                    onPressed: () => _replaceSong(item),
+                    icon: const AppIcon(Icons.swap_horiz_rounded),
+                  ),
+                  IconButton(
+                    tooltip: tr.posterDuplicate,
+                    onPressed: () => _duplicate(item),
+                    icon: const AppIcon(Icons.copy_rounded),
+                  ),
+                  IconButton(
+                    tooltip: tr.posterForward,
+                    onPressed: () => _move(item, 1),
+                    icon: const AppIcon(Icons.flip_to_front_rounded),
+                  ),
+                  IconButton(
+                    tooltip: tr.remove,
+                    onPressed: () => _remove(item),
+                    icon: const AppIcon(Icons.delete_outline_rounded),
+                  ),
+                  const SizedBox(width: 4),
+                  FilledButton(onPressed: () => setState(() => _selected = null), child: Text(tr.done)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (item.locked)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(tr.posterLockedHint, style: Theme.of(context).textTheme.bodySmall),
+                ),
+              _adjuster(knobs, _cardKnob, (i) => setState(() => _cardKnob = i), locked: item.locked),
+              const SizedBox(height: 4),
+              _row(
+                height: 40,
+                children: [
+                  for (final style in PosterCardStyle.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(switch (style) {
+                          PosterCardStyle.light => tr.posterLight,
+                          PosterCardStyle.dark => tr.posterDark,
+                          PosterCardStyle.glass => tr.posterGlass,
+                          PosterCardStyle.liquid => tr.styleLiquidGlass,
+                          PosterCardStyle.cover => tr.posterCoverColour,
+                        }),
+                        selected: item.style == style,
+                        onSelected: (_) => setState(() {
+                          _remember();
+                          item.style = _style = style;
+                        }),
+                      ),
+                    ),
+                ],
+              ),
+              ..._controlChips(item, locked: item.locked),
+              _motionSection(item),
+            ],
+          ),
         ),
       ),
     );

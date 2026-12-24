@@ -8,6 +8,7 @@ import '../services/shortcuts_service.dart';
 import 'theme.dart';
 import 'widgets/app_dialog.dart';
 import 'widgets/app_icon.dart';
+import 'widgets/smooth_scroll.dart';
 
 export '../services/shortcuts_service.dart' show AppAction, KeyCombo, ShortcutsService;
 
@@ -233,77 +234,81 @@ class _ShortcutsDialogState extends State<_ShortcutsDialog> {
         width: DialogWidth.wide,
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 520),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(tr.scEditHint, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
-                if (_hintError != null) ...[
-                  const SizedBox(height: 8),
-                  Text(_hintError!, style: text.bodySmall?.copyWith(color: cs.error)),
-                ],
-                if (Features.globalHotkeys) ...[
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
+          child: SmoothWheel(
+            builder: (_, wheel) => SingleChildScrollView(
+              controller: wheel,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(tr.scEditHint, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
+                  if (_hintError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(_hintError!, style: text.bodySmall?.copyWith(color: cs.error)),
+                  ],
+                  if (Features.globalHotkeys) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(tr.scGlobalSection, style: text.titleSmall),
+                              const SizedBox(height: 2),
+                              Text(
+                                _service.globalSupported ? tr.scGlobalSummary : tr.scGlobalUnsupported,
+                                style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_service.globalSupported)
+                          Switch(value: _service.globalEnabled, onChanged: (v) => _service.setGlobalEnabled(v)),
+                      ],
+                    ),
+                    if (_service.globalSupported) ...[
+                      const SizedBox(height: 8),
+                      Opacity(
+                        opacity: _service.globalEnabled ? 1.0 : 0.5,
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(tr.scGlobalSection, style: text.titleSmall),
-                            const SizedBox(height: 2),
-                            Text(
-                              _service.globalSupported ? tr.scGlobalSummary : tr.scGlobalUnsupported,
-                              style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
-                            ),
+                            for (final action in globalActions)
+                              _ShortcutRow(
+                                label: actionLabel(action),
+                                keys:
+                                    _service.globalCombo(action)?.format(macOS: _isMacOS, spaceLabel: tr.keySpace) ??
+                                    '',
+                                recording: _recordingAction == action && _recordingGlobal,
+                                conflict: _service.globalConflicts.contains(action),
+                                canClear: _service.globalCombo(action) != null,
+                                canReset: false,
+                                onTap: () => _startRecording(action, global: true),
+                                onClear: () => _service.setGlobalCombo(action, null),
+                              ),
                           ],
                         ),
                       ),
-                      if (_service.globalSupported)
-                        Switch(value: _service.globalEnabled, onChanged: (v) => _service.setGlobalEnabled(v)),
                     ],
-                  ),
-                  if (_service.globalSupported) ...[
-                    const SizedBox(height: 8),
-                    Opacity(
-                      opacity: _service.globalEnabled ? 1.0 : 0.5,
-                      child: Column(
-                        children: [
-                          for (final action in globalActions)
-                            _ShortcutRow(
-                              label: actionLabel(action),
-                              keys:
-                                  _service.globalCombo(action)?.format(macOS: _isMacOS, spaceLabel: tr.keySpace) ?? '',
-                              recording: _recordingAction == action && _recordingGlobal,
-                              conflict: _service.globalConflicts.contains(action),
-                              canClear: _service.globalCombo(action) != null,
-                              canReset: false,
-                              onTap: () => _startRecording(action, global: true),
-                              onClear: () => _service.setGlobalCombo(action, null),
-                            ),
-                        ],
-                      ),
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1)),
+                  ] else
+                    const SizedBox(height: 12),
+                  Text(tr.scInAppSection, style: text.titleSmall),
+                  const SizedBox(height: 8),
+                  for (final s in inAppList)
+                    _ShortcutRow(
+                      label: s.label,
+                      keys: _keysFor(s),
+                      recording: _recordingAction == s.action && !_recordingGlobal,
+                      conflict: false,
+                      canClear: _service.inAppCombo(s.action) != null,
+                      canReset: _service.isInAppCustomized(s.action),
+                      onTap: () => _startRecording(s.action, global: false),
+                      onClear: () => _service.setInAppCombo(s.action, null),
+                      onReset: () => _service.resetInAppCombo(s.action),
                     ),
-                  ],
-                  const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1)),
-                ] else
-                  const SizedBox(height: 12),
-                Text(tr.scInAppSection, style: text.titleSmall),
-                const SizedBox(height: 8),
-                for (final s in inAppList)
-                  _ShortcutRow(
-                    label: s.label,
-                    keys: _keysFor(s),
-                    recording: _recordingAction == s.action && !_recordingGlobal,
-                    conflict: false,
-                    canClear: _service.inAppCombo(s.action) != null,
-                    canReset: _service.isInAppCustomized(s.action),
-                    onTap: () => _startRecording(s.action, global: false),
-                    onClear: () => _service.setInAppCombo(s.action, null),
-                    onReset: () => _service.resetInAppCombo(s.action),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

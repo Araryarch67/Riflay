@@ -19,6 +19,7 @@ import '../widgets/frosted.dart';
 import '../widgets/menus.dart';
 import 'sound_settings.dart' show SettingsCard, SettingsSection, settingsMuted;
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Opens the audio lab over whatever is showing (Settings or the expanded player's side panel).
 Future<void> openAudioLab(BuildContext context) {
@@ -586,40 +587,43 @@ class _AudioLabPageState extends State<AudioLabPage> {
         child: LayoutBuilder(
           // The list as wide as the window, its content centred by its padding: the wheel scrolls it anywhere on the
           // page, the margins beside the content too.
-          builder: (context, box) => ListView(
-            padding: EdgeInsets.fromLTRB(
-              math.max(16, (box.maxWidth - 1100) / 2),
-              0,
-              math.max(16, (box.maxWidth - 1100) / 2),
-              32,
-            ),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                child: Text(tr.audioLabSubtitle, style: muted),
+          builder: (context, box) => SmoothWheel(
+            builder: (_, wheel) => ListView(
+              controller: wheel,
+              padding: EdgeInsets.fromLTRB(
+                math.max(16, (box.maxWidth - 1100) / 2),
+                0,
+                math.max(16, (box.maxWidth - 1100) / 2),
+                32,
               ),
-              graph,
-              if (wide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: equalizer),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [headphone, target]),
-                    ),
-                  ],
-                )
-              else ...[
-                equalizer,
-                headphone,
-                target,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  child: Text(tr.audioLabSubtitle, style: muted),
+                ),
+                graph,
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: equalizer),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [headphone, target]),
+                      ),
+                    ],
+                  )
+                else ...[
+                  equalizer,
+                  headphone,
+                  target,
+                ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(tr.labCredits, style: muted),
+                ),
               ],
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(tr.labCredits, style: muted),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1093,13 +1097,16 @@ class _PickSheetState extends State<_PickSheet> {
                       padding: const EdgeInsets.all(24),
                       child: Text(tr.autoEqNoResults, style: muted),
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
-                      itemCount: found.length,
-                      itemBuilder: (context, i) => ListTile(
-                        title: Text(found[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(found[i].source, style: muted),
-                        onTap: () => Navigator.pop(context, found[i]),
+                  : SmoothWheel(
+                      builder: (_, wheel) => ListView.builder(
+                        controller: wheel,
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+                        itemCount: found.length,
+                        itemBuilder: (context, i) => ListTile(
+                          title: Text(found[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(found[i].source, style: muted),
+                          onTap: () => Navigator.pop(context, found[i]),
+                        ),
                       ),
                     ),
             ),

@@ -15,6 +15,7 @@ import '../services/playlist_covers.dart';
 import 'widgets/controls.dart';
 import 'widgets/menus.dart';
 import 'widgets/app_icon.dart';
+import 'widgets/smooth_scroll.dart';
 
 /// Picks a picture for [key]'s playlist (or Liked music) and keeps a copy in the app's own folder.
 Future<void> choosePlaylistCover(BuildContext context, String key, String name) async {
@@ -452,7 +453,11 @@ class _CollagePickerState extends State<_CollagePicker> {
                                         dimension: 36,
                                         child: ColoredBox(
                                           color: colors.surfaceContainerHighest,
-                                          child: AppIcon(Icons.image_outlined, size: 16, color: colors.onSurfaceVariant),
+                                          child: AppIcon(
+                                            Icons.image_outlined,
+                                            size: 16,
+                                            color: colors.onSurfaceVariant,
+                                          ),
                                         ),
                                       ),
                                 ],
@@ -475,20 +480,23 @@ class _CollagePickerState extends State<_CollagePicker> {
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: ListView.builder(
-                  itemCount: matches.length,
-                  itemBuilder: (context, index) {
-                    final track = matches[index];
-                    final checked = _selected.contains(track);
-                    return ListTile(
-                      leading: Artwork(track: track, size: 40),
-                      title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      selected: checked,
-                      trailing: AppIcon(checked ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded),
-                      onTap: checked || _selected.length < 4 ? () => _toggle(track) : null,
-                    );
-                  },
+                child: SmoothWheel(
+                  builder: (_, wheel) => ListView.builder(
+                    controller: wheel,
+                    itemCount: matches.length,
+                    itemBuilder: (context, index) {
+                      final track = matches[index];
+                      final checked = _selected.contains(track);
+                      return ListTile(
+                        leading: Artwork(track: track, size: 40),
+                        title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        selected: checked,
+                        trailing: AppIcon(checked ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded),
+                        onTap: checked || _selected.length < 4 ? () => _toggle(track) : null,
+                      );
+                    },
+                  ),
                 ),
               ),
             ],

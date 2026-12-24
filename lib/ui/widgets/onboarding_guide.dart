@@ -13,6 +13,7 @@ import '../shell_scope.dart';
 import 'app_logo.dart';
 import '../../services/language.dart' show tr;
 import 'app_icon.dart';
+import 'smooth_scroll.dart';
 
 /// Interactive first-launch welcome & basic customization guide.
 ///
@@ -156,19 +157,22 @@ class _OnboardingDialogState extends State<_OnboardingDialog> {
                     ),
                     const SizedBox(height: 16),
                     Flexible(
-                      child: SingleChildScrollView(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          switchInCurve: const Cubic(0.2, 0.9, 0.25, 1),
-                          switchOutCurve: Curves.easeIn,
-                          child: KeyedSubtree(
-                            key: ValueKey(_step),
-                            child: switch (_step) {
-                              0 => _buildWelcomeStep(cs, text),
-                              1 => _buildCustomizeStep(cs, text),
-                              2 => _buildGesturesStep(cs, text),
-                              _ => _buildReturningStep(cs, text),
-                            },
+                      child: SmoothWheel(
+                        builder: (_, wheel) => SingleChildScrollView(
+                          controller: wheel,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            switchInCurve: const Cubic(0.2, 0.9, 0.25, 1),
+                            switchOutCurve: Curves.easeIn,
+                            child: KeyedSubtree(
+                              key: ValueKey(_step),
+                              child: switch (_step) {
+                                0 => _buildWelcomeStep(cs, text),
+                                1 => _buildCustomizeStep(cs, text),
+                                2 => _buildGesturesStep(cs, text),
+                                _ => _buildReturningStep(cs, text),
+                              },
+                            ),
                           ),
                         ),
                       ),

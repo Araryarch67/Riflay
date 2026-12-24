@@ -17,6 +17,7 @@ import 'widgets/skeleton.dart';
 import '../services/language.dart';
 import 'widgets/frosted.dart';
 import 'widgets/app_icon.dart';
+import 'widgets/smooth_scroll.dart';
 
 /// The "Play on" button: lights up while a TV or speaker is playing.
 class CastButton extends StatelessWidget {
@@ -174,109 +175,114 @@ class _CastPickerState extends State<_CastPicker> {
           );
         }
 
-        return SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                child: Text(tr.playOn, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-              ),
-              tile(
-                icon: Host.isAndroid || Host.isIOS ? Icons.smartphone_rounded : Icons.computer_rounded,
-                name: here,
-                selected: !c.casting && !_multi,
-                onTap: () => _multi ? setState(() => _multi = false) : _pick(null),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 10, 24, 2),
-                child: Text(
-                  tr.connectTitle,
-                  style: text.labelMedium?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w700),
+        return SmoothWheel(
+          builder: (_, wheel) => SingleChildScrollView(
+            controller: wheel,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                  child: Text(tr.playOn, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
                 ),
-              ),
-              for (final h in connect.hosts)
                 tile(
-                  icon: Icons.devices_rounded,
-                  name: h.name,
-                  subtitle: activeConnectId == h.id
-                      ? tr.connectConnected
-                      : connect.active?.id == h.id && connect.state == ConnectLinkState.connecting
-                      ? tr.connectConnecting
-                      : tr.connectTitle,
-                  selected: activeConnectId == h.id,
-                  busy: _connectingPeerId == h.id,
-                  onTap: () => _pickConnectHost(h),
+                  icon: Host.isAndroid || Host.isIOS ? Icons.smartphone_rounded : Icons.computer_rounded,
+                  name: here,
+                  selected: !c.casting && !_multi,
+                  onTap: () => _multi ? setState(() => _multi = false) : _pick(null),
                 ),
-              ListTile(
-                leading: const AppIcon(Icons.qr_code_scanner_rounded),
-                title: Text(connect.hosts.isEmpty ? '${tr.connectTitle} (${tr.connectPair})' : tr.connectTitle),
-                subtitle: Text(tr.connectControlIntro, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
-                trailing: const AppIcon(Icons.chevron_right_rounded),
-                onTap: busyAny
-                    ? null
-                    : () {
-                        final shell = ShellScope.of(context);
-                        Navigator.of(context).pop();
-                        shell.open(const ConnectPage());
-                      },
-              ),
-              if (cast.devices.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 10, 24, 2),
                   child: Text(
-                    'Speaker & TV',
+                    tr.connectTitle,
                     style: text.labelMedium?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w700),
                   ),
                 ),
-                for (final r in cast.devices)
+                for (final h in connect.hosts)
                   tile(
-                    icon: r is AirPlayTarget ? Icons.speaker_group_rounded : Icons.speaker_rounded,
-                    name: r.name,
-                    selected: _multi ? _chosen.contains(r) : cast.group.contains(r),
-                    renderer: r,
-                    onTap: () => _multi ? setState(() => _chosen = CastGroup.toggle(_chosen, r)) : _pick(r),
+                    icon: Icons.devices_rounded,
+                    name: h.name,
+                    subtitle: activeConnectId == h.id
+                        ? tr.connectConnected
+                        : connect.active?.id == h.id && connect.state == ConnectLinkState.connecting
+                        ? tr.connectConnecting
+                        : tr.connectTitle,
+                    selected: activeConnectId == h.id,
+                    busy: _connectingPeerId == h.id,
+                    onTap: () => _pickConnectHost(h),
                   ),
-              ],
-              if (cast.devices.length > 1)
-                SwitchListTile(
-                  title: Text(tr.multiroom),
-                  subtitle: _multi ? Text(tr.multiroomNote) : null,
-                  value: _multi,
-                  onChanged: busyAny
+                ListTile(
+                  leading: const AppIcon(Icons.qr_code_scanner_rounded),
+                  title: Text(connect.hosts.isEmpty ? '${tr.connectTitle} (${tr.connectPair})' : tr.connectTitle),
+                  subtitle: Text(tr.connectControlIntro, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                  trailing: const AppIcon(Icons.chevron_right_rounded),
+                  onTap: busyAny
                       ? null
-                      : (on) => setState(() {
-                          _multi = on;
-                          _chosen = on ? [...cast.group] : const [];
-                        }),
+                      : () {
+                          final shell = ShellScope.of(context);
+                          Navigator.of(context).pop();
+                          shell.open(const ConnectPage());
+                        },
                 ),
-              if (_multi)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-                  child: FilledButton(
-                    onPressed: _chosen.length < 2 || _connectingGroup ? null : _playOnGroup,
-                    child: Text(tr.multiroomPlayOn(_chosen.length)),
+                if (cast.devices.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 10, 24, 2),
+                    child: Text(
+                      'Speaker & TV',
+                      style: text.labelMedium?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w700),
+                    ),
                   ),
+                  for (final r in cast.devices)
+                    tile(
+                      icon: r is AirPlayTarget ? Icons.speaker_group_rounded : Icons.speaker_rounded,
+                      name: r.name,
+                      selected: _multi ? _chosen.contains(r) : cast.group.contains(r),
+                      renderer: r,
+                      onTap: () => _multi ? setState(() => _chosen = CastGroup.toggle(_chosen, r)) : _pick(r),
+                    ),
+                ],
+                if (cast.devices.length > 1)
+                  SwitchListTile(
+                    title: Text(tr.multiroom),
+                    subtitle: _multi ? Text(tr.multiroomNote) : null,
+                    value: _multi,
+                    onChanged: busyAny
+                        ? null
+                        : (on) => setState(() {
+                            _multi = on;
+                            _chosen = on ? [...cast.group] : const [];
+                          }),
+                  ),
+                if (_multi)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+                    child: FilledButton(
+                      onPressed: _chosen.length < 2 || _connectingGroup ? null : _playOnGroup,
+                      child: Text(tr.multiroomPlayOn(_chosen.length)),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                  child: cast.searching
+                      ? Row(
+                          children: [
+                            const SkeletonBox.circle(size: 14),
+                            const SizedBox(width: 12),
+                            Text(tr.lookingForDevices, style: muted),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(
+                              child: Text(cast.devices.isEmpty ? tr.noDevicesFound : tr.castWorksWith, style: muted),
+                            ),
+                            TextButton(onPressed: cast.search, child: Text(tr.searchAgain)),
+                          ],
+                        ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                child: cast.searching
-                    ? Row(
-                        children: [
-                          const SkeletonBox.circle(size: 14),
-                          const SizedBox(width: 12),
-                          Text(tr.lookingForDevices, style: muted),
-                        ],
-                      )
-                    : Row(
-                        children: [
-                          Expanded(child: Text(cast.devices.isEmpty ? tr.noDevicesFound : tr.castWorksWith, style: muted)),
-                          TextButton(onPressed: cast.search, child: Text(tr.searchAgain)),
-                        ],
-                      ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

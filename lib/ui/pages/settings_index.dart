@@ -357,6 +357,13 @@ abstract final class SettingsOptions {
       find: (t) => t.kwLosslessCheck,
       available: () => AudioAnalysis.supported,
     ),
+    SettingsOption(
+      'abxTest',
+      .output,
+      (t) => t.abxTitle,
+      subtitle: (t) => t.abxSubtitle,
+      available: () => AudioAnalysis.supported,
+    ),
     // Look & feel › Theme & colours
     SettingsOption(
       'language',
@@ -630,7 +637,12 @@ abstract final class SettingsOptions {
     SettingsOption('musicCacheLimit', .storage, (t) => t.musicCacheLimit),
     SettingsOption('cacheExpiry', .storage, (t) => t.cacheExpiry, subtitle: (t) => t.cacheExpiryHint),
     SettingsOption('keptSongs', .storage, (t) => t.keptSongs),
-    SettingsOption('cacheCellularSongs', .storage, (t) => t.cacheCellularSongs, subtitle: (t) => t.cacheCellularSongsHint),
+    SettingsOption(
+      'cacheCellularSongs',
+      .storage,
+      (t) => t.cacheCellularSongs,
+      subtitle: (t) => t.cacheCellularSongsHint,
+    ),
     SettingsOption(
       'cacheMinFree',
       .storage,

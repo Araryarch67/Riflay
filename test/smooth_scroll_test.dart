@@ -44,6 +44,23 @@ void main() {
     expect(controller.offset, greaterThan(0));
   });
 
+  testWidgets('a list in SmoothWheel glides on a computer', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SmoothWheel(
+          builder: (_, wheel) => ListView(controller: wheel, children: const [SizedBox(height: 5000)]),
+        ),
+      ),
+    );
+    final position = tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    await wheel(tester, 100);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(position.pixels, inExclusiveRange(0, 100));
+    await tester.pumpAndSettle();
+    expect(position.pixels, 100);
+  });
+
   testWidgets('turning the wheel back starts from where the list is', (tester) async {
     final controller = await list(tester);
     controller.jumpTo(1000);
@@ -83,7 +100,9 @@ void main() {
     expect(twice, moreOrLessEquals(once, epsilon: 0.05));
   });
 
-  testWidgets('an up/down wheel over a sideways row moves the row, and the page once the row is at its end', (tester) async {
+  testWidgets('an up/down wheel over a sideways row moves the row, and the page once the row is at its end', (
+    tester,
+  ) async {
     final row = SmoothScrollController();
     final page = ScrollController();
     addTearDown(row.dispose);

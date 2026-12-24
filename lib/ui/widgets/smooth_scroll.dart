@@ -5,6 +5,8 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 
+import '../../platform/host.dart';
+
 /// Mouse-wheel scrolling that glides instead of jumping a notch at a time.
 ///
 /// Flutter applies each wheel tick instantly on desktop, which reads as stutter. Here a tick moves a target and the
@@ -140,6 +142,18 @@ class _SmoothScrollState extends State<SmoothScroll> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context, _controller);
+}
+
+/// The gliding wheel for a list that needs no controller of its own (dialogs, menus, panels). Computers only: on a
+/// phone [builder] gets null and the list keeps the page's own controller.
+class SmoothWheel extends StatelessWidget {
+  const SmoothWheel({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, ScrollController? controller) builder;
+
+  @override
+  Widget build(BuildContext context) =>
+      Host.isAndroid || Host.isIOS ? builder(context, null) : SmoothScroll(builder: builder);
 }
 
 /// A row that scrolls sideways ([controller]'s) also follows a plain up/down mouse wheel, gliding like the lists.

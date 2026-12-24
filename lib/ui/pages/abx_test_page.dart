@@ -16,6 +16,7 @@ import '../widgets/controls.dart';
 import '../widgets/page_scaffold.dart';
 import '../../services/language.dart' show tr;
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 enum _LossyTarget {
   mp3128('MP3 128 kbps', ['-c:a', 'libmp3lame', '-b:a', '128k'], 'mp3'),
@@ -248,7 +249,7 @@ class _AbxTestPageState extends State<AbxTestPage> {
     final finished = _clipA != null && _clipB != null && _trial >= _totalTrials;
 
     return PageScaffold(
-      title: 'Blind ABX Test',
+      title: tr.abxTitle,
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
@@ -256,7 +257,7 @@ class _AbxTestPageState extends State<AbxTestPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Blind ABX Test', style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                Text(tr.abxTitle, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 Text(
                   'Test whether you can hear the difference between a local lossless file (A) and a lossy encode (B) on your headphones/DAC.',
@@ -332,24 +333,27 @@ class _AbxTestPageState extends State<AbxTestPage> {
                           else
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxHeight: 220),
-                              child: ListView.builder(
-                                shrinkWrap: true,
-                                itemCount: localTracks.length,
-                                itemBuilder: (context, i) {
-                                  final t = localTracks[i];
-                                  final picked = _selected?.id == t.id;
-                                  return ListTile(
-                                    dense: true,
-                                    selected: picked,
-                                    selectedTileColor: cs.secondaryContainer,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                    leading: Artwork(track: t, size: 38),
-                                    title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    trailing: picked ? const AppIcon(Icons.check_rounded) : null,
-                                    onTap: () => setState(() => _selected = t),
-                                  );
-                                },
+                              child: SmoothWheel(
+                                builder: (_, wheel) => ListView.builder(
+                                  controller: wheel,
+                                  shrinkWrap: true,
+                                  itemCount: localTracks.length,
+                                  itemBuilder: (context, i) {
+                                    final t = localTracks[i];
+                                    final picked = _selected?.id == t.id;
+                                    return ListTile(
+                                      dense: true,
+                                      selected: picked,
+                                      selectedTileColor: cs.secondaryContainer,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      leading: Artwork(track: t, size: 38),
+                                      title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      trailing: picked ? const AppIcon(Icons.check_rounded) : null,
+                                      onTap: () => setState(() => _selected = t),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           const SizedBox(height: 16),

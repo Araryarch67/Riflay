@@ -37,6 +37,7 @@ import '../../services/wrap_theme.dart';
 import '../widgets/frosted.dart';
 import 'wrap/wrap_look.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 part 'wrap/lyric_card.dart';
 
@@ -395,21 +396,24 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
               Text(tr.wrapThemeTitle, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
               Flexible(
-                child: GridView.extent(
-                  shrinkWrap: true,
-                  maxCrossAxisExtent: 130,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 9 / 19,
-                  children: [
-                    for (final theme in WrapTheme.values)
-                      _ThemeTile(
-                        label: theme.label,
-                        selected: theme == _theme,
-                        onTap: () => Navigator.of(context).pop(theme),
-                        preview: _frame(context, _index, theme, accent, top, animate: false),
-                      ),
-                  ],
+                child: SmoothWheel(
+                  builder: (_, wheel) => GridView.extent(
+                    controller: wheel,
+                    shrinkWrap: true,
+                    maxCrossAxisExtent: 130,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 9 / 19,
+                    children: [
+                      for (final theme in WrapTheme.values)
+                        _ThemeTile(
+                          label: theme.label,
+                          selected: theme == _theme,
+                          onTap: () => Navigator.of(context).pop(theme),
+                          preview: _frame(context, _index, theme, accent, top, animate: false),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -727,10 +731,7 @@ class _WrapStoryState extends State<WrapStory> with SingleTickerProviderStateMix
                                         mainAxisSize: MainAxisSize.min,
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          const Text(
-                                            'Play again',
-                                            style: TextStyle(color: Colors.white, fontSize: 12),
-                                          ),
+                                          Text(tr.playAgain, style: const TextStyle(color: Colors.white, fontSize: 12)),
                                           const SizedBox(height: 6),
                                           _RoundButton(
                                             tooltip: tr.playAgain,

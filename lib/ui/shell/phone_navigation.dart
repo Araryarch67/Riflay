@@ -19,6 +19,7 @@ import '../player/player_glass.dart';
 import '../theme.dart';
 import '../widgets/controls.dart' show GlassPanel, capsuleGlass;
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// The phone's tabs. Settings is one of them, so no page needs a gear of its own. Downloads live in
 /// Library › Downloaded, so Library wears the ring while songs are being saved.
@@ -117,42 +118,45 @@ class PhoneSideTabs extends StatelessWidget {
         right: false,
         child: SizedBox(
           width: width,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              children: [
-                for (final i in _tabItems)
-                  if (i.tab.available)
-                    Semantics(
-                      button: true,
-                      selected: tab == i.tab,
-                      child: InkResponse(
-                        onTap: () => onSelect(i.tab),
-                        radius: 36,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: SizedBox(
-                            width: width,
-                            child: Column(
-                              children: [
-                                _TabIcon(info: i, selected: tab == i.tab),
-                                const SizedBox(height: 4),
-                                Text(
-                                  i.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: text.labelSmall?.copyWith(
-                                    color: tab == i.tab ? AppColors.textPrimary : AppColors.textSecondary,
-                                    fontWeight: FontWeight.w600,
+          child: SmoothWheel(
+            builder: (_, wheel) => SingleChildScrollView(
+              controller: wheel,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                children: [
+                  for (final i in _tabItems)
+                    if (i.tab.available)
+                      Semantics(
+                        button: true,
+                        selected: tab == i.tab,
+                        child: InkResponse(
+                          onTap: () => onSelect(i.tab),
+                          radius: 36,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: SizedBox(
+                              width: width,
+                              child: Column(
+                                children: [
+                                  _TabIcon(info: i, selected: tab == i.tab),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    i.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.labelSmall?.copyWith(
+                                      color: tab == i.tab ? AppColors.textPrimary : AppColors.textSecondary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

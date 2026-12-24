@@ -29,6 +29,7 @@ import '../widgets/tempo_pitch.dart';
 import '../widgets/track_row.dart' show TrackMenuButton;
 import '../player/player_parts.dart' show shareTrack;
 import 'search/search_parts.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Home in YouTube video mode: Home's own look (the greeting, shelves of cards), filled with videos. Signed in, the
 /// account's YouTube home; then, for the last videos played, the ones YouTube puts beside each.
@@ -393,11 +394,23 @@ class _WatchPageState extends State<WatchPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(pad, 0, 12, 32), child: main),
+                            child: SmoothWheel(
+                              builder: (_, wheel) => SingleChildScrollView(
+                                controller: wheel,
+                                padding: EdgeInsets.fromLTRB(pad, 0, 12, 32),
+                                child: main,
+                              ),
+                            ),
                           ),
                           SizedBox(
                             width: 360 + 12 + pad,
-                            child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(12, 0, pad, 32), child: upNext),
+                            child: SmoothWheel(
+                              builder: (_, wheel) => SingleChildScrollView(
+                                controller: wheel,
+                                padding: EdgeInsets.fromLTRB(12, 0, pad, 32),
+                                child: upNext,
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -1034,12 +1047,14 @@ class _LiveChatState extends State<_LiveChat> {
                 ? Center(
                     child: Text(tr.liveChatEmpty, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
                   )
-                : ListView.builder(
-                    // Newest at the foot, and the list stays there as messages come.
-                    reverse: true,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, i) => _ChatRow(_messages[_messages.length - 1 - i]),
+                : SmoothWheel(
+                    builder: (_, wheel) => ListView.builder(
+                      controller: wheel, // Newest at the foot, and the list stays there as messages come.
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, i) => _ChatRow(_messages[_messages.length - 1 - i]),
+                    ),
                   ),
           ),
           const Divider(height: 1),

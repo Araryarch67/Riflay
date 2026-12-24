@@ -15,6 +15,7 @@ import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import 'frosted.dart';
 import 'app_icon.dart';
+import 'smooth_scroll.dart';
 
 /// Polls mpv for the live signal path while it's on screen, once a second while a song plays. Paused, nothing in
 /// it moves: it is read again only when the song, the player or a sound setting changes (a read and a rebuild
@@ -376,108 +377,111 @@ class _SignalPathSheet extends StatelessWidget {
               )
             : (tr.spProcessed, AppColors.textSecondary, tr.spProcessedBody);
         return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tr.signalPath, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    AppIcon(
-                      p.bitPerfect ? Icons.verified_rounded : Icons.graphic_eq_rounded,
-                      color: verdictColor,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      verdict,
-                      style: text.titleMedium?.copyWith(color: verdictColor, fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(detail, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
-                const SizedBox(height: 20),
-                _Stage(
-                  title: tr.spSource,
-                  value:
-                      '${_codecName(p)}${p.lossless ? ' ${tr.spLosslessParen}' : ''}'
-                      '${p.sourceBits == null ? '' : ' · ${p.sourceBits}-bit'}',
-                ),
-                if (p.bitrate != null && p.bitrate! > 0)
-                  _Stage(title: tr.bitrate, value: '${(p.bitrate! / 1000).round()} kbps'),
-                _Stage(
-                  title: tr.spDecoded,
-                  value:
-                      '${SignalPath.describe(p.inFormat, p.inRate)} · ${_channels(p.inChannels)}'
-                      '${p.sourceBits != null && p.sourceBits != SignalPath.bitsOf(p.inFormat) && !p.inFormat.startsWith('float') ? ' ${tr.spPadded(p.sourceBits!)}' : ''}',
-                ),
-                for (final f in p.filters) _Stage(title: 'DSP', value: f, changes: true),
-                if (p.leveling)
-                  _Stage(
-                    title: tr.volumeLeveling,
-                    value: !p.levelingStream
-                        ? 'ReplayGain'
-                        : switch (p.levelingGain) {
-                            final g? => tr.spLevelingYoutube('${g > 0 ? '+' : ''}${g.toStringAsFixed(1)} dB'),
-                            null => tr.spLevelingNoData,
-                          },
-                    changes: !p.levelingStream || (p.levelingGain ?? 0).abs() >= 0.05,
+          child: SmoothWheel(
+            builder: (_, wheel) => SingleChildScrollView(
+              controller: wheel,
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr.signalPath, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      AppIcon(
+                        p.bitPerfect ? Icons.verified_rounded : Icons.graphic_eq_rounded,
+                        color: verdictColor,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        verdict,
+                        style: text.titleMedium?.copyWith(color: verdictColor, fontWeight: FontWeight.w700),
+                      ),
+                    ],
                   ),
-                _Stage(
-                  title: tr.volume,
-                  value: (p.volume - 100).abs() < 0.01
-                      ? tr.spUntouched
-                      : p.volume <= 0
-                      ? tr.spMuted
-                      : '${(20 * math.log(p.volume / 100) / math.ln10).toStringAsFixed(1)} dB (${p.volumePrecision})',
-                  changes: (p.volume - 100).abs() >= 0.01,
-                ),
-                if (p.clipGuard)
+                  const SizedBox(height: 4),
+                  Text(detail, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
+                  const SizedBox(height: 20),
                   _Stage(
-                    title: tr.spClipProtection,
-                    value: tr.spClipProtectionBody,
-                    // Nothing in an untouched song reaches past full scale.
-                    changes: !p.untouched,
-                  ),
-                if (p.inRate != p.outRate)
-                  _Stage(
-                    title: tr.spResampled,
+                    title: tr.spSource,
                     value:
-                        '${SignalPath.formatRate(p.inRate)} → ${SignalPath.formatRate(p.outRate)} · ${AudioEngine.resamplerName}',
-                    changes: true,
+                        '${_codecName(p)}${p.lossless ? ' ${tr.spLosslessParen}' : ''}'
+                        '${p.sourceBits == null ? '' : ' · ${p.sourceBits}-bit'}',
                   ),
-                _Stage(
-                  title: tr.output,
-                  value:
-                      '${SignalPath.describe(p.outFormat, p.outRate)} · ${_channels(p.outChannels)}\n'
-                      '${outputName(p)}',
-                  changes: p.viaSystemMixer,
-                  last: p.dac == null,
-                ),
-                if (p.dac case final dac?)
+                  if (p.bitrate != null && p.bitrate! > 0)
+                    _Stage(title: tr.bitrate, value: '${(p.bitrate! / 1000).round()} kbps'),
                   _Stage(
-                    title: tr.spDacReceives,
+                    title: tr.spDecoded,
                     value:
-                        '${dac.bits == null ? dac.format : '${dac.bits}-bit${dac.isFloat ? ' float' : ''}'} / '
-                        '${SignalPath.formatRate(dac.rate)} · ${_channels(dac.channels)} (${dac.format})\n${p.dacName ?? ''}',
-                    changes: !p.dacMatches,
-                    last: true,
+                        '${SignalPath.describe(p.inFormat, p.inRate)} · ${_channels(p.inChannels)}'
+                        '${p.sourceBits != null && p.sourceBits != SignalPath.bitsOf(p.inFormat) && !p.inFormat.startsWith('float') ? ' ${tr.spPadded(p.sourceBits!)}' : ''}',
                   ),
-                // Bluetooth headphones: their codec takes the Nearby devices permission to read.
-                if (p.bluetooth?.needsPermission ?? false)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: BluetoothCodecs.allow,
-                      icon: const AppIcon(Icons.bluetooth_rounded, size: 18),
-                      label: Text(tr.showBluetoothCodec),
+                  for (final f in p.filters) _Stage(title: 'DSP', value: f, changes: true),
+                  if (p.leveling)
+                    _Stage(
+                      title: tr.volumeLeveling,
+                      value: !p.levelingStream
+                          ? 'ReplayGain'
+                          : switch (p.levelingGain) {
+                              final g? => tr.spLevelingYoutube('${g > 0 ? '+' : ''}${g.toStringAsFixed(1)} dB'),
+                              null => tr.spLevelingNoData,
+                            },
+                      changes: !p.levelingStream || (p.levelingGain ?? 0).abs() >= 0.05,
                     ),
+                  _Stage(
+                    title: tr.volume,
+                    value: (p.volume - 100).abs() < 0.01
+                        ? tr.spUntouched
+                        : p.volume <= 0
+                        ? tr.spMuted
+                        : '${(20 * math.log(p.volume / 100) / math.ln10).toStringAsFixed(1)} dB (${p.volumePrecision})',
+                    changes: (p.volume - 100).abs() >= 0.01,
                   ),
-                if (OutputMeasure.availableFor(p)) const _MeasureOutput(),
-              ],
+                  if (p.clipGuard)
+                    _Stage(
+                      title: tr.spClipProtection,
+                      value: tr.spClipProtectionBody,
+                      // Nothing in an untouched song reaches past full scale.
+                      changes: !p.untouched,
+                    ),
+                  if (p.inRate != p.outRate)
+                    _Stage(
+                      title: tr.spResampled,
+                      value:
+                          '${SignalPath.formatRate(p.inRate)} → ${SignalPath.formatRate(p.outRate)} · ${AudioEngine.resamplerName}',
+                      changes: true,
+                    ),
+                  _Stage(
+                    title: tr.output,
+                    value:
+                        '${SignalPath.describe(p.outFormat, p.outRate)} · ${_channels(p.outChannels)}\n'
+                        '${outputName(p)}',
+                    changes: p.viaSystemMixer,
+                    last: p.dac == null,
+                  ),
+                  if (p.dac case final dac?)
+                    _Stage(
+                      title: tr.spDacReceives,
+                      value:
+                          '${dac.bits == null ? dac.format : '${dac.bits}-bit${dac.isFloat ? ' float' : ''}'} / '
+                          '${SignalPath.formatRate(dac.rate)} · ${_channels(dac.channels)} (${dac.format})\n${p.dacName ?? ''}',
+                      changes: !p.dacMatches,
+                      last: true,
+                    ),
+                  // Bluetooth headphones: their codec takes the Nearby devices permission to read.
+                  if (p.bluetooth?.needsPermission ?? false)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: BluetoothCodecs.allow,
+                        icon: const AppIcon(Icons.bluetooth_rounded, size: 18),
+                        label: Text(tr.showBluetoothCodec),
+                      ),
+                    ),
+                  if (OutputMeasure.availableFor(p)) const _MeasureOutput(),
+                ],
+              ),
             ),
           ),
         );

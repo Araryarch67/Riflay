@@ -16,6 +16,7 @@ import 'search_input.dart';
 import 'search_parts.dart' show searchSurfaceCorners;
 import 'soundcloud_results.dart' show SearchSource, SearchSourceButton;
 import '../../widgets/app_icon.dart';
+import '../../widgets/smooth_scroll.dart';
 
 /// The search field, with a dropdown of suggestions under it while typing
 /// (completed searches, then artists / songs / albums to open directly) and
@@ -51,7 +52,9 @@ class SearchBox extends StatefulWidget {
 
 class _SearchBoxState extends State<SearchBox> {
   final _portal = OverlayPortalController();
-  final _link = LayerLink();
+
+  /// The field and its suggestions: a click in either isn't one outside.
+  final _group = Object();
   late final FocusNode _focus = widget.focusNode ?? FocusNode();
   Timer? _debounce;
   int _request = 0;
@@ -240,130 +243,129 @@ class _SearchBoxState extends State<SearchBox> {
     final soft = onBar ? AppColors.textSecondary : scheme.onSurfaceVariant;
     return LayoutBuilder(
       builder: (context, box) => TapRegion(
-        groupId: _link,
+        groupId: _group,
         onTapOutside: (_) => _close(),
-        child: CompositedTransformTarget(
-          link: _link,
-          child: OverlayPortal(
-            controller: _portal,
-            overlayChildBuilder: (context) => CompositedTransformFollower(
-              link: _link,
-              targetAnchor: Alignment.bottomLeft,
-              offset: widget.flat ? const Offset(-8, 12) : const Offset(0, 6),
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: TapRegion(
-                  groupId: _link,
-                  child: SizedBox(width: box.maxWidth + (widget.flat ? 16 : 0), child: _dropdown(context)),
-                ),
+        // Placed from the field's own position, not with a CompositedTransformFollower: that has none until it paints,
+        // and the tooltips on the suggestions' buttons need it at layout.
+        child: OverlayPortal.overlayChildLayoutBuilder(
+          controller: _portal,
+          overlayChildBuilder: (context, field) => Transform(
+            transform:
+                field.childPaintTransform *
+                Matrix4.translationValues(widget.flat ? -8 : 0, field.childSize.height + (widget.flat ? 12 : 6), 0),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: TapRegion(
+                groupId: _group,
+                child: SizedBox(width: box.maxWidth + (widget.flat ? 16 : 0), child: _dropdown(context)),
               ),
             ),
-            child: Focus(
-              canRequestFocus: false,
-              skipTraversal: true,
-              onKeyEvent: _onKey,
-              child: TextField(
-                // Keep clicks in the suggestions inside the field's tap region.
-                // Otherwise a mouse-down unfocuses it and removes the dropdown
-                // before the suggestion receives mouse-up.
-                groupId: _link,
-                controller: widget.controller,
-                focusNode: _focus,
-                onChanged: _changed,
-                // Clicking the field again brings the dropdown back after Esc / a pick.
-                onTap: () {
-                  _dismissed = false;
-                  _sync();
-                },
-                textInputAction: TextInputAction.search,
-                onSubmitted: (v) {
-                  _close();
-                  widget.onSubmitted(v);
-                  if (v.trim().isNotEmpty) RecentSearches.load().then((r) => _recent = r);
-                },
-                style: text.bodyLarge?.copyWith(
-                  color: onBar ? AppColors.textPrimary : scheme.onSurface,
-                  fontWeight: onBar ? FontWeight.w500 : null,
+          ),
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _onKey,
+            child: TextField(
+              // Keep clicks in the suggestions inside the field's tap region.
+              // Otherwise a mouse-down unfocuses it and removes the dropdown
+              // before the suggestion receives mouse-up.
+              groupId: _group,
+              controller: widget.controller,
+              focusNode: _focus,
+              onChanged: _changed,
+              // Clicking the field again brings the dropdown back after Esc / a pick.
+              onTap: () {
+                _dismissed = false;
+                _sync();
+              },
+              textInputAction: TextInputAction.search,
+              onSubmitted: (v) {
+                _close();
+                widget.onSubmitted(v);
+                if (v.trim().isNotEmpty) RecentSearches.load().then((r) => _recent = r);
+              },
+              style: text.bodyLarge?.copyWith(
+                color: onBar ? AppColors.textPrimary : scheme.onSurface,
+                fontWeight: onBar ? FontWeight.w500 : null,
+              ),
+              cursorColor: onBar ? AppColors.textPrimary : scheme.primary,
+              decoration: InputDecoration(
+                hintText: tr.searchHint,
+                hintStyle: text.bodyLarge?.copyWith(color: soft),
+                prefixIcon: Padding(
+                  padding: EdgeInsets.only(left: onBar ? 0 : 4),
+                  child: AppIcon(Icons.search_rounded, color: onBar ? soft : scheme.onSurface),
                 ),
-                cursorColor: onBar ? AppColors.textPrimary : scheme.primary,
-                decoration: InputDecoration(
-                  hintText: tr.searchHint,
-                  hintStyle: text.bodyLarge?.copyWith(color: soft),
-                  prefixIcon: Padding(
-                    padding: EdgeInsets.only(left: onBar ? 0 : 4),
-                    child: AppIcon(Icons.search_rounded, color: onBar ? soft : scheme.onSurface),
-                  ),
-                  suffixIcon: Padding(
-                    padding: EdgeInsets.only(right: onBar ? 0 : 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.controller.text.isNotEmpty)
-                          IconButton(
-                            tooltip: tr.clear,
-                            color: soft,
-                            onPressed: () {
-                              widget.controller.clear();
-                              _changed('');
-                              _focus.requestFocus();
-                            },
-                            icon: const AppIcon(Icons.close_rounded),
-                          ),
+                suffixIcon: Padding(
+                  padding: EdgeInsets.only(right: onBar ? 0 : 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.controller.text.isNotEmpty)
                         IconButton(
-                          tooltip: Localizations.maybeLocaleOf(context)?.languageCode == 'id'
-                              ? 'Senandung / Cari Lirik'
-                              : 'Hum / Sing to Search',
+                          tooltip: tr.clear,
                           color: soft,
-                          onPressed: () async {
-                            _close();
-                            final picked = await showHumSearchSheet(context);
-                            if (picked != null && picked.isNotEmpty && mounted) {
-                              _pickQuery(picked);
-                            }
+                          onPressed: () {
+                            widget.controller.clear();
+                            _changed('');
+                            _focus.requestFocus();
                           },
-                          icon: const AppIcon(Icons.mic_none_rounded, size: 20),
+                          icon: const AppIcon(Icons.close_rounded),
                         ),
-                        SearchSourceButton(
-                          color: soft,
-                          onSelected: (source) {
-                            _close();
-                            final select = widget.onSourceSelected;
-                            if (select == null) {
-                              source.choose();
-                            } else {
-                              select(source);
-                            }
-                          },
-                        ),
-                      ],
-                    ),
+                      IconButton(
+                        tooltip: Localizations.maybeLocaleOf(context)?.languageCode == 'id'
+                            ? 'Senandung / Cari Lirik'
+                            : 'Hum / Sing to Search',
+                        color: soft,
+                        onPressed: () async {
+                          _close();
+                          final picked = await showHumSearchSheet(context);
+                          if (picked != null && picked.isNotEmpty && mounted) {
+                            _pickQuery(picked);
+                          }
+                        },
+                        icon: const AppIcon(Icons.mic_none_rounded, size: 20),
+                      ),
+                      SearchSourceButton(
+                        color: soft,
+                        onSelected: (source) {
+                          _close();
+                          final select = widget.onSourceSelected;
+                          if (select == null) {
+                            source.choose();
+                          } else {
+                            select(source);
+                          }
+                        },
+                      ),
+                    ],
                   ),
-                  filled: !widget.flat,
-                  fillColor: onBar || AppColors.glass ? AppColors.tile : scheme.surfaceContainerHigh,
-                  // On the page: Material 3's hover state layer over the tonal fill.
-                  hoverColor: onBar ? AppColors.hover : scheme.onSurface.withValues(alpha: 0.08),
-                  contentPadding: EdgeInsets.symmetric(vertical: onBar ? 12 : 16),
-                  border: widget.flat
-                      ? InputBorder.none
-                      : OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(AppColors.glass ? 10 : 500),
-                          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55), width: 1.2),
-                        ),
-                  // A pill when idle too: crisp M3 subtle border so the field stands out cleanly over glass backgrounds.
-                  enabledBorder: widget.flat
-                      ? InputBorder.none
-                      : OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(500),
-                          borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55), width: 1.2),
-                        ),
-                  // Focused: crisp M3 primary ring (or light ring on the desktop bar).
-                  focusedBorder: widget.flat
-                      ? InputBorder.none
-                      : OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(500),
-                          borderSide: BorderSide(color: onBar ? AppColors.textPrimary : scheme.primary, width: 1.8),
-                        ),
                 ),
+                filled: !widget.flat,
+                fillColor: onBar || AppColors.glass ? AppColors.tile : scheme.surfaceContainerHigh,
+                // On the page: Material 3's hover state layer over the tonal fill.
+                hoverColor: onBar ? AppColors.hover : scheme.onSurface.withValues(alpha: 0.08),
+                contentPadding: EdgeInsets.symmetric(vertical: onBar ? 12 : 16),
+                border: widget.flat
+                    ? InputBorder.none
+                    : OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(AppColors.glass ? 10 : 500),
+                        borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55), width: 1.2),
+                      ),
+                // A pill when idle too: crisp M3 subtle border so the field stands out cleanly over glass backgrounds.
+                enabledBorder: widget.flat
+                    ? InputBorder.none
+                    : OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(500),
+                        borderSide: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55), width: 1.2),
+                      ),
+                // Focused: crisp M3 primary ring (or light ring on the desktop bar).
+                focusedBorder: widget.flat
+                    ? InputBorder.none
+                    : OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(500),
+                        borderSide: BorderSide(color: onBar ? AppColors.textPrimary : scheme.primary, width: 1.8),
+                      ),
               ),
             ),
           ),
@@ -400,7 +402,14 @@ class _SearchBoxState extends State<SearchBox> {
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 420),
-          child: ListView(padding: const EdgeInsets.symmetric(vertical: 6), shrinkWrap: true, children: rows),
+          child: SmoothWheel(
+            builder: (_, wheel) => ListView(
+              controller: wheel,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              shrinkWrap: true,
+              children: rows,
+            ),
+          ),
         ),
       );
     }
@@ -414,7 +423,14 @@ class _SearchBoxState extends State<SearchBox> {
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 460),
-        child: ListView(padding: const EdgeInsets.symmetric(vertical: 8), shrinkWrap: true, children: rows),
+        child: SmoothWheel(
+          builder: (_, wheel) => ListView(
+            controller: wheel,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            shrinkWrap: true,
+            children: rows,
+          ),
+        ),
       ),
     );
   }

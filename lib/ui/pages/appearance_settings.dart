@@ -19,6 +19,7 @@ import '../widgets/menus.dart';
 import 'sound_settings.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Settings › Look & feel › Theme & colours: theme (including Dynamic, which follows the playing
 /// song's cover), light / dark mode, accent, cover-art colours and their
@@ -442,30 +443,38 @@ class _FontDialogState extends State<_FontDialog> {
                     for (final f in snap.data ?? const <FontFamilyFiles>[])
                       if (q.isEmpty || f.family.toLowerCase().contains(q)) f,
                   ];
-                  return ListView(
-                    children: [
-                      if (q.isEmpty || AppFont.ownName.toLowerCase().contains(q))
-                        row(AppFont.ownName, tr.riflaysOwnFont, current == null, () => Navigator.pop(context, (null,))),
-                      // The other typefaces in the app: no files to load.
-                      for (final family in AppTypeface.bundled)
-                        if (q.isEmpty || family.toLowerCase().contains(q))
+                  return SmoothWheel(
+                    builder: (_, wheel) => ListView(
+                      controller: wheel,
+                      children: [
+                        if (q.isEmpty || AppFont.ownName.toLowerCase().contains(q))
                           row(
-                            family,
+                            AppFont.ownName,
                             tr.riflaysOwnFont,
-                            current == family,
-                            () => Navigator.pop(context, (FontFamilyFiles(family, const []),)),
+                            current == null,
+                            () => Navigator.pop(context, (null,)),
                           ),
-                      if (snap.connectionState != ConnectionState.done)
-                        const Padding(padding: EdgeInsets.all(16), child: SkeletonList(count: 6, rowSize: 28))
-                      else
-                        for (final f in fonts)
-                          row(
-                            f.family,
-                            tr.fontFiles(f.files.length),
-                            current == f.family,
-                            () => Navigator.pop(context, (f,)),
-                          ),
-                    ],
+                        // The other typefaces in the app: no files to load.
+                        for (final family in AppTypeface.bundled)
+                          if (q.isEmpty || family.toLowerCase().contains(q))
+                            row(
+                              family,
+                              tr.riflaysOwnFont,
+                              current == family,
+                              () => Navigator.pop(context, (FontFamilyFiles(family, const []),)),
+                            ),
+                        if (snap.connectionState != ConnectionState.done)
+                          const Padding(padding: EdgeInsets.all(16), child: SkeletonList(count: 6, rowSize: 28))
+                        else
+                          for (final f in fonts)
+                            row(
+                              f.family,
+                              tr.fontFiles(f.files.length),
+                              current == f.family,
+                              () => Navigator.pop(context, (f,)),
+                            ),
+                      ],
+                    ),
                   );
                 },
               ),

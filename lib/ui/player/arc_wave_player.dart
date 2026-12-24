@@ -24,6 +24,7 @@ import 'more_sheet.dart';
 import 'player_parts.dart';
 import 'video_full_view.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Editorial Material You Now Playing screen inspired by curved-arc players:
 /// full-bleed top artwork sliced by a sweeping diagonal Bezier arc, an interactive
@@ -1764,15 +1765,18 @@ class _CrescentQuickControlsRoute extends PopupRoute<void> {
                 type: MaterialType.transparency,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: maxHeight),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < items.length; i++) ...[
-                          if (i > 0) const SizedBox(height: 10),
-                          _morphItem(animation, items.length - 1 - i, items.length, items[i]),
+                  child: SmoothWheel(
+                    builder: (_, wheel) => SingleChildScrollView(
+                      controller: wheel,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < items.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 10),
+                            _morphItem(animation, items.length - 1 - i, items.length, items[i]),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

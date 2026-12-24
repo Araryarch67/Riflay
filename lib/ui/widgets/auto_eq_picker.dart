@@ -10,6 +10,7 @@ import '../../services/player_controller.dart';
 import '../theme.dart';
 import 'frosted.dart';
 import 'app_icon.dart';
+import 'smooth_scroll.dart';
 
 /// Picks a headphone or IEM from AutoEQ and sets the equalizer for it. A sheet, so the equalizer can open it from
 /// Settings and from the expanded player's side panel alike.
@@ -161,20 +162,23 @@ class _AutoEqSheetState extends State<_AutoEqSheet> {
                         ),
                       );
                     }
-                    return ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
-                      itemCount: found.length,
-                      itemBuilder: (context, i) {
-                        final e = found[i];
-                        return ListTile(
-                          title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(e.by, style: muted),
-                          trailing: _applying == e
-                              ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                              : null,
-                          onTap: _applying == null ? () => unawaited(_apply(e)) : null,
-                        );
-                      },
+                    return SmoothWheel(
+                      builder: (_, wheel) => ListView.builder(
+                        controller: wheel,
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+                        itemCount: found.length,
+                        itemBuilder: (context, i) {
+                          final e = found[i];
+                          return ListTile(
+                            title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text(e.by, style: muted),
+                            trailing: _applying == e
+                                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                                : null,
+                            onTap: _applying == null ? () => unawaited(_apply(e)) : null,
+                          );
+                        },
+                      ),
                     );
                   },
                 ),

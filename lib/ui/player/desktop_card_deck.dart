@@ -18,6 +18,7 @@ import 'full_screen_player.dart' show ExpandedPanel, expandedPlayerPanel, toggle
 import 'kinetic_lyrics_mode.dart';
 import 'player_parts.dart' show PlayerLike;
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 enum _DeckSearchSource { all, local, ytMusic, soundCloud, monochrome }
 
@@ -1455,55 +1456,58 @@ class _ContinuePlayingRail extends StatelessWidget {
               stops: [0.0, 0.82, 1.0],
             ).createShader(rect),
             blendMode: BlendMode.dstIn,
-            child: ListView.separated(
-              shrinkWrap: true,
-              padding: const EdgeInsets.only(top: 2, bottom: 20),
-              itemCount: upNext.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 2),
-              itemBuilder: (context, i) {
-                final t = upNext[i];
-                return Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    hoverColor: Colors.white.withValues(alpha: 0.08),
-                    onTap: () => onSelect(t),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      child: Row(
-                        children: [
-                          Artwork(track: t, size: 32, radius: 7),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  t.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.86),
+            child: SmoothWheel(
+              builder: (_, wheel) => ListView.separated(
+                controller: wheel,
+                shrinkWrap: true,
+                padding: const EdgeInsets.only(top: 2, bottom: 20),
+                itemCount: upNext.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 2),
+                itemBuilder: (context, i) {
+                  final t = upNext[i];
+                  return Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      hoverColor: Colors.white.withValues(alpha: 0.08),
+                      onTap: () => onSelect(t),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        child: Row(
+                          children: [
+                            Artwork(track: t, size: 32, radius: 7),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    t.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white.withValues(alpha: 0.86),
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  t.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.54)),
-                                ),
-                              ],
+                                  Text(
+                                    t.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.54)),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),

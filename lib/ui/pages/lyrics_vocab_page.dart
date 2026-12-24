@@ -8,6 +8,7 @@ import '../shell_scope.dart';
 import '../widgets/page_scaffold.dart';
 import '../../services/language.dart' show tr;
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Material 3 sheet to pick any word from a song's lyrics, translate it on tap, and save it to Vocab Flashcards.
 Future<void> showLyricsVocabPicker(BuildContext context, Track track, Lyrics lyrics) async {
@@ -101,109 +102,121 @@ class _LyricsVocabPickerSheetState extends State<_LyricsVocabPickerSheet> {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Tap-to-Translate & Save Vocab',
-                        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Tap any word from "${widget.track.title}" to translate & save as a flashcard.',
-                        style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                      ),
-                    ],
+      child: SmoothWheel(
+        builder: (_, wheel) => SingleChildScrollView(
+          controller: wheel,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Tap-to-Translate & Save Vocab',
+                          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Tap any word from "${widget.track.title}" to translate & save as a flashcard.',
+                          style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    ShellScope.of(context).open(const LyricsVocabPage(), location: 'vocab');
-                  },
-                  icon: const AppIcon(Icons.style_outlined, size: 18),
-                  label: Text(tr.flashcards),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 160),
-              child: SingleChildScrollView(
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final token in tokens)
-                      ActionChip(
-                        visualDensity: VisualDensity.compact,
-                        label: Text(token),
-                        onPressed: () => _pickToken(token),
-                      ),
-                  ],
-                ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      ShellScope.of(context).open(const LyricsVocabPage(), location: 'vocab');
+                    },
+                    icon: const AppIcon(Icons.style_outlined, size: 18),
+                    label: Text(tr.flashcards),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 14),
-            if (_translating) const Padding(padding: EdgeInsets.only(bottom: 10), child: LinearProgressIndicator()),
-            TextField(
-              controller: _word,
-              decoration: InputDecoration(
-                labelText: 'Word / Phrase',
-                filled: true,
-                fillColor: cs.surfaceContainerHigh,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _reading,
-                    decoration: InputDecoration(
-                      labelText: 'Reading / Romanized (optional)',
-                      filled: true,
-                      fillColor: cs.surfaceContainerHigh,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                      isDense: true,
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 160),
+                child: SmoothWheel(
+                  builder: (_, wheel) => SingleChildScrollView(
+                    controller: wheel,
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final token in tokens)
+                          ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(token),
+                            onPressed: () => _pickToken(token),
+                          ),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _meaning,
-                    decoration: InputDecoration(
-                      labelText: 'Meaning / Translation',
-                      filled: true,
-                      fillColor: cs.surfaceContainerHigh,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                      isDense: true,
+              ),
+              const SizedBox(height: 14),
+              if (_translating) const Padding(padding: EdgeInsets.only(bottom: 10), child: LinearProgressIndicator()),
+              TextField(
+                controller: _word,
+                decoration: InputDecoration(
+                  labelText: 'Word / Phrase',
+                  filled: true,
+                  fillColor: cs.surfaceContainerHigh,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _reading,
+                      decoration: InputDecoration(
+                        labelText: 'Reading / Romanized (optional)',
+                        filled: true,
+                        fillColor: cs.surfaceContainerHigh,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                        isDense: true,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _save,
-                icon: const AppIcon(Icons.bookmark_add_rounded),
-                label: Text(tr.saveToFlashcards),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _meaning,
+                      decoration: InputDecoration(
+                        labelText: 'Meaning / Translation',
+                        filled: true,
+                        fillColor: cs.surfaceContainerHigh,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _save,
+                  icon: const AppIcon(Icons.bookmark_add_rounded),
+                  label: Text(tr.saveToFlashcards),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

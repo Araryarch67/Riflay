@@ -37,6 +37,7 @@ import '../widgets/frosted.dart';
 import '../widgets/app_icon.dart';
 import '../../services/song_notes.dart';
 import '../widgets/song_notes_sheet.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// The player's "More" sheet: everything the phone's player keeps off its
 /// face, in labelled groups. Used by the full-screen player's ⋯ and by a
@@ -433,117 +434,120 @@ class PlayerMoreSheet extends StatelessWidget {
     ];
 
     return SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 8, 12),
-              child: Row(
-                children: [
-                  Artwork(track: track, size: 48, radius: 10, flower: true),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
-                        ),
-                      ],
+      child: SmoothWheel(
+        builder: (_, wheel) => SingleChildScrollView(
+          controller: wheel,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 8, 12),
+                child: Row(
+                  children: [
+                    Artwork(track: track, size: 48, radius: 10, flower: true),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            track.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  // The song's own menu, minus what this sheet lists below: one
-                  // action, one entry. Detail stats and Signal path are in Sound.
-                  TrackMenuButton(
-                    track: track,
-                    hide: const {
-                      TrackMenuEntry.addToPlaylist,
-                      TrackMenuEntry.download,
-                      TrackMenuEntry.share,
-                      TrackMenuEntry.audioSource,
-                    },
-                  ),
-                ],
+                    // The song's own menu, minus what this sheet lists below: one
+                    // action, one entry. Detail stats and Signal path are in Sound.
+                    TrackMenuButton(
+                      track: track,
+                      hide: const {
+                        TrackMenuEntry.addToPlaylist,
+                        TrackMenuEntry.download,
+                        TrackMenuEntry.share,
+                        TrackMenuEntry.audioSource,
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (openPlayer != null) ...[
-              sectionLabel(tr.sectionPlayer),
-              tileGrid([
-                gridTile(Icons.queue_music_rounded, tr.queue, then((_) => shell.openQueue())),
-                gridTile(Icons.lyrics_outlined, tr.lyrics, then((_) => shell.openLyrics())),
-                gridTile(Icons.close_rounded, tr.closePlayer, then((_) => c.closePlayer())),
-              ]),
-              const SizedBox(height: 10),
-            ],
-            tileGrid(quickTiles),
-            // The cover and the music video of the song, when it has one.
-            ListenableBuilder(
-              listenable: video,
-              builder: (context, _) {
-                video.lookUp(track);
-                if (video.videoOf(track) == null) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: VideoModeSwitch(track: track),
-                  ),
-                );
-              },
-            ),
-            if (soundRows.isNotEmpty) ...[sectionLabel(tr.sectionSound), groupedCard(soundRows)],
-            if (listenRows.isNotEmpty) ...[sectionLabel(tr.sectionListen), groupedCard(listenRows)],
-            if (track.isRemote && Features.downloads)
+              if (openPlayer != null) ...[
+                sectionLabel(tr.sectionPlayer),
+                tileGrid([
+                  gridTile(Icons.queue_music_rounded, tr.queue, then((_) => shell.openQueue())),
+                  gridTile(Icons.lyrics_outlined, tr.lyrics, then((_) => shell.openLyrics())),
+                  gridTile(Icons.close_rounded, tr.closePlayer, then((_) => c.closePlayer())),
+                ]),
+                const SizedBox(height: 10),
+              ],
+              tileGrid(quickTiles),
+              // The cover and the music video of the song, when it has one.
               ListenableBuilder(
-                listenable: c.youtube,
-                builder: (context, _) {
-                  final job = c.youtube.jobFor(track.videoId!);
-                  final done = c.downloadedCopy(track) != null || job?.status == DownloadStatus.done;
-                  final busy = job != null && job.isActive;
-                  return pillRow(
-                    done ? Icons.download_done_rounded : Icons.download_rounded,
-                    done ? tr.downloaded : (busy ? tr.stopDownload : tr.download),
-                    done
-                        ? () {}
-                        : busy
-                        ? () => c.youtube.cancel(job)
-                        : then((host) => TrackMenuButton.download(host, c, [track])),
-                    on: done || busy,
-                    subtitle: done ? tr.playsOffline : (busy ? tr.downloading : null),
-                  );
-                },
-              ),
-            // "Download with MV": only for a song with a music video, while it isn't downloaded or downloading.
-            if (track.isRemote && Features.downloads && Features.videoMode)
-              ListenableBuilder(
-                listenable: Listenable.merge([c.youtube, video]),
+                listenable: video,
                 builder: (context, _) {
                   video.lookUp(track);
-                  final job = c.youtube.jobFor(track.videoId!);
-                  if (!TrackMenuButton.offersMvDownload(c, track) ||
-                      (job != null && (job.isActive || job.status == DownloadStatus.done))) {
-                    return const SizedBox.shrink();
-                  }
-                  return pillRow(
-                    Icons.video_library_outlined,
-                    tr.downloadWithMv,
-                    then((host) => TrackMenuButton.download(host, c, [track], withVideo: true)),
+                  if (video.videoOf(track) == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: VideoModeSwitch(track: track),
+                    ),
                   );
                 },
               ),
-            const SizedBox(height: 16),
-          ],
+              if (soundRows.isNotEmpty) ...[sectionLabel(tr.sectionSound), groupedCard(soundRows)],
+              if (listenRows.isNotEmpty) ...[sectionLabel(tr.sectionListen), groupedCard(listenRows)],
+              if (track.isRemote && Features.downloads)
+                ListenableBuilder(
+                  listenable: c.youtube,
+                  builder: (context, _) {
+                    final job = c.youtube.jobFor(track.videoId!);
+                    final done = c.downloadedCopy(track) != null || job?.status == DownloadStatus.done;
+                    final busy = job != null && job.isActive;
+                    return pillRow(
+                      done ? Icons.download_done_rounded : Icons.download_rounded,
+                      done ? tr.downloaded : (busy ? tr.stopDownload : tr.download),
+                      done
+                          ? () {}
+                          : busy
+                          ? () => c.youtube.cancel(job)
+                          : then((host) => TrackMenuButton.download(host, c, [track])),
+                      on: done || busy,
+                      subtitle: done ? tr.playsOffline : (busy ? tr.downloading : null),
+                    );
+                  },
+                ),
+              // "Download with MV": only for a song with a music video, while it isn't downloaded or downloading.
+              if (track.isRemote && Features.downloads && Features.videoMode)
+                ListenableBuilder(
+                  listenable: Listenable.merge([c.youtube, video]),
+                  builder: (context, _) {
+                    video.lookUp(track);
+                    final job = c.youtube.jobFor(track.videoId!);
+                    if (!TrackMenuButton.offersMvDownload(c, track) ||
+                        (job != null && (job.isActive || job.status == DownloadStatus.done))) {
+                      return const SizedBox.shrink();
+                    }
+                    return pillRow(
+                      Icons.video_library_outlined,
+                      tr.downloadWithMv,
+                      then((host) => TrackMenuButton.download(host, c, [track], withVideo: true)),
+                    );
+                  },
+                ),
+              const SizedBox(height: 16),
+            ],
+          ),
         ),
       ),
     );

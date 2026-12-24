@@ -19,6 +19,7 @@ import '../widgets/signal_path.dart';
 import 'expanded_modes.dart' show VinylDeck;
 import 'more_sheet.dart';
 import 'player_parts.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Modern editorial full-screen Vinyl Now Playing layout:
 /// an oversized glossy vinyl record bleeding off the top-left edge, a minimalist brushed-silver
@@ -804,15 +805,18 @@ class _VinylQuickControlsRoute extends PopupRoute<void> {
                 type: MaterialType.transparency,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: maxHeight),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < items.length; i++) ...[
-                          if (i > 0) const SizedBox(height: 10),
-                          _morphItem(animation, items.length - 1 - i, items.length, items[i]),
+                  child: SmoothWheel(
+                    builder: (_, wheel) => SingleChildScrollView(
+                      controller: wheel,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < items.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 10),
+                            _morphItem(animation, items.length - 1 - i, items.length, items[i]),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

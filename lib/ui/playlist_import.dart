@@ -19,6 +19,7 @@ import '../services/language.dart';
 import 'widgets/app_dialog.dart';
 import 'widgets/how_to_steps.dart';
 import 'widgets/app_icon.dart';
+import 'widgets/smooth_scroll.dart';
 
 Future<({List<Track> tracks, int total})> readLocalM3u(String file) async {
   final data = await _inspectM3u(file, {});
@@ -692,15 +693,18 @@ class _PlaylistImportDialogState extends State<PlaylistImportDialog> {
               const SizedBox(height: 8),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 160),
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final s in missing)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Text('$s', maxLines: 1, overflow: TextOverflow.ellipsis, style: secondary),
-                      ),
-                  ],
+                child: SmoothWheel(
+                  builder: (_, wheel) => ListView(
+                    controller: wheel,
+                    shrinkWrap: true,
+                    children: [
+                      for (final s in missing)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Text('$s', maxLines: 1, overflow: TextOverflow.ellipsis, style: secondary),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],

@@ -28,6 +28,7 @@ import 'kinetic_lyrics_mode.dart';
 import 'lyric_code_mode.dart';
 import 'lyric_stage.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// What the desktop's expanded player shows: the cover (with lyrics or the equalizer beside it), or one of the
 /// other modes filling the whole space.
@@ -1865,41 +1866,44 @@ class _QueueMode extends StatelessWidget {
             child: Text(tr.queueEmpty, style: text.titleMedium, textAlign: TextAlign.center),
           );
         }
-        return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(32, 8, 32, 16),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 200,
-            mainAxisSpacing: 18,
-            crossAxisSpacing: 18,
-            childAspectRatio: 0.78,
-          ),
-          itemCount: upNext.length,
-          itemBuilder: (context, i) {
-            final t = upNext[i];
-            return InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => PlayerScope.read(context).playQueueItem(t),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: LayoutBuilder(
-                      builder: (context, box) => Artwork(track: t, size: box.maxWidth, radius: 14),
+        return SmoothWheel(
+          builder: (_, wheel) => GridView.builder(
+            controller: wheel,
+            padding: const EdgeInsets.fromLTRB(32, 8, 32, 16),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 200,
+              mainAxisSpacing: 18,
+              crossAxisSpacing: 18,
+              childAspectRatio: 0.78,
+            ),
+            itemCount: upNext.length,
+            itemBuilder: (context, i) {
+              final t = upNext[i];
+              return InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => PlayerScope.read(context).playQueueItem(t),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 1,
+                      child: LayoutBuilder(
+                        builder: (context, box) => Artwork(track: t, size: box.maxWidth, radius: 14),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
-                  Text(
-                    t.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
-                  ),
-                ],
-              ),
-            );
-          },
+                    const SizedBox(height: 8),
+                    Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleSmall),
+                    Text(
+                      t.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         );
       },
     );

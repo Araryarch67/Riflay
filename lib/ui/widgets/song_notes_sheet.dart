@@ -7,6 +7,7 @@ import '../theme.dart';
 import 'app_icon.dart';
 import 'controls.dart' show formatDuration;
 import 'frosted.dart';
+import 'smooth_scroll.dart';
 
 /// The current song's notes: tap one to jump there, or write one at the moment playing now.
 Future<void> showSongNotes(BuildContext context) {
@@ -18,7 +19,10 @@ Future<void> showSongNotes(BuildContext context) {
     isScrollControlled: true,
     backgroundColor: AppColors.elevated,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => PlayerScope(controller: c, child: const SafeArea(child: _SongNotesSheet())),
+    builder: (_) => PlayerScope(
+      controller: c,
+      child: const SafeArea(child: _SongNotesSheet()),
+    ),
   );
 }
 
@@ -70,22 +74,25 @@ class _SongNotesSheetState extends State<_SongNotesSheet> {
                   child: Text(tr.songNotesEmpty, style: text.bodyMedium?.copyWith(color: AppColors.textSecondary)),
                 ),
               Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final n in notes)
-                      ListTile(
-                        key: ValueKey('note-${n.at.inMilliseconds}-${n.text}'),
-                        leading: Text(formatDuration(n.at), style: text.labelLarge),
-                        title: Text(n.text),
-                        onTap: () => c.seek(n.at),
-                        trailing: IconButton(
-                          tooltip: tr.delete,
-                          icon: const AppIcon(Icons.delete_outline_rounded),
-                          onPressed: () => SongNotes.instance.remove(track.id, n),
+                child: SmoothWheel(
+                  builder: (_, wheel) => ListView(
+                    controller: wheel,
+                    shrinkWrap: true,
+                    children: [
+                      for (final n in notes)
+                        ListTile(
+                          key: ValueKey('note-${n.at.inMilliseconds}-${n.text}'),
+                          leading: Text(formatDuration(n.at), style: text.labelLarge),
+                          title: Text(n.text),
+                          onTap: () => c.seek(n.at),
+                          trailing: IconButton(
+                            tooltip: tr.delete,
+                            icon: const AppIcon(Icons.delete_outline_rounded),
+                            onPressed: () => SongNotes.instance.remove(track.id, n),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               Padding(

@@ -6,7 +6,7 @@ import '../../platform/host.dart';
 import '../../services/language.dart' show tr;
 import 'app_icon.dart';
 
-/// "New in Riflay 2.2.4": once per version, after an update, the few things worth knowing are there, since Settings
+/// "New in Riflay 2.2.5": once per version, after an update, the few things worth knowing are there, since Settings
 /// alone keeps them out of sight. Someone new to Riflay gets the welcome instead ([showFor] says who).
 abstract final class WhatsNew {
   static const _seenKey = 'whatsnew.seen';
@@ -68,10 +68,10 @@ class _WhatsNewSheet extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
               child: Text(tr.whatsNewIn(appVersion), style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
             ),
-            item(Icons.signal_cellular_alt_rounded, tr.whatsNewCache),
-            item(Icons.account_circle_outlined, tr.whatsNewChannels),
-            item(Icons.sticky_note_2_outlined, tr.whatsNewNotes),
-            item(Icons.touch_app_rounded, tr.whatsNewSyncLyrics),
+            item(Icons.code_rounded, tr.whatsNewLyricCode),
+            item(Icons.mouse_outlined, tr.whatsNewWheel),
+            item(Icons.build_outlined, tr.whatsNewLinux),
+            item(Icons.signal_cellular_alt_rounded, tr.whatsNewWeakSignal),
             const SizedBox(height: 12),
             FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr.done)),
           ],

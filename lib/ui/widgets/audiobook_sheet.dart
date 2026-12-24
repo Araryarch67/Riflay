@@ -7,6 +7,7 @@ import '../theme.dart';
 import 'controls.dart' show formatDuration;
 import 'frosted.dart';
 import 'app_icon.dart';
+import 'smooth_scroll.dart';
 
 /// Audiobook / podcast, from the player's menu: remember this song's place and speed, jump 15 s back or 30 s on,
 /// and keep bookmarks with a note.
@@ -62,80 +63,83 @@ class AudiobookPanel extends StatelessWidget {
         if (id == null) return const SizedBox.shrink();
         final on = spoken.isBook(id);
         final marks = spoken.bookmarks(id);
-        return SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SwitchListTile(
-                title: Text(tr.audiobookOn),
-                subtitle: Text(tr.audiobookHint),
-                value: on,
-                onChanged: (v) => spoken.setBook(id, v),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  TextButton.icon(
-                    onPressed: () => player.seekBy(-SpokenWord.jumpBack),
-                    icon: const AppIcon(Icons.replay_rounded),
-                    label: Text(tr.audiobookBack),
-                  ),
-                  const SizedBox(width: 12),
-                  TextButton.icon(
-                    onPressed: () => player.seekBy(SpokenWord.jumpForward),
-                    icon: const AppIcon(Icons.forward_rounded),
-                    label: Text(tr.audiobookForward),
-                  ),
-                ],
-              ),
-              if (on) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(tr.audiobookSpeed, style: text.titleSmall)),
-                      Text('${player.audio.tempo.toStringAsFixed(2)}×', style: text.titleSmall),
-                    ],
-                  ),
+        return SmoothWheel(
+          builder: (_, wheel) => SingleChildScrollView(
+            controller: wheel,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SwitchListTile(
+                  title: Text(tr.audiobookOn),
+                  subtitle: Text(tr.audiobookHint),
+                  value: on,
+                  onChanged: (v) => spoken.setBook(id, v),
                 ),
-                // The same 0.5-2× the Tempo & pitch sheet allows; the controller keeps it for this book.
-                Slider(
-                  value: player.audio.tempo,
-                  min: 0.5,
-                  max: 2,
-                  divisions: 30,
-                  label: '${player.audio.tempo.toStringAsFixed(2)}×',
-                  onChanged: player.audio.tempoPitchActive ? player.audio.setTempo : null,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => player.seekBy(-SpokenWord.jumpBack),
+                      icon: const AppIcon(Icons.replay_rounded),
+                      label: Text(tr.audiobookBack),
+                    ),
+                    const SizedBox(width: 12),
+                    TextButton.icon(
+                      onPressed: () => player.seekBy(SpokenWord.jumpForward),
+                      icon: const AppIcon(Icons.forward_rounded),
+                      label: Text(tr.audiobookForward),
+                    ),
+                  ],
                 ),
-                ListTile(
-                  title: Text(tr.bookmarks, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                  trailing: TextButton.icon(
-                    onPressed: () => _addBookmark(context, id),
-                    icon: const AppIcon(Icons.bookmark_add_outlined),
-                    label: Text(tr.add),
-                  ),
-                ),
-                if (marks.isEmpty)
+                if (on) ...[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                    child: Text(tr.bookmarksEmpty, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
-                  ),
-                for (final m in marks)
-                  ListTile(
-                    leading: const AppIcon(Icons.bookmark_rounded),
-                    title: Text(formatDuration(m.at)),
-                    subtitle: m.note.isEmpty ? null : Text(m.note),
-                    onTap: () => player.seek(m.at),
-                    trailing: IconButton(
-                      tooltip: tr.remove,
-                      icon: const AppIcon(Icons.close_rounded),
-                      onPressed: () => spoken.removeBookmark(id, m),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(tr.audiobookSpeed, style: text.titleSmall)),
+                        Text('${player.audio.tempo.toStringAsFixed(2)}×', style: text.titleSmall),
+                      ],
                     ),
                   ),
+                  // The same 0.5-2× the Tempo & pitch sheet allows; the controller keeps it for this book.
+                  Slider(
+                    value: player.audio.tempo,
+                    min: 0.5,
+                    max: 2,
+                    divisions: 30,
+                    label: '${player.audio.tempo.toStringAsFixed(2)}×',
+                    onChanged: player.audio.tempoPitchActive ? player.audio.setTempo : null,
+                  ),
+                  ListTile(
+                    title: Text(tr.bookmarks, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                    trailing: TextButton.icon(
+                      onPressed: () => _addBookmark(context, id),
+                      icon: const AppIcon(Icons.bookmark_add_outlined),
+                      label: Text(tr.add),
+                    ),
+                  ),
+                  if (marks.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      child: Text(tr.bookmarksEmpty, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
+                    ),
+                  for (final m in marks)
+                    ListTile(
+                      leading: const AppIcon(Icons.bookmark_rounded),
+                      title: Text(formatDuration(m.at)),
+                      subtitle: m.note.isEmpty ? null : Text(m.note),
+                      onTap: () => player.seek(m.at),
+                      trailing: IconButton(
+                        tooltip: tr.remove,
+                        icon: const AppIcon(Icons.close_rounded),
+                        onPressed: () => spoken.removeBookmark(id, m),
+                      ),
+                    ),
+                ],
+                const SizedBox(height: 16),
               ],
-              const SizedBox(height: 16),
-            ],
+            ),
           ),
         );
       },

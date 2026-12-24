@@ -9,6 +9,7 @@ import '../../services/manual_audio.dart';
 import '../../services/player_controller.dart';
 import 'frosted.dart';
 import 'app_icon.dart';
+import 'smooth_scroll.dart';
 
 Future<void> showAudioSourcePicker(BuildContext context, Track track) {
   final controller = PlayerScope.read(context);
@@ -102,27 +103,26 @@ class _AudioSourcePickerState extends State<_AudioSourcePicker> {
               Expanded(
                 child: choices.isEmpty
                     ? Center(child: Text(tr.audioSourceEmpty))
-                    : ListView.builder(
-                        itemCount: choices.length,
-                        itemBuilder: (context, index) {
-                          final track = choices[index];
-                          return ListTile(
-                            leading: const AppIcon(Icons.library_music_outlined),
-                            title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(
-                              [
-                                track.artist,
-                                tr.yourLibrary,
-                                ?track.qualityLabel,
-                              ].join(' · '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: selected?.track?.id == track.id ? const AppIcon(Icons.check_rounded) : null,
-                            enabled: !_saving,
-                            onTap: () => _select(ManualAudioChoice.track(track)),
-                          );
-                        },
+                    : SmoothWheel(
+                        builder: (_, wheel) => ListView.builder(
+                          controller: wheel,
+                          itemCount: choices.length,
+                          itemBuilder: (context, index) {
+                            final track = choices[index];
+                            return ListTile(
+                              leading: const AppIcon(Icons.library_music_outlined),
+                              title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              subtitle: Text(
+                                [track.artist, tr.yourLibrary, ?track.qualityLabel].join(' · '),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: selected?.track?.id == track.id ? const AppIcon(Icons.check_rounded) : null,
+                              enabled: !_saving,
+                              onTap: () => _select(ManualAudioChoice.track(track)),
+                            );
+                          },
+                        ),
                       ),
               ),
             ],

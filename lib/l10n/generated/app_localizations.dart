@@ -18057,6 +18057,12 @@ abstract class AppLocalizations {
   /// **'Add a custom tag (e.g. coding, rain)...'**
   String get addCustomTagHint;
 
+  /// No description provided for @abxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Blind ABX Test'**
+  String get abxTitle;
+
   /// No description provided for @abxSubtitle.
   ///
   /// In en, this message translates to:
@@ -19293,29 +19299,29 @@ abstract class AppLocalizations {
   /// **'Songs are kept whole on Wi-Fi only.'**
   String get musicCacheWifiOnly;
 
-  /// No description provided for @whatsNewCache.
+  /// No description provided for @whatsNewLyricCode.
   ///
   /// In en, this message translates to:
-  /// **'On mobile data Riflay now fetches only this song and the next, and keeps nothing; set it, and how much space to leave free, in Storage.'**
-  String get whatsNewCache;
+  /// **'Lyric code: the song\'s lyrics written as lines of code, from the Lyrics page\'s menu.'**
+  String get whatsNewLyricCode;
 
-  /// No description provided for @whatsNewChannels.
+  /// No description provided for @whatsNewWheel.
   ///
   /// In en, this message translates to:
-  /// **'A video upload\'s name opens the channel that uploaded it.'**
-  String get whatsNewChannels;
+  /// **'On computers, every list and dialog now glides with the mouse wheel.'**
+  String get whatsNewWheel;
 
-  /// No description provided for @whatsNewNotes.
+  /// No description provided for @whatsNewLinux.
   ///
   /// In en, this message translates to:
-  /// **'Notes at moments of a song, a private session, and On this day on Home.'**
-  String get whatsNewNotes;
+  /// **'On Linux: crashes while playing and when closing are fixed, and the splash floats without a frame on Hyprland.'**
+  String get whatsNewLinux;
 
-  /// No description provided for @whatsNewSyncLyrics.
+  /// No description provided for @whatsNewWeakSignal.
   ///
   /// In en, this message translates to:
-  /// **'Time lyrics yourself by tapping along with the song.'**
-  String get whatsNewSyncLyrics;
+  /// **'Songs start sooner on a weak mobile signal.'**
+  String get whatsNewWeakSignal;
 
   /// No description provided for @cacheExpiry.
   ///

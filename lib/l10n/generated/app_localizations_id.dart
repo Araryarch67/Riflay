@@ -9995,6 +9995,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get addCustomTagHint => 'Tambah tag sendiri (mis. coding, hujan)...';
 
   @override
+  String get abxTitle => 'Tes ABX buta';
+
+  @override
   String get abxSubtitle => 'Uji lossless vs lossy (MP3/AAC/Opus) dengan p-value';
 
   @override
@@ -10697,17 +10700,17 @@ class AppLocalizationsId extends AppLocalizations {
   String get musicCacheWifiOnly => 'Lagu hanya disimpan utuh saat pakai Wi-Fi.';
 
   @override
-  String get whatsNewCache =>
-      'Saat pakai kuota, Riflay sekarang hanya menyiapkan lagu ini dan 1 berikutnya, tanpa menyimpan apa pun. Atur itu dan sisa ruang kosong HP di Penyimpanan.';
+  String get whatsNewLyricCode => 'Lirik kode: lirik lagu ditulis sebagai baris kode, dari menu halaman Lirik.';
 
   @override
-  String get whatsNewChannels => 'Nama di video upload sekarang membuka channel pengunggahnya.';
+  String get whatsNewWheel => 'Di komputer, semua daftar dan dialog sekarang meluncur halus dengan roda mouse.';
 
   @override
-  String get whatsNewNotes => 'Catatan di momen lagu, sesi privat, dan rak Hari ini, tahun lalu di Home.';
+  String get whatsNewLinux =>
+      'Di Linux: crash saat memutar lagu dan saat menutup app diperbaiki, dan splash tampil tanpa bingkai di Hyprland.';
 
   @override
-  String get whatsNewSyncLyrics => 'Sinkronkan lirik sendiri dengan tap mengikuti lagu.';
+  String get whatsNewWeakSignal => 'Lagu mulai lebih cepat saat sinyal HP lemah.';
 
   @override
   String get cacheExpiry => 'Hapus lagu yang tidak diputar selama';

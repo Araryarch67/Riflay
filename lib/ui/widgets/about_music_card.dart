@@ -14,6 +14,7 @@ import 'frosted.dart';
 import '../../services/language.dart' show tr;
 import 'flower_cover.dart' show FlowerBorder;
 import 'app_icon.dart';
+import 'smooth_scroll.dart';
 
 /// Opens a Material You modal bottom sheet showing [AboutMusicCard] (views, release date,
 /// credits/description, Like/Dislike actions, and live YouTube Music comments) — ideal for mobile.
@@ -36,7 +37,12 @@ Future<void> showAboutMusicSheet(BuildContext context, Track track) {
           16,
           16 + MediaQuery.viewInsetsOf(sheetCtx).bottom + MediaQuery.paddingOf(sheetCtx).bottom,
         ),
-        child: SingleChildScrollView(child: AboutMusicCard(track: track)),
+        child: SmoothWheel(
+          builder: (_, wheel) => SingleChildScrollView(
+            controller: wheel,
+            child: AboutMusicCard(track: track),
+          ),
+        ),
       ),
     ),
   );

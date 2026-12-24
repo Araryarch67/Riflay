@@ -35,6 +35,7 @@ import '../widgets/app_dialog.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/controls.dart' show formatBytes;
 import '../../services/hearing_dose.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// What [PlaybackLog] kept: when, which song, and why it stalled or was tried again; newest first.
 class PlaybackProblemsDialog extends StatelessWidget {
@@ -61,18 +62,21 @@ class PlaybackProblemsDialog extends StatelessWidget {
         width: 420,
         child: entries.isEmpty
             ? Text(tr.playbackProblemsNone)
-            : ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final e in entries)
-                    ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Text('${two(e.at.hour)}:${two(e.at.minute)}:${two(e.at.second)}'),
-                      title: Text(songs[e.song] ?? e.song, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(reason(e.problem)),
-                    ),
-                ],
+            : SmoothWheel(
+                builder: (_, wheel) => ListView(
+                  controller: wheel,
+                  shrinkWrap: true,
+                  children: [
+                    for (final e in entries)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Text('${two(e.at.hour)}:${two(e.at.minute)}:${two(e.at.second)}'),
+                        title: Text(songs[e.song] ?? e.song, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(reason(e.problem)),
+                      ),
+                  ],
+                ),
               ),
       ),
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr.close))],
@@ -170,10 +174,7 @@ class PlaybackSettings extends StatelessWidget {
                     key: const ValueKey('hearing-dose'),
                     secondary: const AppIcon(Icons.hearing_rounded),
                     title: Text(tr.hearingDose),
-                    subtitle: Text(
-                      tr.hearingDoseLine((HearingDose.instance.dose * 100).round()),
-                      style: muted,
-                    ),
+                    subtitle: Text(tr.hearingDoseLine((HearingDose.instance.dose * 100).round()), style: muted),
                     value: HearingDose.instance.enabled,
                     onChanged: HearingDose.instance.setEnabled,
                   ),
@@ -886,7 +887,7 @@ class _AdvancedAudioSettingsState extends State<AdvancedAudioSettings> {
               ),
               ListTile(
                 leading: const AppIcon(Icons.hearing_rounded),
-                title: const Text('Blind ABX Test'),
+                title: Text(tr.abxTitle),
                 subtitle: Text(tr.abxSubtitle, style: muted),
                 trailing: const AppIcon(Icons.chevron_right_rounded),
                 onTap: () => ShellScope.of(context).open(const AbxTestPage(), location: 'abx-test'),

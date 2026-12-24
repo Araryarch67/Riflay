@@ -18,6 +18,7 @@ import 'youtube_music_page.dart';
 import '../widgets/title_bar.dart';
 import 'player_presets_page.dart' show PresetSchematic;
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Opens the setup page over the app: on the first start of a computer ([DeviceSetup.due]), and from Settings ›
 /// Performance & power. The pick applies on Continue; "Keep my settings" leaves everything as it was.
@@ -76,90 +77,93 @@ class _DeviceSetupPageState extends State<DeviceSetupPage> {
           ? _look(context)
           : !_showPerformance && player != null
           ? Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(tr.setupWelcome, style: text.headlineMedium),
-                      const SizedBox(height: 24),
-                      Card.filled(
-                        child: ListenableBuilder(
-                          listenable: player.ytMusic,
-                          builder: (context, _) => ListTile(
-                            leading: const AppIcon(Icons.account_circle_outlined),
-                            title: Text(player.ytMusic.isSignedIn ? 'YouTube Music' : tr.signInToYt),
-                            subtitle: Text(player.ytMusic.isSignedIn ? tr.connected : tr.ytSignInPrompt),
-                            trailing: AppIcon(player.ytMusic.isSignedIn ? Icons.check : Icons.chevron_right),
-                            onTap: player.ytMusic.isSignedIn || player.ytMusic.connecting
-                                ? null
-                                : () => signInToYoutubeMusic(context, fullscreen: true),
-                          ),
-                        ),
-                      ),
-                      Card.filled(
-                        child: ListenableBuilder(
-                          listenable: SpotifyAccount.instance,
-                          builder: (context, _) => ListTile(
-                            leading: const AppIcon(Icons.graphic_eq_rounded),
-                            title: Text(SpotifyAccount.instance.isSignedIn ? 'Spotify' : 'Sign in to Spotify'),
-                            subtitle: Text(
-                              SpotifyAccount.instance.isSignedIn
-                                  ? tr.connected
-                                  : SpotifyBridge.supported
-                                  ? tr.setupSpotifyHint
-                                  : tr.setupSpotifyHintYt,
-                            ),
-                            trailing: AppIcon(SpotifyAccount.instance.isSignedIn ? Icons.check : Icons.chevron_right),
-                            onTap: SpotifyAccount.instance.isSignedIn
-                                ? null
-                                : () => signInToSpotify(context, SpotifyAccount.instance, fullscreen: true),
-                          ),
-                        ),
-                      ),
-                      if (Features.localLibrary)
+              child: SmoothWheel(
+                builder: (_, wheel) => SingleChildScrollView(
+                  controller: wheel,
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(tr.setupWelcome, style: text.headlineMedium),
+                        const SizedBox(height: 24),
                         Card.filled(
-                          child: ValueListenableBuilder<bool>(
-                            valueListenable: player.autoScanning,
-                            builder: (context, scanning, _) => ListTile(
-                              leading: scanning
-                                  ? const SizedBox.square(
-                                      dimension: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
-                                    )
-                                  : const AppIcon(Icons.radar_rounded),
-                              title: Text(scanning ? 'Scanning device music...' : 'Scan music on this device'),
-                              subtitle: Text(
-                                player.library.isNotEmpty
-                                    ? tr.songsCount(player.library.length)
-                                    : 'Automatically find local audio folders & files',
-                              ),
-                              trailing: const AppIcon(Icons.chevron_right),
-                              onTap: scanning ? null : () => runLocalAutoScan(context, player),
+                          child: ListenableBuilder(
+                            listenable: player.ytMusic,
+                            builder: (context, _) => ListTile(
+                              leading: const AppIcon(Icons.account_circle_outlined),
+                              title: Text(player.ytMusic.isSignedIn ? 'YouTube Music' : tr.signInToYt),
+                              subtitle: Text(player.ytMusic.isSignedIn ? tr.connected : tr.ytSignInPrompt),
+                              trailing: AppIcon(player.ytMusic.isSignedIn ? Icons.check : Icons.chevron_right),
+                              onTap: player.ytMusic.isSignedIn || player.ytMusic.connecting
+                                  ? null
+                                  : () => signInToYoutubeMusic(context, fullscreen: true),
                             ),
                           ),
                         ),
-                      Card.filled(
-                        child: ListTile(
-                          leading: const AppIcon(Icons.playlist_add_rounded),
-                          title: Text(tr.importPlaylist),
-                          subtitle: Text(tr.setupImportHint),
-                          trailing: const AppIcon(Icons.chevron_right),
-                          onTap: () => askToImportPlaylist(context, offerOpen: false),
+                        Card.filled(
+                          child: ListenableBuilder(
+                            listenable: SpotifyAccount.instance,
+                            builder: (context, _) => ListTile(
+                              leading: const AppIcon(Icons.graphic_eq_rounded),
+                              title: Text(SpotifyAccount.instance.isSignedIn ? 'Spotify' : 'Sign in to Spotify'),
+                              subtitle: Text(
+                                SpotifyAccount.instance.isSignedIn
+                                    ? tr.connected
+                                    : SpotifyBridge.supported
+                                    ? tr.setupSpotifyHint
+                                    : tr.setupSpotifyHintYt,
+                              ),
+                              trailing: AppIcon(SpotifyAccount.instance.isSignedIn ? Icons.check : Icons.chevron_right),
+                              onTap: SpotifyAccount.instance.isSignedIn
+                                  ? null
+                                  : () => signInToSpotify(context, SpotifyAccount.instance, fullscreen: true),
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 24),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: FilledButton.icon(
-                          onPressed: () => setState(() => _showLook = true),
-                          icon: const AppIcon(Icons.arrow_forward),
-                          label: Text(tr.deviceSetupContinue),
+                        if (Features.localLibrary)
+                          Card.filled(
+                            child: ValueListenableBuilder<bool>(
+                              valueListenable: player.autoScanning,
+                              builder: (context, scanning, _) => ListTile(
+                                leading: scanning
+                                    ? const SizedBox.square(
+                                        dimension: 20,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : const AppIcon(Icons.radar_rounded),
+                                title: Text(scanning ? 'Scanning device music...' : 'Scan music on this device'),
+                                subtitle: Text(
+                                  player.library.isNotEmpty
+                                      ? tr.songsCount(player.library.length)
+                                      : 'Automatically find local audio folders & files',
+                                ),
+                                trailing: const AppIcon(Icons.chevron_right),
+                                onTap: scanning ? null : () => runLocalAutoScan(context, player),
+                              ),
+                            ),
+                          ),
+                        Card.filled(
+                          child: ListTile(
+                            leading: const AppIcon(Icons.playlist_add_rounded),
+                            title: Text(tr.importPlaylist),
+                            subtitle: Text(tr.setupImportHint),
+                            trailing: const AppIcon(Icons.chevron_right),
+                            onTap: () => askToImportPlaylist(context, offerOpen: false),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 24),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: FilledButton.icon(
+                            onPressed: () => setState(() => _showLook = true),
+                            icon: const AppIcon(Icons.arrow_forward),
+                            label: Text(tr.deviceSetupContinue),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -172,47 +176,50 @@ class _DeviceSetupPageState extends State<DeviceSetupPage> {
                 final recommended = DeviceSetup.recommend(specs);
                 final picked = _picked ?? recommended;
                 return Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 560),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(tr.deviceSetupTitle, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 12),
-                          Text(tr.deviceSetupIntro, style: muted),
-                          const SizedBox(height: 24),
-                          _Specs(specs),
-                          const SizedBox(height: 24),
-                          Text(tr.performance, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 8),
-                          for (final mode in PerformanceMode.values)
-                            _ModeTile(
-                              mode: mode,
-                              cost: _percent(DeviceSetup.share(mode, specs)),
-                              recommended: mode == recommended,
-                              selected: mode == picked,
-                              onTap: () => setState(() => _picked = mode),
-                            ),
-                          const SizedBox(height: 24),
-                          Wrap(
-                            alignment: WrapAlignment.end,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              TextButton(onPressed: () => _finish(null), child: Text(tr.deviceSetupKeep)),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.inverse,
-                                  foregroundColor: AppColors.onInverse,
-                                ),
-                                onPressed: () => _finish(picked),
-                                child: Text(tr.deviceSetupContinue),
+                  child: SmoothWheel(
+                    builder: (_, wheel) => SingleChildScrollView(
+                      controller: wheel,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(tr.deviceSetupTitle, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 12),
+                            Text(tr.deviceSetupIntro, style: muted),
+                            const SizedBox(height: 24),
+                            _Specs(specs),
+                            const SizedBox(height: 24),
+                            Text(tr.performance, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 8),
+                            for (final mode in PerformanceMode.values)
+                              _ModeTile(
+                                mode: mode,
+                                cost: _percent(DeviceSetup.share(mode, specs)),
+                                recommended: mode == recommended,
+                                selected: mode == picked,
+                                onTap: () => setState(() => _picked = mode),
                               ),
-                            ],
-                          ),
-                        ],
+                            const SizedBox(height: 24),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                TextButton(onPressed: () => _finish(null), child: Text(tr.deviceSetupKeep)),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.inverse,
+                                    foregroundColor: AppColors.onInverse,
+                                  ),
+                                  onPressed: () => _finish(picked),
+                                  child: Text(tr.deviceSetupContinue),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -251,93 +258,96 @@ extension on _DeviceSetupPageState {
     );
     final showDesktopLayout = Features.desktopLayout && !Host.isAndroid && !Host.isIOS;
     return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(tr.setupLookTitle, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              Text(tr.setupLookIntro, style: muted),
-              heading('Theme'),
-              ListenableBuilder(
-                listenable: Appearance.instance,
-                builder: (context, _) => SegmentedButton<ThemeBrightness>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: ThemeBrightness.dark,
-                      icon: AppIcon(Icons.dark_mode_outlined, size: 18),
-                      label: Text(tr.modeDark),
-                    ),
-                    ButtonSegment(
-                      value: ThemeBrightness.black,
-                      icon: AppIcon(Icons.contrast_rounded, size: 18),
-                      label: Text('AMOLED'),
-                    ),
-                    ButtonSegment(
-                      value: ThemeBrightness.light,
-                      icon: AppIcon(Icons.light_mode_outlined, size: 18),
-                      label: Text(tr.modeLight),
-                    ),
-                  ],
-                  selected: {Appearance.instance.brightness},
-                  onSelectionChanged: (s) => Appearance.instance.setBrightness(s.first),
-                ),
-              ),
-              if (showDesktopLayout) ...[
-                heading(tr.layoutLabel),
-                Row(
-                  children: [
-                    for (final (i, option) in DesktopLayout.values.indexed) ...[
-                      if (i > 0) const SizedBox(width: 12),
-                      Expanded(
-                        child: _LookCard(
-                          selected: option == layout,
-                          title: option.label,
-                          note: option == DesktopLayout.rail ? tr.setupLayoutRailNote : tr.setupLayoutClassicNote,
-                          picture: _LayoutSketch(option),
-                          onTap: () => _update(() => _layout = option),
-                        ),
+      child: SmoothWheel(
+        builder: (_, wheel) => SingleChildScrollView(
+          controller: wheel,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr.setupLookTitle, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                Text(tr.setupLookIntro, style: muted),
+                heading('Theme'),
+                ListenableBuilder(
+                  listenable: Appearance.instance,
+                  builder: (context, _) => SegmentedButton<ThemeBrightness>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: ThemeBrightness.dark,
+                        icon: AppIcon(Icons.dark_mode_outlined, size: 18),
+                        label: Text(tr.modeDark),
+                      ),
+                      ButtonSegment(
+                        value: ThemeBrightness.black,
+                        icon: AppIcon(Icons.contrast_rounded, size: 18),
+                        label: Text('AMOLED'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeBrightness.light,
+                        icon: AppIcon(Icons.light_mode_outlined, size: 18),
+                        label: Text(tr.modeLight),
                       ),
                     ],
-                  ],
+                    selected: {Appearance.instance.brightness},
+                    onSelectionChanged: (s) => Appearance.instance.setBrightness(s.first),
+                  ),
                 ),
-              ] else ...[
-                heading(tr.playerStyle),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final option in presets)
-                      SizedBox(
-                        width: 196,
-                        child: _LookCard(
-                          selected: option.name == preset?.name,
-                          title: option.name,
-                          note: presetNote(option),
-                          picture: PresetSchematic(preset: option),
-                          onTap: () => _update(() => _preset = option),
+                if (showDesktopLayout) ...[
+                  heading(tr.layoutLabel),
+                  Row(
+                    children: [
+                      for (final (i, option) in DesktopLayout.values.indexed) ...[
+                        if (i > 0) const SizedBox(width: 12),
+                        Expanded(
+                          child: _LookCard(
+                            selected: option == layout,
+                            title: option.label,
+                            note: option == DesktopLayout.rail ? tr.setupLayoutRailNote : tr.setupLayoutClassicNote,
+                            picture: _LayoutSketch(option),
+                            onTap: () => _update(() => _layout = option),
+                          ),
                         ),
-                      ),
+                      ],
+                    ],
+                  ),
+                ] else ...[
+                  heading(tr.playerStyle),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final option in presets)
+                        SizedBox(
+                          width: 196,
+                          child: _LookCard(
+                            selected: option.name == preset?.name,
+                            title: option.name,
+                            note: presetNote(option),
+                            picture: PresetSchematic(preset: option),
+                            onTap: () => _update(() => _preset = option),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 28),
+                Row(
+                  children: [
+                    TextButton(onPressed: () => _update(() => _showLook = false), child: Text(tr.back)),
+                    const Spacer(),
+                    FilledButton.icon(
+                      onPressed: () => _update(() => _showPerformance = true),
+                      icon: const AppIcon(Icons.arrow_forward),
+                      label: Text(tr.deviceSetupContinue),
+                    ),
                   ],
                 ),
               ],
-              const SizedBox(height: 28),
-              Row(
-                children: [
-                  TextButton(onPressed: () => _update(() => _showLook = false), child: Text(tr.back)),
-                  const Spacer(),
-                  FilledButton.icon(
-                    onPressed: () => _update(() => _showPerformance = true),
-                    icon: const AppIcon(Icons.arrow_forward),
-                    label: Text(tr.deviceSetupContinue),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),

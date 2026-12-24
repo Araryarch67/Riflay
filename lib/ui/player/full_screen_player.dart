@@ -29,6 +29,7 @@ import 'player_glass.dart';
 import 'player_parts.dart';
 import '../../services/language.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Desktop expanded player: the cover art (and lyrics beside it, if asked)
 /// fills the space above the player bar, inside the window (under the title
@@ -348,9 +349,12 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                                               ),
                                             )
                                           // Scrolls when the bands and presets don't fit the height.
-                                          : const SingleChildScrollView(
-                                              padding: EdgeInsets.only(top: 8, bottom: 16),
-                                              child: EqualizerPanel(pad: 20),
+                                          : SmoothWheel(
+                                              builder: (_, wheel) => SingleChildScrollView(
+                                                controller: wheel,
+                                                padding: EdgeInsets.only(top: 8, bottom: 16),
+                                                child: EqualizerPanel(pad: 20),
+                                              ),
                                             );
                                       // Too narrow for both: the panel alone.
                                       if (box.maxWidth < 900) return side;

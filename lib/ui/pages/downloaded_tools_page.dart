@@ -9,6 +9,7 @@ import '../widgets/controls.dart' show formatBytes;
 import 'sound_settings.dart' show SettingsCard, settingsMuted;
 import '../widgets/app_dialog.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Settings › About › Delete executables: inspect and remove tools downloaded by Riflay.
 class DownloadedToolsPage extends StatefulWidget {
@@ -80,44 +81,50 @@ class _DownloadedToolsPageState extends State<DownloadedToolsPage> {
         IconButton(tooltip: tr.refresh, onPressed: _busy ? null : _scan, icon: const AppIcon(Icons.refresh_rounded)),
       ],
     ),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(tr.downloadedToolsIntro, style: settingsMuted(context)),
-        const SizedBox(height: 16),
-        if (_busy)
-          const Center(
-            child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
-          )
-        else if (_failed) ...[
-          Text(tr.couldntFindExecutables),
-          TextButton(onPressed: _scan, child: Text(tr.retry)),
-        ] else if (_files.isEmpty)
-          SettingsCard(children: [ListTile(title: Text(tr.noDownloadedTools))])
-        else
-          SettingsCard(
-            children: [
-              for (final file in _files)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${file.name} · ${formatBytes(file.bytes)}', style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 6),
-                      SelectableText(file.path, style: settingsMuted(context)),
-                    ],
+    body: SmoothWheel(
+      builder: (_, wheel) => ListView(
+        controller: wheel,
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(tr.downloadedToolsIntro, style: settingsMuted(context)),
+          const SizedBox(height: 16),
+          if (_busy)
+            const Center(
+              child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()),
+            )
+          else if (_failed) ...[
+            Text(tr.couldntFindExecutables),
+            TextButton(onPressed: _scan, child: Text(tr.retry)),
+          ] else if (_files.isEmpty)
+            SettingsCard(children: [ListTile(title: Text(tr.noDownloadedTools))])
+          else
+            SettingsCard(
+              children: [
+                for (final file in _files)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${file.name} · ${formatBytes(file.bytes)}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        SelectableText(file.path, style: settingsMuted(context)),
+                      ],
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _busy || _failed || _files.isEmpty ? null : _delete,
+            icon: const AppIcon(Icons.delete_outline_rounded),
+            label: Text(tr.deleteAllExecutables),
           ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _busy || _failed || _files.isEmpty ? null : _delete,
-          icon: const AppIcon(Icons.delete_outline_rounded),
-          label: Text(tr.deleteAllExecutables),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

@@ -8,6 +8,7 @@ import '../theme.dart';
 import 'app_icon.dart';
 import 'controls.dart' show formatBytes;
 import 'frosted.dart';
+import 'smooth_scroll.dart';
 
 /// Days left before a song last played at [used] goes under [maxAge], counted up (a song with hours left shows 1).
 int daysLeft(DateTime used, Duration maxAge, DateTime now) {
@@ -34,9 +35,7 @@ class _KeptSongs extends StatefulWidget {
 
 class _KeptSongsState extends State<_KeptSongs> {
   /// Titles by video id, from the history (a kept song's own file holds none).
-  late final _titles = {
-    for (final (song, _, _) in PlayHistory.instance.songs) ?song.videoId: song,
-  };
+  late final _titles = {for (final (song, _, _) in PlayHistory.instance.songs) ?song.videoId: song};
 
   @override
   Widget build(BuildContext context) {
@@ -67,38 +66,41 @@ class _KeptSongsState extends State<_KeptSongs> {
             Expanded(
               child: songs.isEmpty
                   ? Center(child: Text(tr.keptSongsEmpty))
-                  : ListView(
-                      children: [
-                        for (final s in songs)
-                          ListTile(
-                            key: ValueKey('kept-${s.key}'),
-                            title: Text(
-                              _titles[s.key.split(':').last]?.title ?? s.key,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              [
-                                ?_titles[s.key.split(':').last]?.artist,
-                                formatBytes(s.size),
-                                switch (policy.maxAge) {
-                                  final age? => tr.keptExpiresIn(tr.cacheDays(daysLeft(s.used, age, now))),
-                                  null => tr.keptNoExpiry,
+                  : SmoothWheel(
+                      builder: (_, wheel) => ListView(
+                        controller: wheel,
+                        children: [
+                          for (final s in songs)
+                            ListTile(
+                              key: ValueKey('kept-${s.key}'),
+                              title: Text(
+                                _titles[s.key.split(':').last]?.title ?? s.key,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                [
+                                  ?_titles[s.key.split(':').last]?.artist,
+                                  formatBytes(s.size),
+                                  switch (policy.maxAge) {
+                                    final age? => tr.keptExpiresIn(tr.cacheDays(daysLeft(s.used, age, now))),
+                                    null => tr.keptNoExpiry,
+                                  },
+                                ].join(' · '),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: IconButton(
+                                tooltip: tr.delete,
+                                icon: const AppIcon(Icons.delete_outline_rounded),
+                                onPressed: () async {
+                                  await kept.remove(s.key);
+                                  if (mounted) setState(() {});
                                 },
-                              ].join(' · '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            trailing: IconButton(
-                              tooltip: tr.delete,
-                              icon: const AppIcon(Icons.delete_outline_rounded),
-                              onPressed: () async {
-                                await kept.remove(s.key);
-                                if (mounted) setState(() {});
-                              },
-                            ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
             ),
           ],

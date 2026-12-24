@@ -8,6 +8,7 @@ import '../theme.dart';
 import 'app_dialog.dart';
 import 'frosted.dart';
 import 'app_icon.dart';
+import 'smooth_scroll.dart';
 
 /// The moon in the player: opens the sleep timer, and while it runs shows how long is left.
 class SleepTimerButton extends StatelessWidget {
@@ -92,7 +93,11 @@ Future<void> showSleepTimer(BuildContext context) {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: AppColors.elevated,
-      builder: (_) => SafeArea(child: SingleChildScrollView(child: body)),
+      builder: (_) => SafeArea(
+        child: SmoothWheel(
+          builder: (_, wheel) => SingleChildScrollView(controller: wheel, child: body),
+        ),
+      ),
     );
   }
   return showDialog<void>(
@@ -100,7 +105,9 @@ Future<void> showSleepTimer(BuildContext context) {
     builder: (_) => Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
-        child: SingleChildScrollView(child: body),
+        child: SmoothWheel(
+          builder: (_, wheel) => SingleChildScrollView(controller: wheel, child: body),
+        ),
       ),
     ),
   );

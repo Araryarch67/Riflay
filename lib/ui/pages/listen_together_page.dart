@@ -25,6 +25,7 @@ import '../../services/web_invites.dart';
 import '../widgets/invite_paste.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/menus.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Opens the Listen together page. From the phone's full-screen player the player closes first,
 /// so the page is not hidden underneath it.
@@ -1055,26 +1056,29 @@ class _ListenTogetherChatPageState extends State<ListenTogetherChatPage> {
                           ),
                         ),
                       )
-                    : ListView.builder(
-                        key: const PageStorageKey('room-chat-messages'),
-                        reverse: true,
-                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-                        itemCount: messages.length,
-                        itemBuilder: (context, index) {
-                          final position = messages.length - index - 1;
-                          final message = messages[position];
-                          final previous = position == 0 ? null : messages[position - 1];
-                          final sameGroup =
-                              previous != null &&
-                              message.sender != null &&
-                              message.sender == previous.sender &&
-                              message.at - previous.at < const Duration(minutes: 3).inMilliseconds;
-                          return _RoomChatBubble(
-                            message: message,
-                            own: widget.session.isOwnChat(message),
-                            startsGroup: !sameGroup,
-                          );
-                        },
+                    : SmoothWheel(
+                        builder: (_, wheel) => ListView.builder(
+                          controller: wheel,
+                          key: const PageStorageKey('room-chat-messages'),
+                          reverse: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+                          itemCount: messages.length,
+                          itemBuilder: (context, index) {
+                            final position = messages.length - index - 1;
+                            final message = messages[position];
+                            final previous = position == 0 ? null : messages[position - 1];
+                            final sameGroup =
+                                previous != null &&
+                                message.sender != null &&
+                                message.sender == previous.sender &&
+                                message.at - previous.at < const Duration(minutes: 3).inMilliseconds;
+                            return _RoomChatBubble(
+                              message: message,
+                              own: widget.session.isOwnChat(message),
+                              startsGroup: !sameGroup,
+                            );
+                          },
+                        ),
                       ),
               ),
               SafeArea(

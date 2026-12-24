@@ -9,6 +9,7 @@ import '../../services/play_history.dart';
 import '../../services/ui_beat.dart';
 import '../theme.dart';
 import 'frosted.dart';
+import 'smooth_scroll.dart';
 
 /// How long the flame flickers each time it comes on screen, easing in and settling back at the end.
 const _flameMs = 8400;
@@ -384,76 +385,79 @@ class _StreakSheet extends StatelessWidget {
     final muted = text.bodyMedium?.copyWith(color: AppColors.textSecondary);
     final next = s.tier.next;
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: Column(
-          children: [
-            Text(tr.streakTitle, style: text.titleMedium?.copyWith(color: AppColors.textSecondary)),
-            const SizedBox(height: 16),
-            StreakFlame(tier: s.tier, size: 96, dim: s.current == 0, flicker: s.today),
-            const SizedBox(height: 12),
-            Text(
-              tr.streakDays(s.current),
-              textAlign: TextAlign.center,
-              style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -0.6),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              s.current == 0
-                  ? tr.streakStart
-                  : s.today
-                  ? tr.streakSafe
-                  : tr.streakKeepGoing,
-              textAlign: TextAlign.center,
-              style: muted,
-            ),
-            if (s.longest > 0) ...[const SizedBox(height: 4), Text(tr.streakLongest(s.longest), style: muted)],
-            const SizedBox(height: 24),
-            // Every flame there is, the ones reached in colour, with the days each starts at.
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                for (final t in StreakTier.values)
-                  Column(
-                    children: [
-                      StreakFlame(tier: t, size: 34, dim: s.current < t.from || s.current == 0),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${t.from == 0 ? 1 : t.from}+',
-                        style: text.labelMedium?.copyWith(
-                          fontWeight: t == s.tier && s.current > 0 ? FontWeight.w900 : FontWeight.w600,
-                          color: s.current >= t.from && s.current > 0 ? AppColors.textPrimary : AppColors.textMuted,
+      child: SmoothWheel(
+        builder: (_, wheel) => SingleChildScrollView(
+          controller: wheel,
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            children: [
+              Text(tr.streakTitle, style: text.titleMedium?.copyWith(color: AppColors.textSecondary)),
+              const SizedBox(height: 16),
+              StreakFlame(tier: s.tier, size: 96, dim: s.current == 0, flicker: s.today),
+              const SizedBox(height: 12),
+              Text(
+                tr.streakDays(s.current),
+                textAlign: TextAlign.center,
+                style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -0.6),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                s.current == 0
+                    ? tr.streakStart
+                    : s.today
+                    ? tr.streakSafe
+                    : tr.streakKeepGoing,
+                textAlign: TextAlign.center,
+                style: muted,
+              ),
+              if (s.longest > 0) ...[const SizedBox(height: 4), Text(tr.streakLongest(s.longest), style: muted)],
+              const SizedBox(height: 24),
+              // Every flame there is, the ones reached in colour, with the days each starts at.
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final t in StreakTier.values)
+                    Column(
+                      children: [
+                        StreakFlame(tier: t, size: 34, dim: s.current < t.from || s.current == 0),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${t.from == 0 ? 1 : t.from}+',
+                          style: text.labelMedium?.copyWith(
+                            fontWeight: t == s.tier && s.current > 0 ? FontWeight.w900 : FontWeight.w600,
+                            color: s.current >= t.from && s.current > 0 ? AppColors.textPrimary : AppColors.textMuted,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                next == null ? tr.streakTop : tr.streakToNext(s.toNext!, _flameName(next)),
+                textAlign: TextAlign.center,
+                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              if (next != null) ...[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: ((s.current - s.tier.from) / (next.from - s.tier.from)).clamp(0, 1).toDouble(),
+                    minHeight: 6,
+                    backgroundColor: AppColors.hover,
+                    color: next.colors[1],
                   ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              next == null ? tr.streakTop : tr.streakToNext(s.toNext!, _flameName(next)),
-              textAlign: TextAlign.center,
-              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            if (next != null) ...[
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: ((s.current - s.tier.from) / (next.from - s.tier.from)).clamp(0, 1).toDouble(),
-                  minHeight: 6,
-                  backgroundColor: AppColors.hover,
-                  color: next.colors[1],
                 ),
+              ],
+              const SizedBox(height: 20),
+              Text(
+                tr.streakRule,
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(color: AppColors.textMuted),
               ),
             ],
-            const SizedBox(height: 20),
-            Text(
-              tr.streakRule,
-              textAlign: TextAlign.center,
-              style: text.bodySmall?.copyWith(color: AppColors.textMuted),
-            ),
-          ],
+          ),
         ),
       ),
     );

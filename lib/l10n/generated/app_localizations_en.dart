@@ -10057,6 +10057,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addCustomTagHint => 'Add a custom tag (e.g. coding, rain)...';
 
   @override
+  String get abxTitle => 'Blind ABX Test';
+
+  @override
   String get abxSubtitle => 'Test lossless vs lossy (MP3/AAC/Opus) with a p-value';
 
   @override
@@ -10767,17 +10770,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get musicCacheWifiOnly => 'Songs are kept whole on Wi-Fi only.';
 
   @override
-  String get whatsNewCache =>
-      'On mobile data Riflay now fetches only this song and the next, and keeps nothing; set it, and how much space to leave free, in Storage.';
+  String get whatsNewLyricCode =>
+      'Lyric code: the song\'s lyrics written as lines of code, from the Lyrics page\'s menu.';
 
   @override
-  String get whatsNewChannels => 'A video upload\'s name opens the channel that uploaded it.';
+  String get whatsNewWheel => 'On computers, every list and dialog now glides with the mouse wheel.';
 
   @override
-  String get whatsNewNotes => 'Notes at moments of a song, a private session, and On this day on Home.';
+  String get whatsNewLinux =>
+      'On Linux: crashes while playing and when closing are fixed, and the splash floats without a frame on Hyprland.';
 
   @override
-  String get whatsNewSyncLyrics => 'Time lyrics yourself by tapping along with the song.';
+  String get whatsNewWeakSignal => 'Songs start sooner on a weak mobile signal.';
 
   @override
   String get cacheExpiry => 'Delete songs not played for';

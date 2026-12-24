@@ -5,6 +5,7 @@ import '../../services/layout_prefs.dart';
 import '../theme.dart';
 import 'frosted.dart';
 import 'app_icon.dart';
+import 'smooth_scroll.dart';
 
 /// Gaps inside a dialog, so every popup breathes the same way: [section] between groups of options, [label]
 /// under a group's heading, [note] above a muted line that explains the pick.
@@ -80,7 +81,9 @@ class AppDialog extends StatelessWidget {
     final heading = title is Widget ? title as Widget : Text('$title');
     final padding = contentPadding ?? const EdgeInsets.symmetric(horizontal: 24);
     final body = scrollable
-        ? SingleChildScrollView(padding: padding, child: content)
+        ? SmoothWheel(
+            builder: (_, wheel) => SingleChildScrollView(controller: wheel, padding: padding, child: content),
+          )
         : Padding(padding: padding, child: content);
     return Dialog(
       insetPadding: phone

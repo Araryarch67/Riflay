@@ -17,6 +17,7 @@ import 'widgets/skeleton.dart';
 import '../services/language.dart';
 import 'widgets/frosted.dart';
 import 'widgets/app_icon.dart';
+import 'widgets/smooth_scroll.dart';
 
 /// Opens the "paste a YouTube (or SoundCloud) link" flow: bottom sheet on phones, dialog elsewhere.
 /// Resolves to true when something was queued.
@@ -44,7 +45,9 @@ Future<bool> showYoutubeImport(BuildContext context, {required bool compact, Str
             // Scrolls on short windows instead of overflowing.
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
-              child: SingleChildScrollView(child: body),
+              child: SmoothWheel(
+                builder: (_, wheel) => SingleChildScrollView(controller: wheel, child: body),
+              ),
             ),
           ),
         );

@@ -287,16 +287,19 @@ class ShortcutRail extends StatelessWidget {
               }),
           ];
           // Settings stays at the foot; a short window scrolls everything instead of overlapping.
-          return SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Column(
-                  children: [
-                    ...top,
-                    const Spacer(),
-                    Padding(padding: const EdgeInsets.only(bottom: 10), child: settings),
-                  ],
+          return SmoothWheel(
+            builder: (_, wheel) => SingleChildScrollView(
+              controller: wheel,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
+                      ...top,
+                      const Spacer(),
+                      Padding(padding: const EdgeInsets.only(bottom: 10), child: settings),
+                    ],
+                  ),
                 ),
               ),
             ),

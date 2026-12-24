@@ -21,6 +21,7 @@ import 'theme.dart';
 import 'widgets/app_dialog.dart';
 import 'widgets/glass_toast.dart';
 import 'widgets/app_icon.dart';
+import 'widgets/smooth_scroll.dart';
 
 /// Marks the songs below as rows of a playlist the user can edit (an
 /// Riflay playlist or their own YouTube Music one), so each song's menu
@@ -321,26 +322,29 @@ Future<void> addToPlaylist(BuildContext context, List<Track> tracks) async {
                     ),
                   ),
                 Expanded(
-                  child: ListView.builder(
-                    itemCount: 1 + visible.length,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
+                  child: SmoothWheel(
+                    builder: (_, wheel) => ListView.builder(
+                      controller: wheel,
+                      itemCount: 1 + visible.length,
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return ListTile(
+                            leading: const AppIcon(Icons.add_rounded),
+                            title: Text(tr.newPlaylist),
+                            onTap: () => Navigator.pop(dialog, #create),
+                          );
+                        }
+                        final p = visible[index - 1];
+                        final enabled = !p.remote || !noneThere;
                         return ListTile(
-                          leading: const AppIcon(Icons.add_rounded),
-                          title: Text(tr.newPlaylist),
-                          onTap: () => Navigator.pop(dialog, #create),
+                          enabled: enabled,
+                          leading: AppIcon(p.remote ? Icons.cloud_outlined : Icons.queue_music_rounded),
+                          title: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(p.detail, style: text.bodySmall),
+                          onTap: enabled ? () => Navigator.pop(dialog, p.entry) : null,
                         );
-                      }
-                      final p = visible[index - 1];
-                      final enabled = !p.remote || !noneThere;
-                      return ListTile(
-                        enabled: enabled,
-                        leading: AppIcon(p.remote ? Icons.cloud_outlined : Icons.queue_music_rounded),
-                        title: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(p.detail, style: text.bodySmall),
-                        onTap: enabled ? () => Navigator.pop(dialog, p.entry) : null,
-                      );
-                    },
+                      },
+                    ),
                   ),
                 ),
               ],

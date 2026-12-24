@@ -9784,6 +9784,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get addCustomTagHint => 'カスタムタグを追加（例：coding、雨）…';
 
   @override
+  String get abxTitle => 'ブラインドABXテスト';
+
+  @override
   String get abxSubtitle => 'ロスレスとロッシー（MP3/AAC/Opus）を p 値で比べる';
 
   @override
@@ -10455,16 +10458,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get musicCacheWifiOnly => '曲を丸ごと保存するのは Wi-Fi のときだけです。';
 
   @override
-  String get whatsNewCache => 'モバイルデータではこの曲と次の曲だけを先読みし、何も保存しません。設定は「ストレージ」で、端末の空き容量も指定できます。';
+  String get whatsNewLyricCode => '歌詞コード：曲の歌詞をコードの行として表示します。歌詞ページのメニューから。';
 
   @override
-  String get whatsNewChannels => 'アップロード動画の名前から、その投稿チャンネルを開けます。';
+  String get whatsNewWheel => 'パソコンでは、すべてのリストとダイアログがマウスホイールでなめらかに動きます。';
 
   @override
-  String get whatsNewNotes => '曲の瞬間へのメモ、プライベートセッション、ホームの「去年の今日」。';
+  String get whatsNewLinux => 'Linux：再生中と終了時のクラッシュを修正し、Hyprland ではスプラッシュが枠なしで表示されます。';
 
   @override
-  String get whatsNewSyncLyrics => '曲に合わせてタップし、歌詞を自分で同期できます。';
+  String get whatsNewWeakSignal => '電波が弱いモバイル回線でも曲が早く始まります。';
 
   @override
   String get cacheExpiry => '再生されていない曲を削除';

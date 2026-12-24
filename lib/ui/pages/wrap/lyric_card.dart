@@ -300,17 +300,20 @@ class _LyricCardPageState extends State<LyricCardPage> {
                   ],
                 ),
               );
-              final panel = ListView(
-                padding: const EdgeInsets.only(bottom: 12),
-                children: [
-                  options,
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                    child: Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
-                  ),
-                  hint,
-                  ..._lineTiles(context),
-                ],
+              final panel = SmoothWheel(
+                builder: (_, wheel) => ListView(
+                  controller: wheel,
+                  padding: const EdgeInsets.only(bottom: 12),
+                  children: [
+                    options,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                      child: Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+                    ),
+                    hint,
+                    ..._lineTiles(context),
+                  ],
+                ),
               );
               if (wide) {
                 return Row(

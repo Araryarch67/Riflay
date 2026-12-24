@@ -10,6 +10,7 @@ import '../../services/listen_together/listen_together.dart';
 import '../../services/listen_together/protocol.dart';
 import '../../services/language.dart' show tr;
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Entry card on [ListenTogetherPage] that opens the dedicated Music Quiz ("Tebak Lagu") page.
 class GuessGameEntry extends StatelessWidget {
@@ -352,25 +353,28 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                   child: Column(
                     children: [
                       Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                          children: [
-                            Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 640),
-                                child: AnimatedSwitcher(
-                                  duration: LayoutPrefs.dur(const Duration(milliseconds: 320)),
-                                  switchInCurve: Curves.easeOutCubic,
-                                  switchOutCurve: Curves.easeInCubic,
-                                  child: switch (game.phase) {
-                                    GuessGamePhase.idle => _buildLobby(context, isHost, session),
-                                    GuessGamePhase.finished => _buildFinished(context, isHost, game),
-                                    _ => _buildActiveRound(context, isHost, game),
-                                  },
+                        child: SmoothWheel(
+                          builder: (_, wheel) => ListView(
+                            controller: wheel,
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                            children: [
+                              Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 640),
+                                  child: AnimatedSwitcher(
+                                    duration: LayoutPrefs.dur(const Duration(milliseconds: 320)),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    child: switch (game.phase) {
+                                      GuessGamePhase.idle => _buildLobby(context, isHost, session),
+                                      GuessGamePhase.finished => _buildFinished(context, isHost, game),
+                                      _ => _buildActiveRound(context, isHost, game),
+                                    },
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                       if (game.phase == GuessGamePhase.playingClip || game.phase == GuessGamePhase.guessing)
@@ -428,19 +432,14 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  switch (_selectedSource) {
-                    GuessSongSource.trulyRandom =>
-                      'Lagu dipilih acak global langsung dari YouTube Music (bukan dari playlist). Tebak judul secepat mungkin dari klip bertahap.',
-                    GuessSongSource.hostOnly =>
-                      'Lagu diacak dari library atau playlist pilihan Host. Tidak ada lagu yang diulang dalam 1 loop.',
-                    GuessSongSource.friendsOnly =>
-                      'Lagu diacak khusus dari playlist & library teman-teman yang ada di room.',
-                    GuessSongSource.roomCombined =>
-                      'Lagu diacak secara adil dari playlist & library semua orang di room tanpa pengulangan dalam 1 loop.',
-                  },
-                  style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                ),
+                Text(switch (_selectedSource) {
+                  GuessSongSource.trulyRandom => 'Lagu dipilih acak global langsung dari YouTube Music (bukan dari playlist). Tebak judul secepat mungkin dari klip bertahap.',
+                  GuessSongSource.hostOnly =>
+                    'Lagu diacak dari library atau playlist pilihan Host. Tidak ada lagu yang diulang dalam 1 loop.',
+                  GuessSongSource.friendsOnly =>
+                    'Lagu diacak khusus dari playlist & library teman-teman yang ada di room.',
+                  GuessSongSource.roomCombined => 'Lagu diacak secara adil dari playlist & library semua orang di room tanpa pengulangan dalam 1 loop.',
+                }, style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 8,
@@ -511,10 +510,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                         isDense: true,
                         filled: true,
                         fillColor: cs.surfaceContainerHigh,
-                        border: OutlineInputBorder(
-                          borderRadius: LayoutPrefs.corner(14),
-                          borderSide: BorderSide.none,
-                        ),
+                        border: OutlineInputBorder(borderRadius: LayoutPrefs.corner(14), borderSide: BorderSide.none),
                       ),
                       items: [
                         const DropdownMenuItem<String?>(value: null, child: Text('Semua Playlist & Library Host')),
@@ -660,10 +656,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                     children: [
                       Container(
                         padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: cs.primaryContainer,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
+                        decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(14)),
                         child: AppIcon(Icons.queue_music_rounded, size: 22, color: cs.onPrimaryContainer),
                       ),
                       const SizedBox(width: 12),
@@ -696,10 +689,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
                       isDense: true,
                       filled: true,
                       fillColor: cs.surfaceContainerHigh,
-                      border: OutlineInputBorder(
-                        borderRadius: LayoutPrefs.corner(14),
-                        borderSide: BorderSide.none,
-                      ),
+                      border: OutlineInputBorder(borderRadius: LayoutPrefs.corner(14), borderSide: BorderSide.none),
                     ),
                     items: [
                       const DropdownMenuItem<String?>(value: null, child: Text('Semua Playlist & Library Kamu')),
@@ -990,10 +980,7 @@ class _ListenTogetherGamePageState extends State<ListenTogetherGamePage>
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed: () => widget.session.stopGuessGame(),
-                  child: Text(tr.gameBackToRoom),
-                ),
+                child: OutlinedButton(onPressed: () => widget.session.stopGuessGame(), child: Text(tr.gameBackToRoom)),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1519,10 +1506,7 @@ class _MysteryVinylCard extends StatelessWidget {
                           child: Container(
                             width: 174,
                             height: 174,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: ringColor.withValues(alpha: 0.12),
-                            ),
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: ringColor.withValues(alpha: 0.12)),
                           ),
                         );
                       },
@@ -1579,13 +1563,7 @@ class _MysteryVinylCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: ringColor,
-                      boxShadow: [
-                        BoxShadow(
-                          color: ringColor.withValues(alpha: 0.35),
-                          blurRadius: 16,
-                          spreadRadius: 1,
-                        ),
-                      ],
+                      boxShadow: [BoxShadow(color: ringColor.withValues(alpha: 0.35), blurRadius: 16, spreadRadius: 1)],
                     ),
                     alignment: Alignment.center,
                     child: playing
@@ -1610,15 +1588,10 @@ class _MysteryVinylCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              playing
-                  ? 'Dengarkan baik-baik…'
-                  : 'Ketik judul atau nama artis di bawah',
+              playing ? 'Dengarkan baik-baik…' : 'Ketik judul atau nama artis di bawah',
               style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
-            if (actions != null) ...[
-              const SizedBox(height: 18),
-              actions!,
-            ],
+            if (actions != null) ...[const SizedBox(height: 18), actions!],
           ],
         ),
       ),
@@ -1809,10 +1782,7 @@ class _LeaderboardCard extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: cs.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
-                ),
+                decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(10)),
                 child: AppIcon(Icons.emoji_events_rounded, size: 16, color: cs.onPrimaryContainer),
               ),
               const SizedBox(width: 10),
@@ -1820,10 +1790,7 @@ class _LeaderboardCard extends StatelessWidget {
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(999),
-                ),
+                decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(999)),
                 child: Text(
                   '${entries.length} pemain',
                   style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
@@ -1838,18 +1805,14 @@ class _LeaderboardCard extends StatelessWidget {
               borderRadius: LayoutPrefs.corner(16),
               child: Stack(
                 children: [
-                  Positioned.fill(
-                    child: ColoredBox(color: cs.surfaceContainerHigh.withValues(alpha: 0.75)),
-                  ),
+                  Positioned.fill(child: ColoredBox(color: cs.surfaceContainerHigh.withValues(alpha: 0.75))),
                   Positioned.fill(
                     child: AnimatedFractionallySizedBox(
                       duration: LayoutPrefs.dur(const Duration(milliseconds: 420)),
                       curve: Curves.easeOutCubic,
                       alignment: Alignment.centerLeft,
                       widthFactor: (entry.value / topScore).clamp(entry.value > 0 ? 0.08 : 0.0, 1.0),
-                      child: ColoredBox(
-                        color: (i == 0 ? cs.primary : cs.secondary).withValues(alpha: 0.16),
-                      ),
+                      child: ColoredBox(color: (i == 0 ? cs.primary : cs.secondary).withValues(alpha: 0.16)),
                     ),
                   ),
                   Padding(

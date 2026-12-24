@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../../services/language.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_icon.dart';
+import '../widgets/smooth_scroll.dart';
 
 /// Settings › Look & feel › Now Playing › Presets: separated into Media Player Presets (Now Playing only,
 /// signature Riflay editorial & audiophile styles) and App & Theme Presets (whole app look).
@@ -42,69 +43,69 @@ class _PlayerPresetsPageState extends State<PlayerPresetsPage> {
             padding: const EdgeInsets.only(top: 8, bottom: 8),
             child: Text(label, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
           );
-          return ListView(
-            // Clears the phone's floating player and tab bar, so the last preset scrolls out from under them.
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 32 + MediaQuery.paddingOf(context).bottom),
-            children: [
-              SegmentedButton<int>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: 0,
-                    icon: AppIcon(Icons.play_circle_outline_rounded, size: 18),
-                    label: Text(tr.mediaPlayer),
-                  ),
-                  ButtonSegment(
-                    value: 1,
-                    icon: AppIcon(Icons.auto_awesome_mosaic_rounded, size: 18),
-                    label: Text(tr.presetsTabAppTheme),
-                  ),
-                ],
-                selected: {_tab},
-                onSelectionChanged: (s) => setState(() => _tab = s.first),
-              ),
-              const SizedBox(height: 14),
-              if (_tab == 0) ...[
-                Text(
-                  currentMobile != null
-                      ? tr.mediaPlayerPresetActive(currentMobile)
-                      : tr.mediaPlayerPresetHint,
-                  style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          return SmoothWheel(
+            builder: (_, wheel) => ListView(
+              controller: wheel, // Clears the phone's floating player and tab bar, so the last preset scrolls out from under them.
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 32 + MediaQuery.paddingOf(context).bottom),
+              children: [
+                SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: 0,
+                      icon: AppIcon(Icons.play_circle_outline_rounded, size: 18),
+                      label: Text(tr.mediaPlayer),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      icon: AppIcon(Icons.auto_awesome_mosaic_rounded, size: 18),
+                      label: Text(tr.presetsTabAppTheme),
+                    ),
+                  ],
+                  selected: {_tab},
+                  onSelectionChanged: (s) => setState(() => _tab = s.first),
                 ),
                 const SizedBox(height: 14),
-                for (final preset in PlayerPreset.mobilePlayerPresets) ...[
-                  _PresetCard(preset: preset, current: preset.name == currentMobile),
-                  const SizedBox(height: 12),
-                ],
-              ] else ...[
-                Text(
-                  currentApp == null ? tr.presetsCustomMix : tr.presetsMatch(currentApp),
-                  style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => savePresetFromCurrent(context),
-                    icon: const AppIcon(Icons.add_rounded),
-                    label: Text(tr.saveAsPreset),
+                if (_tab == 0) ...[
+                  Text(
+                    currentMobile != null ? tr.mediaPlayerPresetActive(currentMobile) : tr.mediaPlayerPresetHint,
+                    style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
                   ),
-                ),
-                const SizedBox(height: 12),
-                if (own.isNotEmpty) ...[
-                  heading(tr.yourPresets),
-                  for (final preset in own) ...[
+                  const SizedBox(height: 14),
+                  for (final preset in PlayerPreset.mobilePlayerPresets) ...[
+                    _PresetCard(preset: preset, current: preset.name == currentMobile),
+                    const SizedBox(height: 12),
+                  ],
+                ] else ...[
+                  Text(
+                    currentApp == null ? tr.presetsCustomMix : tr.presetsMatch(currentApp),
+                    style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => savePresetFromCurrent(context),
+                      icon: const AppIcon(Icons.add_rounded),
+                      label: Text(tr.saveAsPreset),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (own.isNotEmpty) ...[
+                    heading(tr.yourPresets),
+                    for (final preset in own) ...[
+                      _PresetCard(preset: preset, current: preset.name == currentApp),
+                      const SizedBox(height: 12),
+                    ],
+                    heading(tr.riflayPresets),
+                  ],
+                  for (final preset in PlayerPreset.all) ...[
                     _PresetCard(preset: preset, current: preset.name == currentApp),
                     const SizedBox(height: 12),
                   ],
-                  heading(tr.riflayPresets),
-                ],
-                for (final preset in PlayerPreset.all) ...[
-                  _PresetCard(preset: preset, current: preset.name == currentApp),
-                  const SizedBox(height: 12),
                 ],
               ],
-            ],
+            ),
           );
         },
       ),
@@ -365,10 +366,7 @@ class PresetSchematic extends StatelessWidget {
               Positioned(
                 right: 12,
                 top: 4,
-                child: Transform.rotate(
-                  angle: 0.35,
-                  child: Container(width: 2.5, height: 34, color: line),
-                ),
+                child: Transform.rotate(angle: 0.35, child: Container(width: 2.5, height: 34, color: line)),
               ),
             ],
           ),
@@ -385,13 +383,30 @@ class PresetSchematic extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Container(height: 10, decoration: BoxDecoration(color: art, borderRadius: BorderRadius.circular(2))),
+            Container(
+              height: 10,
+              decoration: BoxDecoration(color: art, borderRadius: BorderRadius.circular(2)),
+            ),
             const Spacer(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: line, width: 2))),
-                Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: line, width: 2))),
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: line, width: 2),
+                  ),
+                ),
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: line, width: 2),
+                  ),
+                ),
               ],
             ),
           ],
@@ -446,7 +461,10 @@ class PresetSchematic extends StatelessWidget {
       PlayerCover.clock => SizedBox(
         height: 52,
         child: Center(
-          child: Text('12:30', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: line)),
+          child: Text(
+            '12:30',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: line),
+          ),
         ),
       ),
       _ => Container(

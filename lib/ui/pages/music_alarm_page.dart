@@ -11,6 +11,7 @@ import '../widgets/frosted.dart';
 import '../widgets/page_scaffold.dart';
 import 'alarm_wake_page.dart' show stopAlarm;
 import 'sound_settings.dart' show SettingsCard, SettingsSection, settingsMuted;
+import '../widgets/smooth_scroll.dart';
 
 /// What the alarm plays.
 enum _Sound { queue, playlist, song }
@@ -491,16 +492,19 @@ class _SongPickerState extends State<_SongPicker> {
             ),
           ),
           Expanded(
-            child: ListView.builder(
-              itemCount: found.length,
-              itemBuilder: (context, i) {
-                final t = found[i];
-                return ListTile(
-                  title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => Navigator.of(context).pop(t),
-                );
-              },
+            child: SmoothWheel(
+              builder: (_, wheel) => ListView.builder(
+                controller: wheel,
+                itemCount: found.length,
+                itemBuilder: (context, i) {
+                  final t = found[i];
+                  return ListTile(
+                    title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () => Navigator.of(context).pop(t),
+                  );
+                },
+              ),
             ),
           ),
         ],

@@ -7,6 +7,7 @@ import '../../services/video_timing.dart';
 import '../theme.dart';
 import 'frosted.dart';
 import 'app_icon.dart';
+import 'smooth_scroll.dart';
 
 /// Opens Earlier / Later controls alongside the Song / Video switch and in
 /// full-screen video, where native surfaces can otherwise cover controls.
@@ -63,48 +64,51 @@ class VideoTimingSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
-      child: ValueListenableBuilder<Duration>(
-        valueListenable: timing,
-        builder: (context, shift, _) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              tr.adjustVideoTiming,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 4),
-            Text(
-              tr.adjustVideoTimingBody,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(onPressed: () => _set(context, timing.value - step), child: Text(tr.earlier)),
-                ),
-                Expanded(
-                  child: Text(_describe(shift), key: const ValueKey('video-timing'), textAlign: TextAlign.center),
-                ),
-                Expanded(
-                  child: OutlinedButton(onPressed: () => _set(context, timing.value + step), child: Text(tr.later)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Align(
-              child: TextButton(
-                onPressed: shift == Duration.zero ? null : () => _set(context, Duration.zero),
-                child: Text(tr.reset),
+  Widget build(BuildContext context) => SmoothWheel(
+    builder: (_, wheel) => SingleChildScrollView(
+      controller: wheel,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+        child: ValueListenableBuilder<Duration>(
+          valueListenable: timing,
+          builder: (context, shift, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr.adjustVideoTiming,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 4),
+              Text(
+                tr.adjustVideoTimingBody,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(onPressed: () => _set(context, timing.value - step), child: Text(tr.earlier)),
+                  ),
+                  Expanded(
+                    child: Text(_describe(shift), key: const ValueKey('video-timing'), textAlign: TextAlign.center),
+                  ),
+                  Expanded(
+                    child: OutlinedButton(onPressed: () => _set(context, timing.value + step), child: Text(tr.later)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Align(
+                child: TextButton(
+                  onPressed: shift == Duration.zero ? null : () => _set(context, Duration.zero),
+                  child: Text(tr.reset),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),

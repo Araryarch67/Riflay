@@ -8,6 +8,7 @@ import '../../../services/ui_beat.dart';
 import '../../theme.dart';
 import '../../../services/language.dart' show tr;
 import '../../widgets/app_icon.dart';
+import '../../widgets/smooth_scroll.dart';
 
 /// Opens the Humming & Sing-to-Search modal and returns the chosen search query (if any).
 Future<String?> showHumSearchSheet(BuildContext context) {
@@ -75,7 +76,9 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
     if (await HumSearch.hasMicPermission()) return true;
     await HumSearch.requestMicPermission();
     setState(() {
-      _status = id ? 'Izinkan akses mikrofon, lalu tekan tombol mic lagi.' : 'Allow microphone permission, then tap again.';
+      _status = id
+          ? 'Izinkan akses mikrofon, lalu tekan tombol mic lagi.'
+          : 'Allow microphone permission, then tap again.';
     });
     return false;
   }
@@ -144,7 +147,9 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
         _searching = false;
         _matches = found;
         _status = found.isEmpty
-            ? (id ? 'Tidak ketemu di database lirik. Coba cari langsung di Search!' : 'No lyric match found. Try searching directly!')
+            ? (id
+                  ? 'Tidak ketemu di database lirik. Coba cari langsung di Search!'
+                  : 'No lyric match found. Try searching directly!')
             : null;
       });
     } catch (_) {
@@ -362,7 +367,9 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (v) => _searchSnippet(v, id),
                 decoration: InputDecoration(
-                  hintText: id ? 'Atau ketik sepenggal lirik yang diingat...' : 'Or type a lyric snippet you remember...',
+                  hintText: id
+                      ? 'Atau ketik sepenggal lirik yang diingat...'
+                      : 'Or type a lyric snippet you remember...',
                   prefixIcon: const AppIcon(Icons.lyrics_outlined, size: 20),
                   suffixIcon: IconButton(
                     icon: const AppIcon(Icons.search_rounded),
@@ -376,29 +383,32 @@ class _HumSearchSheetState extends State<_HumSearchSheet> {
             if (_matches.isNotEmpty) ...[
               const SizedBox(height: 12),
               Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: _matches.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 4),
-                  itemBuilder: (context, i) {
-                    final m = _matches[i];
-                    return ListTile(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      tileColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
-                      leading: CircleAvatar(
-                        backgroundColor: cs.primaryContainer,
-                        child: AppIcon(Icons.music_note_rounded, color: cs.onPrimaryContainer, size: 20),
-                      ),
-                      title: Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(
-                        m.snippet != null ? '${m.artist} · "${m.snippet}"' : m.artist,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: const AppIcon(Icons.arrow_forward_rounded, size: 18),
-                      onTap: () => Navigator.of(context).pop(m.query),
-                    );
-                  },
+                child: SmoothWheel(
+                  builder: (_, wheel) => ListView.separated(
+                    controller: wheel,
+                    shrinkWrap: true,
+                    itemCount: _matches.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, i) {
+                      final m = _matches[i];
+                      return ListTile(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        tileColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                        leading: CircleAvatar(
+                          backgroundColor: cs.primaryContainer,
+                          child: AppIcon(Icons.music_note_rounded, color: cs.onPrimaryContainer, size: 20),
+                        ),
+                        title: Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(
+                          m.snippet != null ? '${m.artist} · "${m.snippet}"' : m.artist,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: const AppIcon(Icons.arrow_forward_rounded, size: 18),
+                        onTap: () => Navigator.of(context).pop(m.query),
+                      );
+                    },
+                  ),
                 ),
               ),
             ],

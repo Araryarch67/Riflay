@@ -13,6 +13,7 @@ import 'widgets/controls.dart';
 import '../services/language.dart';
 import 'widgets/frosted.dart';
 import 'widgets/app_icon.dart';
+import 'widgets/smooth_scroll.dart';
 
 /// "Edit" for a downloaded song: title, album, cover and the person's own
 /// lyrics. The artist is shown but can't be changed. A bottom sheet on phones,
@@ -182,102 +183,105 @@ class _DownloadEditFormState extends State<DownloadEditForm> {
     final text = Theme.of(context).textTheme;
     final muted = text.bodySmall?.copyWith(color: AppColors.textSecondary);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(tr.editSong, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: SizedBox.square(
-                  dimension: 72,
-                  child: _cover != null
-                      ? Image.memory(
-                          _cover!,
-                          key: const ValueKey('new-cover'),
-                          fit: BoxFit.cover,
-                          cacheWidth: (72 * dpr).round(),
-                        )
-                      : Artwork(track: widget.track, size: 72),
+    return SmoothWheel(
+      builder: (_, wheel) => SingleChildScrollView(
+        controller: wheel,
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr.editSong, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: SizedBox.square(
+                    dimension: 72,
+                    child: _cover != null
+                        ? Image.memory(
+                            _cover!,
+                            key: const ValueKey('new-cover'),
+                            fit: BoxFit.cover,
+                            cacheWidth: (72 * dpr).round(),
+                          )
+                        : Artwork(track: widget.track, size: 72),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              OutlinedButton(onPressed: _pickCover, child: Text(tr.changeCover)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _title,
-            decoration: InputDecoration(labelText: tr.title, border: OutlineInputBorder(), isDense: true),
-          ),
-          const SizedBox(height: 12),
-          // Shown, not editable: a download keeps the artist's name as released.
-          TextField(
-            key: const ValueKey('artist-field'),
-            controller: _artist,
-            readOnly: true,
-            enableInteractiveSelection: false,
-            decoration: InputDecoration(
-              labelText: tr.artist,
-              helperText: tr.artistNamesStay,
-              helperStyle: muted,
-              border: const OutlineInputBorder(),
-              isDense: true,
-              suffixIcon: AppIcon(Icons.lock_outline_rounded, size: 18, color: AppColors.textSecondary),
+                const SizedBox(width: 16),
+                OutlinedButton(onPressed: _pickCover, child: Text(tr.changeCover)),
+              ],
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _album,
-            decoration: InputDecoration(labelText: tr.album, border: OutlineInputBorder(), isDense: true),
-          ),
-          const SizedBox(height: 20),
-          Text(tr.yourLyrics, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(tr.yourLyricsBody, style: muted),
-          const SizedBox(height: 8),
-          TextField(
-            key: const ValueKey('lyrics-field'),
-            controller: _lyrics,
-            minLines: 4,
-            maxLines: 8,
-            decoration: InputDecoration(hintText: tr.pasteLyricsHere, border: OutlineInputBorder(), isDense: true),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              OutlinedButton(onPressed: _pickLyrics, child: Text(tr.addFromFile)),
-              ListenableBuilder(
-                listenable: _lyrics,
-                builder: (context, _) => TextButton(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
-                  onPressed: _lyrics.text.isEmpty ? null : () => setState(_lyrics.clear),
-                  child: Text(tr.removeMyLyrics),
-                ),
-              ),
-            ],
-          ),
-          if (_problem != null) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _title,
+              decoration: InputDecoration(labelText: tr.title, border: OutlineInputBorder(), isDense: true),
+            ),
             const SizedBox(height: 12),
-            Text(_problem!, style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error)),
-          ],
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(tr.cancel)),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: _saving ? null : _save, child: Text(tr.save)),
+            // Shown, not editable: a download keeps the artist's name as released.
+            TextField(
+              key: const ValueKey('artist-field'),
+              controller: _artist,
+              readOnly: true,
+              enableInteractiveSelection: false,
+              decoration: InputDecoration(
+                labelText: tr.artist,
+                helperText: tr.artistNamesStay,
+                helperStyle: muted,
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: AppIcon(Icons.lock_outline_rounded, size: 18, color: AppColors.textSecondary),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _album,
+              decoration: InputDecoration(labelText: tr.album, border: OutlineInputBorder(), isDense: true),
+            ),
+            const SizedBox(height: 20),
+            Text(tr.yourLyrics, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(tr.yourLyricsBody, style: muted),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('lyrics-field'),
+              controller: _lyrics,
+              minLines: 4,
+              maxLines: 8,
+              decoration: InputDecoration(hintText: tr.pasteLyricsHere, border: OutlineInputBorder(), isDense: true),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                OutlinedButton(onPressed: _pickLyrics, child: Text(tr.addFromFile)),
+                ListenableBuilder(
+                  listenable: _lyrics,
+                  builder: (context, _) => TextButton(
+                    style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
+                    onPressed: _lyrics.text.isEmpty ? null : () => setState(_lyrics.clear),
+                    child: Text(tr.removeMyLyrics),
+                  ),
+                ),
+              ],
+            ),
+            if (_problem != null) ...[
+              const SizedBox(height: 12),
+              Text(_problem!, style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error)),
             ],
-          ),
-        ],
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(tr.cancel)),
+                const SizedBox(width: 8),
+                FilledButton(onPressed: _saving ? null : _save, child: Text(tr.save)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

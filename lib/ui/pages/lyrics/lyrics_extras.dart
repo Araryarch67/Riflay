@@ -789,7 +789,13 @@ class _OtherSongLyricsSheetState extends State<_OtherSongLyricsSheet> {
                       child: Text(_query.text.trim().isEmpty ? tr.searchTitleOrArtist : tr.noSongsFound, style: muted),
                     );
                   }
-                  return ListView.builder(itemCount: songs.length, itemBuilder: (context, i) => _song(songs[i]));
+                  return SmoothWheel(
+                    builder: (_, wheel) => ListView.builder(
+                      controller: wheel,
+                      itemCount: songs.length,
+                      itemBuilder: (context, i) => _song(songs[i]),
+                    ),
+                  );
                 },
               ),
             ),
