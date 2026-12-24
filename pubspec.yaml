@@ -85,7 +85,7 @@ dependencies:
   windows_taskbar: ^1.1.2
   # Desktop: the tray icon and its menu (lib/platform/tray_io.dart). Linux links libayatana-appindicator3.
   tray_manager: 0.5.3
-  liquid_glass_renderer: 1.0.0-dev.2
+  liquid_glass_renderer: 1.0.0-dev.3
   onnxruntime: 1.4.1
   lpinyin: ^2.0.3
   material_symbols_icons: ^4.2960.0

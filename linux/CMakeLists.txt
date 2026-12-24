@@ -92,6 +92,10 @@ include(flutter/generated_plugins.cmake)
 if(TARGET tray_manager_plugin)
   target_compile_options(tray_manager_plugin PRIVATE -Wno-deprecated-declarations)
 endif()
+# flutter_webrtc sets a global it never reads; newer clang warns about it.
+if(TARGET flutter_webrtc_plugin)
+  target_compile_options(flutter_webrtc_plugin PRIVATE -Wno-error)
+endif()
 
 
 # === Installation ===
