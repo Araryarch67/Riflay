@@ -241,6 +241,16 @@ jobs:
         with:
           go-version: '1.27.4'
           cache-dependency-path: tool/spotiflac_bridge/go.sum
+      - name: Provide unzip
+        # flutter-action unpacks Flutter with it when the cache is empty; the runner's image has none any more.
+        # Windows' own tar reads zips. Called as: unzip -q -o <zip> -d <folder>.
+        shell: bash
+        run: |
+          command -v unzip && exit 0
+          mkdir -p "$RUNNER_TEMP/unzip"
+          printf '%s\n' '#!/bin/sh' 'exec "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$3")" -C "$(cygpath -w "$5")"' > "$RUNNER_TEMP/unzip/unzip"
+          chmod +x "$RUNNER_TEMP/unzip/unzip"
+          cygpath -w "$RUNNER_TEMP/unzip" >> "$GITHUB_PATH"
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
@@ -303,6 +313,16 @@ jobs:
         with:
           go-version: '1.27.4'
           cache-dependency-path: tool/spotiflac_bridge/go.sum
+      - name: Provide unzip
+        # flutter-action unpacks Flutter with it when the cache is empty; the runner's image has none any more.
+        # Windows' own tar reads zips. Called as: unzip -q -o <zip> -d <folder>.
+        shell: bash
+        run: |
+          command -v unzip && exit 0
+          mkdir -p "$RUNNER_TEMP/unzip"
+          printf '%s\n' '#!/bin/sh' 'exec "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$3")" -C "$(cygpath -w "$5")"' > "$RUNNER_TEMP/unzip/unzip"
+          chmod +x "$RUNNER_TEMP/unzip/unzip"
+          cygpath -w "$RUNNER_TEMP/unzip" >> "$GITHUB_PATH"
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
