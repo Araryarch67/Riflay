@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart' show LoopMode;
 
@@ -9,6 +9,7 @@ import '../../models/track.dart';
 import '../../services/language.dart';
 import '../../services/lyric_code.dart';
 import '../../services/player_controller.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/controls.dart' show formatDuration;
 
 /// What an editor says of a word half typed: the language server's error, and the names it could become.
@@ -177,7 +178,7 @@ class NvimFrame extends StatelessWidget {
   );
 }
 
-/// The player, drawn with a terminal's characters.
+/// The player, as a plugin's floating window.
 class _PlayerWindow extends StatelessWidget {
   const _PlayerWindow({required this.track, required this.color, required this.background});
 
@@ -190,27 +191,15 @@ class _PlayerWindow extends StatelessWidget {
     final c = PlayerScope.read(context);
     final text = codeStyle(13.5);
     final narrow = _narrow(context);
-    Widget key(String label, String tooltip, VoidCallback? onPressed, {bool on = false}) => Tooltip(
-      message: tooltip,
-      child: Semantics(
-        label: tooltip,
-        button: true,
-        toggled: on ? true : null,
-        excludeSemantics: true,
-        onTap: onPressed,
-        child: TextButton(
-          onPressed: onPressed,
-          style: TextButton.styleFrom(
-            minimumSize: narrow ? const Size(48, 48) : const Size(44, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            shape: const RoundedRectangleBorder(),
-            foregroundColor: color(on ? CodeKind.string : CodeKind.call),
-            disabledForegroundColor: color(CodeKind.comment).withValues(alpha: 0.5),
-            textStyle: text.copyWith(fontWeight: FontWeight.w700, fontSize: narrow ? 16 : null),
-          ),
-          child: FittedBox(child: Text('[$label]', maxLines: 1)),
-        ),
-      ),
+    Widget key(IconData icon, String tooltip, VoidCallback? onPressed, {bool on = false, bool main = false}) => _Key(
+      icon: icon,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      on: on,
+      main: main,
+      narrow: narrow,
+      color: color,
+      background: background,
     );
     return Stack(
       children: [
@@ -244,26 +233,33 @@ class _PlayerWindow extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               _Progress(color: color),
-              PlayerSelect<
-                ({bool playing, bool queue, bool next, bool shuffle, LoopMode loop, double volume, bool level})
-              >(
+              const SizedBox(height: 2),
+              PlayerSelect<({bool playing, bool queue, bool next, bool shuffle, LoopMode loop})>(
                 select: (p) => (
                   playing: p.showsPlaying,
                   queue: p.queue.isNotEmpty,
                   next: p.hasNext,
                   shuffle: p.shuffle,
                   loop: p.loopMode,
-                  volume: p.volume,
-                  level: p.canSetVolume,
                 ),
                 builder: (context, now, _) {
                   final keys = [
-                    key('<<', tr.previous, now.queue ? c.previous : null),
-                    key(now.playing ? '||' : '|>', now.playing ? tr.pause : tr.play, c.canPlay ? c.togglePlay : null),
-                    key('>>', tr.next, now.next ? c.next : null),
-                    key('~', now.shuffle ? tr.disableShuffle : tr.enableShuffle, c.toggleShuffle, on: now.shuffle),
                     key(
-                      now.loop == LoopMode.one ? 'o1' : 'o',
+                      Icons.shuffle_rounded,
+                      now.shuffle ? tr.disableShuffle : tr.enableShuffle,
+                      c.toggleShuffle,
+                      on: now.shuffle,
+                    ),
+                    key(Icons.skip_previous_rounded, tr.previous, now.queue ? c.previous : null),
+                    key(
+                      now.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      now.playing ? tr.pause : tr.play,
+                      c.canPlay ? c.togglePlay : null,
+                      main: true,
+                    ),
+                    key(Icons.skip_next_rounded, tr.next, now.next ? c.next : null),
+                    key(
+                      now.loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
                       switch (now.loop) {
                         LoopMode.off => tr.enableRepeat,
                         LoopMode.all => tr.enableRepeatOne,
@@ -274,25 +270,17 @@ class _PlayerWindow extends StatelessWidget {
                     ),
                   ];
                   // A phone has keys of its own for the volume.
-                  if (narrow) return Row(children: [for (final key in keys) Expanded(child: key)]);
+                  if (narrow) {
+                    return Row(
+                      children: [for (final key in keys) Expanded(child: Center(child: key))],
+                    );
+                  }
                   return Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Wrap(children: keys),
-                      _Bar(
-                        label: tr.volume,
-                        value: now.volume,
-                        say: (v) => '${(v * 100).round()}%',
-                        cells: 10,
-                        full: '|',
-                        knob: '|',
-                        rest: '.',
-                        color: color,
-                        before: 'vol ',
-                        step: 0.05,
-                        onChanged: now.level ? (v) => c.setVolume(v) : null,
-                      ),
+                      Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: keys),
+                      _Volume(color: color, background: background),
                     ],
                   );
                 },
@@ -310,6 +298,150 @@ class _PlayerWindow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A button of the player's window: a square key that lights up under the mouse, a solid block for play like the status
+/// line's mode, and lit while what it switches is [on].
+class _Key extends StatelessWidget {
+  const _Key({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.on = false,
+    this.main = false,
+    required this.narrow,
+    required this.color,
+    required this.background,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool on, main, narrow;
+  final Color Function(CodeKind kind) color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    final lit = color(on ? CodeKind.string : CodeKind.call);
+    final height = narrow ? 48.0 : 36.0;
+    return Semantics(
+      toggled: on ? true : null,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        iconSize: narrow ? 26 : 22,
+        padding: EdgeInsets.zero,
+        style: ButtonStyle(
+          fixedSize: WidgetStatePropertyAll(Size(main ? height * 1.5 : height * 1.1, height)),
+          minimumSize: const WidgetStatePropertyAll(Size.zero),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? color(CodeKind.comment).withValues(alpha: 0.45)
+                : main
+                ? background
+                : lit,
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? (main ? color(CodeKind.comment).withValues(alpha: 0.15) : Colors.transparent)
+                : main
+                ? lit
+                : lit.withValues(alpha: on ? 0.16 : 0),
+          ),
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            final over = main ? background : lit;
+            if (states.contains(WidgetState.pressed)) return over.withValues(alpha: 0.26);
+            if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
+              return over.withValues(alpha: 0.14);
+            }
+            return null;
+          }),
+        ),
+        icon: AppIcon(icon),
+      ),
+    );
+  }
+}
+
+/// The volume: mute, the bar, and how loud it is.
+class _Volume extends StatelessWidget {
+  const _Volume({required this.color, required this.background});
+
+  final Color Function(CodeKind kind) color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = PlayerScope.read(context);
+    // Dragging moves the level alone; the controller only tells of a cast device's own volume.
+    return PlayerSelect<({double? device, bool level})>(
+      select: (p) => (
+        device: p.casting ? p.volume : null,
+        // DoP must reach the DAC untouched: its volume is the one to use.
+        level: p.canSetVolume && (p.casting || p.audio.dopPlaying == null),
+      ),
+      builder: (context, now, _) => ValueListenableBuilder(
+        valueListenable: c.volumeLevel,
+        builder: (context, level, _) {
+          final volume = (now.device ?? (now.level ? level : 1.0)).clamp(0.0, 1.0);
+          return Listener(
+            onPointerSignal: (e) {
+              if (e is! PointerScrollEvent || e.scrollDelta.dy == 0 || !now.level) return;
+              GestureBinding.instance.pointerSignalResolver.register(
+                e,
+                (_) => c.nudgeVolume(e.scrollDelta.dy < 0 ? 0.05 : -0.05),
+              );
+            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _Key(
+                  icon: volume == 0
+                      ? Icons.volume_off_rounded
+                      : volume < 0.5
+                      ? Icons.volume_down_rounded
+                      : Icons.volume_up_rounded,
+                  tooltip: volume == 0 ? tr.unmute : tr.mute,
+                  onPressed: now.level ? c.toggleMute : null,
+                  narrow: false,
+                  color: color,
+                  background: background,
+                ),
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 150,
+                  child: _Bar(
+                    label: tr.volume,
+                    value: volume,
+                    say: (v) => '${(v * 100).round()}%',
+                    color: color,
+                    step: 0.05,
+                    live: true,
+                    onStart: c.volumeDragStarted,
+                    onChanged: now.level ? (v) => c.setVolume(v).ignore() : null,
+                  ),
+                ),
+                ExcludeSemantics(
+                  child: SizedBox(
+                    width: 46,
+                    child: Text(
+                      '${(volume * 100).round()}%',
+                      maxLines: 1,
+                      textAlign: TextAlign.right,
+                      style: codeStyle(13).copyWith(color: color(CodeKind.number)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -367,9 +499,6 @@ class _ProgressState extends State<_Progress> {
             label: tr.progressBar,
             value: value,
             say: (v) => formatDuration(total * v),
-            full: '=',
-            knob: '>',
-            rest: '-',
             color: widget.color,
             step: 0.02,
             onHeld: (v) => setState(() => _held = v),
@@ -391,92 +520,149 @@ class _ProgressState extends State<_Progress> {
   }
 }
 
-/// A slider of characters: `[=====>-----]`, as many as fit, or [cells].
-class _Bar extends StatelessWidget {
+/// A slider the terminal way: a line, filled up to a block cursor. It follows the pointer from the press on.
+class _Bar extends StatefulWidget {
   const _Bar({
     required this.label,
     required this.value,
     required this.say,
-    this.cells,
-    required this.full,
-    required this.knob,
-    required this.rest,
     required this.color,
-    this.before = '',
     required this.step,
+    this.live = false,
+    this.onStart,
     this.onHeld,
     required this.onChanged,
   });
 
-  final String label, full, knob, rest, before;
+  final String label;
   final double value, step;
 
   /// A value as a screen reader says it.
   final String Function(double value) say;
-  final int? cells;
   final Color Function(CodeKind kind) color;
 
-  /// Told while it is dragged; without it every move counts.
-  final ValueChanged<double>? onHeld;
+  /// Every move of a drag counts, not only where it ends.
+  final bool live;
+
+  /// Told when a drag begins.
+  final VoidCallback? onStart;
+
+  /// Told where the pointer holds it, and null once it lets go without choosing.
+  final ValueChanged<double?>? onHeld;
   final ValueChanged<double>? onChanged;
 
   @override
+  State<_Bar> createState() => _BarState();
+}
+
+class _BarState extends State<_Bar> {
+  /// Half the cursor at its widest: the line ends there, so the cursor stays inside at both ends.
+  static const _inset = 5.0;
+
+  /// Where the pointer holds it.
+  double? _held;
+  bool _hover = false;
+
+  double _at(Offset p) {
+    final width = (context.size?.width ?? 0) - 2 * _inset;
+    return width <= 0 ? 0 : ((p.dx - _inset) / width).clamp(0.0, 1.0);
+  }
+
+  void _hold(double? at) {
+    setState(() => _held = at);
+    widget.onHeld?.call(at);
+  }
+
+  void _choose(double at) {
+    setState(() => _held = null);
+    widget.onChanged?.call(at);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final style = codeStyle(13.5);
-    final painter = TextPainter(
-      text: TextSpan(text: '0' * 50, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final cell = painter.width / 50;
-    painter.dispose();
-    Widget bar(double width) {
-      final count = cells ?? math.max(4, (width / cell).floor() - 2);
-      final done = (value * count).round().clamp(0, count);
-      final change = onChanged;
-      double at(Offset p) => ((p.dx / cell - 1 - before.length) / count).clamp(0.0, 1.0);
-      var held = value;
-      return Semantics(
-        slider: true,
-        label: label,
-        value: say(value),
-        increasedValue: change == null ? null : say((value + step).clamp(0.0, 1.0)),
-        decreasedValue: change == null ? null : say((value - step).clamp(0.0, 1.0)),
-        onIncrease: change == null ? null : () => change((value + step).clamp(0.0, 1.0)),
-        onDecrease: change == null ? null : () => change((value - step).clamp(0.0, 1.0)),
-        excludeSemantics: true,
-        child: MouseRegion(
-          cursor: change == null ? MouseCursor.defer : SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: change == null ? null : (d) => change(at(d.localPosition)),
-            onHorizontalDragUpdate: change == null ? null : (d) => (onHeld ?? change)(held = at(d.localPosition)),
-            onHorizontalDragEnd: change == null || onHeld == null ? null : (d) => change(held),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text.rich(
-                TextSpan(
-                  style: TextStyle(color: color(CodeKind.comment)),
-                  children: [
-                    TextSpan(text: '$before['),
-                    TextSpan(
-                      text: done == 0 ? '' : '${full * (done - 1)}$knob',
-                      style: TextStyle(color: color(CodeKind.call), fontWeight: FontWeight.w700),
-                    ),
-                    TextSpan(text: '${rest * (count - done)}]'),
-                  ],
-                ),
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.clip,
-                style: style,
+    final change = widget.onChanged;
+    final on = change != null;
+    final value = (_held ?? widget.value).clamp(0.0, 1.0);
+    double by(double step) => (widget.value + step).clamp(0.0, 1.0);
+    return Semantics(
+      slider: true,
+      label: widget.label,
+      value: widget.say(value),
+      increasedValue: on ? widget.say(by(widget.step)) : null,
+      decreasedValue: on ? widget.say(by(-widget.step)) : null,
+      onIncrease: on ? () => change(by(widget.step)) : null,
+      onDecrease: on ? () => change(by(-widget.step)) : null,
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: on ? SystemMouseCursors.click : MouseCursor.defer,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
+          onTapUp: on ? (d) => _choose(_at(d.localPosition)) : null,
+          onHorizontalDragDown: on ? (d) => _hold(_at(d.localPosition)) : null,
+          onHorizontalDragCancel: on ? () => _hold(null) : null,
+          onHorizontalDragStart: on ? (_) => widget.onStart?.call() : null,
+          onHorizontalDragUpdate: on
+              ? (d) {
+                  _hold(_at(d.localPosition));
+                  if (widget.live) change(_held!);
+                }
+              : null,
+          onHorizontalDragEnd: on ? (_) => _choose(_held ?? widget.value) : null,
+          child: SizedBox(
+            height: 32,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _BarPainter(
+                value: value,
+                inset: _inset,
+                fill: widget.color(on ? CodeKind.call : CodeKind.comment),
+                rest: widget.color(CodeKind.comment).withValues(alpha: 0.38),
+                knob: widget.color(on ? CodeKind.plain : CodeKind.comment),
+                big: on && (_hover || _held != null),
               ),
             ),
           ),
         ),
-      );
-    }
-
-    return cells != null ? bar(0) : LayoutBuilder(builder: (context, box) => bar(box.maxWidth));
+      ),
+    );
   }
+}
+
+class _BarPainter extends CustomPainter {
+  const _BarPainter({
+    required this.value,
+    required this.inset,
+    required this.fill,
+    required this.rest,
+    required this.knob,
+    required this.big,
+  });
+
+  final double value, inset;
+  final Color fill, rest, knob;
+  final bool big;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2, end = size.width - inset;
+    final x = inset + (end - inset) * value;
+    final thick = big ? 3.0 : 2.0;
+    final paint = Paint();
+    canvas.drawRect(Rect.fromLTRB(x, y - 1, end, y + 1), paint..color = rest);
+    canvas.drawRect(Rect.fromLTRB(inset, y - thick, x, y + thick), paint..color = fill);
+    final cursor = Rect.fromCenter(center: Offset(x, y), width: big ? 10 : 7, height: big ? 20 : 16);
+    canvas.drawRRect(RRect.fromRectAndRadius(cursor, const Radius.circular(1.5)), paint..color = knob);
+  }
+
+  @override
+  bool shouldRepaint(_BarPainter old) =>
+      old.value != value ||
+      old.inset != inset ||
+      old.fill != fill ||
+      old.rest != rest ||
+      old.knob != knob ||
+      old.big != big;
 }

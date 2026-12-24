@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -333,6 +334,43 @@ void main() {
     expect(codeFileName("Don't (Remix) 2"), 'dontRemix2.ts');
     expect(codeFileName('夜に駆ける'), '夜に駆ける.ts');
     expect(codeFileName('???'), 'song.ts');
+  });
+
+  testWidgets('the volume follows the pointer all the way, the wheel turns it, and the button mutes', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final c = await _show(tester, _timed);
+    await tester.runAsync(() => c.setVolume(0.5));
+    await tester.pump();
+    final bar = find.bySemanticsLabel('Volume');
+    String said() => tester.getSemantics(bar).value;
+    expect(said(), '50%');
+    final box = tester.getRect(bar);
+    final drag = await tester.startGesture(box.center, kind: PointerDeviceKind.mouse);
+    final seen = <String>{};
+    for (var i = 0; i < 20; i++) {
+      await drag.moveBy(const Offset(2, 0));
+      await tester.pump();
+      seen.add(said());
+    }
+    expect(seen.length, greaterThan(15), reason: 'moves with each step, not a tenth at a time');
+    expect(c.volume, closeTo(0.5 + 40 / (box.width - 10), 0.02));
+    await drag.moveTo(box.centerRight + const Offset(60, 0));
+    await drag.up();
+    await tester.pump();
+    expect(c.volume, 1);
+    await tester.tapAt(box.center);
+    await tester.pump();
+    expect(c.volume, closeTo(0.5, 0.01));
+    await tester.sendEventToBinding(PointerScrollEvent(position: box.center, scrollDelta: const Offset(0, -50)));
+    await tester.pump();
+    expect(c.volume, closeTo(0.55, 0.001));
+    await tester.tap(find.byTooltip('Mute'));
+    await tester.pump();
+    expect(said(), '0%');
+    await tester.tap(find.byTooltip('Unmute'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(c.volume, closeTo(0.55, 0.001));
+    semantics.dispose();
   });
 
   testWidgets('lyrics without times show as the Lyrics view does', (tester) async {
