@@ -371,7 +371,7 @@ jobs:
       - name: Version from the tag
         run: echo "BUILD_ARGS=$(tool/ci_version.sh)" >> "$GITHUB_ENV"
       - name: Build
-        run: flutter build linux --release --split-debug-info=build/symbols/linux $BUILD_ARGS
+        run: flutter build linux --release -t tool/scroll_probe.dart --split-debug-info=build/symbols/linux $BUILD_ARGS
       - name: Build standalone CLI
         working-directory: cli
         run: |
