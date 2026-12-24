@@ -15,6 +15,10 @@ apply_standard_settings(${BINARY_NAME})
 
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
+# Before Flutter's library, which exports an unwinder of its own: LuaJIT (mpv's built-in scripts) picked that one up,
+# and the first Lua error in a script crashed the app.
+target_link_options(${BINARY_NAME} PRIVATE
+  "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 pkg_check_modules(NATIVE_VIDEO_MPV REQUIRED IMPORTED_TARGET mpv)

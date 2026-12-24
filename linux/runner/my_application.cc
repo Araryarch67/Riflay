@@ -1,6 +1,9 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <unistd.h>
+
+#include <cstdio>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "native_video.h"
@@ -17,11 +20,22 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// The window is closed for good, and what had to be saved is saved
+// (SystemTray.quit, didRequestAppExit). Ends here, before Flutter shuts Dart
+// down under mpv's threads: one of them calling back into Dart after that
+// aborts the app.
+static void window_destroyed_cb(GtkWidget*, gpointer) {
+  fflush(nullptr);
+  _exit(0);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+
+  g_signal_connect(window, "destroy", G_CALLBACK(window_destroyed_cb), nullptr);
 
   // The app draws its own title bar (lib/ui/widgets/title_bar.dart), so the
   // window is created undecorated: no GTK header bar or server-side frame.
@@ -115,6 +129,7 @@ static void my_application_startup(GApplication* application) {
 // Implements GApplication::shutdown.
 static void my_application_shutdown(GApplication* application) {
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
+  window_destroyed_cb(nullptr, nullptr);
 }
 
 // Implements GObject::dispose.
