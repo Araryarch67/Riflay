@@ -10,8 +10,9 @@ import 'tiling_window.dart';
 
 /// The frameless, see-through desktop intro. Windows uses the runner's island
 /// mode, macOS switches to a borderless shadowless transparent NSWindow, and
-/// Linux keeps the same mapped window. Tiling window managers get no intro
-/// window: it would be a hole in the layout ([TilingWindow]).
+/// Linux keeps the same mapped window. Hyprland floats it for the intro and
+/// tiles it after; other tiling window managers get no intro window: it would
+/// be a hole in the layout ([TilingWindow]).
 abstract final class SplashWindow {
   /// The intro window's size, in logical pixels: room for the mark, its shock ring and the wordmark, drawn
   /// `DesktopIntro.desktopScale` times larger here, and for it to grow as it leaves.
@@ -37,7 +38,7 @@ abstract final class SplashWindow {
   /// Turns the not yet shown window into the intro window. False if the runner couldn't clear it or the window is
   /// tiled: the app then opens at [appSize] as usual (the intro plays inside it).
   static Future<bool> open({required Size appSize, required Size appMinimum}) async {
-    if (Host.isLinux) return active.value = !TilingWindow.active;
+    if (Host.isLinux) return active.value = !TilingWindow.active || await TilingWindow.openIntro(size);
     _appSize = appSize;
     _appMinimum = appMinimum;
     try {
@@ -83,6 +84,8 @@ abstract final class SplashWindow {
         debugPrint('Intro window not hidden: $e');
       }
       await _toApp();
+    } else if (TilingWindow.active) {
+      await TilingWindow.closeIntro();
     }
     active.value = false;
   }

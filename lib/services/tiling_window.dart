@@ -74,6 +74,19 @@ abstract final class TilingWindow {
   /// Time for the window manager to take the last change in.
   static Future<void> _settle() => Future<void>.delayed(const Duration(milliseconds: 150));
 
+  /// Before the window first shows: it will open floating at [size] in the middle of the screen, with nothing drawn
+  /// around it, for the see-through intro. False where the window manager can't be told ahead: floated only once it
+  /// shows, it would first flash as a tile.
+  static Future<bool> openIntro(Size size) async => switch (_manager) {
+    final _Hyprland manager => await manager.openIntro(size),
+    _ => false,
+  };
+
+  /// After the intro: the window takes its tile, border and shadow.
+  static Future<void> closeIntro() async {
+    if (_manager case final _Hyprland manager) await manager.closeIntro(_settle);
+  }
+
   /// Floats the window at [size], [at] a side of the screen's free part, [gap] from its edges; [pin]: above the
   /// others on every workspace. The window must be resizable and its own minimum size allow [size]. False when only the
   /// window itself can say where it goes.
@@ -196,6 +209,27 @@ class _Hyprland extends _Manager {
     ]);
     if (answer?.trim() == 'ok') return;
     await TilingWindow.run('hyprctl', ['--batch', old.map((l) => 'dispatch $l').join(' ; ')]);
+  }
+
+  /// The intro's window rule, kept in Hyprland's own Lua state: one rule for every launch, on only during the intro.
+  /// The user's config file is not touched, and a reload of it drops the rule. The config language before Lua can't
+  /// take a rule back, so there the answer isn't "ok" and the intro plays in the tile.
+  static const _introRule = 'riflay_intro_rule';
+
+  Future<bool> _eval(String lua) async => (await TilingWindow.run('hyprctl', ['eval', lua]))?.trim() == 'ok';
+
+  Future<bool> openIntro(Size size) => _eval(
+    'if $_introRule then $_introRule:set_enabled(true) else '
+    '$_introRule = hl.window_rule({ name = "riflay-intro", match = { class = "^dev\\\\.riflay\\\\.riflay\$" }, '
+    'float = true, center = true, size = { ${size.width.round()}, ${size.height.round()} }, '
+    'border_size = 0, no_shadow = true, no_blur = true, no_anim = true }) end',
+  );
+
+  /// The tile first, while nothing is drawn yet, then what Hyprland draws around it.
+  Future<void> closeIntro(Future<void> Function() settle) async {
+    await _eval('hl.dispatch(hl.dsp.window.float({ action = "off", window = "$_pid" }))');
+    await settle();
+    await _eval('if $_introRule then $_introRule:set_enabled(false) end');
   }
 
   static List<String> _luaBounds(Rect to) => [

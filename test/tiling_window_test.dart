@@ -106,6 +106,30 @@ void main() {
     expect(calls.last, contains('dispatch pin pid:$pid ; dispatch settiled pid:$pid'));
   });
 
+  test('Hyprland opens the intro floating with nothing around it, then tiles it and drops the rule', () async {
+    answering('HYPRLAND_INSTANCE_SIGNATURE', hyprland(eval: 'ok\n'));
+    expect(await TilingWindow.openIntro(const Size(780, 630)), isTrue);
+    expect(calls.single, contains(r'class = "^dev\\.riflay\\.riflay$"'));
+    expect(calls.single, contains('float = true, center = true, size = { 780, 630 }, border_size = 0'));
+    calls.clear();
+    await TilingWindow.closeIntro();
+    expect(calls, hasLength(2));
+    expect(calls.first, contains('float({ action = "off", window = "pid:$pid" })'));
+    expect(calls.last, contains('set_enabled(false)'));
+  });
+
+  test('without a rule that can be taken back the intro stays in the tile', () async {
+    answering('HYPRLAND_INSTANCE_SIGNATURE', hyprland(eval: 'eval is only supported with the lua config manager'));
+    expect(await TilingWindow.openIntro(const Size(780, 630)), isFalse);
+    for (final socket in ['SWAYSOCK', 'I3SOCK', 'NIRI_SOCKET']) {
+      calls.clear();
+      answering(socket, {});
+      expect(await TilingWindow.openIntro(const Size(780, 630)), isFalse, reason: socket);
+      await TilingWindow.closeIntro();
+      expect(calls, isEmpty, reason: socket);
+    }
+  });
+
   for (final (socket, program) in [('SWAYSOCK', 'swaymsg'), ('I3SOCK', 'i3-msg')]) {
     test('$program: floats without a border and gets its border and tile back', () async {
       answering(socket, {
