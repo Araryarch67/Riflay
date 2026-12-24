@@ -40,6 +40,7 @@ Future<void> resetToClassic() async {
 /// it; the tests of the frugal one turn it back on.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   DebugSwitches.fullBalanced = true;
+  DebugSwitches.offline = true;
   setUp(() => LayoutPrefs.instance.restore(classicLook));
   await testMain();
 }

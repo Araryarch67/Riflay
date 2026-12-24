@@ -109,7 +109,7 @@ class PlayerController extends ChangeNotifier {
        _youtubeSource = youtubeSource {
     soundcloud = SoundcloudClient.instance;
     // The first YouTube song then needs one request, not two.
-    YoutubeStream.warmUp();
+    if (!DebugSwitches.offline) YoutubeStream.warmUp();
     sleep.attach(_SleepHost(this));
     // The proxy answers CORS: asked for that way, the song's samples reach the web build's effects and visualizer.
     if (AudioEngine.webEffects) player.setWebCrossOrigin(WebCrossOrigin.anonymous).ignore();

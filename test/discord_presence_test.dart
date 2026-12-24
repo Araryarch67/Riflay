@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/discord_presence.dart';
+import 'package:riflay/ui/debug_switches.dart';
 
 /// Discord's answer to a message: READY for the handshake, a reply for every command.
 List<int> _reply(int op, Map<String, dynamic> json) {
@@ -47,8 +48,16 @@ class FakeDiscord {
     final dir = Directory.systemTemp.createTempSync('fake-discord');
     final path = '${dir.path}/discord-ipc-0';
     final server = await ServerSocket.bind(InternetAddress(path, type: InternetAddressType.unix), 0);
-    final fake = FakeDiscord._(path, server.close);
+    final clients = <Socket>[];
+    // Quitting hangs up on the app too: closing only the server leaves its connections open.
+    final fake = FakeDiscord._(path, () async {
+      await server.close();
+      for (final client in clients) {
+        client.destroy();
+      }
+    });
     server.listen((client) {
+      clients.add(client);
       client.done.ignore();
       var buf = <int>[];
       client.listen((data) {
@@ -127,6 +136,9 @@ while ($true) {
 }
 
 void main() {
+  setUp(() => DebugSwitches.offline = false);
+  tearDown(() => DebugSwitches.offline = true);
+
   test('rapid skips send the latest song even while Discord is handling an earlier activity', () async {
     final fake = await FakeDiscord.start(replyDelayMs: 400);
     final rpc = DiscordPresence(

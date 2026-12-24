@@ -56,6 +56,10 @@ abstract final class DebugSwitches {
   /// double tap on the video still do). Not part of `RIFLAY_NO_SHORTCUTS`, which is about rendering.
   static bool noVideoRotate = const bool.fromEnvironment('RIFLAY_NO_VIDEO_ROTATE');
 
+  /// The player doesn't look for Discord or open a connection to YouTube ahead of the first song: widget tests turn
+  /// it on, or each one waits on (and shows a song in) the Discord running on the computer.
+  static bool offline = const bool.fromEnvironment('RIFLAY_OFFLINE');
+
   /// Draw video through Flutter textures to compare native surface rendering.
   static bool noNativeVideo = _all || const bool.fromEnvironment('RIFLAY_NO_NATIVE_VIDEO');
 

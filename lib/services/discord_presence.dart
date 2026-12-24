@@ -11,6 +11,7 @@ import '../platform/host.dart';
 import 'discord_mobile.dart';
 import 'language.dart';
 import 'monochrome.dart';
+import '../ui/debug_switches.dart';
 
 /// What the Discord presence shows (Settings › Accounts & services › Discord).
 @immutable
@@ -367,6 +368,7 @@ class DiscordPresence {
   Future<void> _send() async {
     final m = mobile;
     if (m != null) return _sendMobile(m);
+    if (DebugSwitches.offline) return;
     if (_disposed || _sending || (_conn == null && (_wanted == null || _reconnect != null))) return;
     _sending = true;
     Map<String, dynamic>? sent;

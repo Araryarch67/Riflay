@@ -64,6 +64,7 @@ void main() {
     file.writeAsStringSync(File('test/fixtures/matugen-v4.json').readAsStringSync());
     await look.setMatugenPath(file.path);
     await look.setTheme(ThemeChoice.matugen);
+    await look.setBrightness(ThemeBrightness.dark); // not the system's, which may be light
     await look.matugen.reload();
     final theme = appThemeNow();
     final imported = look.matugen.colors!.scheme(light: false);
