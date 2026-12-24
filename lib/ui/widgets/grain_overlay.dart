@@ -143,6 +143,50 @@ class _GrainOverlayState extends State<GrainOverlay> with WindowListener {
   }
 }
 
+/// [area] without [holes], as rectangles that don't overlap: bands between the holes' tops and bottoms, each split
+/// at the holes in it. Bands with the same split are one.
+@visibleForTesting
+List<Rect> grainAround(Rect area, List<Rect> holes) {
+  final cut = [
+    for (final h in holes)
+      if (h.overlaps(area)) h.intersect(area),
+  ];
+  final ys = {
+    area.top,
+    area.bottom,
+    for (final h in cut) ...[h.top, h.bottom],
+  }.toList()..sort();
+  final out = <Rect>[];
+  // The spans of the band above, and where it began.
+  var open = <(double, double)>[];
+  var from = area.top;
+  void close(double to) {
+    for (final (left, right) in open) {
+      out.add(Rect.fromLTRB(left, from, right, to));
+    }
+  }
+
+  for (var i = 0; i + 1 < ys.length; i++) {
+    final inBand = [
+      for (final h in cut)
+        if (h.top < ys[i + 1] && h.bottom > ys[i]) h,
+    ]..sort((a, b) => a.left.compareTo(b.left));
+    final spans = <(double, double)>[];
+    var x = area.left;
+    for (final h in inBand) {
+      if (h.left > x) spans.add((x, h.left));
+      if (h.right > x) x = h.right;
+    }
+    if (x < area.right) spans.add((x, area.right));
+    if (listEquals(spans, open)) continue;
+    close(ys[i]);
+    open = spans;
+    from = ys[i];
+  }
+  close(area.bottom);
+  return out;
+}
+
 class _GrainPainter extends CustomPainter {
   _GrainPainter({required this.tile, required this.opacity, required this.tint, required this.holes})
     : super(repaint: holes);
@@ -166,19 +210,31 @@ class _GrainPainter extends CustomPainter {
       ..filterQuality = FilterQuality.none;
     final screen = Offset.zero & size;
     if (holes.rects.isEmpty) return canvas.drawRect(screen, paint);
-    // Covers stay clean: clip out each cover rectangle on the canvas; a cover under a curved clip (Crescent's arc)
-    // is cut to that curve too, so the page below the curve keeps its grain.
-    canvas.save();
+    // Covers stay clean: the grain is drawn as the rectangles around them. Cutting each cover out of one full-window
+    // rectangle instead made the graphics card build a mask as big as the window for every frame that scrolls:
+    // ~15 ms on a laptop's Intel GPU, most of a frame's time. Hard edges, so neighbours meet without a seam.
+    paint.isAntiAlias = false;
+    for (final r in grainAround(screen, holes.rects)) {
+      canvas.drawRect(r, paint);
+    }
+    // A cover under a curved clip (Crescent's arc) is cut to that curve too, so the page below the curve keeps its
+    // grain: only that cover's own rectangle needs the mask.
     for (var i = 0; i < holes.rects.length; i++) {
       final shape = holes.shapeAt(i);
-      if (shape == null) {
-        canvas.clipRect(holes.rects[i], clipOp: ui.ClipOp.difference);
-      } else {
-        canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect(screen), shape));
+      if (shape == null) continue;
+      final hole = holes.rects[i].intersect(screen);
+      if (hole.isEmpty) continue;
+      canvas.save();
+      canvas.clipPath(Path.combine(PathOperation.difference, Path()..addRect(hole), shape));
+      for (final r in grainAround(hole, [
+        for (var j = 0; j < holes.rects.length; j++)
+          // Another cover over this one stays clean; one curve's leftover is drawn once.
+          if (j != i && (j < i || holes.shapeAt(j) == null)) holes.rects[j],
+      ])) {
+        canvas.drawRect(r, paint);
       }
+      canvas.restore();
     }
-    canvas.drawRect(screen, paint);
-    canvas.restore();
   }
 
   @override

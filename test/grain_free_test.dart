@@ -3,6 +3,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/ui/widgets/grain_overlay.dart';
 
 void main() {
+  test('the grain around covers fills everything else once, whatever way they overlap', () {
+    const area = Rect.fromLTWH(0, 0, 40, 30);
+    for (final holes in <List<Rect>>[
+      const [],
+      const [Rect.fromLTWH(5, 5, 10, 10)],
+      const [Rect.fromLTWH(5, 5, 10, 10), Rect.fromLTWH(20, 5, 10, 10), Rect.fromLTWH(12, 8, 12, 20)],
+      const [Rect.fromLTWH(-5, -5, 20, 10), Rect.fromLTWH(35, 25, 20, 20), Rect.fromLTWH(100, 0, 5, 5)],
+      const [Rect.fromLTWH(0, 0, 40, 30)],
+    ]) {
+      final around = grainAround(area, holes);
+      for (var x = 0.5; x < area.width; x++) {
+        for (var y = 0.5; y < area.height; y++) {
+          final at = Offset(x, y);
+          final covered = holes.any((h) => h.contains(at));
+          expect(around.where((r) => r.contains(at)).length, covered ? 0 : 1, reason: '$at in $holes');
+        }
+      }
+    }
+  });
+
   testWidgets('a cover is left out of the grain where it is on screen, and only while it is there', (tester) async {
     void moved() {}
     GrainFree.moved.addListener(moved);
