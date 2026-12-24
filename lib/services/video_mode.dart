@@ -1022,6 +1022,9 @@ vec4 hook() {
         final mpv = kit.platform as NativePlayer;
         // Video only: no sound track, and only half a minute read ahead (not the whole video).
         await mpv.setProperty('aid', 'no');
+        // mpv hands a frame over 50 ms early and then holds the thread that draws it until its time: on Linux that is
+        // the whole app's, and scrolling next to a playing video fell to 12 frames a second. On time, nothing waits.
+        if (Host.isLinux) await mpv.setProperty('video-timing-offset', '0');
         for (final o in (Host.environment['RIFLAY_VIDEO_MPV_OPTIONS'] ?? '').split(';')) {
           if (o.contains('=')) await mpv.setProperty(o.substring(0, o.indexOf('=')), o.substring(o.indexOf('=') + 1));
         }
