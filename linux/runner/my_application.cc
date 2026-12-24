@@ -29,6 +29,24 @@ static void window_destroyed_cb(GtkWidget*, gpointer) {
   _exit(0);
 }
 
+// "riflay/window": setBackdrop, the colour behind Flutter's drawing as ARGB
+// (lib/services/window_redraw.dart).
+static void window_method_cb(FlMethodChannel*, FlMethodCall* call,
+                             gpointer data) {
+  FlValue* args = fl_method_call_get_args(call);
+  if (g_strcmp0(fl_method_call_get_name(call), "setBackdrop") != 0 ||
+      fl_value_get_type(args) != FL_VALUE_TYPE_INT) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  const int64_t argb = fl_value_get_int(args);
+  const auto part = [argb](int shift) { return ((argb >> shift) & 255) / 255.0; };
+  const GdkRGBA color = {part(16), part(8), part(0), part(24)};
+  fl_view_set_background_color(FL_VIEW(data), &color);
+  gtk_widget_queue_draw(GTK_WIDGET(data));
+  fl_method_call_respond_success(call, nullptr, nullptr);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -83,7 +101,7 @@ static void my_application_activate(GApplication* application) {
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
-  // Transparent: Flutter paints the window background (see above).
+  // Transparent for the intro; the app sets its own colour after it.
   gdk_rgba_parse(&background_color, "#00000000");
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
@@ -96,6 +114,16 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  FlMethodChannel* channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "riflay/window", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(channel, window_method_cb, view,
+                                            nullptr);
+  // The channel lives as long as the view.
+  g_object_set_data_full(G_OBJECT(view), "riflay-window-channel", channel,
+                         g_object_unref);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

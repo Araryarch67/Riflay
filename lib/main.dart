@@ -32,6 +32,7 @@ import 'services/incoming_links.dart';
 import 'platform/cli_server.dart';
 import 'services/appearance.dart';
 import 'services/splash_window.dart';
+import 'services/window_redraw.dart';
 import 'services/tiling_window.dart';
 import 'services/language.dart';
 import 'services/network_settings.dart';
@@ -407,6 +408,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     _styleRevision = _layout.styleRevision;
     MemoryTrim.currentTrack = () => widget.controller.currentTrack;
     DesktopVisibility.instance.start();
+    WindowRedraw.instance.start();
     DesktopVisibility.instance.addListener(_windowVisibilityChanged);
     WidgetsBinding.instance.addObserver(this);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_touched);
@@ -488,6 +490,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
     LockScreenLyrics.locked.removeListener(_lockScreen);
     unawaited(DesktopCli.close());
     DesktopVisibility.instance.removeListener(_windowVisibilityChanged);
+    WindowRedraw.instance.stop();
     DesktopVisibility.instance.stop();
     WidgetsBinding.instance.removeObserver(this);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_touched);
