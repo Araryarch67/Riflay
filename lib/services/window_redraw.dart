@@ -14,9 +14,14 @@ import 'splash_window.dart';
 /// Linux: keeps the window from staying blank. On Hyprland it was once left empty, the wallpaper showing through, with
 /// the app still running: a frame lost while the window changed size or was out of sight stays lost until something
 /// on screen changes. So the page is drawn again each time the window comes back or changes, and the window has the
-/// theme's own background behind it once the see-through intro is over.
+/// theme's own background behind it meanwhile, once the see-through intro is over.
+///
+/// Only meanwhile ([guardFor]): GTK fills that background on the processor, all of the window for every frame, under a
+/// page that covers it anyway (7-10% of a core while a music video played on a 2560x1600 screen).
 class WindowRedraw with WindowListener {
-  WindowRedraw({void Function()? draw}) : _draw = draw ?? _forceFrame;
+  WindowRedraw({void Function()? draw, void Function(int argb)? setBackdrop})
+    : _draw = draw ?? _forceFrame,
+      _setBackdrop = setBackdrop ?? _sendBackdrop;
 
   static final instance = WindowRedraw();
   static const _channel = MethodChannel('riflay/window');
@@ -24,7 +29,12 @@ class WindowRedraw with WindowListener {
   /// When to draw after the last event: at once, after the compositor's animation, and once more for a slow GPU.
   static const _after = [Duration(milliseconds: 60), Duration(milliseconds: 400), Duration(milliseconds: 1200)];
 
+  /// How long the background stays after the window came back or changed: past the last redraw in [_after].
+  static const guardFor = Duration(seconds: 3);
+
   final void Function() _draw;
+  final void Function(int argb) _setBackdrop;
+  Timer? _unguard;
   final _timers = <Timer>[];
   int? _backdrop;
   bool _started = false;
@@ -34,7 +44,9 @@ class WindowRedraw with WindowListener {
     _started = true;
     windowManager.addListener(this);
     _backdropSources.addListener(_applyBackdrop);
-    _applyBackdrop();
+    SplashWindow.active.addListener(guard);
+    DesktopVisibility.instance.addListener(guard);
+    guard();
   }
 
   void stop() {
@@ -42,6 +54,10 @@ class WindowRedraw with WindowListener {
     _started = false;
     windowManager.removeListener(this);
     _backdropSources.removeListener(_applyBackdrop);
+    SplashWindow.active.removeListener(guard);
+    DesktopVisibility.instance.removeListener(guard);
+    _unguard?.cancel();
+    _unguard = null;
     _cancel();
   }
 
@@ -69,10 +85,27 @@ class WindowRedraw with WindowListener {
           'unmaximize' ||
           'enter-full-screen' ||
           'leave-full-screen':
+        guard();
         _cancel();
         _timers.addAll([for (final after in _after) Timer(after, _draw)]);
     }
   }
+
+  /// Puts the background behind the page for [guardFor]; for as long as the window is out of sight, so it is there
+  /// already in the first frame when it comes back.
+  void guard() {
+    _unguard?.cancel();
+    _unguard = Timer(guardFor, () {
+      _unguard = null;
+      if (DesktopVisibility.instance.value) _applyBackdrop();
+    });
+    _applyBackdrop();
+  }
+
+  bool get _guarding => _unguard != null || !DesktopVisibility.instance.value;
+
+  static void _sendBackdrop(int argb) =>
+      _channel.invokeMethod<void>('setBackdrop', argb).catchError((Object _) {}).ignore();
 
   /// The colour behind the page: clear while the intro or the mini player shows the desktop around it, or when
   /// Settings › Appearance lets the desktop through.
@@ -86,15 +119,17 @@ class WindowRedraw with WindowListener {
 
   void _applyBackdrop() {
     final look = Appearance.instance;
-    final argb = backdrop(
-      intro: SplashWindow.active.value,
-      mini: miniPlayer.value,
-      windowOpacity: look.windowOpacity,
-      componentOpacity: look.componentOpacity,
-      background: look.palette.background.toARGB32(),
-    );
+    final argb = _guarding
+        ? backdrop(
+            intro: SplashWindow.active.value,
+            mini: miniPlayer.value,
+            windowOpacity: look.windowOpacity,
+            componentOpacity: look.componentOpacity,
+            background: look.palette.background.toARGB32(),
+          )
+        : 0;
     if (argb == _backdrop) return;
     _backdrop = argb;
-    _channel.invokeMethod<void>('setBackdrop', argb).catchError((Object _) {});
+    _setBackdrop(argb);
   }
 }
