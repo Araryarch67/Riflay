@@ -47,7 +47,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: '3.47.7'
+  FLUTTER_VERSION: '3.50.3'
   RIFLAY_RELEASE_TAG: ${{ inputs.publish_tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
   RIFLAY_NIGHTLY: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
