@@ -94,7 +94,7 @@ Future<void> _main(List<String> args) async {
   final startupIcon = Features.appIcon ? AppIcons.startupStyle() : Future.value(AppIconStyle.original);
   // Riflay already runs: the link goes to it, and this process ends before showing a window.
   await IncomingLinks.instance.claimDesktop(args);
-  if (Host.isAndroid || Host.isWindows) {
+  if (Host.isAndroid || Host.isWindows || Host.isLinux) {
     final updates = AppUpdates();
     unawaited(updates.cleanUp().whenComplete(updates.dispose));
   }

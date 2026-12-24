@@ -300,6 +300,19 @@ void main() {
     await expectLater(updates.download(older, (_) {}, reinstall: true), throwsStateError, reason: 'never older');
   });
 
+  test('an installed update leaves no Arch package behind', () async {
+    final temp = Directory.systemTemp.createTempSync('riflay-updates-');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    final folder = Directory('${temp.path}/app-updates')..createSync();
+    File('${folder.path}/riflay-2.2.8.pkg.tar.zst').writeAsBytesSync([1, 2, 3]);
+    File('${folder.path}/riflay-2.2.9.pkg.tar.zst.part').writeAsBytesSync([1]);
+    File('${folder.path}/riflay-2.2.9.pkg.tar.zst.part.sha').writeAsStringSync('digest');
+    final updates = AppUpdates(android: false, cacheDirectory: () async => temp);
+    addTearDown(updates.dispose);
+    expect(await updates.cleanUp(), 3);
+    expect(folder.listSync(), isEmpty);
+  }, skip: !Platform.isLinux);
+
   test('an installed update leaves no APK behind: the next start deletes it', () async {
     final temp = Directory.systemTemp.createTempSync('riflay-updates-');
     addTearDown(() => temp.deleteSync(recursive: true));
