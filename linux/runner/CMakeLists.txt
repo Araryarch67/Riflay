@@ -8,6 +8,7 @@ add_executable(${BINARY_NAME}
   "main.cc"
   "my_application.cc"
   "native_video.cc"
+  "window_covered.cc"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

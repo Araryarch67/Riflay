@@ -539,7 +539,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
         state != AppLifecycleState.paused &&
         state != AppLifecycleState.detached;
     if (_animate != animate) setState(() => _animate = animate);
-    animate ? MemoryTrim.shown() : MemoryTrim.hidden();
+    animate ? MemoryTrim.shown() : MemoryTrim.hidden(soonBack: DesktopVisibility.instance.onlyCovered);
   }
 
   @override

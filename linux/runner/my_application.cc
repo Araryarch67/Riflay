@@ -7,6 +7,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "native_video.h"
+#include "window_covered.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -99,6 +100,10 @@ static void my_application_activate(GApplication* application) {
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 
+  // Skia rather than Impeller: on an Intel laptop's GPU a scrolling Home took
+  // Impeller 38-50 ms a frame, Skia 20 (measured on Flutter 3.50.3).
+  fl_dart_project_set_enable_impeller(project, FALSE);
+
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
   // Transparent for the intro; the app sets its own colour after it.
@@ -124,6 +129,7 @@ static void my_application_activate(GApplication* application) {
   // The channel lives as long as the view.
   g_object_set_data_full(G_OBJECT(view), "riflay-window-channel", channel,
                          g_object_unref);
+  window_covered_watch(window, view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

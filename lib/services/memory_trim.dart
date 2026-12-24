@@ -146,8 +146,9 @@ abstract final class MemoryTrim {
 
   /// The window was hidden or minimized: nothing is drawn, so cached images and
   /// GPU resources are dropped and the working set goes back to the system
-  /// until it is shown again.
-  static void hidden() {
+  /// until it is shown again. [soonBack] (on another workspace) waits a minute first: switching back and forth
+  /// would load every cover again.
+  static void hidden({bool soonBack = false}) {
     if ((!_available && !_cacheAvailable) || _hidden) return;
     _hidden = true;
     if (_available) {
@@ -155,7 +156,7 @@ abstract final class MemoryTrim {
       _every ??= Timer.periodic(const Duration(minutes: 1), (_) => _tick());
     }
     _soon?.cancel();
-    _soon = Timer(const Duration(seconds: 2), () async {
+    _soon = Timer(soonBack ? const Duration(minutes: 1) : const Duration(seconds: 2), () async {
       if (_software) {
         if (_available) _trim();
         return;

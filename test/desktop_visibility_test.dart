@@ -47,6 +47,20 @@ void main() {
     expect(window.value, isTrue);
   });
 
+  test('a window on another workspace rests, and coming back to it does not undo a minimize or a tray hide', () {
+    final window = DesktopVisibility();
+    addTearDown(window.dispose);
+    window.cover(true);
+    expect(window.value, isFalse);
+    expect(window.onlyCovered, isTrue);
+    window.onWindowEvent('hide');
+    expect(window.onlyCovered, isFalse);
+    window.cover(false);
+    expect(window.value, isFalse);
+    window.onWindowEvent('show');
+    expect(window.value, isTrue);
+  });
+
   test('tray hide stays hidden until show, regardless of focus or restore', () {
     final window = DesktopVisibility();
     addTearDown(window.dispose);
