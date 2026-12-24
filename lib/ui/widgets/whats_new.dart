@@ -6,7 +6,7 @@ import '../../platform/host.dart';
 import '../../services/language.dart' show tr;
 import 'app_icon.dart';
 
-/// "New in Riflay 2.2.7": once per version, after an update, the few things worth knowing are there, since Settings
+/// "New in Riflay 2.2.8": once per version, after an update, the few things worth knowing are there, since Settings
 /// alone keeps them out of sight. Someone new to Riflay gets the welcome instead ([showFor] says who).
 abstract final class WhatsNew {
   static const _seenKey = 'whatsnew.seen';
