@@ -5806,6 +5806,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get windowsUpdateRestart => 'アップデートをインストールしています。完了すると Riflay が再起動します…';
 
   @override
+  String get linuxUpdatePassword => 'アップデートをインストールするには、システムのウィンドウでパスワードを入力してください。完了すると Riflay が再起動します。';
+
+  @override
+  String get linuxUpdateNoPassword => 'パスワードが必要なため、アップデートはインストールされませんでした。もう一度お試しください';
+
+  @override
   String get completeInInstaller => 'Android のインストーラーでアップデートを完了してね';
 
   @override

@@ -1786,6 +1786,8 @@
   "openingInstaller": "Android のインストーラーを開いてる…",
   "windowsUpdateNote": "アップデート後に Riflay が再起動します。ライブラリと設定は保持されます。",
   "windowsUpdateRestart": "アップデートをインストールしています。完了すると Riflay が再起動します…",
+  "linuxUpdatePassword": "アップデートをインストールするには、システムのウィンドウでパスワードを入力してください。完了すると Riflay が再起動します。",
+  "linuxUpdateNoPassword": "パスワードが必要なため、アップデートはインストールされませんでした。もう一度お試しください",
   "completeInInstaller": "Android のインストーラーでアップデートを完了してね",
   "allowInstallUpdates": "Riflay にアップデートのインストールを許可してから、もう一度試してね",
   "differentSigningKey": "このコピーは別の署名キーを使ってます。リリース版をインストールする前にデータをバックアップしてください",

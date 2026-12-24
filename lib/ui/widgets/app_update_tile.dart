@@ -58,8 +58,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
         if (!mounted) return;
         final newer = release.newerThan(_updates.installedVersion, build: _updates.installedBuild);
         setState(() {
-          _reinstall =
-              !newer && release.version == _updates.installedVersion && _updates.assetFor(release) != null;
+          _reinstall = !newer && release.version == _updates.installedVersion && _updates.assetFor(release) != null;
           _release = newer || _reinstall ? release : null;
           _message = newer ? tr.versionAvailable(release.version) : tr.latestVersion;
         });
@@ -82,14 +81,22 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
             _progress = null;
             _message = tr.versionReady(_release!.version);
           });
-          if (!_updates.windowsInstaller) return;
+          if (!_updates.desktopInstaller) return;
         }
-        setState(() => _message = _updates.windowsInstaller ? tr.windowsUpdateRestart : tr.openingInstaller);
+        setState(
+          () => _message = _updates.linuxPackage
+              ? tr.linuxUpdatePassword
+              : _updates.windowsInstaller
+              ? tr.windowsUpdateRestart
+              : tr.openingInstaller,
+        );
         final opened = await _updates.install(_path!);
         if (!mounted) return;
         setState(() {
           _message = opened
-              ? (_updates.windowsInstaller ? tr.windowsUpdateRestart : tr.completeInInstaller)
+              ? (_updates.desktopInstaller ? tr.windowsUpdateRestart : tr.completeInInstaller)
+              : _updates.linuxPackage
+              ? tr.linuxUpdateNoPassword
               : tr.allowInstallUpdates;
         });
       }
@@ -99,7 +106,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
       setState(() {
         _failed = true;
         _progress = null;
-        if (_updates.windowsInstaller && error is FormatException) _path = null;
+        if (_updates.desktopInstaller && error is FormatException) _path = null;
         _message = switch (error) {
           PlatformException(code: 'signature') => tr.differentSigningKey,
           FormatException() when _release != null => tr.couldntVerifyUpdate,
@@ -119,7 +126,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
         ? tr.checkForUpdates
         : _reinstall && _path == null
         ? tr.reinstallLatestVersion
-        : _path != null || _updates.windowsInstaller && _updates.assetFor(_release!) != null
+        : _path != null || _updates.desktopInstaller && _updates.assetFor(_release!) != null
         ? tr.installUpdate
         : _updates.assetFor(_release!) != null
         ? tr.downloadUpdate
@@ -155,7 +162,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
         : ready
         ? Icons.task_alt_rounded
         : Icons.system_update_rounded;
-    final actionIcon = _updates.windowsInstaller && asset != null
+    final actionIcon = _updates.desktopInstaller && asset != null
         ? Icons.system_update_alt_rounded
         : ready
         ? Icons.install_mobile_rounded
@@ -227,7 +234,7 @@ class _AppUpdateTileState extends State<AppUpdateTile> {
                   ],
                 ),
               ),
-              if (_message != null || _updates.windowsInstaller && asset != null) ...[
+              if (_message != null || _updates.desktopInstaller && asset != null) ...[
                 const SizedBox(height: 20),
                 Semantics(
                   liveRegion: true,

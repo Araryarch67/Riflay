@@ -5974,6 +5974,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get windowsUpdateRestart => 'Installing the update. Riflay will reopen when it’s ready…';
 
   @override
+  String get linuxUpdatePassword =>
+      'Enter your password in your system\'s window to install the update. Riflay reopens afterwards.';
+
+  @override
+  String get linuxUpdateNoPassword => 'The update wasn\'t installed because it needs your password. Try again';
+
+  @override
   String get completeInInstaller => 'Complete the update in the Android installer';
 
   @override

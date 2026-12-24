@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_version.dart';
 import '../platform/host.dart';
+import '../platform/linux_package.dart';
 import '../platform/windows_setup.dart';
 import 'system_tray.dart';
 
@@ -36,6 +37,7 @@ class AppRelease {
 
   static const repository = 'https://github.com/Araryarch67/Riflay';
   static const windowsInstallerName = 'Riflay-windows-x64-setup.exe';
+  static const linuxPackageName = 'Riflay-linux-x86_64.pkg.tar.zst';
 
   static AppRelease parse(Map<String, dynamic> json) {
     final tag = json['tag_name'] as String? ?? '';
@@ -51,7 +53,9 @@ class AppRelease {
       final size = raw['size'];
       final digest = raw['digest'];
       if (name is! String ||
-          name != windowsInstallerName && !RegExp(r'^Riflay-android(?:-arm64|-arm32|-x86_64)?\.apk$').hasMatch(name)) {
+          name != windowsInstallerName &&
+              name != linuxPackageName &&
+              !RegExp(r'^Riflay-android(?:-arm64|-arm32|-x86_64)?\.apk$').hasMatch(name)) {
         continue;
       }
       if (size is! int || size <= 0 || size > 512 * 1024 * 1024) continue;
@@ -109,6 +113,7 @@ class AppRelease {
   }
 
   UpdateAsset? get windowsAsset => assets.where((asset) => asset.name == windowsInstallerName).firstOrNull;
+  UpdateAsset? get linuxAsset => assets.where((asset) => asset.name == linuxPackageName).firstOrNull;
 }
 
 /// Checks on request (Settings › About), and once a start in the background ([checkAtStart]). Android downloads are
@@ -174,7 +179,7 @@ class AppUpdates {
         return;
       }
       final asset = updates.assetFor(release);
-      final installerReady = updates.windowsInstaller && asset != null;
+      final installerReady = updates.desktopInstaller && asset != null;
       if (asset != null) {
         final prefs = await SharedPreferences.getInstance();
         if (prefs.getString(_lastInstalledDigestKey) == asset.sha256Digest) {
@@ -199,13 +204,20 @@ class AppUpdates {
     @visibleForTesting Future<String?> Function()? findWindowsInstall,
     @visibleForTesting Future<void> Function(String, String)? launchWindowsSetup,
     @visibleForTesting Future<void> Function()? quitWindows,
+    @visibleForTesting Future<bool> Function()? findLinuxPackage,
+    @visibleForTesting Future<bool> Function(String)? installLinuxPackage,
+    @visibleForTesting Future<void> Function()? reopenLinux,
     @visibleForTesting Future<void> Function(Duration)? retryDelay,
   }) : _client = client ?? http.Client(),
        android = android ?? Host.isAndroid,
        _findWindowsInstall = findWindowsInstall ?? WindowsSetup.installedDirectory,
        _launchWindowsSetup = launchWindowsSetup ?? WindowsSetup.install,
        _quitWindows = quitWindows ?? SystemTray.quitForUpdate,
-       _cacheDirectory = cacheDirectory ?? getTemporaryDirectory,
+       _findLinuxPackage = findLinuxPackage ?? LinuxPackage.installed,
+       _installLinuxPackage = installLinuxPackage ?? LinuxPackage.install,
+       _reopenLinux = reopenLinux ?? LinuxPackage.reopenAfterExit,
+       // Not Linux's /tmp: everyone on the computer can write there.
+       _cacheDirectory = cacheDirectory ?? (Host.isLinux ? getApplicationCacheDirectory : getTemporaryDirectory),
        _retryDelay = retryDelay ?? Future<void>.delayed;
 
   static const _channel = MethodChannel('riflay/updates');
@@ -215,12 +227,22 @@ class AppUpdates {
   final Future<String?> Function() _findWindowsInstall;
   final Future<void> Function(String, String) _launchWindowsSetup;
   final Future<void> Function() _quitWindows;
+  final Future<bool> Function() _findLinuxPackage;
+  final Future<bool> Function(String) _installLinuxPackage;
+  final Future<void> Function() _reopenLinux;
   final Future<void> Function(Duration) _retryDelay;
   final bool android;
   String? _windowsDirectory;
   ({String path, UpdateAsset asset})? _verifiedSetup;
   String? _verifiedAndroidDigest;
   bool get windowsInstaller => _windowsDirectory != null;
+
+  /// Riflay runs from the Arch package, which pacman can update.
+  bool get linuxPackage => _linuxPackage;
+  bool _linuxPackage = false;
+
+  /// Riflay installs the update itself, closes and opens again.
+  bool get desktopInstaller => windowsInstaller || linuxPackage;
   String installedVersion = appVersion;
   int installedBuild = appBuild;
   List<String> _abis = const [];
@@ -232,6 +254,7 @@ class AppUpdates {
       _abis = (info?['abis'] as List? ?? const []).cast<String>();
     } else {
       _windowsDirectory = await _findWindowsInstall();
+      _linuxPackage = await _findLinuxPackage();
     }
     final response = await _client
         .get(
@@ -267,8 +290,13 @@ class AppUpdates {
     final page = Uri.parse('${AppRelease.repository}/releases/tag/$tag');
 
     final assets = <UpdateAsset>[];
-    if (android || windowsInstaller) {
-      final sumNames = ['SHA256SUMS', if (android) 'SHA256SUMS-android', if (windowsInstaller) 'SHA256SUMS-windows'];
+    if (android || desktopInstaller) {
+      final sumNames = [
+        'SHA256SUMS',
+        if (android) 'SHA256SUMS-android',
+        if (windowsInstaller) 'SHA256SUMS-windows',
+        if (linuxPackage) 'SHA256SUMS-linux',
+      ];
       final digests = <String, String>{};
       for (final sumFile in sumNames) {
         final sumRes = await _client
@@ -284,6 +312,7 @@ class AppUpdates {
           final digest = m.group(1)!.toLowerCase();
           final name = m.group(2)!;
           if (name == AppRelease.windowsInstallerName ||
+              name == AppRelease.linuxPackageName ||
               RegExp(r'^Riflay-android(?:-arm64|-arm32|-x86_64)?\.apk$').hasMatch(name)) {
             digests[name] = digest;
           }
@@ -326,6 +355,7 @@ class AppUpdates {
     if (windowsInstaller && names.contains(AppRelease.windowsInstallerName)) {
       return AppRelease.windowsInstallerName;
     }
+    if (linuxPackage && names.contains(AppRelease.linuxPackageName)) return AppRelease.linuxPackageName;
     return null;
   }
 
@@ -333,20 +363,27 @@ class AppUpdates {
       ? release.androidAsset(_abis)
       : windowsInstaller
       ? release.windowsAsset
+      : linuxPackage
+      ? release.linuxAsset
       : null;
 
   /// Deletes update files left from before: an installed update's APK (the installer was done with it before this
   /// version could start) and an unfinished download. Tens of megabytes each, which otherwise stayed in the cache
   /// until the next update.
   Future<int> cleanUp() async {
-    if (!android && !Host.isWindows) return 0;
+    if (!android && !Host.isWindows && !Host.isLinux) return 0;
     var removed = 0;
     try {
       final folder = Directory(p.join((await _cacheDirectory()).path, 'app-updates'));
       if (!folder.existsSync()) return 0;
       await for (final file in folder.list()) {
         final name = p.basename(file.path);
-        final pattern = android ? r'\.apk(?:\.part(?:\.sha)?)?$' : r'\.exe(?:\.part(?:\.sha)?)?$';
+        final pattern =
+            '\\.${android
+                ? 'apk'
+                : Host.isLinux
+                ? r'pkg\.tar\.zst'
+                : 'exe'}(?:\\.part(?:\\.sha)?)?\$';
         if (file is File && RegExp('^riflay-[0-9]+\\.[0-9]+\\.[0-9]+$pattern').hasMatch(name)) {
           try {
             await file.delete();
@@ -377,7 +414,16 @@ class AppUpdates {
         await file.delete();
       }
     }
-    final target = File(p.join(folder.path, 'riflay-${release.version}.${android ? 'apk' : 'exe'}'));
+    final target = File(
+      p.join(
+        folder.path,
+        'riflay-${release.version}.${android
+            ? 'apk'
+            : linuxPackage
+            ? 'pkg.tar.zst'
+            : 'exe'}',
+      ),
+    );
     final partial = File('${target.path}.part');
     final partialMeta = File('${partial.path}.sha');
     _activeDownloads++;
@@ -560,7 +606,8 @@ class AppUpdates {
     }
   }
 
-  /// Opens the platform installer. Windows Setup waits for this process to exit before copying files.
+  /// Opens the platform installer. Windows Setup waits for this process to exit before copying files. On Linux false
+  /// means the password wasn't given: nothing changed, and Riflay stays open.
   Future<bool> install(String path) async {
     if (android) {
       if (_verifiedAndroidDigest case final digest?) {
@@ -571,7 +618,10 @@ class AppUpdates {
     }
     final setup = _verifiedSetup;
     final directory = _windowsDirectory;
-    if (setup == null || path != setup.path || directory == null || await _findWindowsInstall() != directory) {
+    if (setup == null || path != setup.path) throw StateError('No verified update to install');
+    if (linuxPackage) {
+      if (!await _findLinuxPackage()) throw StateError('Riflay no longer runs from its package');
+    } else if (directory == null || await _findWindowsInstall() != directory) {
       throw StateError('Could not verify the registered Windows installation');
     }
     final file = File(path);
@@ -579,9 +629,16 @@ class AppUpdates {
         (await sha256.bind(file.openRead()).first).toString() != setup.asset.sha256Digest) {
       throw const FormatException('Setup checksum mismatch');
     }
+    if (linuxPackage) {
+      LinuxPackage.remember();
+      if (!await _installLinuxPackage(path)) return false;
+      await _reopenLinux();
+      await _quitWindows();
+      return true;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_lastInstalledDigestKey, setup.asset.sha256Digest);
-    await _launchWindowsSetup(path, directory);
+    await _launchWindowsSetup(path, directory!);
     await _quitWindows();
     return true;
   }

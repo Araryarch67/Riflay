@@ -201,6 +201,62 @@ void main() {
     expect(actions, ['setup', 'quit']);
   });
 
+  test('the Arch package updates through pacman: checked again, then reopened; without the password nothing', () async {
+    final folder = Directory.systemTemp.createTempSync('riflay-update-linux-');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final actions = <String>[];
+    var packaged = false;
+    var password = false;
+    const name = AppRelease.linuxPackageName;
+    final json = {
+      ...releaseJson(),
+      'assets': [
+        <String, dynamic>{
+          'name': name,
+          'state': 'uploaded',
+          'size': 4,
+          'digest': 'sha256:${sha256.convert([1, 2, 3, 4])}',
+          'browser_download_url': '${AppRelease.repository}/releases/download/v1.10.0/$name',
+        },
+      ],
+    };
+    final updates = AppUpdates(
+      android: false,
+      cacheDirectory: () async => folder,
+      findWindowsInstall: () async => null,
+      findLinuxPackage: () async => packaged,
+      client: MockClient(
+        (request) async => request.url.host == 'api.github.com'
+            ? http.Response(jsonEncode(json), 200)
+            : http.Response.bytes([1, 2, 3, 4], 200),
+      ),
+      installLinuxPackage: (file) async {
+        expect(File(file).readAsBytesSync(), [1, 2, 3, 4]);
+        actions.add('pacman');
+        return password;
+      },
+      reopenLinux: () async => actions.add('reopen'),
+      quitWindows: () async => actions.add('quit'),
+    )..installedVersion = '1.9.9';
+    addTearDown(updates.dispose);
+    expect(updates.assetFor(await updates.check()), isNull, reason: 'the AppImage and others link to the release page');
+    packaged = true;
+    final release = await updates.check();
+    expect(updates.assetFor(release)?.name, name);
+    final path = await updates.download(release, (_) {});
+    expect(path, endsWith('riflay-1.10.0.pkg.tar.zst'));
+    File(path).writeAsBytesSync([4, 3, 2, 1]);
+    await expectLater(updates.install(path), throwsFormatException);
+    expect(actions, isEmpty);
+    File(path).writeAsBytesSync([1, 2, 3, 4]);
+    expect(await updates.install(path), isFalse);
+    expect(actions, ['pacman'], reason: 'the password window was closed: Riflay stays open');
+    actions.clear();
+    password = true;
+    expect(await updates.install(path), isTrue);
+    expect(actions, ['pacman', 'reopen', 'quit']);
+  });
+
   for (final corrupt in [false, true]) {
     test(
       'APK download ${corrupt ? 'rejects corruption and removes partial files' : 'checks size and SHA-256'}',

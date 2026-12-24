@@ -5929,6 +5929,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get windowsUpdateRestart => 'Memasang pembaruan. Riflay akan dibuka kembali setelah selesai…';
 
   @override
+  String get linuxUpdatePassword =>
+      'Masukkan password di jendela sistem untuk memasang pembaruan. Setelah itu Riflay dibuka kembali.';
+
+  @override
+  String get linuxUpdateNoPassword => 'Pembaruan belum dipasang karena butuh password. Coba lagi';
+
+  @override
   String get completeInInstaller => 'Selesaikan pembaruan di penginstal Android';
 
   @override

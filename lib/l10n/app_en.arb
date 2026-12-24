@@ -3138,6 +3138,8 @@
   "openingInstaller": "Opening the Android installer…",
   "windowsUpdateNote": "Riflay will close and reopen after the update. Your library and settings will stay in place.",
   "windowsUpdateRestart": "Installing the update. Riflay will reopen when it’s ready…",
+  "linuxUpdatePassword": "Enter your password in your system's window to install the update. Riflay reopens afterwards.",
+  "linuxUpdateNoPassword": "The update wasn't installed because it needs your password. Try again",
   "completeInInstaller": "Complete the update in the Android installer",
   "allowInstallUpdates": "Allow Riflay to install updates, then try again",
   "differentSigningKey": "This copy uses a different signing key. Back up your data before installing the release",

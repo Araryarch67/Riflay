@@ -10803,6 +10803,18 @@ abstract class AppLocalizations {
   /// **'Installing the update. Riflay will reopen when it’s ready…'**
   String get windowsUpdateRestart;
 
+  /// No description provided for @linuxUpdatePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password in your system\'s window to install the update. Riflay reopens afterwards.'**
+  String get linuxUpdatePassword;
+
+  /// No description provided for @linuxUpdateNoPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'The update wasn\'t installed because it needs your password. Try again'**
+  String get linuxUpdateNoPassword;
+
   /// No description provided for @completeInInstaller.
   ///
   /// In en, this message translates to:
