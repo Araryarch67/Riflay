@@ -4312,12 +4312,13 @@ class PlayerController extends ChangeNotifier {
 
   /// Off → repeat all → repeat one → off. Remembered, like shuffle in the
   /// streaming apps.
-  Future<void> cycleLoopMode() async {
-    final mode = switch (player.loopMode) {
-      LoopMode.off => LoopMode.all,
-      LoopMode.all => LoopMode.one,
-      LoopMode.one => LoopMode.off,
-    };
+  Future<void> cycleLoopMode() => setLoopMode(switch (player.loopMode) {
+    LoopMode.off => LoopMode.all,
+    LoopMode.all => LoopMode.one,
+    LoopMode.one => LoopMode.off,
+  });
+
+  Future<void> setLoopMode(LoopMode mode) async {
     await player.setLoopMode(mode);
     // Repeat stops autoplay from adding songs; off lets it pick up again.
     if (mode == LoopMode.off) _maybeAutoplay();

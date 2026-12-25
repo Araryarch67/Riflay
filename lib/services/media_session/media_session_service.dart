@@ -325,7 +325,7 @@ abstract class MediaSessionPlayer implements Listenable {
   Future<void> toggleLike();
 }
 
-/// One platform's media session: Windows SMTC, or audio_service (Android, iOS, macOS, Linux MPRIS, the web).
+/// One platform's media session: Windows SMTC, Linux MPRIS, or audio_service (Android, iOS, macOS, the web).
 abstract class MediaSessionAdapter {
   String get name;
 

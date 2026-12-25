@@ -62,7 +62,6 @@ dependencies:
   flutter_inappwebview: ^6.2.0-beta.3
   crypto: ^3.0.7
   audio_service: ^0.18.19
-  audio_service_mpris: ^0.2.1
   xml: ^6.6.1
   # Download covers: any thumbnail (JPEG, PNG, WebP) to a square JPEG.
   image: ^4.12.0

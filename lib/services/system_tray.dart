@@ -146,7 +146,10 @@ class SystemTray with WindowListener {
   static SystemTray? _running;
 
   /// Exits the process so an installer can replace its executable and libraries.
-  static Future<void> quitForUpdate() async {
+  static Future<void> quitForUpdate() => quitApp();
+
+  /// Quits as the tray menu does, also where there is no tray.
+  static Future<void> quitApp() async {
     if (_running case final tray?) return tray.quit();
     await ServicesBinding.instance.exitApplication(AppExitType.cancelable);
   }

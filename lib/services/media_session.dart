@@ -25,9 +25,8 @@ import 'player_controller.dart';
 
 /// The audio_service media session: Android's MediaSession (notification, lock screen, Bluetooth and wired
 /// headsets, Android Auto / Wear), MPRemoteCommandCenter and Now Playing on iOS / macOS (Control Center, AirPods,
-/// media keys), MPRIS on Linux (the desktop's media widget, media keys, `playerctl`) and the browser's Media Session
-/// on the web. One [MediaSessionAdapter] of [MediaSessionService]: it shows what the service sends and passes every
-/// button back to it, which runs it on [PlayerController].
+/// media keys) and the browser's Media Session on the web. One [MediaSessionAdapter] of [MediaSessionService]: it
+/// shows what the service sends and passes every button back to it, which runs it on [PlayerController].
 class AudioServiceAdapter implements MediaSessionAdapter {
   AudioServiceAdapter(this._c);
 
@@ -41,8 +40,8 @@ class AudioServiceAdapter implements MediaSessionAdapter {
 
   @override
   Future<bool> attach(void Function(MediaCommand) onCommand) async {
-    // Windows has its own adapter (SMTC); audio_service has no Windows implementation.
-    if (Host.isWindows) return false;
+    // Windows and Linux have adapters of their own (SMTC, MPRIS); audio_service has none for them.
+    if (Host.isWindows || Host.isLinux) return false;
     if (_handler case final h?) {
       h._send = onCommand;
       h._closed = false;
@@ -53,7 +52,6 @@ class AudioServiceAdapter implements MediaSessionAdapter {
         builder: () => MediaSession._(_c, onCommand),
         config: const AudioServiceConfig(
           androidNotificationChannelId: 'dev.riflay.riflay.playback',
-          // Also the player's name in MPRIS (Linux media widgets).
           androidNotificationChannelName: 'Riflay',
           androidNotificationIcon: 'mipmap/ic_launcher_monochrome',
           androidNotificationOngoing: true,
@@ -134,7 +132,7 @@ class _ControllerLibrary extends BrowseLibrary {
   }
 }
 
-/// audio_service's handler: what Android's notification, the lock screen, Control Center, MPRIS and the browser
+/// audio_service's handler: what Android's notification, the lock screen, Control Center and the browser
 /// show, and where their buttons arrive. Shows [MediaSessionState]s; every button goes to [MediaSessionService].
 class MediaSession extends BaseAudioHandler with SeekHandler {
   MediaSession._(this._c, this._send) {

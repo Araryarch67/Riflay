@@ -7,7 +7,10 @@ import '../../models/track.dart';
 import '../../platform/host.dart';
 import '../media_session.dart';
 import '../player_controller.dart';
+import '../system_tray.dart';
 import 'media_session_service.dart';
+import 'mpris_controls_web.dart' if (dart.library.io) 'mpris_controls.dart';
+import 'mpris_player.dart';
 import 'windows_media_controls.dart';
 
 /// [PlayerController] as the media session sees it. Every command goes to the controller's own methods, so the
@@ -146,11 +149,61 @@ class PlayerControllerBinding implements MediaSessionPlayer {
   }
 }
 
-/// Starts Riflay's media session for [c]: Windows SMTC on Windows, audio_service everywhere else (Android
-/// MediaSession, iOS / macOS MPRemoteCommandCenter, Linux MPRIS, the browser's Media Session). Once per process.
+/// The rest of what Linux' media widgets show and set.
+class ControllerMprisPlayer implements MprisPlayer {
+  ControllerMprisPlayer(this._c);
+
+  final PlayerController _c;
+
+  /// The controller too: while casting the volume is the device's.
+  @override
+  late final Listenable changes = Listenable.merge([_c, _c.volumeLevel, _c.audio]);
+
+  @override
+  Duration get position => _c.position;
+
+  @override
+  double get volume => _c.volume;
+
+  @override
+  double get rate => _c.audio.effectiveTempo;
+
+  @override
+  (double, double) get rates => _c.audio.tempoPitchActive ? (0.5, 2.0) : (1.0, 1.0);
+
+  @override
+  Future<void> setVolume(double volume) async {
+    if (_c.canSetVolume) await _c.setVolume(volume);
+  }
+
+  @override
+  Future<void> setRate(double rate) => _c.audio.setTempo(rate);
+
+  @override
+  Future<void> setShuffle(bool on) async {
+    if (_c.shuffle != on) await _c.toggleShuffle();
+  }
+
+  @override
+  Future<void> setRepeat(MediaRepeat repeat) => _c.setLoopMode(switch (repeat) {
+    MediaRepeat.off => LoopMode.off,
+    MediaRepeat.all => LoopMode.all,
+    MediaRepeat.one => LoopMode.one,
+  });
+
+  @override
+  Future<void> raise() => SystemTray.bringToFront();
+
+  @override
+  Future<void> quit() => SystemTray.quitApp();
+}
+
+/// Starts Riflay's media session for [c]: Windows SMTC on Windows, MPRIS on Linux, audio_service everywhere else
+/// (Android MediaSession, iOS / macOS MPRemoteCommandCenter, the browser's Media Session). Once per process.
 Future<MediaSessionService> startMediaSession(PlayerController c) async {
   final s = await MediaSessionService.start(PlayerControllerBinding(c), [
     WindowsMediaControls(),
+    MprisControls(ControllerMprisPlayer(c)),
     AudioServiceAdapter(c),
   ]);
   // Back in the foreground, the system is told everything again (it may have dropped the session meanwhile).
