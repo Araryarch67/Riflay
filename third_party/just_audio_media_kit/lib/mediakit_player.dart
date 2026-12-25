@@ -233,7 +233,7 @@ class MediaKitPlayer extends AudioPlayerPlatform {
         // mpv reports its new index. That intermediate event isn't a song change.
         if (_movingIndex case final index?) {
           _currentIndex = index;
-          _updatePlaybackEvent();
+          _updatePlaybackEvent(fresh: _player.state.playing);
           return;
         }
         final sourceId = _currentMedia?.extras?['riflaySourceId'] as String?;
@@ -612,7 +612,8 @@ class MediaKitPlayer extends AudioPlayerPlatform {
       _movingMedia = null;
       _movingIndex = null;
     }
-    _updatePlaybackEvent();
+    // Riflay: with the position as it is now: the last one read is up to a second old, and the song would jump back.
+    _updatePlaybackEvent(fresh: _player.state.playing);
     return ConcatenatingMoveResponse();
   }
 

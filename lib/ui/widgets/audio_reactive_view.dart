@@ -121,7 +121,11 @@ class _AudioReactiveViewState extends State<AudioReactiveView> with WidgetsBindi
       _controller?.audio.visualizerLevels.removeListener(_animate);
       _controller = c;
       _playState = c.player.playerStateStream.listen((_) => _sync());
-      _song = c.player.currentIndexStream.distinct().listen((_) => c.audio.visualizerLevels.clear());
+      // By the song, not its place: shuffle moves the song playing around in the queue.
+      _song = c.player.sequenceStateStream
+          .map((_) => c.sequenceState.currentSource)
+          .distinct(identical)
+          .listen((_) => c.audio.visualizerLevels.clear());
       c.audio.addListener(_sync);
       c.audio.visualizerLevels.addListener(_animate);
     }
