@@ -10,8 +10,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/track.dart';
+import '../platform/host.dart';
 import 'audio_analysis.dart';
 import 'chords_core.dart';
+import 'ffmpeg.dart';
 import 'lyrics.dart';
 import 'pcm_decoder.dart';
 
@@ -47,6 +49,10 @@ abstract final class Chords {
   /// known.
   static final progress = ValueNotifier<double?>(null);
 
+  /// Whether a song's sound can be read here: with mpv, or on Windows with ffmpeg, which is fetched the first time
+  /// (the person asked for the chords, so it may take that moment).
+  static bool get canListen => MpvPcm.supported || (Host.isWindows && Ffmpeg.available);
+
   static int _run = 0;
 
   /// Stops working out chords from the sound; the song's [forTrack] gives null.
@@ -73,7 +79,7 @@ abstract final class Chords {
     }
   }
 
-  /// The chords over [lyrics]' lines for [track]; supports local files and streamed songs via [streamInput].
+  /// The chords over [lyrics]' lines for [track]; null when its sound could not be read. Supports local files and streamed songs via [streamInput].
   static Future<ChordSheet?> forTrack(Track track, Lyrics lyrics, {PcmInput? streamInput}) async {
     if (!lyrics.synced) return null;
     final sheet = await _sheetOf(track);
@@ -83,7 +89,7 @@ abstract final class Chords {
       if (!placed.isEmpty) return placed;
     }
     final path = AudioAnalysis.fileOf(track);
-    if (path != null && AudioAnalysis.supported) {
+    if (path != null && canListen) {
       final pending = _guesses[path] ??= _guessFile(path, track.duration);
       _trimGuesses();
       final guess = await pending;
@@ -93,7 +99,7 @@ abstract final class Chords {
       }
       return ChordSheet(placeTimedChords(lyrics.lines, guess), guessed: true);
     }
-    if (streamInput != null && (MpvPcm.supported || (streamInput.path != null && FfmpegPcm.supported))) {
+    if (streamInput != null && canListen) {
       final key = 'stream:${track.id}';
       final pending = _guesses[key] ??= _guessStream(track.id, streamInput, track.duration);
       _trimGuesses();
@@ -197,7 +203,7 @@ abstract final class Chords {
       }
       final pcm = MpvPcm.supported
           ? await MpvPcm.decode(input, rate: _rate, bits: 16)
-          : await FfmpegPcm.decode(input.path!, rate: _rate, bits: 16);
+          : await FfmpegPcm.decodeInput(input, rate: _rate, bits: 16);
       final bytes = BytesBuilder(copy: false);
       final expected = (length?.inMilliseconds ?? 0) / 1000 * pcm.rate * pcm.channels * 2;
       progress.value = expected > 0 ? 0 : null;

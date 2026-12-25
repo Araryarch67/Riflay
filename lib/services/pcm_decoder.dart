@@ -60,6 +60,30 @@ class PcmStream {
 abstract final class FfmpegPcm {
   static bool get supported => Host.isWindows && Ffmpeg.installed;
 
+  /// [input] decoded like [decode]: a song that comes as bytes is served to ffmpeg from this computer, as
+  /// [MpvPcm] does for mpv.
+  static Future<PcmStream> decodeInput(PcmInput input, {required int rate, required int bits}) async {
+    final source = input.source;
+    if (source == null) return decode(input.path!, rate: rate, bits: bits);
+    final server = await _SourceServer.start(source);
+    try {
+      final pcm = await decode(server.url, rate: rate, bits: bits);
+      return PcmStream._from(
+        pcm.data,
+        () async {
+          await pcm.cancel();
+          await server.close();
+        },
+        pcm.rate,
+        pcm.bits,
+        pcm.channels,
+      );
+    } catch (_) {
+      await server.close();
+      rethrow;
+    }
+  }
+
   /// Decodes [path] (a file or a URL) whole, as stereo PCM of [bits] (16 or 32), at its own rate unless that is
   /// above [maxRate], or resampled to [rate].
   static Future<PcmStream> decode(String path, {int? rate, int? maxRate, required int bits}) async {

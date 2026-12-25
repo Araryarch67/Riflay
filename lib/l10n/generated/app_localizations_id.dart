@@ -1673,6 +1673,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Lagu diputar berurutan tanpa jeda tambahan. Pengaturan transisi halus ada di bawah.';
 
   @override
+  String get skipInstrumentals => 'Lewati versi instrumental';
+
+  @override
+  String get skipInstrumentalsSubtitle =>
+      'Lewati otomatis lagu yang judulnya memuat kata “instrumental”. Yang kamu pilih sendiri tetap diputar';
+
+  @override
   String get skipSilence => 'Lewati hening';
 
   @override
@@ -7254,6 +7261,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get kwGapless => 'tanpa jeda, mulus, album live';
 
   @override
+  String get kwSkipInstrumentals => 'instrumental, instrumen, instrument, tanpa vokal, lewati, skip';
+
+  @override
   String get kwSkipSilence => 'hening, sunyi, lewati diam';
 
   @override
@@ -8847,6 +8857,9 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get chordsNotFound =>
       'Belum ada chord untuk lagu ini: tambahkan file ChordPro, atau putar dari file di perangkat ini';
+
+  @override
+  String get chordsUnheard => 'Suara lagu ini tidak bisa dibaca untuk mencari chord-nya';
 
   @override
   String get chordsAnalyzing => 'Sedang mencari chord…';

@@ -77,17 +77,14 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -3164,6 +3161,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Songs play back to back without an added gap. Find the fade between songs below.'**
   String get gaplessPlaybackSubtitle;
+
+  /// No description provided for @skipInstrumentals.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip instrumental versions'**
+  String get skipInstrumentals;
+
+  /// No description provided for @skipInstrumentalsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passes over songs with “instrumental” in the title. Ones you pick yourself still play'**
+  String get skipInstrumentalsSubtitle;
 
   /// No description provided for @skipSilence.
   ///
@@ -13113,6 +13122,12 @@ abstract class AppLocalizations {
   /// **'seamless, no gap, live album, continuous'**
   String get kwGapless;
 
+  /// No description provided for @kwSkipInstrumentals.
+  ///
+  /// In en, this message translates to:
+  /// **'instrumental, instrument, no vocals, skip'**
+  String get kwSkipInstrumentals;
+
   /// No description provided for @kwSkipSilence.
   ///
   /// In en, this message translates to:
@@ -15974,6 +15989,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No chords for this song: add a ChordPro file, or play it from a file on this device'**
   String get chordsNotFound;
+
+  /// No description provided for @chordsUnheard.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read this song\'s sound to work out its chords'**
+  String get chordsUnheard;
 
   /// No description provided for @chordsAnalyzing.
   ///

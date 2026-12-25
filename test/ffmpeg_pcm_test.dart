@@ -1,16 +1,65 @@
+// ignore_for_file: experimental_member_use
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:riflay/models/track.dart';
 import 'package:riflay/services/audio_analysis.dart';
+import 'package:riflay/services/chords_core.dart';
 import 'package:riflay/services/ffmpeg.dart';
 import 'package:riflay/services/pcm_decoder.dart';
 
 import 'support/environment.dart';
 
+/// A song that only comes as bytes, as a streamed one does.
+class _Bytes extends StreamAudioSource {
+  _Bytes(this.file);
+
+  final File file;
+
+  @override
+  Future<StreamAudioResponse> request([int? start, int? end]) async {
+    final length = file.lengthSync();
+    return StreamAudioResponse(
+      sourceLength: length,
+      contentLength: (end ?? length) - (start ?? 0),
+      offset: start ?? 0,
+      contentType: 'audio/flac',
+      stream: file.openRead(start, end),
+    );
+  }
+}
+
 void main() {
+  test('ffmpeg decodes a streamed song from its bytes, as chords on Windows need', () async {
+    if (!hasCommand('ffmpeg', ['-version'])) return markTestSkipped('ffmpeg is not on the PATH here');
+    final dir = await Directory.systemTemp.createTemp('riflay-ffstream-');
+    addTearDown(() => dir.delete(recursive: true));
+    final song = File(p.join(dir.path, 'chord.flac'));
+    // C, E and G together: a C major chord.
+    final made = await Process.run('ffmpeg', [
+      '-v', 'error', '-f', 'lavfi', '-i', //
+      'aevalsrc=0.2*sin(2*PI*261.63*t)+0.2*sin(2*PI*329.63*t)+0.2*sin(2*PI*392*t):s=44100:d=6',
+      '-c:a',
+      'flac',
+      song.path,
+    ]);
+    expect(made.exitCode, 0, reason: '${made.stderr}');
+    final pcm = await FfmpegPcm.decodeInput(PcmInput.stream(_Bytes(song)), rate: 11025, bits: 16);
+    final bytes = BytesBuilder();
+    await pcm.data.forEach(bytes.add);
+    await pcm.cancel();
+    expect((pcm.rate, pcm.channels), (11025, 2));
+    final raw = ByteData.sublistView(bytes.takeBytes());
+    expect(raw.lengthInBytes, closeTo(6 * 11025 * 4, 4000));
+    final mono = Float32List.fromList([
+      for (var i = 0; i + 4 <= raw.lengthInBytes; i += 4) raw.getInt16(i, Endian.little) / 32768,
+    ]);
+    expect(detectChords(mono, pcm.rate).map((c) => c.$2), contains('C'));
+  });
+
   test('Windows: ffmpeg decodes a file to stereo PCM at its own rate, capped by maxRate', () async {
     if (!Platform.isWindows) return markTestSkipped('ffmpeg PCM is the Windows path');
     if (!hasCommand('ffmpeg', ['-version'])) return markTestSkipped('ffmpeg is not on the PATH here');

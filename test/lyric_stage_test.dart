@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:riflay/models/track.dart';
+import 'package:riflay/services/chords.dart';
 import 'package:riflay/services/lyrics.dart';
 import 'package:riflay/services/lyrics_translation.dart';
 import 'package:riflay/services/player_controller.dart';
@@ -49,6 +52,42 @@ Future<_Player> _show(WidgetTester tester, Track track) async {
 }
 
 void main() {
+  testWidgets('its button puts the chords over the words they come in on, and takes them away', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('riflay-stage-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    addTearDown(() => Chords.show.value = false);
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(paths, (_) async => dir.path);
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(paths, null));
+    File('${dir.path}/song.cho').writeAsStringSync('[Am]Hold the [G]river');
+    final track = Track(id: 'stage-chords', uri: Uri.file('${dir.path}/song.mp3'), title: 'Stage', artist: 'Artist');
+    const line = LyricLine(
+      Duration(seconds: 1),
+      'Hold the river',
+      words: [
+        LyricWord(Duration(seconds: 1), Duration(milliseconds: 1400), 'Hold '),
+        LyricWord(Duration(milliseconds: 1400), Duration(seconds: 2), 'the '),
+        LyricWord(Duration(seconds: 2), Duration(seconds: 3), 'river'),
+      ],
+    );
+    LyricsService.remember(track, const Lyrics(source: 'test', lines: [line]));
+    final c = await _show(tester, track);
+    final stage = tester.state(find.byType(LyricStage)) as SungLyrics;
+    expect(stage.chordsOver(0, stage.words[0]), isEmpty);
+    await tester.tap(find.byType(LyricsToggleButton));
+    for (var i = 0; i < 20 && stage.chordsOver(0, stage.words[0]).isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(stage.chordsOver(0, stage.words[0]), ['Am', '', 'G']);
+    c.ticks.add(const Duration(milliseconds: 2700));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byType(LyricsToggleButton));
+    await tester.pump();
+    expect(stage.chordsOver(0, stage.words[0]), isEmpty);
+  });
+
   test('the camera glides through its cues without a jolt, and ends on the last', () {
     StageCue cue(int at, double x, double y, double zoom) => (atMs: at, overMs: 850, view: (x: x, y: y, zoom: zoom));
     final cues = [cue(0, 0, 0, 0.15), cue(1000, 100, 0, 0.1), cue(1150, -80, 40, 0), cue(1300, 900, 40, 0.15)];

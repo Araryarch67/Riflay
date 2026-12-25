@@ -372,6 +372,9 @@ Future<void> syncLyricsByTapping(BuildContext context, Track track, Lyrics l) as
 /// Bumped when the person's chord file for a song is added or removed.
 final _chordsChanged = ValueNotifier<int>(0);
 
+/// Tells when a song's own chords were edited, added or removed.
+Listenable get chordsEdited => _chordsChanged;
+
 /// Keeps a ChordPro file as the song's chords (they come before the ones guessed from the sound) and shows chords.
 Future<void> useMyChordFile(BuildContext context, Track track) async {
   final messenger = ScaffoldMessenger.maybeOf(context);

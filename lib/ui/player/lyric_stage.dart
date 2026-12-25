@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../models/track.dart';
+import '../../services/chords.dart';
+import '../../services/language.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/lyric_code.dart' show wholeWords;
 import '../../services/lyrics.dart';
@@ -12,7 +14,7 @@ import '../../services/lyrics_translation.dart';
 import '../../services/player_controller.dart';
 import '../../services/romanized_words.dart';
 import '../../services/ui_beat.dart';
-import '../pages/lyrics_page.dart' show LyricsView, estimateLineWords;
+import '../pages/lyrics_page.dart' show LyricsToggleButton, LyricsView, chordsEdited, estimateLineWords;
 import 'kinetic_lyrics_mode.dart' show mergeSyllableRows;
 
 /// From 0 to 1 and from rest to rest: neither its speed nor its pull ever jumps.
@@ -128,6 +130,59 @@ mixin SungLyrics<T extends StatefulWidget> on State<T> {
   List<LineExtras> _extras = const [];
   String? _for;
 
+  /// The chords over the lines, while Chords is on and once they are found.
+  ChordSheet? _chords;
+  bool chordsLoading = false;
+  int _chordsAsked = 0;
+
+  /// Whether the view draws them: a song isn't listened to for one that doesn't.
+  bool get showsChords => false;
+
+  Future<void> _loadChords() async {
+    final asked = ++_chordsAsked;
+    final found = lyrics;
+    final had = _chords != null;
+    _chords = null;
+    chordsLoading = showsChords && Chords.show.value && found != null && found.synced;
+    if (had) _changed();
+    if (!chordsLoading) {
+      if (mounted) setState(() {});
+      return;
+    }
+    ChordSheet? sheet;
+    try {
+      sheet = await Chords.forTrack(track, found!, streamInput: PlayerScope.read(context).pcmInputFor(track));
+    } catch (e) {
+      debugPrint('Chords: $e');
+    }
+    if (!mounted || asked != _chordsAsked) return;
+    chordsLoading = false;
+    _chords = sheet;
+    _changed();
+    if (sheet == null || sheet.isEmpty) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(sheet == null ? tr.chordsUnheard : tr.chordsNotFound)));
+    }
+  }
+
+  void _chordsShown() {
+    if (_chords != null) _changed();
+  }
+
+  /// The chord that comes in on each of [line]'s words, as shown; '' where none does.
+  List<String> chordsOver(int i, List<LyricWord> line) {
+    final sheet = _chords;
+    if (sheet == null || i >= sheet.lines.length || sheet.lines[i].isEmpty || line.isEmpty) return const [];
+    final lines = lyrics!.lines, placed = sheet.lines[i];
+    final times = chordTimes(lines[i], i + 1 < lines.length ? lines[i + 1].time : null, placed);
+    final out = List.filled(line.length, '');
+    for (final (j, (_, name)) in placed.indexed) {
+      final at = math.max(0, line.lastIndexWhere((w) => w.start <= times[j]));
+      out[at] = '${out[at]} ${Chords.display(name)}'.trim();
+    }
+    return out;
+  }
+
   /// Other lyrics, or another pronunciation: whatever was made from them is out of date.
   void lyricsChanged();
 
@@ -139,6 +194,10 @@ mixin SungLyrics<T extends StatefulWidget> on State<T> {
   void initState() {
     super.initState();
     LyricsTranslation.romanize.addListener(_changed);
+    Chords.show.addListener(_loadChords);
+    chordsEdited.addListener(_loadChords);
+    Chords.transpose.addListener(_chordsShown);
+    Chords.easy.addListener(_chordsShown);
   }
 
   @override
@@ -150,6 +209,10 @@ mixin SungLyrics<T extends StatefulWidget> on State<T> {
   @override
   void dispose() {
     LyricsTranslation.romanize.removeListener(_changed);
+    Chords.show.removeListener(_loadChords);
+    chordsEdited.removeListener(_loadChords);
+    Chords.transpose.removeListener(_chordsShown);
+    Chords.easy.removeListener(_chordsShown);
     super.dispose();
   }
 
@@ -168,7 +231,9 @@ mixin SungLyrics<T extends StatefulWidget> on State<T> {
     final lines = found?.lines ?? const <LyricLine>[];
     words = [for (final (i, line) in lines.indexed) _wordsOf(line, i + 1 < lines.length ? lines[i + 1].time : null)];
     _loadExtras(found);
+    _chords = null;
     lyricsChanged();
+    if (Chords.show.value) scheduleMicrotask(() => mounted ? _loadChords() : null);
   }
 
   void _loadExtras(Lyrics? found) {
@@ -210,6 +275,9 @@ class LyricStage extends StatefulWidget {
 }
 
 class _LyricStageState extends State<LyricStage> with SungLyrics {
+  @override
+  bool get showsChords => true;
+
   /// The words land on the beat: what is heard left the player a moment ago.
   static const _lead = 120;
 
@@ -353,6 +421,7 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
           return _Poster(
             line,
             said == null ? const [] : romanizedWords([for (final w in line) w.text], said),
+            chordsOver(i, line),
             _size,
             Offset(_places[i].dx * _size.width, _places[i].dy * _size.height),
             style,
@@ -371,7 +440,7 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
     // Light enough to read over any picture, whatever the cover.
     final lit = hue.withLightness(math.max(hue.lightness, 0.76)).toColor();
     final direction = Directionality.of(context);
-    return Semantics(
+    final stage = Semantics(
       label: _index < 0 ? widget.track.title : lyrics.lines[_index].text,
       liveRegion: true,
       child: LayoutBuilder(
@@ -404,6 +473,34 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
         },
       ),
     );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        stage,
+        Positioned(
+          top: 4,
+          right: 20,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (chordsLoading) ...[
+                Text(tr.chordsAnalyzing, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                const SizedBox(width: 8),
+              ],
+              ValueListenableBuilder(
+                valueListenable: Chords.show,
+                builder: (context, on, _) => LyricsToggleButton(
+                  on: on,
+                  icon: Icons.music_note_rounded,
+                  tooltip: tr.chords,
+                  onPressed: () => Chords.show.value = !on,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -412,6 +509,7 @@ class _Poster {
   _Poster(
     List<LyricWord> source,
     List<String> said,
+    List<String> chords,
     Size size,
     this.centre,
     TextStyle style,
@@ -421,7 +519,8 @@ class _Poster {
   ) {
     final texts = [
       for (final (i, w) in source.indexed)
-        if (w.text.trim() case final text when text.isNotEmpty) (w, text, i < said.length ? said[i] : ''),
+        if (w.text.trim() case final text when text.isNotEmpty)
+          (w, text, i < said.length ? said[i] : '', i < chords.length ? chords[i] : ''),
     ];
     TextStyle set(double font) => style.copyWith(
       fontSize: font,
@@ -437,21 +536,40 @@ class _Poster {
       return width;
     }
 
-    final leading = said.isEmpty ? 0.98 : 1.36;
+    // The chords stand over their words, in room of their own.
+    final over = chords.isEmpty ? 0.0 : 0.3;
+    final leading = (said.isEmpty ? 0.98 : 1.36) + over;
     final rows = stageRows(
-      [for (final (_, text, how) in texts) math.max(measure(text, 100), how.isEmpty ? 0 : measure(how, 32)) / 100],
+      [
+        for (final (_, text, how, chord) in texts)
+          [
+                measure(text, 100),
+                if (how.isNotEmpty) measure(how, 32),
+                if (chord.isNotEmpty) measure(chord, 30),
+              ].reduce(math.max) /
+              100,
+      ],
       Size(size.width * 0.66, size.height * 0.62),
       gap: _gap,
       leading: leading,
-      hero: _hero([for (final (w, _, _) in texts) (w.end - w.start).inMilliseconds]),
+      hero: _hero([for (final (w, _, _, _) in texts) (w.end - w.start).inMilliseconds]),
     );
     var y = 0.0;
     final edges = <double>[];
     for (final row in rows) {
       var x = 0.0;
-      for (final (w, text, how) in texts.sublist(row.from, row.to)) {
-        final word = _Word(w.start.inMilliseconds, w.end.inMilliseconds, text, how, set(row.font), lit, direction);
-        word.centre = Offset(x + word.size.width / 2, y + row.font * leading / 2);
+      for (final (w, text, how, chord) in texts.sublist(row.from, row.to)) {
+        final word = _Word(
+          w.start.inMilliseconds,
+          w.end.inMilliseconds,
+          text,
+          how,
+          chord,
+          set(row.font),
+          lit,
+          direction,
+        );
+        word.centre = Offset(x + word.size.width / 2, y + row.font * (leading + over) / 2);
         x += word.size.width + row.font * _gap;
         words.add(word);
       }
@@ -513,9 +631,24 @@ class _Poster {
 }
 
 class _Word {
-  _Word(this.startMs, this.endMs, String text, String how, TextStyle style, Color lit, TextDirection direction)
-    : plain = _Poster._layout(text, style, direction),
+  _Word(
+    this.startMs,
+    this.endMs,
+    String text,
+    String how,
+    String chord,
+    TextStyle style,
+    Color lit,
+    TextDirection direction,
+  ) : plain = _Poster._layout(text, style, direction),
       sung = _Poster._layout(text, style.copyWith(color: lit), direction),
+      chord = chord.isEmpty
+          ? null
+          : _Poster._layout(
+              chord,
+              style.copyWith(fontSize: math.max(12, style.fontSize! * 0.26), letterSpacing: 0, color: lit),
+              TextDirection.ltr,
+            ),
       said = how.isEmpty
           ? null
           : _Poster._layout(
@@ -549,11 +682,17 @@ class _Word {
   /// Its pronunciation, right under it.
   final TextPainter? said;
 
+  /// The chord that comes in on it, over it.
+  final TextPainter? chord;
+
+  /// Where its foot is, from the word's top.
+  double get chordFoot => plain.height * 0.12;
+
   /// Its letters, and where each is from the left; empty when it moves as one.
   final letters = <(TextPainter, double)>[];
 
   late final Size size = Size(
-    math.max(plain.width, said?.width ?? 0),
+    math.max(math.max(plain.width, said?.width ?? 0), chord?.width ?? 0),
     plain.height * (said == null ? 1 : 0.9) + (said?.height ?? 0),
   );
   Offset centre = Offset.zero;
@@ -568,6 +707,7 @@ class _Word {
     plain.dispose();
     sung.dispose();
     said?.dispose();
+    chord?.dispose();
     for (final (letter, _) in letters) {
       letter.dispose();
     }
@@ -630,10 +770,13 @@ class _StagePainter extends CustomPainter {
       final swell = _ease((ms - w.startMs) / held) - _ease((ms - w.endMs) / 600);
       canvas.scale(1 + 0.07 * swell * math.min(1, (held - 500) / 900));
     }
-    canvas
-      ..translate(-size.width / 2, -size.height / 2)
-      // Its row: letters come from behind its foot and leave behind its head.
-      ..clipRect((Offset.zero & size).inflate(font * 0.02));
+    canvas.translate(-size.width / 2, -size.height / 2);
+    if (w.chord case final chord?) {
+      final shown = ((ms - w.startMs + 60) / 200).clamp(0.0, 1.0) * (1 - out);
+      _chord(canvas, chord, Offset((size.width - w.plain.width) / 2, w.chordFoot - chord.height), shown);
+    }
+    // Its row: letters come from behind its foot and leave behind its head.
+    canvas.clipRect((Offset.zero & size).inflate(font * 0.02));
     final left = (size.width - w.plain.width) / 2, away = -out * size.height * 1.05;
     if (ms < w.upMs) {
       for (final (i, (letter, x)) in w.letters.indexed) {
@@ -669,10 +812,22 @@ class _StagePainter extends CustomPainter {
     canvas.restore();
   }
 
+  void _chord(Canvas canvas, TextPainter chord, Offset at, double shown) {
+    if (shown <= 0) return;
+    if (shown < 1) {
+      canvas.saveLayer((at & chord.size).inflate(2), Paint()..color = Colors.white.withValues(alpha: shown));
+    }
+    chord.paint(canvas, at);
+    if (shown < 1) canvas.restore();
+  }
+
   void _faded(Canvas canvas, _Word w, double ms, double gone) {
     final opacity = ((ms - w.startMs + 60) / 200).clamp(0.0, 1.0) * (1 - (gone / 200).clamp(0.0, 1.0));
     if (opacity <= 0) return;
     final area = Rect.fromCenter(center: w.centre, width: w.size.width, height: w.size.height);
+    if (w.chord case final chord?) {
+      _chord(canvas, chord, Offset(w.centre.dx - w.plain.width / 2, area.top + w.chordFoot - chord.height), opacity);
+    }
     if (opacity < 1) canvas.saveLayer(area.inflate(8), Paint()..color = Colors.white.withValues(alpha: opacity));
     (ms < w.endMs ? w.sung : w.plain).paint(canvas, Offset(w.centre.dx - w.plain.width / 2, area.top));
     if (w.said case final said?) said.paint(canvas, Offset(w.centre.dx - said.width / 2, area.bottom - said.height));

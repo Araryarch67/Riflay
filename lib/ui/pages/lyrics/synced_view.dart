@@ -38,7 +38,7 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
     // None found is an empty sheet, so the lyrics can say so.
     if (mounted && Chords.show.value) {
       _chordsLoading.value = false;
-      _chords.value = sheet ?? const ChordSheet([], guessed: false);
+      _chords.value = sheet ?? const ChordSheet.unheard();
       if (sheet != null && sheet.guessed && !sheet.isEmpty) _warnGuessed(context, widget.track, widget.lyrics);
     }
   }
@@ -74,6 +74,7 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
     chords: _chords,
     chordsLoading: _chordsLoading,
     onEditChords: () => editChords(context, widget.track, widget.lyrics),
+    onRetryChords: _loadChords,
     ticks: _ticks,
     smoothTicks: _ticks,
     playing: _playing,
@@ -114,6 +115,7 @@ class SyncedLyricsView extends StatefulWidget {
     this.chords,
     this.chordsLoading,
     this.onEditChords,
+    this.onRetryChords,
     required this.ticks,
     required this.smoothTicks,
     this.playing,
@@ -133,6 +135,9 @@ class SyncedLyricsView extends StatefulWidget {
 
   /// Opens the song's chords to correct them.
   final VoidCallback? onEditChords;
+
+  /// Works the chords out again, after the song's sound could not be read.
+  final VoidCallback? onRetryChords;
 
   /// A line was held (long-pressed, or right-clicked): its card to share.
   final ValueChanged<int>? onHold;
@@ -477,7 +482,12 @@ class _SyncedLyricsViewState extends State<SyncedLyricsView> with _Extras {
                           else if (widget.chords?.value case final sheet?)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 16),
-                              child: _ChordsControlBanner(sheet: sheet, centred: _centred, onEdit: widget.onEditChords),
+                              child: _ChordsControlBanner(
+                                sheet: sheet,
+                                centred: _centred,
+                                onEdit: widget.onEditChords,
+                                onRetry: widget.onRetryChords,
+                              ),
                             ),
                           if (widget.lyrics.otherVersion)
                             Padding(
@@ -1249,15 +1259,25 @@ class _ChordRowState extends State<_ChordRow> {
 
 /// Compact transpose / capo / Easy / edit bar shown above synced lyrics when Chords is enabled.
 class _ChordsControlBanner extends StatelessWidget {
-  const _ChordsControlBanner({required this.sheet, required this.centred, this.onEdit});
+  const _ChordsControlBanner({required this.sheet, required this.centred, this.onEdit, this.onRetry});
 
   final ChordSheet sheet;
   final bool centred;
-  final VoidCallback? onEdit;
+  final VoidCallback? onEdit, onRetry;
 
   @override
   Widget build(BuildContext context) {
     final muted = Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted);
+    if (sheet.unheard) {
+      return Wrap(
+        alignment: centred ? WrapAlignment.center : WrapAlignment.start,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(tr.chordsUnheard, style: muted),
+          if (onRetry != null) TextButton(onPressed: onRetry, child: Text(tr.tryAgain)),
+        ],
+      );
+    }
     if (sheet.isEmpty) {
       return Text(tr.chordsNotFound, textAlign: centred ? TextAlign.center : TextAlign.start, style: muted);
     }

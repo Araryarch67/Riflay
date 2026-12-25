@@ -15,7 +15,12 @@ typedef PlacedChord = (int at, String name);
 /// The chords over each line of a song's lyrics, and whether they were guessed from the sound (they may be wrong)
 /// rather than read from a chord sheet.
 class ChordSheet {
-  const ChordSheet(this.lines, {required this.guessed});
+  const ChordSheet(this.lines, {required this.guessed}) : unheard = false;
+
+  /// No chords, because the song's sound could not be read.
+  const ChordSheet.unheard() : lines = const [], guessed = false, unheard = true;
+
+  final bool unheard;
 
   final List<List<PlacedChord>> lines;
   final bool guessed;

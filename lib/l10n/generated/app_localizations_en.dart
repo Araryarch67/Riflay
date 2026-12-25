@@ -1681,6 +1681,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Songs play back to back without an added gap. Find the fade between songs below.';
 
   @override
+  String get skipInstrumentals => 'Skip instrumental versions';
+
+  @override
+  String get skipInstrumentalsSubtitle =>
+      'Passes over songs with “instrumental” in the title. Ones you pick yourself still play';
+
+  @override
   String get skipSilence => 'Skip silence';
 
   @override
@@ -7319,6 +7326,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kwGapless => 'seamless, no gap, live album, continuous';
 
   @override
+  String get kwSkipInstrumentals => 'instrumental, instrument, no vocals, skip';
+
+  @override
   String get kwSkipSilence => 'silence, quiet parts, trim';
 
   @override
@@ -8907,6 +8917,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chordsNotFound => 'No chords for this song: add a ChordPro file, or play it from a file on this device';
+
+  @override
+  String get chordsUnheard => 'Couldn\'t read this song\'s sound to work out its chords';
 
   @override
   String get chordsAnalyzing => 'Working out the chords…';

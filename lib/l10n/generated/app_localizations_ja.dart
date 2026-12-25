@@ -1652,6 +1652,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gaplessPlaybackSubtitle => '曲と曲の間に余分な無音を入れません。曲を重ねる設定はこの下にあります。';
 
   @override
+  String get skipInstrumentals => 'インスト版をスキップ';
+
+  @override
+  String get skipInstrumentalsSubtitle => 'タイトルに「インストゥルメンタル」などと入っている曲を飛ばします。自分で選んだ曲は再生します';
+
+  @override
   String get skipSilence => '無音をスキップ';
 
   @override
@@ -7088,6 +7094,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get kwGapless => 'ギャップレス, 途切れない, 曲間';
 
   @override
+  String get kwSkipInstrumentals => 'インスト, インストゥルメンタル, 歌なし, オフボーカル, スキップ';
+
+  @override
   String get kwSkipSilence => '無音, 静かな部分, スキップ';
 
   @override
@@ -8648,6 +8657,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chordsNotFound => 'この曲のコードがありません: ChordProファイルを追加するか、この端末のファイルから再生してください';
+
+  @override
+  String get chordsUnheard => 'この曲の音声を読み取れず、コードを解析できませんでした';
 
   @override
   String get chordsAnalyzing => 'コードを解析中…';
