@@ -97,7 +97,9 @@ GdkFilterReturn on_event(GdkXEvent* raw, GdkEvent*, gpointer) {
       event->xkey.window != DefaultRootWindow(event->xkey.display)) {
     return GDK_FILTER_CONTINUE;
   }
-  for (auto& [id, grab] : grabs) {
+  for (auto& entry : grabs) {
+    const int64_t id = entry.first;
+    Grab& grab = entry.second;
     if (event->xkey.keycode != grab.key) continue;
     if (event->type == KeyRelease) {
       // Whatever modifiers are still down by then.
