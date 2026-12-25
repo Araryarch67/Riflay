@@ -112,8 +112,7 @@ Future<void> applyConnectCommand(PlayerController p, ConnectCommand command, {St
         await p.addToQueue([track.toTrack()]);
       case ConnectJumpQueue(:final index):
         if (index >= 0 && index < p.queue.length) {
-          await p.player.seek(Duration.zero, index: index);
-          if (!p.isPlaying) await p.play();
+          await p.playQueueIndex(index);
         }
       case ConnectMoveQueue(:final from, :final to):
         final at = p.queueIndex;

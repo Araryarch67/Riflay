@@ -19,6 +19,7 @@ import '../platform/host.dart';
 import '../platform/network.dart';
 import 'ab_loop.dart';
 import 'audio_engine.dart';
+import 'instrumental_title.dart';
 import 'listen_together/listen_together.dart';
 import 'cast.dart';
 import 'crossfade.dart';
@@ -129,7 +130,7 @@ class PlayerController extends ChangeNotifier {
       }),
     );
     // Smart merge: a song playing from its better sound's download is watched; the next song is got ready.
-    _subs.add(player.sequenceStateStream.listen((_) => _followSmartMerge()));
+    _subs.add(player.sequenceStateStream.listen((_) => _changingShuffle ? null : _followSmartMerge()));
     // The choice of sound is made once the song is the player's current one: that is when it starts being watched.
     _smartMerge.changes.addListener(_followSmartMerge);
     _crossfader = Crossfader(
@@ -150,27 +151,8 @@ class PlayerController extends ChangeNotifier {
                 a.shuffleModeEnabled == b.shuffleModeEnabled &&
                 listEquals(a.sequence, b.sequence),
           )
-          .listen((_) {
-            _saveQueue();
-            _followBook();
-            if (_restoringQueue) {
-              notifyListeners();
-              return;
-            }
-            _maybeAutoplay();
-            _followQueueRules();
-            _followSoundcloudExpiry();
-            _castFollow();
-            _followDop();
-            _prefetchNext();
-            _prefetchDownloadFormats();
-            _measureForLeveling();
-            _followKaraoke();
-            _recordRecent();
-            _updatePresence();
-            MemoryTrim.schedule();
-            notifyListeners();
-          }),
+          // Shuffle announces every song it moves; it calls [_onQueueChanged] itself once it is done.
+          .listen((_) => _changingShuffle ? null : _onQueueChanged()),
     );
     _subs.add(
       player.playerStateStream.listen((state) {
@@ -178,7 +160,7 @@ class PlayerController extends ChangeNotifier {
         if (!state.playing) _saveQueue();
         if (state.processingState == ProcessingState.completed) {
           _saveLongPosition();
-          if (_stopAfter != null && identical(_stopAfter, player.sequenceState.currentSource)) {
+          if (_stopAfter != null && identical(_stopAfter, sequenceState.currentSource)) {
             _stopAfter = null;
             unawaited(pause());
             notifyListeners();
@@ -204,9 +186,9 @@ class PlayerController extends ChangeNotifier {
     _subs.add(
       SpotifyPlayReport.instance.follow(
         secondTicks(),
-        current: () => player.sequenceState.currentSource is SoloistAudioSource ? null : currentTrack,
+        current: () => sequenceState.currentSource is SoloistAudioSource ? null : currentTrack,
         ended: () => player.processingState == ProcessingState.completed,
-        fromSpotify: () => switch (player.sequenceState.currentSource) {
+        fromSpotify: () => switch (sequenceState.currentSource) {
           final SpotifyAudioSource s => s.fromSpotify,
           _ => false,
         },
@@ -226,6 +208,28 @@ class PlayerController extends ChangeNotifier {
     // Lets a song's music-video formats be looked up ahead with its audio ones.
     YoutubeStream.musicVideoIdLookup = (id) async => (await ytMusic.musicVideo(id))?.videoId;
     YtDlp.accountCookies = () => ytMusic.downloadCookies;
+  }
+
+  void _onQueueChanged() {
+    _saveQueue();
+    _followBook();
+    if (_restoringQueue) {
+      notifyListeners();
+      return;
+    }
+    _maybeAutoplay();
+    _followQueueRules();
+    _followSoundcloudExpiry();
+    _castFollow();
+    _followDop();
+    _prefetchNext();
+    _prefetchDownloadFormats();
+    _measureForLeveling();
+    _followKaraoke();
+    _recordRecent();
+    _updatePresence();
+    MemoryTrim.schedule();
+    notifyListeners();
   }
 
   final SmartMerge _smartMerge;
@@ -302,6 +306,23 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
     _maybeAutoplay();
     await (await SharedPreferences.getInstance()).setBool(_autoplayKey, value);
+  }
+
+  static const _skipInstrumentalsKey = 'skipInstrumentals.v1';
+
+  bool _skipInstrumentals = false;
+
+  /// Whether the queue passes over songs whose title says they are an instrumental version. One the listener picks
+  /// themselves still plays.
+  bool get skipInstrumentals => _skipInstrumentals;
+
+  Future<void> setSkipInstrumentals(bool value) async {
+    _skipInstrumentals = value;
+    notifyListeners();
+    // Another song may come next now: get that one ready, and more songs if none is left to play.
+    _prefetchNext();
+    _maybeAutoplay();
+    await (await SharedPreferences.getInstance()).setBool(_skipInstrumentalsKey, value);
   }
 
   /// Songs the queue gained from autoplay (the queue page labels them).
@@ -499,7 +520,8 @@ class PlayerController extends ChangeNotifier {
     if (current == null || _autoplaySeed == current.id) return;
     final seq = player.sequenceState;
     final at = seq.currentIndex;
-    if (at == null || at < seq.sequence.length - 2) return;
+    // Songs that will be passed over don't count as left to play.
+    if (at == null || _neighbour(2) != null) return;
     final seed = _autoplaySeedFor(current);
     _autoplaySeed = current.id;
     final generation = _radioGeneration;
@@ -514,17 +536,20 @@ class PlayerController extends ChangeNotifier {
             excluded: queue.followedBy(recentlyPlayed.take(30)),
           );
           if (fresh.isEmpty || !_autoplay) return;
+          if (_shuffling case final busy?) await busy.future;
+          if (generation != _radioGeneration) return;
           _autoplayed.addAll(fresh.map((t) => t.id));
           _ordered = [..._ordered, ...fresh];
           final firstNew = player.sequenceState.sequence.length;
           await player.addAudioSources([for (final t in fresh) _sourceFor(t)]);
           if (generation != _radioGeneration) return;
           notifyListeners();
-          // The last song ended before these arrived: the player sits at the end, so start the first of them.
-          if (!casting &&
-              player.playing &&
-              player.processingState == ProcessingState.completed &&
-              player.loopMode == LoopMode.off) {
+          // The last song ended before these arrived: the player sits at the end, or was stopped at an instrumental
+          // with nothing after it, so start the first of them.
+          final ended = player.playing && player.processingState == ProcessingState.completed;
+          final held = _heldAt != null && identical(_heldAt, sequenceState.currentSource) && !player.playing;
+          _heldAt = null;
+          if (!casting && (ended || held) && player.loopMode == LoopMode.off) {
             await player.seek(Duration.zero, index: firstNew);
             await _play();
           }
@@ -790,7 +815,7 @@ class PlayerController extends ChangeNotifier {
 
   /// The song playing and the one after it, for the crossfade; null at the end of the queue.
   CrossfadeNext _crossfadeUpcoming() {
-    final seq = player.sequenceState;
+    final seq = sequenceState;
     final at = seq.currentIndex;
     final i = _neighbour(1);
     if (at == null || i == null || i == at || at >= seq.sequence.length) return null;
@@ -836,22 +861,27 @@ class PlayerController extends ChangeNotifier {
   bool _scanning = false;
   bool get scanning => _scanning;
 
-  Track? get currentTrack => player.sequenceState.currentSource?.tag as Track?;
+  /// The queue and the song playing. While shuffle moves the songs one by one the player's own state names a wrong
+  /// song after nearly every move, so this is already the finished order then.
+  SequenceState get sequenceState => _shuffledState ?? player.sequenceState;
+  SequenceState? _shuffledState;
+
+  Track? get currentTrack => sequenceState.currentSource?.tag as Track?;
 
   final _audioTracks = Expando<Track>();
 
   /// The actual file behind the queue identity, including manual audio and
   /// Smart Merge. Timing must follow the selected recording's own lyrics.
   Track? get currentAudioTrack {
-    final source = player.sequenceState.currentSource;
+    final source = sequenceState.currentSource;
     return source == null ? null : _audioTracks[source] ?? currentTrack;
   }
 
-  List<Track> get queue => player.sequenceState.effectiveSequence.map((s) => s.tag as Track).toList();
+  List<Track> get queue => sequenceState.effectiveSequence.map((s) => s.tag as Track).toList();
 
   /// Current occurrence in play order, even when a track is queued more than once.
   int? get queueIndex {
-    final state = player.sequenceState;
+    final state = sequenceState;
     final source = state.currentSource;
     if (source == null) return null;
     final index = state.effectiveSequence.indexOf(source);
@@ -859,7 +889,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// Whether anything is queued (without copying the queue, as [queue] does).
-  bool get hasQueue => player.sequenceState.sequence.isNotEmpty;
+  bool get hasQueue => sequenceState.sequence.isNotEmpty;
 
   /// Tracks after the current one in play order.
   final _skipOnce = <IndexedAudioSource>{};
@@ -886,22 +916,78 @@ class PlayerController extends ChangeNotifier {
     if (now == null || identical(old, now)) return;
     if (old != null && stopping(old)) {
       _stopAfter = null;
-      unawaited(pause());
+      _onceMoved(now, pause);
     } else if (_skipOnce.remove(now)) {
-      unawaited(hasNext ? next() : pause());
+      _onceMoved(now, () => hasNext ? next() : pause());
+    } else if (old != null && seq.sequence.contains(old)) {
+      // Only when the queue itself moved on: a new queue, or this one opened again, starts where it was asked to.
+      _passInstrumental(old.tag, now);
     }
   }
 
+  /// Runs [action] once the player is done announcing its move to [now]: it refuses a seek or a pause until then.
+  void _onceMoved(IndexedAudioSource now, Future<void> Function() action) => scheduleMicrotask(() async {
+    if (_disposed || !identical(sequenceState.currentSource, now)) return;
+    try {
+      await action();
+    } catch (e) {
+      debugPrint('Following the queue: $e');
+    }
+  });
+
+  /// The song the listener picked themselves: it plays even when it is an instrumental.
+  String? _chosenId;
+
+  /// The instrumental being passed over right now; it never counts as played.
+  IndexedAudioSource? _passing;
+
+  /// The instrumental playback stopped at while autoplay was still looking for more songs.
+  IndexedAudioSource? _heldAt;
+
+  void _passInstrumental(Object? before, IndexedAudioSource now) {
+    _passing = null;
+    _heldAt = null;
+    final track = now.tag;
+    if (track is! Track || (before is Track && before.id == track.id)) return;
+    if (track.id == _chosenId) return;
+    if (before is Track && before.id == _chosenId) _chosenId = null;
+    if (!passesOver(now)) return;
+    final to = _neighbour(1);
+    if (to == null) {
+      if (_autoplayGeneration != null) _heldAt = now;
+      _onceMoved(now, pause);
+      return;
+    }
+    _passing = now;
+    // Straight there, without the fade Next has: nothing of the instrumental should be heard.
+    _onceMoved(now, () => player.seek(Duration.zero, index: to));
+  }
+
+  /// Whether the queue passes over [source] when it gets there, as [skipInstrumentals] asks. A queue of nothing but
+  /// instrumentals plays as it is, and a Listen together guest hears what the host plays.
+  bool passesOver(IndexedAudioSource source) =>
+      _skipInstrumentals &&
+      !holdAutoplay &&
+      _isInstrumental(source) &&
+      player.sequenceState.sequence.any((s) => !_isInstrumental(s));
+
+  static bool _isInstrumental(IndexedAudioSource source) => switch (source.tag) {
+    final Track t => isInstrumentalTitle(t.title),
+    _ => false,
+  };
+
   List<Track> get upNext {
-    final seq = player.sequenceState;
+    final seq = sequenceState;
     return [for (final s in seq.sequence.skip((seq.currentIndex ?? -1) + 1)) s.tag as Track];
   }
 
   /// The song after the current one, if any.
   Track? get nextTrack {
-    final seq = player.sequenceState;
-    final i = seq.currentIndex;
-    return i == null || i + 1 >= seq.sequence.length ? null : seq.sequence[i + 1].tag as Track;
+    final seq = sequenceState;
+    final at = seq.currentIndex;
+    final i = _neighbour(1);
+    // Repeat all wraps around to a song already played: not one still to come.
+    return at == null || i == null || i <= at ? null : seq.sequence[i].tag as Track?;
   }
 
   final _errors = StreamController<String>.broadcast();
@@ -1152,12 +1238,14 @@ class PlayerController extends ChangeNotifier {
     final policy = CachePolicy.instance;
     final before = policy.keepsPrevious && at > 0 ? 1 : 0;
     final ahead = policy.songsAhead.clamp(0, 1);
+    final upcoming = ahead == 0 ? null : nextTrack;
     YoutubeAudioSource.retainCache({
-      for (final s in seq.sequence.skip(at - before).take(before + 1 + ahead))
+      for (final s in seq.sequence.skip(at - before).take(before + 1))
         if (s.tag case final Track t) ?t.videoId,
+      ?upcoming?.videoId,
     });
-    for (final s in seq.sequence.skip(at + 1).take(ahead)) {
-      if (s.tag case final Track t when t.isRemote && downloadedCopy(t) == null) {
+    for (final next in [?upcoming]) {
+      if (next case final Track t when t.isRemote && downloadedCopy(t) == null) {
         if (_manualAudio.choice(t.videoId!) case final choice?) {
           if (choice.track?.path == null) _resolveAhead(t.videoId!);
           continue;
@@ -1185,7 +1273,7 @@ class PlayerController extends ChangeNotifier {
     videoId,
     yt: youtube.client,
     // A queue only restored, or paused, takes nothing from the connection: nothing to wait for.
-    after: switch (player.sequenceState.currentSource) {
+    after: switch (sequenceState.currentSource) {
       final YoutubeAudioSource playing when (_starting || player.playing) && playing.videoId != videoId =>
         playing.videoId,
       _ => null,
@@ -1196,7 +1284,7 @@ class PlayerController extends ChangeNotifier {
   /// is the restored song's while it waits for Play.
   void touched() {
     if (Host.isWeb || !YoutubeStream.keepReady() || !_restoredIdle) return;
-    if (player.sequenceState.currentSource case final YoutubeAudioSource source) source.lookUp().ignore();
+    if (sequenceState.currentSource case final YoutubeAudioSource source) source.lookUp().ignore();
   }
 
   /// Whether the play button has something to start: the queue, or the local library.
@@ -1560,7 +1648,7 @@ class PlayerController extends ChangeNotifier {
     if (!Soloist.supported) return;
     Soloist.instance.load().ignore();
     void follow({bool seeked = false}) {
-      final source = player.sequenceState.currentSource;
+      final source = sequenceState.currentSource;
       final jump = _soloist.update(
         uri: source is SoloistAudioSource ? source.uri : null,
         playing: player.playing,
@@ -2365,6 +2453,7 @@ class PlayerController extends ChangeNotifier {
     }
     _updatePresence(force: true);
     _autoplay = prefs.getBool(_autoplayKey) ?? true;
+    _skipInstrumentals = prefs.getBool(_skipInstrumentalsKey) ?? false;
     final seekStep = prefs.getInt(_seekStepKey);
     _seekStepSeconds = seekSteps.contains(seekStep) ? seekStep! : 5;
     _fadeOnPause = prefs.getBool(_fadeOnPauseKey) ?? true;
@@ -2470,6 +2559,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Only counts tracks that actually start playing, not ones the queue passes through while loading.
   void _recordRecent() {
+    if (_passing != null && identical(_passing, sequenceState.currentSource)) return;
     final current = currentTrack;
     if (current != null && (_unavailableExtensionRecent(current) || _isGuessGameTrack(current))) return;
     final id = current?.id;
@@ -3179,7 +3269,8 @@ class PlayerController extends ChangeNotifier {
   }
 
   bool _canRecommend(Track track) =>
-      !ExtraFeature.hideRecommendations.enabled || !LayoutPrefs.instance.hiddenRecommendations.contains(track.id);
+      !(_skipInstrumentals && isInstrumentalTitle(track.title)) &&
+      (!ExtraFeature.hideRecommendations.enabled || !LayoutPrefs.instance.hiddenRecommendations.contains(track.id));
 
   static const _queuePrefsKey = 'playback.queue.v1';
   SharedPreferences? _queuePrefs;
@@ -3250,7 +3341,7 @@ class PlayerController extends ChangeNotifier {
     final prefs = _queuePrefs;
     if (prefs == null || _restoringQueue || ListenTogether.of(this).role == ListenRole.guest) return;
     _saveLongPosition();
-    final state = player.sequenceState;
+    final state = sequenceState;
     if (state.sequence.any((source) => source.tag is! Track)) return;
     if (state.sequence.isEmpty) {
       if (prefs.containsKey(_queuePrefsKey)) prefs.remove(_queuePrefsKey).ignore();
@@ -3375,12 +3466,12 @@ class PlayerController extends ChangeNotifier {
 
   void _followKaraoke() {
     if (!karaoke.enabled || casting) return;
-    final source = player.sequenceState.currentSource;
+    final source = sequenceState.currentSource;
     karaoke.follow(playingStems: source is UriAudioSource && karaoke.isStems(source.uri)).ignore();
   }
 
   /// Exposes a decodable PCM input (local file or stream) for audio-analysis features like live Chords.
-  PcmInput? pcmInputFor(Track t) => _pcmInput(t)?.$1;
+  PcmInput? pcmInputFor(Track t) => _pcmInput(t, streams: true)?.$1;
 
   /// What Karaoke decodes for [t]: only a local file, a downloaded copy, or a fully cached stream on this device.
   (PcmInput, Duration?, Duration?)? _karaokeInput(Track t) {
@@ -3393,8 +3484,9 @@ class PlayerController extends ChangeNotifier {
     return _pcmInput(t);
   }
 
-  /// What a decoder reads for [t]: the file or stream it plays from, and its slice of a cue sheet.
-  (PcmInput, Duration?, Duration?)? _pcmInput(Track t) {
+  /// What a decoder reads for [t]: the file or stream it plays from, and its slice of a cue sheet. [streams]: the
+  /// decoder takes a song that comes as bytes on Windows too ([FfmpegPcm.decodeInput]).
+  (PcmInput, Duration?, Duration?)? _pcmInput(Track t, {bool streams = false}) {
     var source = _buildSourceFor(t);
     Duration? start, end;
     if (source is ClippingAudioSource) {
@@ -3406,9 +3498,9 @@ class PlayerController extends ChangeNotifier {
       final uri = source.uri;
       return (PcmInput.file(uri.scheme == 'file' ? uri.toFilePath() : '$uri'), start, end);
     }
-    // A stream mpv reads through its loopback server; Windows' ffmpeg decoder takes files and URLs only.
+    // A stream mpv reads through its loopback server; Karaoke's ffmpeg on Windows takes files and URLs only.
     // ignore: experimental_member_use
-    if (source is StreamAudioSource && MpvPcm.supported) return (PcmInput.stream(source), start, end);
+    if (source is StreamAudioSource && (streams || MpvPcm.supported)) return (PcmInput.stream(source), start, end);
     return null;
   }
 
@@ -3472,7 +3564,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Tells the engine when a DoP stream plays (it holds volume at 100%).
   void _followDop() {
-    final source = player.sequenceState.currentSource;
+    final source = sequenceState.currentSource;
     audio.dopPlaying = source is DopAudioSource ? DsdPlayback(source.dsd.bitRate) : null;
   }
 
@@ -3545,6 +3637,7 @@ class PlayerController extends ChangeNotifier {
       return session.suggest(tracks[index.clamp(0, tracks.length - 1)], announce: true);
     }
     _radioGeneration++;
+    _chosenId = tracks[index].id;
     playingFrom = from;
     _autoplayed.clear();
     _autoplaySeed = null;
@@ -3594,8 +3687,18 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> playCollection(Collection c, {int index = 0, bool shuffled = false}) =>
-      playList(c.tracks, shuffled ? _random.nextInt(c.tracks.length) : index, from: c.title, shuffled: shuffled);
+  /// Plays [c] from [index], the song picked in it; without one, from its first song, or any when [shuffled].
+  Future<void> playCollection(Collection c, {int? index, bool shuffled = false}) {
+    var start = shuffled ? _random.nextInt(math.max(1, c.tracks.length)) : index ?? 0;
+    if (_skipInstrumentals && (shuffled || index == null)) {
+      final sung = [
+        for (final (i, t) in c.tracks.indexed)
+          if (!isInstrumentalTitle(t.title)) i,
+      ];
+      if (sung.isNotEmpty) start = shuffled ? sung[_random.nextInt(sung.length)] : sung.first;
+    }
+    return playList(c.tracks, start, from: c.title, shuffled: shuffled);
+  }
 
   /// True when [c] is what the queue was started from.
   bool isPlayingFrom(Collection c) {
@@ -3612,15 +3715,18 @@ class PlayerController extends ChangeNotifier {
 
   /// Plays the exact queue occurrence, including a repeated copy of the same track.
   Future<void> playQueueIndex(int index) async {
+    if (_shuffling case final busy?) await busy.future;
     _saveLongPosition();
     _cancelPlaybackRetry();
     RangeError.checkValidIndex(index, player.sequenceState.sequence);
+    _chosenId = (player.sequenceState.sequence[index].tag as Track?)?.id;
     await player.seek(Duration.zero, index: index);
     unawaited(_play(restart: true));
   }
 
   /// Puts [tracks] right after the current song ("Play next").
   Future<void> playNext(List<Track> tracks) async {
+    if (_shuffling case final busy?) await busy.future;
     tracks = _playableQueueTracks(tracks);
     if (tracks.isEmpty) return;
     final session = ListenTogether.of(this);
@@ -3642,6 +3748,7 @@ class PlayerController extends ChangeNotifier {
   /// Puts [tracks] after the current song and after any of [after] still ahead in the queue: songs friends
   /// add in Listen together play in the order they came.
   Future<void> queueAfter(List<Track> tracks, {required Set<String> after}) async {
+    if (_shuffling case final busy?) await busy.future;
     tracks = _playableQueueTracks(tracks);
     if (tracks.isEmpty) return;
     final current = currentTrack;
@@ -3661,6 +3768,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Moves the song [from] places after the current one to [to] places after it (the queue page's drag).
   Future<void> moveInQueue(int from, int to) async {
+    if (_shuffling case final busy?) await busy.future;
     final at = player.sequenceState.currentIndex;
     final length = player.sequenceState.sequence.length;
     if (at == null || from == to) return;
@@ -3682,6 +3790,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Clears the upcoming queue while keeping the current occurrence and playback position.
   Future<void> clearUpcomingQueue() async {
+    if (_shuffling case final busy?) await busy.future;
     if (ListenTogether.of(this).role == ListenRole.guest) return;
     final state = player.sequenceState;
     final current = state.currentIndex;
@@ -3733,6 +3842,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Removes an absolute queue index, as returned by the CLI's queue listing.
   Future<void> removeQueueIndex(int index) async {
+    if (_shuffling case final busy?) await busy.future;
     _cancelPlaybackRetry();
     final sequence = player.sequenceState.sequence;
     RangeError.checkValidIndex(index, sequence);
@@ -3747,6 +3857,7 @@ class PlayerController extends ChangeNotifier {
 
   /// Puts [tracks] at the end of the queue ("Add to queue").
   Future<void> addToQueue(List<Track> tracks) async {
+    if (_shuffling case final busy?) await busy.future;
     tracks = _playableQueueTracks(tracks);
     if (tracks.isEmpty) return;
     // A guest adds to the host's queue instead (when the host lets them).
@@ -3834,7 +3945,7 @@ class PlayerController extends ChangeNotifier {
   String? _mergeWatched;
 
   void _watchMergedDownload() {
-    final source = player.sequenceState.currentSource;
+    final source = sequenceState.currentSource;
     final id = source is SmartMergeAudioSource && source.from != null ? source.track.videoId : null;
     final download = id == null ? null : _smartMerge.downloadOf(id);
     if (download == null || download.done) {
@@ -3924,7 +4035,7 @@ class PlayerController extends ChangeNotifier {
   Timer? _lateWatch;
 
   void _followLateMerge() {
-    final source = player.sequenceState.currentSource;
+    final source = sequenceState.currentSource;
     // A song left before its better sound came no longer waits for it (its badge stops saying it's coming).
     if (_lateFollowed case final left? when !identical(left, source) && left.from == null) {
       _smartMerge.markWaiting(left.track.videoId!, false);
@@ -3935,7 +4046,7 @@ class PlayerController extends ChangeNotifier {
     _lateFollowed = source;
     _lateWatch?.cancel();
     late.then((choice) {
-      if (choice == null || _disposed || !identical(player.sequenceState.currentSource, source)) return;
+      if (choice == null || _disposed || !identical(sequenceState.currentSource, source)) return;
       _lateWatch?.cancel();
       _lateWatch = Timer.periodic(const Duration(milliseconds: 500), (_) => _joinLateMerge(source));
     }).ignore();
@@ -3954,7 +4065,7 @@ class PlayerController extends ChangeNotifier {
     }
 
     final id = source.track.videoId;
-    if (_disposed || id == null || !identical(player.sequenceState.currentSource, source) || casting) return stop();
+    if (_disposed || id == null || !identical(sequenceState.currentSource, source) || casting) return stop();
     if (_smartMerge.gaveUpOn(id) || !_smartMerge.wants(source.track)) return stop();
     if (_leavingMerge) return;
     final length = player.duration ?? source.track.duration;
@@ -4058,24 +4169,33 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// The song [offset] steps away in play order (the queue is already in
-  /// shuffled order when shuffling). Wraps around in repeat-all.
+  /// shuffled order when shuffling). Wraps around in repeat-all. Songs [passesOver] leaves out aren't counted.
   ///
   /// Not just_audio's next/previous index: in repeat-one those point back at
   /// the current song, so Next and Previous would only restart it.
   int? _neighbour(int offset, {int? from}) {
-    final seq = player.sequenceState;
+    final seq = sequenceState;
     final at = from ?? seq.currentIndex;
     final n = seq.sequence.length;
     if (at == null || n == 0) return null;
-    final i = at + offset;
-    if (i >= 0 && i < n) return i;
-    return player.loopMode == LoopMode.all ? (i % n + n) % n : null;
+    int? place(int i) => i >= 0 && i < n ? i : (player.loopMode == LoopMode.all ? i % n : null);
+    if (!_skipInstrumentals) return place(at + offset);
+    var left = offset.abs();
+    // Each round of a repeated queue has at least one song that counts: the current one.
+    for (var step = 1; step <= n * offset.abs(); step++) {
+      final i = place(at + step * offset.sign);
+      if (i == null) return null;
+      if (i != at && passesOver(seq.sequence[i])) continue;
+      if (--left == 0) return i;
+    }
+    return null;
   }
 
   bool get hasNext => _neighbour(1) != null;
   bool get hasPrevious => _neighbour(-1) != null;
 
   Future<void> next() async {
+    if (_shuffling case final busy?) await busy.future;
     _saveLongPosition();
     _cancelPlaybackRetry();
     final i = _neighbour(1);
@@ -4113,6 +4233,7 @@ class PlayerController extends ChangeNotifier {
   Future<void> previousTrack() => _previous(restartCurrent: false);
 
   Future<void> _previous({required bool restartCurrent}) async {
+    if (_shuffling case final busy?) await busy.future;
     _saveLongPosition();
     _cancelPlaybackRetry();
     final i = _neighbour(-1);
@@ -4123,7 +4244,9 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
-  bool _changingShuffle = false;
+  /// Completes when the shuffle being applied is done: anything that goes by a place in the queue waits for it.
+  Completer<void>? _shuffling;
+  bool get _changingShuffle => _shuffling != null;
 
   /// Moves the existing sources so the current stream and paused position survive shuffle.
   Future<void> toggleShuffle() async {
@@ -4131,6 +4254,7 @@ class PlayerController extends ChangeNotifier {
     final current = currentTrack;
     if (current == null || _ordered.isEmpty) return;
     final enable = !_shuffled;
+    final ordered = _ordered;
     final at = _ordered.indexWhere((t) => t.id == current.id);
     if (at < 0) return;
     final state = player.sequenceState;
@@ -4148,22 +4272,39 @@ class PlayerController extends ChangeNotifier {
         target.add(remaining.removeAt(sourceAt));
       }
     }
-    _changingShuffle = true;
-    final generation = _playbackRetryGeneration;
+    final shuffling = _shuffling = Completer<void>();
+    _shuffledState = state.copyWith(sequence: target, currentIndex: enable ? 0 : at);
+    _shuffled = enable;
+    var done = false;
+    // The button and the queue show the new order at once, however long the player takes to follow.
+    notifyListeners();
     try {
       for (var i = 0; i < target.length; i++) {
-        if (_disposed || generation != _playbackRetryGeneration) return;
+        if (_disposed) return;
         final sequence = player.sequenceState.sequence;
+        // Another queue was opened meanwhile: its own shuffle holds.
         if (sequence.length != target.length) return;
         final from = sequence.indexOf(target[i]);
         if (from < 0) return;
         if (from != i) await player.moveAudioSource(from, i);
       }
-      _shuffled = enable;
-      notifyListeners();
+      done = true;
+      // The last move's new place for the song playing comes in an event of its own. Should the song have ended
+      // meanwhile there is another one by now, and nothing to wait for.
+      if (!identical(player.sequenceState.currentSource, playingSource)) {
+        await player.sequenceStateStream
+            .firstWhere((s) => identical(s.currentSource, playingSource))
+            .timeout(const Duration(milliseconds: 500), onTimeout: () => player.sequenceState);
+      }
     } finally {
-      _changingShuffle = false;
-      _saveQueue();
+      if (!done && identical(_ordered, ordered)) _shuffled = !enable;
+      _shuffledState = null;
+      _shuffling = null;
+      shuffling.complete();
+      if (!_disposed) {
+        _followSmartMerge();
+        _onQueueChanged();
+      }
     }
   }
 

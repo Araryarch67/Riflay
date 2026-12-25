@@ -42,7 +42,7 @@ class _QueuePageState extends State<QueuePage> {
     final current = guest ? session.hostTrack?.toTrack() : c.currentTrack;
     final upNext = guest ? [for (final song in session.upNext) song.toTrack()] : c.upNext;
     // Each entry by its place after the current song: a song can be queued twice, so not by its id.
-    final sequence = c.player.sequenceState;
+    final sequence = c.sequenceState;
     final sources = sequence.sequence.skip((sequence.currentIndex ?? -1) + 1).toList();
     final eta = <String?>[];
     var time = !guest && c.isPlaying && !c.player.shuffleModeEnabled && c.duration != null
@@ -50,7 +50,7 @@ class _QueuePageState extends State<QueuePage> {
         : null;
     for (var i = 0; i < upNext.length; i++) {
       eta.add(time == null ? null : TimeOfDay.fromDateTime(time).format(context));
-      if (time != null && i < sources.length && !c.skipping(sources[i])) {
+      if (time != null && i < sources.length && !c.skipping(sources[i]) && !c.passesOver(sources[i])) {
         final length = upNext[i].duration;
         time = length == null || c.stopping(sources[i]) ? null : time.add(length * (1 / c.player.speed));
       }
@@ -79,7 +79,7 @@ class _QueuePageState extends State<QueuePage> {
         final targets = sources.where((s) => s != source).toList();
         final target = await pickListItem(context, tr.insertAfter, targets, (s) => (s.tag as Track).title);
         if (target == null) return;
-        final seq = c.player.sequenceState;
+        final seq = c.sequenceState;
         final offset = (seq.currentIndex ?? -1) + 1;
         final from = seq.sequence.indexOf(source) - offset, after = seq.sequence.indexOf(target) - offset;
         if (from >= 0 && after >= 0) await c.moveInQueue(from, from < after ? after : after + 1);
@@ -106,7 +106,8 @@ class _QueuePageState extends State<QueuePage> {
     Widget? mark(int i) {
       if (i >= sources.length) return null;
       final source = sources[i];
-      final icon = c.skipping(source)
+      final instrumental = c.passesOver(source);
+      final icon = c.skipping(source) || instrumental
           ? Icons.skip_next_rounded
           : c.stopping(source)
           ? Icons.stop_circle_outlined
@@ -114,7 +115,11 @@ class _QueuePageState extends State<QueuePage> {
       return icon == null
           ? null
           : Tooltip(
-              message: c.skipping(source) ? tr.skipOnce : tr.stopAfter,
+              message: c.skipping(source)
+                  ? tr.skipOnce
+                  : instrumental
+                  ? tr.skipInstrumentals
+                  : tr.stopAfter,
               child: AppIcon(icon, size: 18, color: AppColors.accent),
             );
     }

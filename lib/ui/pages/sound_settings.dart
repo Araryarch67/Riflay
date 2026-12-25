@@ -193,6 +193,13 @@ class PlaybackSettings extends StatelessWidget {
                   value: c.autoplay,
                   onChanged: c.setAutoplay,
                 ),
+                SwitchListTile(
+                  secondary: const AppIcon(Icons.mic_off_rounded),
+                  title: Text(tr.skipInstrumentals),
+                  subtitle: Text(tr.skipInstrumentalsSubtitle, style: muted),
+                  value: c.skipInstrumentals,
+                  onChanged: c.setSkipInstrumentals,
+                ),
                 SettingTile(
                   icon: Icons.fast_forward_rounded,
                   title: Text(tr.seekStep),

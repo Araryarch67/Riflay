@@ -163,6 +163,13 @@ abstract final class SettingsOptions {
       find: (t) => t.kwAutoplay,
     ),
     SettingsOption(
+      'skipInstrumentals',
+      .playback,
+      (t) => t.skipInstrumentals,
+      subtitle: (t) => t.skipInstrumentalsSubtitle,
+      find: (t) => t.kwSkipInstrumentals,
+    ),
+    SettingsOption(
       'gapless',
       .playback,
       (t) => t.gaplessPlayback,
