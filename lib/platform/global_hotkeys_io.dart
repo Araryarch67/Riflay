@@ -3,14 +3,20 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Native bridge for system-wide global hotkeys on Windows, macOS, and Linux (X11).
+import 'linux_hotkeys.dart';
+
+/// System-wide global hotkeys: a native bridge on Windows, macOS and Linux with X11, and [LinuxHotkeys] on Wayland.
 ///
 /// Uses the `riflay/global_hotkeys` MethodChannel hosted by the desktop runner so no third-party native plugin is
 /// required. Modifier flags use the shared bitmask: 1 = Alt, 2 = Ctrl, 4 = Shift, 8 = Meta/Win/Cmd.
 abstract final class GlobalHotkeysPlatform {
   static const _channel = MethodChannel('riflay/global_hotkeys');
-  static void Function(int id)? _handler;
+  static void Function(int id)? _handler, _onRejected;
   static bool _initialized = false;
+
+  /// A Wayland session's way to hotkeys; null everywhere the runner registers them.
+  @visibleForTesting
+  static LinuxHotkeys? wayland;
 
   /// Modifier bitmask matching Win32 `MOD_ALT | MOD_CONTROL | MOD_SHIFT | MOD_WIN`.
   static const int modAlt = 1;
@@ -20,8 +26,10 @@ abstract final class GlobalHotkeysPlatform {
 
   static bool get supported => Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
-  static void setHandler(void Function(int id)? onPressed) {
+  /// [onRejected]: the desktop turned down a hotkey after [register] had returned.
+  static void setHandler(void Function(int id)? onPressed, {void Function(int id)? onRejected}) {
     _handler = onPressed;
+    _onRejected = onRejected;
     if (!_initialized && supported) {
       _initialized = true;
       _channel.setMethodCallHandler((call) async {
@@ -33,9 +41,15 @@ abstract final class GlobalHotkeysPlatform {
   }
 
   /// Queries the native runner whether global hotkeys are active in the current session
-  /// (e.g. returns false on Wayland where X11 `XGrabKey` is unavailable).
+  /// (false on a Wayland desktop that has no way to them).
   static Future<bool> isSupported() async {
     if (!supported) return false;
+    if (Platform.isLinux && (wayland ??= await LinuxHotkeys.find()) != null) {
+      wayland!
+        ..onPressed = ((id) => _handler?.call(id))
+        ..onRejected = ((id) => _onRejected?.call(id));
+      return true;
+    }
     try {
       return (await _channel.invokeMethod<bool>('isSupported')) ?? false;
     } on MissingPluginException {
@@ -55,8 +69,19 @@ abstract final class GlobalHotkeysPlatform {
     required bool alt,
     required bool shift,
     required bool meta,
+    String label = '',
   }) async {
     if (!supported) return false;
+    if (wayland case final wayland?) {
+      try {
+        return await wayland.register(
+          Hotkey(id, key, control: control, alt: alt, shift: shift, meta: meta, label: label),
+        );
+      } catch (e) {
+        debugPrint('GlobalHotkeysPlatform.register($id) failed: $e');
+        return false;
+      }
+    }
     final keyCode = _nativeKeyCode(key);
     if (keyCode == null) return false;
     final modifiers = (alt ? modAlt : 0) | (control ? modControl : 0) | (shift ? modShift : 0) | (meta ? modMeta : 0);
@@ -74,6 +99,7 @@ abstract final class GlobalHotkeysPlatform {
   static Future<void> unregister(int id) async {
     if (!supported) return;
     try {
+      if (wayland case final wayland?) return await wayland.unregister(id);
       await _channel.invokeMethod<void>('unregister', {'id': id});
     } on MissingPluginException {
       // No native handler (e.g. unit tests).
@@ -85,6 +111,7 @@ abstract final class GlobalHotkeysPlatform {
   static Future<void> unregisterAll() async {
     if (!supported) return;
     try {
+      if (wayland case final wayland?) return await wayland.unregisterAll();
       await _channel.invokeMethod<void>('unregisterAll');
     } on MissingPluginException {
       // No native handler (e.g. unit tests).

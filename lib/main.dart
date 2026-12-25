@@ -47,6 +47,7 @@ import 'services/download_notifications.dart';
 import 'services/listen_together/listen_together.dart';
 import 'services/play_history.dart';
 import 'services/scrobbler.dart';
+import 'services/shortcuts_service.dart';
 import 'services/sleep_timer.dart';
 import 'services/player_controller.dart';
 import 'services/engine_end.dart';
@@ -546,6 +547,7 @@ class _RiflayAppState extends State<RiflayApp> with WidgetsBindingObserver {
   Future<AppExitResponse> didRequestAppExit() async {
     await widget.controller.flushSaves();
     await Soloist.instance.stop();
+    await ShortcutsService.instance.releaseGlobal();
     return AppExitResponse.exit;
   }
 

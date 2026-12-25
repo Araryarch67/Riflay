@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../platform/features.dart';
 import '../platform/global_hotkeys.dart';
+import 'language.dart';
 
 /// What a keyboard shortcut or global hotkey does. The shell maps each to a callback.
 enum AppAction {
@@ -34,6 +35,24 @@ enum AppAction {
   /// Whether this action has an in-app shortcut entry.
   bool get supportsInApp => this != showWindow;
 }
+
+/// Human-readable label for an [AppAction] in the active language.
+String actionLabel(AppAction action) => switch (action) {
+  AppAction.playPause => tr.scPlayPause,
+  AppAction.next => tr.scNext,
+  AppAction.previous => tr.scPrevious,
+  AppAction.seekBackward => tr.scSeekBackward,
+  AppAction.seekForward => tr.scSeekForward,
+  AppAction.volumeUp => tr.scVolumeUp,
+  AppAction.volumeDown => tr.scVolumeDown,
+  AppAction.search => tr.navSearch,
+  AppAction.back => tr.scBack,
+  AppAction.forward => tr.scForward,
+  AppAction.pasteLink => tr.scPasteLink,
+  AppAction.fullScreen => tr.scFullScreen,
+  AppAction.showWindow => tr.scShowWindow,
+  AppAction.help => tr.scHelp,
+};
 
 /// A serializable key combination (trigger key + modifiers).
 @immutable
@@ -267,7 +286,7 @@ class ShortcutsService extends ChangeNotifier {
     }
 
     if (Features.globalHotkeys) {
-      GlobalHotkeysPlatform.setHandler(_handleNativeHotkey);
+      GlobalHotkeysPlatform.setHandler(_handleNativeHotkey, onRejected: _handleRejected);
       _globalSupported = await GlobalHotkeysPlatform.isSupported();
       await _syncAllGlobal();
     }
@@ -280,6 +299,19 @@ class ShortcutsService extends ChangeNotifier {
     if (action != null && _globalBindings.containsKey(action)) {
       onGlobalAction?.call(action);
     }
+  }
+
+  void _handleRejected(int id) {
+    final action = _actionFromId(id);
+    if (action == null || !_globalBindings.containsKey(action)) return;
+    _globalConflicts.add(action);
+    notifyListeners();
+  }
+
+  /// Gives the global hotkeys back as the app quits: some desktops would keep them from other apps after it is gone.
+  Future<void> releaseGlobal() async {
+    if (!_globalSupported || _globalBindings.isEmpty) return;
+    await GlobalHotkeysPlatform.unregisterAll().timeout(const Duration(seconds: 1), onTimeout: () {});
   }
 
   Future<void> setInAppCombo(AppAction action, KeyCombo? combo) async {
@@ -348,6 +380,7 @@ class ShortcutsService extends ChangeNotifier {
         alt: combo.alt,
         shift: combo.shift,
         meta: combo.meta,
+        label: actionLabel(action),
       );
       if (ok) {
         _globalConflicts.remove(action);
@@ -387,6 +420,7 @@ class ShortcutsService extends ChangeNotifier {
         alt: entry.value.alt,
         shift: entry.value.shift,
         meta: entry.value.meta,
+        label: actionLabel(entry.key),
       );
       if (!ok) _globalConflicts.add(entry.key);
     }

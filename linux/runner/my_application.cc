@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "global_hotkeys.h"
 #include "native_video.h"
 #include "window_covered.h"
 
@@ -129,6 +130,7 @@ static void my_application_activate(GApplication* application) {
   // The channel lives as long as the view.
   g_object_set_data_full(G_OBJECT(view), "riflay-window-channel", channel,
                          g_object_unref);
+  global_hotkeys_register(view);
   window_covered_watch(window, view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));

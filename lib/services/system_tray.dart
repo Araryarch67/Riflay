@@ -12,6 +12,7 @@ import '../platform/tray.dart';
 import '../ui/debug_switches.dart';
 import 'player_controller.dart';
 import 'language.dart';
+import 'shortcuts_service.dart';
 import 'soloist.dart';
 
 /// Settings › Performance & power › Close to tray (computers): closing the window hides Riflay in the tray and
@@ -296,6 +297,7 @@ class SystemTray with WindowListener {
       await _c.pause();
       await _c.flushSaves();
       await Soloist.instance.stop();
+      await ShortcutsService.instance.releaseGlobal();
     } catch (e) {
       debugPrint('Quit: $e');
     }

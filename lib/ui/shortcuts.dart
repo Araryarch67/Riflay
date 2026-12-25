@@ -10,7 +10,7 @@ import 'widgets/app_dialog.dart';
 import 'widgets/app_icon.dart';
 import 'widgets/smooth_scroll.dart';
 
-export '../services/shortcuts_service.dart' show AppAction, KeyCombo, ShortcutsService;
+export '../services/shortcuts_service.dart' show AppAction, KeyCombo, ShortcutsService, actionLabel;
 
 /// One shortcut: the keys that trigger it and how it's shown to people.
 class AppShortcut {
@@ -29,24 +29,6 @@ class AppShortcut {
   /// Whether this build has what the shortcut does (pasting a link downloads it, which the web build can't).
   bool get available => action != AppAction.pasteLink || Features.downloads;
 }
-
-/// Human-readable label for an [AppAction] in the active language.
-String actionLabel(AppAction action) => switch (action) {
-  AppAction.playPause => tr.scPlayPause,
-  AppAction.next => tr.scNext,
-  AppAction.previous => tr.scPrevious,
-  AppAction.seekBackward => tr.scSeekBackward,
-  AppAction.seekForward => tr.scSeekForward,
-  AppAction.volumeUp => tr.scVolumeUp,
-  AppAction.volumeDown => tr.scVolumeDown,
-  AppAction.search => tr.navSearch,
-  AppAction.back => tr.scBack,
-  AppAction.forward => tr.scForward,
-  AppAction.pasteLink => tr.scPasteLink,
-  AppAction.fullScreen => tr.scFullScreen,
-  AppAction.showWindow => tr.scShowWindow,
-  AppAction.help => tr.scHelp,
-};
 
 /// Secondary built-in activators kept alongside default bindings (e.g. hardware media keys, macOS Cmd+V, `?` for help).
 List<ShortcutActivator> _extraDefaultActivators(AppAction action) => switch (action) {
