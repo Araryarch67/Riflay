@@ -67,27 +67,25 @@ class NvimFrame extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: background,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _tabs(),
-        Expanded(child: child),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 820),
-              child: _PlayerWindow(track: track, color: color, background: background),
-            ),
+  // On the page's own [background]: whoever shows it has painted that already.
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _tabs(),
+      Expanded(child: child),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: _PlayerWindow(track: track, color: color, background: background),
           ),
         ),
-        ExcludeSemantics(child: _statusLine()),
-        ExcludeSemantics(child: _commandLine(_narrow(context))),
-      ],
-    ),
+      ),
+      ExcludeSemantics(child: _statusLine()),
+      ExcludeSemantics(child: _commandLine(_narrow(context))),
+    ],
   );
 
   Widget _tabs() {

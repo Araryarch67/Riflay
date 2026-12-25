@@ -16,6 +16,14 @@ import '../../services/appearance.dart';
 import '../../services/layout_prefs.dart';
 import '../../services/video_mode.dart';
 
+/// A tile of white and black specks, repeated over the window from its top left corner in pixels of its own size; how
+/// strong; and the white ones' colour.
+typedef GrainLook = ({ui.Image tile, double strength, Color tint});
+
+/// Smaller surfaces / compact windows automatically get softer, lower-intensity grain.
+double _strengthOn(Size size, double opacity) =>
+    (opacity * (size.shortestSide / 640.0).clamp(0.45, 1.0)).clamp(0.005, 0.08);
+
 /// Subtle, cinema-grade film grain texture painted over solid & gradient surfaces.
 ///
 /// Generates a single 128×128 tileable monochrome noise [ui.Image] once per app run
@@ -23,6 +31,19 @@ import '../../services/video_mode.dart';
 /// cost during scrolling or playback. Disabled automatically in Lightweight mode.
 class GrainOverlay extends StatefulWidget {
   const GrainOverlay({super.key, this.opacity});
+
+  /// The grain over the window now, for a view that fills the window and draws it itself ([GrainFree] around it): laid
+  /// over such a view afterwards it costs the graphics card a second pass over the whole window. Null without grain.
+  static final ValueNotifier<GrainLook?> look = ValueNotifier(null);
+
+  static GrainLook? _next;
+
+  static void _tell(GrainLook? now) {
+    if (now == _next) return;
+    _next = now;
+    // Known while the window is built: whoever listens is told right after.
+    SchedulerBinding.instance.addPostFrameCallback((_) => look.value = _next);
+  }
 
   /// Optional strength override (defaults to a subtle 0.048 on dark, 0.032 on light).
   final double? opacity;
@@ -122,6 +143,7 @@ class _GrainOverlayState extends State<GrainOverlay> with WindowListener {
             StartupSplash.covering.value ||
             LayoutPrefs.lightweight ||
             VideoMode.instance.showingPageBackground) {
+          GrainOverlay._tell(null);
           return const SizedBox.shrink();
         }
         final tile = _tile;
@@ -130,6 +152,7 @@ class _GrainOverlayState extends State<GrainOverlay> with WindowListener {
         final strength = (widget.opacity ?? (isLight ? 0.018 : 0.026)) * (_maximized ? 0.5 : 1);
         // A hint of the song's colour in the specks, so the film belongs to the page under it.
         final tint = Color.lerp(Colors.white, AppColors.accent, 0.35)!;
+        GrainOverlay._tell((tile: tile, strength: _strengthOn(MediaQuery.sizeOf(context), strength), tint: tint));
         return IgnorePointer(
           child: RepaintBoundary(
             child: CustomPaint(
@@ -200,12 +223,9 @@ class _GrainPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Smaller surfaces / compact windows automatically get softer, lower-intensity grain.
-    final sizeFactor = (size.shortestSide / 640.0).clamp(0.45, 1.0);
-    final effectiveOpacity = (opacity * sizeFactor).clamp(0.005, 0.08);
     final paint = Paint()
       ..shader = ImageShader(tile, TileMode.repeated, TileMode.repeated, Matrix4.identity().storage)
-      ..color = Color.fromRGBO(255, 255, 255, effectiveOpacity)
+      ..color = Color.fromRGBO(255, 255, 255, _strengthOn(size, opacity))
       ..colorFilter = ColorFilter.mode(tint, BlendMode.modulate)
       ..filterQuality = FilterQuality.none;
     final screen = Offset.zero & size;
@@ -240,6 +260,76 @@ class _GrainPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _GrainPainter oldDelegate) =>
       tile != oldDelegate.tile || opacity != oldDelegate.opacity || tint != oldDelegate.tint;
+}
+
+/// One [color] over all of its room with the film grain already in it: painted once, where the colour and the grain
+/// over it fill it twice in every frame. For a view that fills the window and moves all the time; what lies on it gets
+/// no grain, as covers don't.
+class GrainedColor extends StatelessWidget {
+  const GrainedColor({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: GrainOverlay.look,
+    builder: (context, grain, _) => grain == null || color.a < 1
+        ? ColoredBox(color: color, child: const SizedBox.expand())
+        : GrainFree(
+            // On its own layer: what moves above it would have it made again in every frame.
+            child: RepaintBoundary(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _GrainedColorPainter(
+                  color,
+                  grain,
+                  // The grain is laid over the window, outside the app's own zoom.
+                  MediaQuery.devicePixelRatioOf(context) / View.of(context).devicePixelRatio,
+                ),
+              ),
+            ),
+          ),
+  );
+}
+
+class _GrainedColorPainter extends CustomPainter {
+  _GrainedColorPainter(this.color, this.grain, this.zoom);
+
+  final Color color;
+  final GrainLook grain;
+  final double zoom;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = grain.tile.width;
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawRect(Offset.zero & Size.square(side.toDouble()), Paint()..color = color)
+      ..drawImage(
+        grain.tile,
+        Offset.zero,
+        Paint()
+          ..color = Color.fromRGBO(255, 255, 255, grain.strength)
+          ..colorFilter = ColorFilter.mode(grain.tint, BlendMode.modulate),
+      );
+    final picture = recorder.endRecording();
+    final tile = picture.toImageSync(side, side);
+    picture.dispose();
+    final shader = ImageShader(
+      tile,
+      TileMode.repeated,
+      TileMode.repeated,
+      Matrix4.diagonal3Values(1 / zoom, 1 / zoom, 1).storage,
+      filterQuality: FilterQuality.none,
+    );
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+    // The picture just recorded keeps what it needs of them.
+    shader.dispose();
+    tile.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_GrainedColorPainter old) => old.color != color || old.grain != grain || old.zoom != zoom;
 }
 
 /// A cover with no grain over it: [GrainOverlay] leaves its rectangle out.

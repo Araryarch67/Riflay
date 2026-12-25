@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter, lerpDouble;
+import 'dart:ui' show lerpDouble;
 import 'dart:ui' as ui show Image, PictureRecorder;
 
 import 'package:flutter/foundation.dart';

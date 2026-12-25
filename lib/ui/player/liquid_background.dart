@@ -9,6 +9,7 @@ import '../../services/layout_prefs.dart';
 import '../../services/metadata.dart';
 import '../../services/player_controller.dart';
 import '../../services/ui_beat.dart';
+import '../widgets/grain_overlay.dart';
 
 /// The liquid's colours: the depths, the cover's own two, and where light catches it.
 typedef LiquidColors = ({Color deep, Color base, Color accent, Color light});
@@ -48,7 +49,7 @@ class LiquidBackground extends StatefulWidget {
 }
 
 class _LiquidBackgroundState extends State<LiquidBackground> {
-  static ui.FragmentProgram? _program;
+  static ui.FragmentProgram? _program, _grained;
 
   /// Where in its motion it was left, so that opening it again goes on from there.
   static double _time = 40;
@@ -70,6 +71,12 @@ class _LiquidBackgroundState extends State<LiquidBackground> {
         _program = p;
         if (mounted) _show();
       }, onError: (Object e) => debugPrint('Liquid background without its shader: $e'));
+    }
+    if (_grained == null) {
+      ui.FragmentProgram.fromAsset('shaders/grained.frag').then((p) {
+        _grained = p;
+        if (mounted) setState(() {});
+      }, onError: (Object e) => debugPrint('Grain laid over the liquid instead: $e'));
     }
   }
 
@@ -165,8 +172,16 @@ class _LiquidBackgroundState extends State<LiquidBackground> {
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(size: Size.infinite, painter: _LiquidPainter(_liquid)),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: GrainOverlay.look,
+    builder: (context, look, _) {
+      final program = _grained;
+      final grain = program == null ? null : look;
+      // The grain is laid over the window, outside the app's own zoom.
+      final zoom = MediaQuery.devicePixelRatioOf(context) / View.of(context).devicePixelRatio;
+      final view = CustomPaint(size: Size.infinite, painter: _LiquidPainter(_liquid, program, grain, zoom));
+      return RepaintBoundary(child: grain == null ? view : GrainFree(child: view));
+    },
   );
 }
 
@@ -190,6 +205,10 @@ class _Liquid extends ChangeNotifier {
     _stale = true;
     notifyListeners();
   }
+
+  ui.FragmentShader? _grained;
+
+  ui.FragmentShader grained(ui.FragmentProgram program) => _grained ??= program.fragmentShader();
 
   /// Made only when a frame is really drawn: a hidden window makes none.
   ui.Image? picture(Size size) {
@@ -223,14 +242,20 @@ class _Liquid extends ChangeNotifier {
   void dispose() {
     _picture?.dispose();
     _shader?.dispose();
+    _grained?.dispose();
     super.dispose();
   }
 }
 
 class _LiquidPainter extends CustomPainter {
-  _LiquidPainter(this.liquid) : super(repaint: liquid);
+  _LiquidPainter(this.liquid, this.program, this.grain, this.zoom) : super(repaint: liquid);
 
   final _Liquid liquid;
+
+  /// Draws the liquid with [grain] on it.
+  final ui.FragmentProgram? program;
+  final GrainLook? grain;
+  final double zoom;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -238,6 +263,20 @@ class _LiquidPainter extends CustomPainter {
     if (size.isEmpty || colors == null) return;
     final area = Offset.zero & size;
     if (liquid.picture(size) case final picture?) {
+      if ((program, grain) case (final program?, final grain?)) {
+        final shader = liquid.grained(program)
+          ..setFloat(0, size.width)
+          ..setFloat(1, size.height)
+          ..setFloat(2, grain.tile.width / zoom)
+          ..setFloat(3, grain.strength)
+          ..setFloat(4, grain.tint.r)
+          ..setFloat(5, grain.tint.g)
+          ..setFloat(6, grain.tint.b)
+          ..setImageSampler(0, picture, filterQuality: FilterQuality.low)
+          ..setImageSampler(1, grain.tile);
+        canvas.drawRect(area, Paint()..shader = shader);
+        return;
+      }
       final from = Offset.zero & Size(picture.width.toDouble(), picture.height.toDouble());
       canvas.drawImageRect(picture, from, area, Paint()..filterQuality = FilterQuality.low);
     } else {
@@ -255,5 +294,6 @@ class _LiquidPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LiquidPainter old) => old.liquid != liquid;
+  bool shouldRepaint(_LiquidPainter old) =>
+      old.liquid != liquid || old.program != program || old.grain != grain || old.zoom != zoom;
 }

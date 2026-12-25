@@ -1090,13 +1090,9 @@ class _Glass extends StatelessWidget {
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      // The blur only behind the one line being sung, and not in Lightweight.
-      child: on && !LayoutPrefs.lightweight
-          ? ClipRRect(
-              borderRadius: radius,
-              child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10), child: pane),
-            )
-          : pane,
+      // No blur of what is behind: the lyrics are a layer of their own (LyricsView's fading edges), so all it could
+      // reach was the next line's faint light, for a tenth of the view's work on the graphics card.
+      child: on && !LayoutPrefs.lightweight ? ClipRRect(borderRadius: radius, child: pane) : pane,
     );
   }
 }

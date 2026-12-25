@@ -17,6 +17,7 @@ import '../pages/lyrics_page.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
 import '../widgets/audio_visualizer.dart';
+import '../widgets/grain_overlay.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/signal_path.dart';
 import '../widgets/stats_for_nerds.dart';
@@ -205,7 +206,7 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                         if (mode == ExpandedMode.stage && track != null) {
                           return LiquidBackground(track: track, accent: accent);
                         }
-                        if (mode == ExpandedMode.code) return ColoredBox(color: CodeColors.of(accent).background);
+                        if (mode == ExpandedMode.code) return GrainedColor(color: CodeColors.of(accent).background);
                         if (LayoutPrefs.lightweight) return const SizedBox.shrink();
                         final isVideoBg = Appearance.instance.nowPlaying == NowPlayingBackground.video;
                         final isDeck = mode == ExpandedMode.deck;

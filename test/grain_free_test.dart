@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riflay/ui/widgets/grain_overlay.dart';
@@ -114,6 +116,26 @@ void main() {
     final shape = GrainFree.holeShapes.single!;
     expect(shape.contains(const Offset(20, 30)), isTrue, reason: 'above the curve: the cover');
     expect(shape.contains(const Offset(100, 110)), isFalse, reason: 'below the curve: the page, with grain');
+  });
+
+  testWidgets('a grained colour brings its own grain: the window\'s leaves it out', (tester) async {
+    void moved() {}
+    GrainFree.moved.addListener(moved);
+    addTearDown(() => GrainFree.moved.removeListener(moved));
+    addTearDown(() => GrainOverlay.look.value = null);
+    await tester.pumpWidget(const GrainedColor(color: Color(0xFF203040)));
+    await tester.pump();
+    expect(GrainFree.holes, isEmpty, reason: 'no grain: a plain colour');
+
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawPaint(Paint());
+    final tile = recorder.endRecording().toImageSync(4, 4);
+    addTearDown(tile.dispose);
+    GrainOverlay.look.value = (tile: tile, strength: 0.03, tint: const Color(0xFFFFFFFF));
+    await tester.pump();
+    await tester.pump();
+    expect(GrainFree.holes, [Offset.zero & const Size(800, 600)]);
+    expect(tester.takeException(), isNull);
   });
 }
 

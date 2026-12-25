@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../models/track.dart';
@@ -398,7 +400,7 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
           final laid = page;
           // Room above the first line and under the last, so each can come to the middle.
           final room = math.max(0.0, (box.maxHeight - laid.rowHeight) / 2);
-          return ValueListenableBuilder<_Camera>(
+          final film = ValueListenableBuilder<_Camera>(
             valueListenable: _camera,
             builder: (context, camera, child) => Transform(
               alignment: Alignment.center,
@@ -424,7 +426,6 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
                     itemBuilder: (context, i) => _CodeLine(
                       key: ValueKey('code-line-$i'),
                       number: i,
-                      original: lyrics.lines[i].text,
                       code: _code[i],
                       page: laid,
                       colors: colors,
@@ -435,6 +436,13 @@ class _LyricCodeModeState extends State<LyricCodeMode> with SungLyrics {
                 ],
               ),
             ),
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              _SpokenLines(lines: lyrics.lines, typed: _typed),
+              ExcludeSemantics(child: film),
+            ],
           );
         },
       ),
@@ -594,6 +602,57 @@ class _Page {
   }
 }
 
+/// The lines for a screen reader, as they are sung: the one being sung is read out, those around it can be found. Apart
+/// from the page, which the camera moves in every frame: each time all of it was worked out again for the reader.
+class _SpokenLines extends StatefulWidget {
+  const _SpokenLines({required this.lines, required this.typed});
+
+  final List<LyricLine> lines;
+  final ValueNotifier<CodeCursor> typed;
+
+  @override
+  State<_SpokenLines> createState() => _SpokenLinesState();
+}
+
+class _SpokenLinesState extends State<_SpokenLines> {
+  late int _line = widget.typed.value.line;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.typed.addListener(_onTyped);
+  }
+
+  void _onTyped() {
+    final line = widget.typed.value.line;
+    if (line != _line) setState(() => _line = line);
+  }
+
+  @override
+  void dispose() {
+    widget.typed.removeListener(_onTyped);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (var i = _line - 4; i <= _line + 4; i++)
+        Expanded(
+          child: i < 0 || i >= widget.lines.length
+              ? const SizedBox.expand()
+              : Semantics(
+                  key: ValueKey(i),
+                  container: true,
+                  label: widget.lines[i].text,
+                  liveRegion: i == _line,
+                  child: const SizedBox.expand(),
+                ),
+        ),
+    ],
+  );
+}
+
 /// The editor's colours, all turned from the cover's own hue as a syntax theme's are from each other, each light enough
 /// to read on the near-black page whatever the cover.
 class CodeColors {
@@ -691,7 +750,6 @@ class _CodeLine extends StatefulWidget {
   const _CodeLine({
     super.key,
     required this.number,
-    required this.original,
     required this.code,
     required this.page,
     required this.colors,
@@ -701,8 +759,6 @@ class _CodeLine extends StatefulWidget {
 
   final int number;
 
-  /// The line as it is sung: what a screen reader says.
-  final String original;
   final List<CodeToken> code;
   final _Page page;
   final CodeColors colors;
@@ -740,10 +796,25 @@ class _CodeLineState extends State<_CodeLine> {
   @override
   void dispose() {
     widget.typed.removeListener(_onTyped);
+    for (final glow in _glows) {
+      glow.dispose();
+    }
+    _cursorGlow.dispose();
     super.dispose();
   }
 
   static const _past = 0.5;
+
+  /// The light around each row's letters.
+  final _glows = <_Glow>[];
+  final _cursorGlow = _CursorGlow();
+
+  _Glow _glow(int row) {
+    while (_glows.length <= row) {
+      _glows.add(_Glow());
+    }
+    return _glows[row];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -751,9 +822,13 @@ class _CodeLineState extends State<_CodeLine> {
     final active = _shown.line == widget.number;
     final rows = page.rows[widget.number];
     final step = page.stepOf(widget.number);
-    // Not typed yet: only a screen reader finds it, and its place is kept.
-    if (_shown.line < widget.number) return Semantics(label: widget.original, child: const SizedBox.expand());
+    // Not typed yet: its place is kept.
+    if (_shown.line < widget.number) return const SizedBox.expand();
     final glows = active && !LayoutPrefs.lightweight;
+    // How many of the screen's pixels one of the page's is: the camera is near while the song plays, back while not.
+    final near = glows
+        ? MediaQuery.devicePixelRatioOf(context) * (PlayerScope.read(context).showsPlaying ? page.near : 1)
+        : 1.0;
     // Where each token's text starts in the line as typed so far (a repeat's number may be shorter than it ends up).
     final position = active ? widget.position() : null;
     final texts = [for (final t in widget.code) position == null ? t.text : t.textAt(position)];
@@ -777,7 +852,7 @@ class _CodeLineState extends State<_CodeLine> {
         ? math.max(0, '('.allMatches(typed).length - ')'.allMatches(typed).length)
         : 0;
 
-    List<InlineSpan> row(List<_Run> runs) => [
+    List<TextSpan> row(List<_Run> runs) => [
       for (final r in runs)
         ..._spans(
           texts[r.token],
@@ -786,146 +861,146 @@ class _CodeLineState extends State<_CodeLine> {
           starts[r.token],
           colors[widget.code[r.token].kind],
           active: active,
-          glows: glows,
           wrong: error != null && r.token >= wrongFrom,
         ),
     ];
 
-    return Semantics(
-      label: widget.original,
-      liveRegion: active,
-      excludeSemantics: true,
-      child: RepaintBoundary(
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            if (cursor != null)
-              Positioned(
-                left: -page.margin * 3,
-                right: -page.margin * 3,
-                top: 0,
-                height: (cursor.row + 1) * step,
-                child: ColoredBox(color: colors[CodeKind.call].withValues(alpha: 0.09)),
-              ),
+    return RepaintBoundary(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (cursor != null)
             Positioned(
-              left: page.margin,
-              width: page.gutter - page.gap,
-              height: page.rowHeight,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  '${widget.number + 1}',
-                  maxLines: 1,
-                  textScaler: TextScaler.noScaling,
-                  style: page.style.copyWith(
-                    fontSize: page.font * 0.7,
-                    // No room for the error's sign there: the number turns red.
-                    color: page.narrow && error != null
-                        ? codeError
-                        : colors[CodeKind.comment].withValues(alpha: active ? 1 : _past),
-                  ),
+              left: -page.margin * 3,
+              right: -page.margin * 3,
+              top: 0,
+              height: (cursor.row + 1) * step,
+              child: ColoredBox(color: colors[CodeKind.call].withValues(alpha: 0.09)),
+            ),
+          Positioned(
+            left: page.margin,
+            width: page.gutter - page.gap,
+            height: page.rowHeight,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '${widget.number + 1}',
+                maxLines: 1,
+                textScaler: TextScaler.noScaling,
+                style: page.style.copyWith(
+                  fontSize: page.font * 0.7,
+                  // No room for the error's sign there: the number turns red.
+                  color: page.narrow && error != null
+                      ? codeError
+                      : colors[CodeKind.comment].withValues(alpha: active ? 1 : _past),
                 ),
               ),
             ),
-            if (error != null && !page.narrow)
-              Positioned(
-                left: page.margin,
-                height: page.rowHeight,
-                child: Center(
-                  child: Text(
-                    'E',
-                    textScaler: TextScaler.noScaling,
-                    style: page.style.copyWith(fontSize: page.font * 0.7, color: codeError.withValues(alpha: 0.95)),
-                  ),
+          ),
+          if (error != null && !page.narrow)
+            Positioned(
+              left: page.margin,
+              height: page.rowHeight,
+              child: Center(
+                child: Text(
+                  'E',
+                  textScaler: TextScaler.noScaling,
+                  style: page.style.copyWith(fontSize: page.font * 0.7, color: codeError.withValues(alpha: 0.95)),
                 ),
               ),
-            if (cursor != null && (open > 0 || error != null))
-              Positioned(
-                left: cursor.x + page.character * 0.3,
-                top: cursor.row * step,
-                height: page.rowHeight,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
+            ),
+          if (cursor != null && (open > 0 || error != null))
+            Positioned(
+              left: cursor.x + page.character * 0.3,
+              top: cursor.row * step,
+              height: page.rowHeight,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: ')' * open,
+                        style: TextStyle(color: colors[CodeKind.punctuation].withValues(alpha: 0.45)),
+                      ),
+                      // A phone says it in the command line.
+                      if (error != null && !page.narrow)
                         TextSpan(
-                          text: ')' * open,
-                          style: TextStyle(color: colors[CodeKind.punctuation].withValues(alpha: 0.45)),
-                        ),
-                        // A phone says it in the command line.
-                        if (error != null && !page.narrow)
-                          TextSpan(
-                            text: '   ■ $error',
-                            style: TextStyle(color: codeError.withValues(alpha: 0.8), fontSize: page.font * 0.55),
-                          ),
-                      ],
-                    ),
-                    style: page.style,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    textScaler: TextScaler.noScaling,
-                    textDirection: TextDirection.ltr,
-                  ),
-                ),
-              ),
-            for (final (i, runs) in rows.indexed)
-              Positioned(
-                left: page.startOf(i),
-                right: 0,
-                top: i * step,
-                height: page.rowHeight,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text.rich(
-                    TextSpan(children: row(runs)),
-                    style: page.style,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    textScaler: TextScaler.noScaling,
-                    textDirection: TextDirection.ltr,
-                  ),
-                ),
-              ),
-            for (final (i, runs) in rows.indexed) ..._said(i, runs, starts, step, active: active),
-            if (cursor != null && hint.names.isNotEmpty)
-              Positioned(
-                left: math.max(
-                  0,
-                  math.min(
-                    cursor.x - page.character * 2,
-                    page.width - page.margin - _Completions.widthOf(hint.names, page),
-                  ),
-                ),
-                top: (cursor.row + 1) * step + page.font * 0.15,
-                width: math.min(page.width, _Completions.widthOf(hint.names, page)),
-                child: _Completions(names: hint.names, page: page, colors: colors),
-              ),
-            if (cursor != null && _shown.cursor)
-              Positioned(
-                left: cursor.x,
-                top: cursor.row * step + page.rowHeight * 0.14,
-                // A block in Normal mode, a bar in Insert.
-                width: _shown.normal ? page.character : math.max(2, page.font * 0.1),
-                height: page.rowHeight * 0.72,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    boxShadow: [
-                      if (glows)
-                        BoxShadow(
-                          color: colors[CodeKind.call].withValues(alpha: 0.9),
-                          blurRadius: page.font * 0.7,
-                          spreadRadius: page.font * 0.06,
+                          text: '   ■ $error',
+                          style: TextStyle(color: codeError.withValues(alpha: 0.8), fontSize: page.font * 0.55),
                         ),
                     ],
                   ),
+                  style: page.style,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                  textScaler: TextScaler.noScaling,
+                  textDirection: TextDirection.ltr,
                 ),
               ),
-          ],
-        ),
+            ),
+          if (glows)
+            for (final (i, runs) in rows.indexed)
+              Positioned(
+                left: page.startOf(i),
+                top: i * step,
+                height: page.rowHeight,
+                width: page.width,
+                child: CustomPaint(
+                  painter: _GlowPainter(
+                    _glow(i),
+                    [for (final span in row(runs)) (span.text!, span.style!.color!)],
+                    page.style,
+                    near,
+                  ),
+                ),
+              ),
+          for (final (i, runs) in rows.indexed)
+            Positioned(
+              left: page.startOf(i),
+              right: 0,
+              top: i * step,
+              height: page.rowHeight,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text.rich(
+                  TextSpan(children: row(runs)),
+                  style: page.style,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                  textScaler: TextScaler.noScaling,
+                  textDirection: TextDirection.ltr,
+                ),
+              ),
+            ),
+          for (final (i, runs) in rows.indexed) ..._said(i, runs, starts, step, active: active),
+          if (cursor != null && hint.names.isNotEmpty)
+            Positioned(
+              left: math.max(
+                0,
+                math.min(
+                  cursor.x - page.character * 2,
+                  page.width - page.margin - _Completions.widthOf(hint.names, page),
+                ),
+              ),
+              top: (cursor.row + 1) * step + page.font * 0.15,
+              width: math.min(page.width, _Completions.widthOf(hint.names, page)),
+              child: _Completions(names: hint.names, page: page, colors: colors),
+            ),
+          if (cursor != null && _shown.cursor)
+            Positioned(
+              left: cursor.x,
+              top: cursor.row * step + page.rowHeight * 0.14,
+              // A block in Normal mode, a bar in Insert.
+              width: _shown.normal ? page.character : math.max(2, page.font * 0.1),
+              height: page.rowHeight * 0.72,
+              child: glows
+                  ? CustomPaint(painter: _CursorPainter(_cursorGlow, colors[CodeKind.call], page.font))
+                  : const ColoredBox(color: Colors.white),
+            ),
+        ],
       ),
     );
   }
@@ -986,7 +1061,6 @@ class _CodeLineState extends State<_CodeLine> {
     int offset,
     Color color, {
     required bool active,
-    required bool glows,
     required bool wrong,
   }) sync* {
     if (from >= to) return;
@@ -1001,8 +1075,144 @@ class _CodeLineState extends State<_CodeLine> {
         decoration: wrong ? TextDecoration.underline : null,
         decorationStyle: TextDecorationStyle.wavy,
         decorationColor: codeError,
-        shadows: [if (glows) Shadow(color: color.withValues(alpha: 0.7), blurRadius: widget.page.font * 0.45)],
       ),
     );
   }
+}
+
+/// The light around a row's letters as a picture, made again only when a letter is typed: blurred anew in every frame
+/// the camera moves, it was a third of the graphics card's work here.
+class _Glow {
+  ui.Image? _picture;
+  List<(String, Color)> _of = const [];
+  double _font = 0, _near = 0;
+
+  /// A blur has no detail to lose at half the size, even with the camera near.
+  static const _scale = 0.75;
+
+  /// How far the light reaches past the letters, in type sizes.
+  static const _reach = 1.2;
+
+  void paint(Canvas canvas, Size size, List<(String, Color)> letters, TextStyle style, double near) {
+    final font = style.fontSize!;
+    if (font != _font || near != _near || !listEquals(letters, _of)) {
+      _picture?.dispose();
+      _picture = null;
+      _of = letters;
+      _font = font;
+      _near = near;
+      // Text is blurred in the screen's pixels, however it is scaled: as wide there as if it were drawn there.
+      final blur = Shadow.convertRadiusToSigma(font * 0.45) * _scale / near;
+      if (letters.isEmpty) return;
+      final text = TextPainter(
+        text: TextSpan(
+          style: style,
+          children: [
+            for (final (text, color) in letters)
+              TextSpan(
+                text: text,
+                style: TextStyle(
+                  color: Colors.transparent,
+                  shadows: [
+                    Shadow(color: color.withValues(alpha: 0.7), blurRadius: math.max(0, (blur - 0.5) / 0.57735)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      final recorder = ui.PictureRecorder();
+      final reach = font * _reach;
+      text.paint(
+        Canvas(recorder)
+          ..scale(_scale)
+          ..translate(reach, reach),
+        Offset(0, (size.height - text.height) / 2),
+      );
+      final drawn = recorder.endRecording();
+      _picture = drawn.toImageSync(
+        ((text.width + 2 * reach) * _scale).ceil(),
+        ((size.height + 2 * reach) * _scale).ceil(),
+      );
+      drawn.dispose();
+      text.dispose();
+    }
+    if (_picture case final picture?) {
+      canvas
+        ..save()
+        ..translate(-font * _reach, -font * _reach)
+        ..scale(1 / _scale)
+        ..drawImage(picture, Offset.zero, Paint()..filterQuality = FilterQuality.low)
+        ..restore();
+    }
+  }
+
+  void dispose() => _picture?.dispose();
+}
+
+class _GlowPainter extends CustomPainter {
+  const _GlowPainter(this.glow, this.letters, this.style, this.near);
+
+  final _Glow glow;
+  final List<(String, Color)> letters;
+  final TextStyle style;
+  final double near;
+
+  @override
+  void paint(Canvas canvas, Size size) => glow.paint(canvas, size, letters, style, near);
+
+  @override
+  bool shouldRepaint(_GlowPainter old) => !listEquals(old.letters, letters) || old.style != style || old.near != near;
+}
+
+/// The light around the cursor, as a picture for the same reason.
+class _CursorGlow {
+  ui.Image? _picture;
+  (Size, Color, double)? _of;
+
+  static const _scale = 0.75;
+
+  void paint(Canvas canvas, Size size, Color color, double font) {
+    final reach = font * 1.5;
+    if (_of != (size, color, font)) {
+      _of = (size, color, font);
+      _picture?.dispose();
+      final light = BoxShadow(color: color.withValues(alpha: 0.9), blurRadius: font * 0.7, spreadRadius: font * 0.06);
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder)
+        ..scale(_scale)
+        ..drawRect((Offset(reach, reach) & size).inflate(light.spreadRadius), light.toPaint());
+      final drawn = recorder.endRecording();
+      _picture = drawn.toImageSync(
+        ((size.width + 2 * reach) * _scale).ceil(),
+        ((size.height + 2 * reach) * _scale).ceil(),
+      );
+      drawn.dispose();
+    }
+    canvas
+      ..save()
+      ..translate(-reach, -reach)
+      ..scale(1 / _scale)
+      ..drawImage(_picture!, Offset.zero, Paint()..filterQuality = FilterQuality.low)
+      ..restore()
+      ..drawRect(Offset.zero & size, Paint()..color = Colors.white);
+  }
+
+  void dispose() => _picture?.dispose();
+}
+
+class _CursorPainter extends CustomPainter {
+  const _CursorPainter(this.glow, this.color, this.font);
+
+  final _CursorGlow glow;
+  final Color color;
+  final double font;
+
+  @override
+  void paint(Canvas canvas, Size size) => glow.paint(canvas, size, color, font);
+
+  @override
+  bool shouldRepaint(_CursorPainter old) => old.color != color || old.font != font;
 }
