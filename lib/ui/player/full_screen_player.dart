@@ -23,6 +23,7 @@ import '../widgets/stats_for_nerds.dart';
 import '../widgets/video_mode.dart';
 import 'now_playing_page.dart' show BlurredCover;
 import 'expanded_modes.dart';
+import 'liquid_background.dart';
 import 'lyric_code_mode.dart' show CodeColors;
 import 'player_common.dart';
 import 'player_glass.dart';
@@ -201,7 +202,9 @@ class _FullScreenPlayerState extends State<FullScreenPlayer> {
                     child: ValueListenableBuilder<ExpandedMode>(
                       valueListenable: expandedMode,
                       builder: (context, mode, _) {
-                        if (mode == ExpandedMode.stage && track != null) return _StageBackground(track: track);
+                        if (mode == ExpandedMode.stage && track != null) {
+                          return LiquidBackground(track: track, accent: accent);
+                        }
                         if (mode == ExpandedMode.code) return ColoredBox(color: CodeColors.of(accent).background);
                         if (LayoutPrefs.lightweight) return const SizedBox.shrink();
                         final isVideoBg = Appearance.instance.nowPlaying == NowPlayingBackground.video;
@@ -595,27 +598,6 @@ class _PanelSwitch extends StatelessWidget {
     );
     return PlayerGlassSurface(radius: _height / 2 + _pad, child: capsule);
   }
-}
-
-/// Behind the Lyric stage: the song's music video when it plays, else its cover, as dark as white words
-/// need.
-class _StageBackground extends StatelessWidget {
-  const _StageBackground({required this.track});
-
-  final Track track;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      _UnlessVideo(
-        track: track,
-        child: Artwork(track: track, radius: 0, keepsGrain: true),
-      ),
-      if (!LayoutPrefs.lightweight) VideoBackground(track: track),
-      const IgnorePointer(child: ColoredBox(color: Color(0x73000000))),
-    ],
-  );
 }
 
 /// [child], until the background music video of [track] plays over it.

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,16 +49,54 @@ Future<_Player> _show(WidgetTester tester, Track track) async {
 }
 
 void main() {
-  test('a word flies in, is brightest while sung, then settles smaller and dimmer but stays', () {
-    final before = stageWord(700, 1000, 1400);
-    final sung = stageWord(1300, 1000, 1400);
-    final after = stageWord(3000, 1000, 1400);
-    expect(before.opacity, 0);
-    expect((sung.opacity, sung.blur, sung.fly, sung.glow), (1, 0, 0, 1));
-    expect(sung.scale, greaterThan(1.3));
-    expect(after.scale, closeTo(1, 0.01));
-    expect(after.opacity, closeTo(0.78, 0.01));
-    expect(after.glow, 0);
+  test('the camera glides through its cues without a jolt, and ends on the last', () {
+    StageCue cue(int at, double x, double y, double zoom) => (atMs: at, overMs: 850, view: (x: x, y: y, zoom: zoom));
+    final cues = [cue(0, 0, 0, 0.15), cue(1000, 100, 0, 0.1), cue(1150, -80, 40, 0), cue(1300, 900, 40, 0.15)];
+    const frame = 1000 / 240;
+    double at(double ms) => stageCamera(cues, ms).x;
+    var fastest = 0.0, jolt = 0.0;
+    for (var ms = -500.0; ms < 3000; ms += frame) {
+      final a = at(ms), b = at(ms + frame), c = at(ms + 2 * frame);
+      fastest = math.max(fastest, (b - a).abs());
+      jolt = math.max(jolt, (c - 2 * b + a).abs());
+    }
+    expect(jolt, lessThan(fastest * 0.06));
+    expect(stageCamera(cues, 9000).x, closeTo(900, 0.001));
+    expect(stageCamera(cues, 9000).zoom, closeTo(0.15, 0.001));
+  });
+
+  test('time runs evenly however unevenly the player tells it, and a seek is followed at once', () {
+    final random = math.Random(1);
+    const frame = 1000 / 240;
+    var shown = 0.0, heard = 0.0;
+    for (var i = 1; i < 2400; i++) {
+      if (i % 12 == 0) heard = (random.nextDouble() - 0.5) * 40; // off by up to 20 ms, another way every 50 ms
+      final next = stageClock(shown, frame, i * frame + heard);
+      expect(next - shown, closeTo(frame, frame * 0.1));
+      shown = next;
+    }
+    expect(shown, closeTo(2399 * frame, 20));
+    expect(stageClock(shown, frame, 60000), 60000);
+  });
+
+  test('rows of a poster fill its width, fit it, and give the held word its own', () {
+    const room = Size(800, 400);
+    for (final count in [1, 2, 5, 12, 30]) {
+      final widths = [for (var i = 0; i < count; i++) 1.0 + (i * 7 % 5) * 0.6];
+      final hero = count > 4 ? 3 : null;
+      final rows = stageRows(widths, room, gap: 0.25, leading: 1, hero: hero);
+      expect(rows.first.from, 0);
+      expect(rows.last.to, count);
+      var height = 0.0;
+      for (final (i, r) in rows.indexed) {
+        if (i > 0) expect(r.from, rows[i - 1].to);
+        final width = [for (var w = r.from; w < r.to; w++) widths[w]].reduce((a, b) => a + b + 0.25) * r.font;
+        expect(width, lessThanOrEqualTo(room.width + 0.01));
+        height += r.font;
+      }
+      expect(height, lessThanOrEqualTo(room.height + 0.01));
+      if (hero != null) expect(rows.any((r) => r.from == hero && r.to == hero + 1), isTrue);
+    }
   });
 
   testWidgets('follows the song line by line, with a pronunciation, at any size', (tester) async {

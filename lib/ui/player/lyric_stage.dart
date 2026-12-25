@@ -15,22 +15,86 @@ import '../../services/ui_beat.dart';
 import '../pages/lyrics_page.dart' show LyricsView, estimateLineWords;
 import 'kinetic_lyrics_mode.dart' show mergeSyllableRows;
 
-/// How a word looks [posMs] into the song: it flies in small, blurred and tilted just before it is sung, swells and
-/// glows while it is, then settles smaller and dimmer beside the others.
+/// From 0 to 1 and from rest to rest: neither its speed nor its pull ever jumps.
+double _ease(double t) {
+  t = t.clamp(0.0, 1.0);
+  return t * t * t * (t * (6 * t - 15) + 10);
+}
+
+/// Further than this from the player's position the song was seeked, not drifted from.
+const _seekMs = 300;
+
+/// The moment to show [passed] ms after [shown], the player being at about [heard]: that comes unevenly, so it only
+/// pulls gently, and time runs as even as the frames do.
 @visibleForTesting
-({double opacity, double scale, double blur, double fly, double glow}) stageWord(int posMs, int startMs, int endMs) {
-  final end = math.max(startMs + 220, endMs);
-  final enter = ((posMs - startMs + 170) / 340).clamp(0.0, 1.0);
-  if (enter <= 0) return (opacity: 0, scale: 0.3, blur: 9, fly: 1, glow: 0);
-  final settle = Curves.easeInOutCubic.transform(((posMs - end) / 420).clamp(0.0, 1.0));
-  final sharp = Curves.easeOutCubic.transform(enter);
-  return (
-    opacity: sharp * (1 - 0.22 * settle),
-    scale: 0.3 + (Curves.easeOutBack.transform(enter) * 1.08) - 0.38 * settle,
-    blur: 9 * (1 - sharp),
-    fly: 1 - sharp,
-    glow: sharp * (1 - settle),
-  );
+double stageClock(double shown, double passed, double heard) {
+  final on = shown + passed, off = heard - on;
+  return off.abs() > _seekMs ? heard : on + off * (1 - math.exp(-passed / 400));
+}
+
+/// Where the camera looks: the middle of the view, in the stage's own pixels, and how near ([zoom] is a logarithm).
+typedef StageView = ({double x, double y, double zoom});
+
+/// From [atMs] on the camera means to look at [view]; it gets there over [overMs], around that moment.
+typedef StageCue = ({int atMs, int overMs, StageView view});
+
+/// The camera [ms] into the song. Every cue moves it by its own eased step and steps that overlap add up, so it glides
+/// through cues however close they are, and a seek finds it where playing on would have.
+@visibleForTesting
+StageView stageCamera(List<StageCue> cues, double ms) {
+  var (:x, :y, :zoom) = cues.first.view;
+  for (var i = 1; i < cues.length; i++) {
+    final cue = cues[i], from = cues[i - 1].view;
+    final t = _ease((ms - cue.atMs) / cue.overMs + 0.5);
+    if (t == 0) continue;
+    x += (cue.view.x - from.x) * t;
+    y += (cue.view.y - from.y) * t;
+    zoom += (cue.view.zoom - from.zoom) * t;
+  }
+  return (x: x, y: y, zoom: zoom);
+}
+
+/// Which words go on which row, and how large each row is set: rows as wide as each other, like a poster, so few words
+/// stand large and many small. [widths] are the words' at a type size of 1. The word at [hero] has a row of its own.
+@visibleForTesting
+List<({int from, int to, double font})> stageRows(
+  List<double> widths,
+  Size room, {
+  required double gap,
+  required double leading,
+  int? hero,
+}) {
+  final longest = widths.fold(0.0, math.max);
+  final all = widths.fold(0.0, (a, b) => a + b + gap);
+  var best = <({int from, int to, double font})>[];
+  var bestScore = -1.0;
+  for (var step = 0; step <= 24; step++) {
+    final limit = longest + (all - longest) * step / 24 + 0.001;
+    final rows = <({int from, int to, double width})>[];
+    var from = 0;
+    var width = widths[0];
+    for (var i = 1; i < widths.length; i++) {
+      if (i == hero || i - 1 == hero || width + gap + widths[i] > limit) {
+        rows.add((from: from, to: i, width: width));
+        from = i;
+        width = widths[i];
+      } else {
+        width += gap + widths[i];
+      }
+    }
+    rows.add((from: from, to: widths.length, width: width));
+    final smallest = room.width / rows.map((r) => r.width).reduce(math.max);
+    final fonts = [for (final r in rows) math.min(room.width / r.width, smallest * 2.4)];
+    final fit = math.min(1.0, room.height / (fonts.reduce((a, b) => a + b) * leading));
+    final cap = room.height * 0.46;
+    final set = [for (final f in fonts) math.min(f * fit, cap)];
+    final score = set.reduce(math.min) * 0.65 + set.reduce((a, b) => a + b) / set.length * 0.35;
+    if (score > bestScore) {
+      bestScore = score;
+      best = [for (final (i, r) in rows.indexed) (from: r.from, to: r.to, font: set[i])];
+    }
+  }
+  return best;
 }
 
 /// [line]'s timed pieces with the spaces it is written with: some sources leave them out of the pieces.
@@ -129,13 +193,17 @@ mixin SungLyrics<T extends StatefulWidget> on State<T> {
   }
 }
 
-/// The Lyric stage mode: only the words, thrown across the whole space as they are sung, over the cover or the
-/// song's music video (drawn behind the expanded player). Untimed lyrics can't move with the song and show as the Lyrics
-/// view does.
+/// The Lyrics only mode: each line is a poster set word by word as it is sung, its letters rising from behind their
+/// row, with a word that is held long on a row of its own; a camera glides from one to the next. Over liquid in the
+/// cover's colours (LiquidBackground, behind the expanded player). Untimed lyrics can't move with the song and show as the
+/// Lyrics view does.
 class LyricStage extends StatefulWidget {
-  const LyricStage({super.key, required this.track});
+  const LyricStage({super.key, required this.track, this.accent = Colors.white});
 
   final Track track;
+
+  /// The word being sung is lit in it.
+  final Color accent;
 
   @override
   State<LyricStage> createState() => _LyricStageState();
@@ -145,19 +213,21 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
   /// The words land on the beat: what is heard left the player a moment ago.
   static const _lead = 120;
 
-  /// How long a line takes to scatter once the next one starts.
-  static const _leaveMs = 520;
-
-  final _pos = ValueNotifier(0);
+  /// The moment shown.
+  final _pos = ValueNotifier(0.0);
   PlayerController? _player;
   StreamSubscription<Duration>? _ticks;
   VoidCallback? _unlistenFrames;
   bool _visible = true;
   int _anchorMs = 0;
   final _sinceAnchor = Stopwatch()..start();
-  final _laidOut = <int, _StageLine>{};
-  Size _laidSize = Size.zero;
+  final _laidOut = <int, _Poster>{};
+
+  /// Where each line's poster is, in views from the first: across, then down.
+  List<Offset> _places = const [];
+  Size _size = Size.zero;
   int _index = -1;
+  Timer? _settled;
 
   @override
   Track get track => widget.track;
@@ -178,15 +248,33 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
   }
 
   @override
+  void didUpdateWidget(LyricStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // It changes over many frames with the song: the words are set again once, when it is there.
+    if (oldWidget.accent == widget.accent) return;
+    _settled?.cancel();
+    _settled = Timer(const Duration(milliseconds: 200), () => setState(_clear));
+  }
+
+  @override
   void lyricsChanged() {
     _clear();
     _index = -1;
+    var at = Offset.zero;
+    var turn = 0;
+    _places = [
+      for (final line in words)
+        if (line.isEmpty)
+          at
+        else
+          at += const [Offset(0, 0.7), Offset(0.76, 0), Offset(0, 0.7), Offset(-0.76, 0)][turn++ % 4],
+    ];
     _at(_player!.position);
   }
 
   void _clear() {
-    for (final line in _laidOut.values) {
-      line.dispose();
+    for (final poster in _laidOut.values) {
+      poster.dispose();
     }
     _laidOut.clear();
   }
@@ -194,29 +282,49 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
   void _at(Duration position) {
     _anchorMs = position.inMilliseconds + _lead;
     _sinceAnchor.reset();
-    if (_unlistenFrames == null) _move(_anchorMs);
+    if (_unlistenFrames == null || (_anchorMs - _pos.value).abs() > _seekMs) _move(_anchorMs.toDouble());
+    _sync();
   }
 
-  void _onFrame(Duration _) => _move(_anchorMs + _sinceAnchor.elapsedMilliseconds);
+  /// Moves on by the screen's own clock, so every frame is as far from the last as it is shown after it. The player's
+  /// position, which comes unevenly, only pulls at it.
+  void _onFrame(Duration elapsed) {
+    final ms = stageClock(
+      _pos.value,
+      elapsed.inMicroseconds / 1000,
+      _anchorMs + _sinceAnchor.elapsedMicroseconds / 1000,
+    );
+    _move(ms);
+    _sync();
+  }
 
-  void _move(int ms) {
-    final i = lyrics?.lineAt(Duration(milliseconds: ms)) ?? -1;
-    if (i != _index) {
-      setState(() => _index = i); // the line read out by a screen reader
+  void _move(double ms) {
+    final i = lyrics?.lineAt(Duration(microseconds: (ms * 1000).round())) ?? -1;
+    if (i != _index) setState(() => _index = i);
+    _pos.value = ms;
+  }
+
+  /// Whether anything on the stage moves about [ms]: not in an intro, a break or an outro.
+  bool _moving(double ms) {
+    for (var i = math.max(0, _index - 1); i <= _index + 1 && i < words.length; i++) {
+      if (words[i].isEmpty) {
+        if (i <= _index && ms - lyrics!.lines[i].time.inMilliseconds < _Poster.leaveMs) return true;
+        continue;
+      }
+      final last = words[i].last;
+      final over = math.max(last.end.inMilliseconds, last.start.inMilliseconds + _Poster.riseMs) + 700;
+      if (ms > words[i].first.start.inMilliseconds - 800 && ms < over) return true;
     }
-    if (_moving(ms) || _moving(_pos.value)) _pos.value = ms;
-  }
-
-  /// Whether anything on the stage moves at [ms]: a word coming in or settling, or the last line scattering.
-  bool _moving(int ms) {
-    if (_index < 0) return false;
-    if (ms - lyrics!.lines[_index].time.inMilliseconds <= _leaveMs) return true;
-    final sung = words[_index];
-    return sung.isNotEmpty && ms <= math.max(sung.last.end.inMilliseconds, sung.last.start.inMilliseconds + 220) + 450;
+    return false;
   }
 
   void _sync() {
-    final runs = _visible && (_player?.showsPlaying ?? false) && words.isNotEmpty && LayoutPrefs.moves;
+    final runs =
+        _visible &&
+        (_player?.showsPlaying ?? false) &&
+        words.isNotEmpty &&
+        LayoutPrefs.moves &&
+        _moving(_anchorMs.toDouble());
     if (runs) {
       _unlistenFrames ??= UiBeat.listenFrames(_onFrame);
     } else {
@@ -227,6 +335,7 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
 
   @override
   void dispose() {
+    _settled?.cancel();
     _unlistenFrames?.call();
     _ticks?.cancel();
     _player?.removeListener(_sync);
@@ -235,18 +344,21 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
     super.dispose();
   }
 
-  _StageLine? _line(int i, TextStyle style, TextDirection direction) => i < 0 || words[i].isEmpty
+  _Poster? _poster(int i, TextStyle style, Color lit, TextDirection direction) =>
+      i < 0 || i >= words.length || words[i].isEmpty
       ? null
       : _laidOut.putIfAbsent(i, () {
           final line = wholeWords(words[i]);
           final said = spoken(i);
-          return _StageLine(
+          return _Poster(
             line,
             said == null ? const [] : romanizedWords([for (final w in line) w.text], said),
-            _laidSize,
+            _size,
+            Offset(_places[i].dx * _size.width, _places[i].dy * _size.height),
             style,
+            lit,
             direction,
-            i,
+            i + 1 < words.length ? lyrics!.lines[i + 1].time.inMilliseconds : null,
           );
         });
 
@@ -254,32 +366,38 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
   Widget build(BuildContext context) {
     final lyrics = this.lyrics;
     if (lyrics == null || !lyrics.synced) return LyricsView(track: widget.track);
-    final style = Theme.of(context).textTheme.displayLarge!.copyWith(color: Colors.white, fontWeight: FontWeight.w800);
+    final style = Theme.of(context).textTheme.displayLarge!.copyWith(color: Colors.white, fontWeight: FontWeight.w700);
+    final hue = HSLColor.fromColor(widget.accent);
+    // Light enough to read over any picture, whatever the cover.
+    final lit = hue.withLightness(math.max(hue.lightness, 0.76)).toColor();
     final direction = Directionality.of(context);
     return Semantics(
       label: _index < 0 ? widget.track.title : lyrics.lines[_index].text,
       liveRegion: true,
       child: LayoutBuilder(
         builder: (context, box) {
-          if (box.biggest != _laidSize) {
+          if (box.biggest != _size) {
             _clear();
-            _laidSize = box.biggest;
+            _size = box.biggest;
           }
-          _laidOut.removeWhere((i, line) {
-            final old = i < _index - 1 || i > _index;
-            if (old) line.dispose();
+          if (_size.isEmpty) return const SizedBox.expand();
+          _laidOut.removeWhere((i, poster) {
+            final old = i < _index - 3 || i > _index + 1;
+            if (old) poster.dispose();
             return old;
           });
+          // The camera may still be on its way from lines before the last, and sets off before the next begins.
+          final near = [for (var i = _index - 3; i <= _index + 1; i++) ?_poster(i, style, lit, direction)];
           return RepaintBoundary(
-            child: CustomPaint(
-              size: Size.infinite,
-              painter: _StagePainter(
-                pos: _pos,
-                line: _line(_index, style, direction),
-                leaving: _line(_index - 1, style, direction),
-                startMs: _index < 0 ? 0 : lyrics.lines[_index].time.inMilliseconds,
-                blurs: !LayoutPrefs.lightweight,
-                moves: LayoutPrefs.effectiveMotion == Motion.full,
+            child: ClipRect(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _StagePainter(
+                  pos: _pos,
+                  posters: near,
+                  cues: [for (final p in near) ...p.cues],
+                  moves: LayoutPrefs.effectiveMotion == Motion.full,
+                ),
               ),
             ),
           );
@@ -289,77 +407,103 @@ class _LyricStageState extends State<LyricStage> with SungLyrics {
   }
 }
 
-/// One line's words, measured and scattered over a few rows around the middle of [size]: always the same way for the
-/// same line, so coming back to it looks the same.
-class _StageLine {
-  _StageLine(List<LyricWord> words, List<String> said, Size size, TextStyle style, TextDirection direction, int seed) {
-    final random = math.Random(seed * 7919 + words.length);
-    var font = (size.width * 0.062).clamp(30.0, 104.0);
-    final room = Size(size.width * 0.8, size.height * 0.72);
-    // Smaller until the rows fit.
-    while (true) {
-      _place(words, said, room, style.copyWith(fontSize: font, height: 1.1, letterSpacing: -font * 0.02), direction);
-      if (font <= 18 || (_block.height <= room.height && _block.width <= room.width)) break;
-      dispose();
-      font *= 0.86;
+/// One line's words set as a poster around [centre].
+class _Poster {
+  _Poster(
+    List<LyricWord> source,
+    List<String> said,
+    Size size,
+    this.centre,
+    TextStyle style,
+    Color lit,
+    TextDirection direction,
+    this.leavesMs,
+  ) {
+    final texts = [
+      for (final (i, w) in source.indexed)
+        if (w.text.trim() case final text when text.isNotEmpty) (w, text, i < said.length ? said[i] : ''),
+    ];
+    TextStyle set(double font) => style.copyWith(
+      fontSize: font,
+      height: 1.18,
+      letterSpacing: -font * 0.025,
+      // Letters are drawn one by one: two mustn't become one shape.
+      fontFeatures: const [ui.FontFeature.disable('liga'), ui.FontFeature.disable('clig')],
+    );
+    double measure(String text, double font) {
+      final p = _layout(text, set(font), direction);
+      final width = p.width;
+      p.dispose();
+      return width;
     }
-    final corner = Offset((size.width - _block.width) / 2, (size.height - _block.height) / 2);
-    // The whole line leans to a side, as the ones around it to the other.
-    final lean = (seed.isEven ? -1 : 1) * size.width * 0.03;
-    for (final w in this.words) {
-      w
-        ..centre += corner + Offset(lean, (random.nextDouble() - 0.5) * font * 0.42)
-        ..tilt = (random.nextDouble() - 0.5) * 0.2
-        ..from = Offset(font * (1.2 + random.nextDouble()), (random.nextDouble() - 0.5) * font * 1.6)
-        ..to = Offset(-font * (0.6 + random.nextDouble() * 1.6), (random.nextDouble() - 0.5) * font * 2.2);
+
+    final leading = said.isEmpty ? 0.98 : 1.36;
+    final rows = stageRows(
+      [for (final (_, text, how) in texts) math.max(measure(text, 100), how.isEmpty ? 0 : measure(how, 32)) / 100],
+      Size(size.width * 0.66, size.height * 0.62),
+      gap: _gap,
+      leading: leading,
+      hero: _hero([for (final (w, _, _) in texts) (w.end - w.start).inMilliseconds]),
+    );
+    var y = 0.0;
+    final edges = <double>[];
+    for (final row in rows) {
+      var x = 0.0;
+      for (final (w, text, how) in texts.sublist(row.from, row.to)) {
+        final word = _Word(w.start.inMilliseconds, w.end.inMilliseconds, text, how, set(row.font), lit, direction);
+        word.centre = Offset(x + word.size.width / 2, y + row.font * leading / 2);
+        x += word.size.width + row.font * _gap;
+        words.add(word);
+      }
+      edges.add(x - row.font * _gap);
+      y += row.font * leading;
+    }
+    final block = Size(edges.reduce(math.max), y);
+    for (final w in words) {
+      final x = direction == TextDirection.rtl ? block.width - w.centre.dx : w.centre.dx;
+      w.centre = centre + Offset(x - block.width / 2, w.centre.dy - block.height / 2);
+    }
+    // Near at the first word, leaning after each one, and back until the whole poster is there.
+    for (final (i, w) in words.indexed) {
+      final done = words.length == 1 ? 1.0 : i / (words.length - 1);
+      final from = i == 0 ? w.startMs - 170 : w.startMs;
+      cues.add((
+        atMs: from,
+        overMs: i == 0 ? 1000 : 850,
+        view: (
+          x: centre.dx + (w.centre.dx - centre.dx) * 0.12 * (1 - done),
+          y: centre.dy + (w.centre.dy - centre.dy) * 0.4 * (1 - done),
+          zoom: math.log(1.16) * (1 - done),
+        ),
+      ));
     }
   }
 
-  final words = <_StageWord>[];
-  Size _block = Size.zero;
+  /// Between words, in type sizes.
+  static const _gap = 0.25;
 
-  void _place(List<LyricWord> source, List<String> said, Size room, TextStyle style, TextDirection direction) {
-    words.clear();
-    final font = style.fontSize!;
-    final rowHeight = font * (said.isEmpty ? 1.42 : 1.85);
-    var x = 0.0, y = 0.0, widest = 0.0;
-    var row = <_StageWord>[];
-    void endRow() {
-      // A right-to-left line starts at the right.
-      if (direction == TextDirection.rtl) {
-        for (final w in row) {
-          w.centre = Offset(x - w.centre.dx, w.centre.dy);
-        }
-      }
-      widest = math.max(widest, x);
-      row = [];
-    }
+  /// How long a letter takes to rise, and a line to leave once the next one starts.
+  static const riseMs = 520, leaveMs = 620;
 
-    for (final (i, w) in source.indexed) {
-      final text = w.text.trim();
-      if (text.isEmpty) continue;
-      final word = _StageWord(
-        w.start.inMilliseconds,
-        w.end.inMilliseconds,
-        text,
-        i < said.length ? said[i] : '',
-        style,
-        direction,
-      );
-      final width = word.size.width;
-      if (row.isNotEmpty && x + width > room.width) {
-        endRow();
-        x = 0;
-        y += rowHeight;
-      }
-      word.centre = Offset(x + width / 2, y + rowHeight / 2);
-      x += width + font * 0.36;
-      words.add(word);
-      row.add(word);
-    }
-    endRow();
-    _block = Size(widest, y + rowHeight);
+  final Offset centre;
+
+  /// When the next line starts.
+  final int? leavesMs;
+  final words = <_Word>[];
+  final cues = <StageCue>[];
+
+  /// The word held clearly longer than the others, if there is one.
+  static int? _hero(List<int> held) {
+    if (held.length < 3) return null;
+    final sorted = [...held]..sort();
+    return sorted.last >= 700 && sorted.last >= sorted[sorted.length - 2] * 1.4 ? held.indexOf(sorted.last) : null;
   }
+
+  static TextPainter _layout(String text, TextStyle style, TextDirection direction) => TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: direction,
+    maxLines: 1,
+  )..layout();
 
   void dispose() {
     for (final w in words) {
@@ -368,165 +512,173 @@ class _StageLine {
   }
 }
 
-class _StageWord {
-  _StageWord(this.startMs, this.endMs, String text, String said, TextStyle style, TextDirection direction)
-    : plain = _layout(text, style, direction),
-      glowing = _layout(
-        text,
-        style.copyWith(
-          shadows: [
-            Shadow(color: Colors.white.withValues(alpha: 0.9), blurRadius: style.fontSize! * 0.16),
-            Shadow(color: Colors.white.withValues(alpha: 0.55), blurRadius: style.fontSize! * 0.5),
-          ],
-        ),
-        direction,
-      ),
-      said = said.isEmpty
+class _Word {
+  _Word(this.startMs, this.endMs, String text, String how, TextStyle style, Color lit, TextDirection direction)
+    : plain = _Poster._layout(text, style, direction),
+      sung = _Poster._layout(text, style.copyWith(color: lit), direction),
+      said = how.isEmpty
           ? null
-          : _layout(
-              said,
+          : _Poster._layout(
+              how,
               style.copyWith(
-                fontSize: math.max(13, style.fontSize! * 0.36),
+                fontSize: math.max(12, style.fontSize! * 0.32),
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0,
                 color: Colors.white.withValues(alpha: 0.85),
               ),
               TextDirection.ltr,
-            );
+            ) {
+    if (_joined.hasMatch(text)) return;
+    var at = 0;
+    for (final letter in text.characters) {
+      final boxes = plain.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + letter.length));
+      at += letter.length;
+      if (boxes.isEmpty) continue;
+      letters.add((_Poster._layout(letter, style.copyWith(color: lit), direction), boxes.first.left));
+    }
+  }
 
-  static TextPainter _layout(String text, TextStyle style, TextDirection direction) => TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: direction,
-    maxLines: 1,
-  )..layout();
+  /// Scripts whose letters join or stack, or run from the right: those rise as a whole word.
+  static final _joined = RegExp('[\u0590-\u109F\u1780-\u17FF\u200D\uFB1D-\uFEFC]');
 
   final int startMs, endMs;
-  final TextPainter plain, glowing;
+
+  /// The word, and as it is while it is sung.
+  final TextPainter plain, sung;
 
   /// Its pronunciation, right under it.
   final TextPainter? said;
 
-  Size get size => Size(math.max(plain.width, said?.width ?? 0), plain.height + (said?.height ?? 0));
+  /// Its letters, and where each is from the left; empty when it moves as one.
+  final letters = <(TextPainter, double)>[];
 
+  late final Size size = Size(
+    math.max(plain.width, said?.width ?? 0),
+    plain.height * (said == null ? 1 : 0.9) + (said?.height ?? 0),
+  );
   Offset centre = Offset.zero;
 
-  /// Where it flies in from and scatters to, from [centre].
-  Offset from = Offset.zero, to = Offset.zero;
-  double tilt = 0;
+  /// Between two letters: a word is there by the time it is half sung.
+  late final double stagger = math.min(38, (endMs - startMs).clamp(120, 900) * 0.5 / math.max(1, letters.length));
+
+  /// When its last letter is up.
+  late final double upMs = startMs - 60 + stagger * math.max(0, letters.length - 1) + _Poster.riseMs;
 
   void dispose() {
     plain.dispose();
-    glowing.dispose();
+    sung.dispose();
     said?.dispose();
+    for (final (letter, _) in letters) {
+      letter.dispose();
+    }
   }
 }
 
 class _StagePainter extends CustomPainter {
-  _StagePainter({
-    required this.pos,
-    required this.line,
-    required this.leaving,
-    required this.startMs,
-    required this.blurs,
-    required this.moves,
-  }) : super(repaint: pos);
+  _StagePainter({required this.pos, required this.posters, required this.cues, required this.moves})
+    : super(repaint: pos);
 
-  final ValueNotifier<int> pos;
-  final _StageLine? line, leaving;
+  final ValueNotifier<double> pos;
+  final List<_Poster> posters;
+  final List<StageCue> cues;
 
-  /// When [line] took over from [leaving].
-  final int startMs;
+  /// Reduced and Off only fade, and the camera cuts.
+  final bool moves;
 
-  /// Lightweight draws no blur; Reduced and Off only fade.
-  final bool blurs, moves;
+  static const _rise = Cubic(0.16, 1, 0.3, 1), _leave = Cubic(0.6, 0, 0.84, 0.3);
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (posters.isEmpty) return;
     final ms = pos.value;
-    final gone = ((ms - startMs) / _LyricStageState._leaveMs).clamp(0.0, 1.0);
-    if (leaving case final old? when gone < 1) {
-      final t = Curves.easeInOutCubic.transform(gone);
-      for (final w in old.words) {
-        final s = stageWord(ms, w.startMs, w.endMs);
-        _word(
-          canvas,
-          w,
-          opacity: s.opacity * (1 - t),
-          glow: s.glow * (1 - t),
-          scale: s.scale * (1 + 0.12 * t),
-          blur: s.blur + 11 * t,
-          offset: w.to * t,
-          tilt: w.tilt * (1 + 2 * t),
-        );
+    canvas.translate(size.width / 2, size.height / 2);
+    if (moves) {
+      final view = stageCamera(cues, ms);
+      canvas
+        // Too little to see, but text that is exactly level is drawn on whole pixels, and would creep in steps.
+        ..rotate(0.0004)
+        ..scale(math.exp(view.zoom))
+        ..translate(-view.x, -view.y);
+    }
+    for (final poster in posters) {
+      final leaves = poster.leavesMs;
+      if (leaves != null && ms - leaves > _Poster.leaveMs) continue;
+      if (!moves) {
+        canvas
+          ..save()
+          ..translate(-poster.centre.dx, -poster.centre.dy);
+      }
+      for (final (i, w) in poster.words.indexed) {
+        if (ms < w.startMs - 60) break;
+        final gone = leaves == null ? 0.0 : ms - leaves - 220 * i / poster.words.length;
+        moves ? _word(canvas, w, ms, gone) : _faded(canvas, w, ms, gone);
+      }
+      if (!moves) canvas.restore();
+    }
+  }
+
+  void _word(Canvas canvas, _Word w, double ms, double gone) {
+    final out = _leave.transform((gone / (_Poster.leaveMs - 220)).clamp(0.0, 1.0));
+    if (out == 1) return;
+    final size = w.size, font = w.plain.height;
+    canvas
+      ..save()
+      ..translate(w.centre.dx, w.centre.dy);
+    // A word that is held swells for as long as it is.
+    final held = w.endMs - w.startMs;
+    if (held > 500) {
+      final swell = _ease((ms - w.startMs) / held) - _ease((ms - w.endMs) / 600);
+      canvas.scale(1 + 0.07 * swell * math.min(1, (held - 500) / 900));
+    }
+    canvas
+      ..translate(-size.width / 2, -size.height / 2)
+      // Its row: letters come from behind its foot and leave behind its head.
+      ..clipRect((Offset.zero & size).inflate(font * 0.02));
+    final left = (size.width - w.plain.width) / 2, away = -out * size.height * 1.05;
+    if (ms < w.upMs) {
+      for (final (i, (letter, x)) in w.letters.indexed) {
+        final up = _rise.transform(((ms - w.startMs + 60 - i * w.stagger) / _Poster.riseMs).clamp(0.0, 1.0));
+        if (up > 0) letter.paint(canvas, Offset(left + x, away + (1 - up) * font * 1.05));
+      }
+      if (w.letters.isEmpty) {
+        final up = _rise.transform(((ms - w.startMs + 60) / _Poster.riseMs).clamp(0.0, 1.0));
+        w.sung.paint(canvas, Offset(left, away + (1 - up) * font * 1.05));
+      }
+    } else {
+      // Sung: its light is wiped off along the word.
+      final wiped = _ease((ms - math.max(w.endMs.toDouble(), w.upMs)) / 520) * size.width;
+      if (wiped < size.width) {
+        canvas
+          ..save()
+          ..clipRect(Rect.fromLTRB(wiped, 0, size.width, size.height));
+        w.sung.paint(canvas, Offset(left, away));
+        canvas.restore();
+      }
+      if (wiped > 0) {
+        canvas
+          ..save()
+          ..clipRect(Rect.fromLTRB(-font, 0, wiped >= size.width ? size.width + font : wiped, size.height));
+        w.plain.paint(canvas, Offset(left, away));
+        canvas.restore();
       }
     }
-    for (final w in line?.words ?? const <_StageWord>[]) {
-      final s = stageWord(ms, w.startMs, w.endMs);
-      _word(
-        canvas,
-        w,
-        opacity: s.opacity,
-        glow: s.glow,
-        scale: s.scale,
-        blur: s.blur,
-        offset: w.from * s.fly,
-        // Comes in turned further and swings straight-ish.
-        tilt: w.tilt * (1 + 3 * s.fly),
-      );
-    }
-  }
-
-  void _word(
-    Canvas canvas,
-    _StageWord w, {
-    required double opacity,
-    required double glow,
-    required double scale,
-    required double blur,
-    required Offset offset,
-    required double tilt,
-  }) {
-    if (opacity <= 0.01) return;
-    canvas.save();
-    final centre = moves ? w.centre + offset : w.centre;
-    canvas.translate(centre.dx, centre.dy);
-    if (moves) {
-      canvas
-        ..rotate(tilt)
-        ..scale(scale);
-    }
-    final all = w.size;
-    final corner = Offset(-w.plain.width / 2, -all.height / 2);
-    final area = (Offset(-all.width / 2, corner.dy) & all).inflate(w.plain.height * 0.9);
-    final sigma = blurs && moves && blur > 0.3 ? blur : 0.0;
-    if (opacity < 0.99 || sigma > 0) {
-      canvas.saveLayer(
-        area.inflate(sigma * 3),
-        Paint()
-          ..color = Colors.white.withValues(alpha: opacity.clamp(0.0, 1.0))
-          ..imageFilter = sigma > 0
-              ? ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma, tileMode: TileMode.decal)
-              : null,
-      );
-      _text(canvas, w, corner, area, glow);
-      canvas.restore();
-    } else {
-      _text(canvas, w, corner, area, glow);
+    if (w.said case final said?) {
+      final up = _rise.transform(((ms - w.startMs - 60) / _Poster.riseMs).clamp(0.0, 1.0));
+      said.paint(canvas, Offset((size.width - said.width) / 2, size.height - said.height * up + away));
     }
     canvas.restore();
   }
 
-  void _text(Canvas canvas, _StageWord w, Offset corner, Rect area, double glow) {
-    w.plain.paint(canvas, corner);
-    if (w.said case final said?) said.paint(canvas, Offset(-said.width / 2, corner.dy + w.plain.height));
-    if (glow <= 0.02) return;
-    if (glow > 0.98) return w.glowing.paint(canvas, corner);
-    canvas.saveLayer(area, Paint()..color = Colors.white.withValues(alpha: glow));
-    w.glowing.paint(canvas, corner);
-    canvas.restore();
+  void _faded(Canvas canvas, _Word w, double ms, double gone) {
+    final opacity = ((ms - w.startMs + 60) / 200).clamp(0.0, 1.0) * (1 - (gone / 200).clamp(0.0, 1.0));
+    if (opacity <= 0) return;
+    final area = Rect.fromCenter(center: w.centre, width: w.size.width, height: w.size.height);
+    if (opacity < 1) canvas.saveLayer(area.inflate(8), Paint()..color = Colors.white.withValues(alpha: opacity));
+    (ms < w.endMs ? w.sung : w.plain).paint(canvas, Offset(w.centre.dx - w.plain.width / 2, area.top));
+    if (w.said case final said?) said.paint(canvas, Offset(w.centre.dx - said.width / 2, area.bottom - said.height));
+    if (opacity < 1) canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_StagePainter old) =>
-      old.line != line || old.leaving != leaving || old.blurs != blurs || old.moves != moves;
+  bool shouldRepaint(_StagePainter old) => old.moves != moves || !identical(old.posters, posters);
 }

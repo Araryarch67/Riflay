@@ -158,7 +158,7 @@ Widget expandedModeView(ExpandedMode mode, Track track, {required Color accent})
   ExpandedMode.ambient => _AmbientMode(track: track),
   ExpandedMode.hifi => _HifiMode(track: track, accent: accent),
   ExpandedMode.queue => const _QueueMode(),
-  ExpandedMode.stage => LyricStage(track: track),
+  ExpandedMode.stage => LyricStage(track: track, accent: accent),
   ExpandedMode.code => LyricCodeMode(track: track, accent: accent),
 };
 
